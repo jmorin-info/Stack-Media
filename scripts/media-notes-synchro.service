@@ -1,0 +1,12 @@
+[Unit]
+Description=Notes : synchro avec le champ userrating de Kodi (lecture seule, écriture de userrating seul, box libre seulement) (notes-20261222)
+Documentation=file:///srv/media-stack/plan/GUIDE-EXPLOITATION.md
+After=media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/notes-synchro.py --appliquer
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=3min

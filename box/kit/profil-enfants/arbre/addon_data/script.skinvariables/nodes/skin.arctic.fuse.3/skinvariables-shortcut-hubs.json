@@ -1,0 +1,22 @@
+[
+  {
+    "label": "Films",
+    "icon": "special://skin/extras/icons/film.png",
+    "path": "ActivateWindow(1181)",
+    "target": "",
+    "window": "1101",
+    "slot": "01",
+    "disabled": "",
+    "guid": "guid-cf054b44"
+  },
+  {
+    "label": "Séries",
+    "icon": "special://skin/extras/icons/tv.png",
+    "path": "ActivateWindow(1181)",
+    "target": "",
+    "window": "1102",
+    "slot": "02",
+    "disabled": "",
+    "guid": "guid-80cea0aa"
+  }
+]

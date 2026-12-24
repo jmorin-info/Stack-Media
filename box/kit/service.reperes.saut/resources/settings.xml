@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<settings version="1">
+  <section id="service.reperes.saut">
+    <category id="saut" label="32000">
+      <group id="1" label="32000">
+        <setting id="actif" type="boolean" label="32001">
+          <level>0</level><default>true</default><control type="toggle"/>
+        </setting>
+        <setting id="auto" type="boolean" label="32002">
+          <level>0</level><default>false</default><control type="toggle"/>
+        </setting>
+        <setting id="suite" type="boolean" label="32013" help="32014">
+          <level>0</level><default>true</default><control type="toggle"/>
+        </setting>
+        <setting id="repli_s" type="integer" label="32003">
+          <level>0</level><default>85</default>
+          <constraints><minimum>30</minimum><step>5</step><maximum>120</maximum></constraints>
+          <control type="slider" format="integer"><popup>false</popup></control>
+        </setting>
+        <setting id="pause_stop" type="boolean" label="32010">
+          <level>0</level><default>true</default><control type="toggle"/>
+        </setting>
+        <setting id="pause_min" type="integer" label="32011">
+          <level>0</level><default>30</default>
+          <constraints><minimum>1</minimum><step>1</step><maximum>120</maximum></constraints>
+          <control type="slider" format="integer"><popup>false</popup></control>
+        </setting>
+        <setting id="pause_clips" type="boolean" label="32012">
+          <level>3</level><default>false</default><control type="toggle"/>
+        </setting>
+        <setting id="service_url" type="string" label="32004" help="32006">
+          <level>3</level><default/>
+          <constraints><allowempty>true</allowempty></constraints>
+          <control type="edit" format="string"><heading>32004</heading></control>
+        </setting>
+        <setting id="service_token" type="string" label="32005" help="32006">
+          <level>3</level><default/>
+          <constraints><allowempty>true</allowempty></constraints>
+          <control type="edit" format="string"><heading>32005</heading><hidden>true</hidden></control>
+        </setting>
+      </group>
+    </category>
+  </section>
+</settings>

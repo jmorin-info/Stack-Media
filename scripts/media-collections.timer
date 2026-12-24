@@ -1,0 +1,10 @@
+[Unit]
+Description=Collections intelligentes, toutes les heures (collections-20261219)
+
+[Timer]
+OnBootSec=10min
+OnCalendar=*-*-* *:23:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target

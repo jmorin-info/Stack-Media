@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KIT KODI AM6B+ (CoreELEC 21.3 avdvplus / Kodi 21) - posé par installation/box/installer-box.sh (copie du kit plan/am6b/kit/advancedsettings.xml)
+     Destination : /storage/.kodi/userdata/advancedsettings.xml (profil maître, vaut pour tous les profils).
+     Cache : depuis Kodi 20 il n'est plus lu ici ; le kit règle filecache.memorysize=512 et
+     filecache.readfactor=Adaptatif par JSON-RPC (Paramètres > Services > Mise en cache).
+     Retour arrière : installer-box.sh, option « retour » (ou supprimer ce fichier et redémarrer Kodi). -->
+<advancedsettings version="1.0">
+  <network>
+    <curlclienttimeout>30</curlclienttimeout>
+    <curllowspeedtime>30</curllowspeedtime>
+    <curlretries>3</curlretries>
+  </network>
+  <samba>
+    <!-- montage cloud derrière Samba : premier accès parfois lent -->
+    <clienttimeout>30</clienttimeout>
+  </samba>
+  <videolibrary>
+    <!-- état vu / point de reprise repris des NFO Radarr/Sonarr -->
+    <importwatchedstate>true</importwatchedstate>
+    <importresumepoint>true</importresumepoint>
+    <!-- jamais de nettoyage automatique après mise à jour (partage absent = bibliothèque vidée) -->
+    <cleanonupdate>false</cleanonupdate>
+  </videolibrary>
+  <video>
+    <playcountminimumpercent>90</playcountminimumpercent>
+    <!-- dossiers de bonus (Extras, featurettes…) : ni films ni épisodes ; la regexp exige un nom de DOSSIER (fin sur / ou \) -->
+    <excludefromscan action="append">
+      <regexp>[-\._ /\\](extras?|featurettes?|bonus|behind.the.scenes|deleted.scenes|samples?)[/\\]</regexp>
+    </excludefromscan>
+    <excludetvshowsfromscan action="append">
+      <regexp>[-\._ /\\](extras?|featurettes?|bonus|behind.the.scenes|deleted.scenes|samples?)[/\\]</regexp>
+    </excludetvshowsfromscan>
+  </video>
+</advancedsettings>

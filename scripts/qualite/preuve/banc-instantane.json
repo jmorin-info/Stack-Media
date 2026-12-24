@@ -1,0 +1,1755 @@
+{
+ "A.Bugs.Life.1998.2160p.DSNP.WEB-DL.DV.HDR.DDP5.1.Atmos.H.265-QPTEST": {
+  "formats": [
+   78,
+   59,
+   73,
+   133,
+   40,
+   12,
+   130
+  ],
+  "formats_noms": [
+   "DD+ ATMOS",
+   "DSNP",
+   "DV Boost",
+   "DV sans profil (repli HDR, hors remux)",
+   "HDR",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "WEBDL-2160p",
+  "qualite_id": 18,
+  "resolution": 2160,
+  "titre_trouve": "A Bug's Life"
+ },
+ "A.Bugs.Life.1998.2160p.UHD.BluRay.REMUX.DV.HDR.HEVC.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   73,
+   134,
+   40,
+   12,
+   75
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV sans profil (remux du disque : P7 mesure)",
+   "HDR",
+   "Language: Not French",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "A Bug's Life"
+ },
+ "A.Bugs.Life.1998.FRENCH.2160p.UHD.BluRay.REMUX.DV.HDR.HEVC.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   73,
+   134,
+   40,
+   11,
+   75
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV sans profil (remux du disque : P7 mesure)",
+   "HDR",
+   "Language: Not Original",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "French"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "A Bug's Life"
+ },
+ "A.Bugs.Life.1998.MULTi.VFF.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-QPTEST": {
+  "formats": [
+   80,
+   13,
+   1,
+   6
+  ],
+  "formats_noms": [
+   "DTS-HD MA",
+   "Language: Original + French",
+   "MULTi",
+   "VFF"
+  ],
+  "langues": [
+   "English",
+   "French"
+  ],
+  "orig": "English",
+  "qualite": "Remux-1080p",
+  "qualite_id": 30,
+  "resolution": 1080,
+  "titre_trouve": "A Bug's Life"
+ },
+ "A.Bugs.Life.1998.MULTi.VFF.1080p.BluRay.x264.AC3.5.1-QPTEST": {
+  "formats": [
+   88,
+   13,
+   130,
+   1,
+   6
+  ],
+  "formats_noms": [
+   "DD",
+   "Language: Original + French",
+   "MULTi",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)",
+   "VFF"
+  ],
+  "langues": [
+   "English",
+   "French"
+  ],
+  "orig": "English",
+  "qualite": "Bluray-1080p",
+  "qualite_id": 7,
+  "resolution": 1080,
+  "titre_trouve": "A Bug's Life"
+ },
+ "A.Bugs.Life.1998.MULTi.VFF.2160p.DSNP.WEB-DL.DV.HDR.DDP5.1.Atmos.H.265-QPTEST": {
+  "formats": [
+   78,
+   59,
+   73,
+   133,
+   40,
+   13,
+   130,
+   1,
+   6
+  ],
+  "formats_noms": [
+   "DD+ ATMOS",
+   "DSNP",
+   "DV Boost",
+   "DV sans profil (repli HDR, hors remux)",
+   "HDR",
+   "Language: Original + French",
+   "MULTi",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)",
+   "VFF"
+  ],
+  "langues": [
+   "English",
+   "French"
+  ],
+  "orig": "English",
+  "qualite": "WEBDL-2160p",
+  "qualite_id": 18,
+  "resolution": 2160,
+  "titre_trouve": "A Bug's Life"
+ },
+ "A.Bugs.Life.1998.MULTi.VFF.2160p.UHD.BluRay.REMUX.DV.HDR.HEVC.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   73,
+   134,
+   40,
+   13,
+   75,
+   1,
+   6
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV sans profil (remux du disque : P7 mesure)",
+   "HDR",
+   "Language: Original + French",
+   "MULTi",
+   "TrueHD ATMOS",
+   "VFF"
+  ],
+  "langues": [
+   "English",
+   "French"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "A Bug's Life"
+ },
+ "A.Bugs.Life.1998.MULTi.VFF.2160p.UHD.BluRay.REMUX.HDR.HEVC.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   40,
+   129,
+   13,
+   75,
+   1,
+   6
+  ],
+  "formats_noms": [
+   "HDR",
+   "HDR10 / HDR10+ (sans DV)",
+   "Language: Original + French",
+   "MULTi",
+   "TrueHD ATMOS",
+   "VFF"
+  ],
+  "langues": [
+   "English",
+   "French"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "A Bug's Life"
+ },
+ "Au.Bout.Des.Doigts.2018.FRENCH.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-QPTEST": {
+  "formats": [
+   80
+  ],
+  "formats_noms": [
+   "DTS-HD MA"
+  ],
+  "langues": [
+   "French"
+  ],
+  "orig": "French",
+  "qualite": "Remux-1080p",
+  "qualite_id": 30,
+  "resolution": 1080,
+  "titre_trouve": "In Her Hands"
+ },
+ "Au.Bout.Des.Doigts.2018.FRENCH.1080p.BluRay.x264.DTS-HD.MA.5.1-QPTEST": {
+  "formats": [
+   80,
+   130
+  ],
+  "formats_noms": [
+   "DTS-HD MA",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "French"
+  ],
+  "orig": "French",
+  "qualite": "Bluray-1080p",
+  "qualite_id": 7,
+  "resolution": 1080,
+  "titre_trouve": "In Her Hands"
+ },
+ "Au.Bout.Des.Doigts.2018.FRENCH.1080p.WEB-DL.DD5.1.H.264-QPTEST": {
+  "formats": [
+   88,
+   130
+  ],
+  "formats_noms": [
+   "DD",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "French"
+  ],
+  "orig": "French",
+  "qualite": "WEBDL-1080p",
+  "qualite_id": 3,
+  "resolution": 1080,
+  "titre_trouve": "In Her Hands"
+ },
+ "Au.Bout.Des.Doigts.2018.FRENCH.2160p.UHD.BluRay.REMUX.HDR.HEVC.DTS-HD.MA.5.1-QPTEST": {
+  "formats": [
+   80,
+   40,
+   129
+  ],
+  "formats_noms": [
+   "DTS-HD MA",
+   "HDR",
+   "HDR10 / HDR10+ (sans DV)"
+  ],
+  "langues": [
+   "French"
+  ],
+  "orig": "French",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "In Her Hands"
+ },
+ "Au.Bout.Des.Doigts.2018.FRENCH.2160p.WEB-DL.DV.HDR.DDP5.1.H.265-QPTEST": {
+  "formats": [
+   84,
+   73,
+   133,
+   40,
+   130
+  ],
+  "formats_noms": [
+   "DD+",
+   "DV Boost",
+   "DV sans profil (repli HDR, hors remux)",
+   "HDR",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "French"
+  ],
+  "orig": "French",
+  "qualite": "WEBDL-2160p",
+  "qualite_id": 18,
+  "resolution": 2160,
+  "titre_trouve": "In Her Hands"
+ },
+ "Au.Bout.Des.Doigts.2018.MULTi.2160p.WEB-DL.HDR.DDP5.1.H.265-QPTEST": {
+  "formats": [
+   84,
+   40,
+   129,
+   6,
+   13,
+   130
+  ],
+  "formats_noms": [
+   "DD+",
+   "HDR",
+   "HDR10 / HDR10+ (sans DV)",
+   "Language: Original + French",
+   "MULTi",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "French"
+  ],
+  "orig": "French",
+  "qualite": "WEBDL-2160p",
+  "qualite_id": 18,
+  "resolution": 2160,
+  "titre_trouve": "In Her Hands"
+ },
+ "Dune Part Two 2024 2160p UHD BluRay REMUX DoVi FEL HDR10 TrueHD 7.1 Atmos-QPTEST": {
+  "formats": [
+   73,
+   119,
+   40,
+   12,
+   75
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV P7 FEL",
+   "HDR",
+   "Language: Not French",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.1080p.AMZN.WEB-DL.DDP5.1.H.264-QPTEST": {
+  "formats": [
+   54,
+   84,
+   12,
+   130
+  ],
+  "formats_noms": [
+   "AMZN",
+   "DD+",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "WEBDL-1080p",
+  "qualite_id": 3,
+  "resolution": 1080,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.1080p.BluRay.REMUX.AVC.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   12,
+   75
+  ],
+  "formats_noms": [
+   "Language: Not French",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-1080p",
+  "qualite_id": 30,
+  "resolution": 1080,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.1080p.BluRay.x264.DTS-HD.MA.7.1-QPTEST": {
+  "formats": [
+   80,
+   12,
+   130
+  ],
+  "formats_noms": [
+   "DTS-HD MA",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Bluray-1080p",
+  "qualite_id": 7,
+  "resolution": 1080,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.AMZN.WEB-DL.DV.HDR10.DDP5.1.Atmos.H.265-QPTEST": {
+  "formats": [
+   54,
+   78,
+   73,
+   133,
+   40,
+   12,
+   130
+  ],
+  "formats_noms": [
+   "AMZN",
+   "DD+ ATMOS",
+   "DV Boost",
+   "DV sans profil (repli HDR, hors remux)",
+   "HDR",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "WEBDL-2160p",
+  "qualite_id": 18,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.BluRay.DV.HDR.x265.TrueHD.Atmos.7.1-DON": {
+  "formats": [
+   73,
+   133,
+   40,
+   12,
+   130,
+   75,
+   24
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV sans profil (repli HDR, hors remux)",
+   "HDR",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)",
+   "TrueHD ATMOS",
+   "UHD Bluray Tier 01"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Bluray-2160p",
+  "qualite_id": 19,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.BluRay.DV.HDR.x265.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   73,
+   133,
+   40,
+   12,
+   130,
+   75
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV sans profil (repli HDR, hors remux)",
+   "HDR",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Bluray-2160p",
+  "qualite_id": 19,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.BluRay.HDR.x265.DTS-HD.MA.5.1-QPTEST": {
+  "formats": [
+   80,
+   40,
+   129,
+   12,
+   130
+  ],
+  "formats_noms": [
+   "DTS-HD MA",
+   "HDR",
+   "HDR10 / HDR10+ (sans DV)",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Bluray-2160p",
+  "qualite_id": 19,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.BluRay.HDR10.x265.DTS-HD.MA.7.1-QPTEST": {
+  "formats": [
+   80,
+   40,
+   129,
+   12,
+   130
+  ],
+  "formats_noms": [
+   "DTS-HD MA",
+   "HDR",
+   "HDR10 / HDR10+ (sans DV)",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Bluray-2160p",
+  "qualite_id": 19,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.BluRay.HDR10.x265.TrueHD.Atmos.7.1-DON": {
+  "formats": [
+   40,
+   129,
+   12,
+   130,
+   75,
+   24
+  ],
+  "formats_noms": [
+   "HDR",
+   "HDR10 / HDR10+ (sans DV)",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)",
+   "TrueHD ATMOS",
+   "UHD Bluray Tier 01"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Bluray-2160p",
+  "qualite_id": 19,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.BluRay.x265.10bit.HDR.TrueHD.Atmos.7.1-YIFY": {
+  "formats": [
+   112,
+   47,
+   40,
+   129,
+   12,
+   50,
+   130,
+   75
+  ],
+  "formats_noms": [
+   "10bit",
+   "FR LQ",
+   "HDR",
+   "HDR10 / HDR10+ (sans DV)",
+   "LQ",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Bluray-2160p",
+  "qualite_id": 19,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.MA.WEB-DL.DV.DDP5.1.Atmos.H.265-QPTEST": {
+  "formats": [
+   78,
+   5,
+   73,
+   128,
+   12,
+   65,
+   130
+  ],
+  "formats_noms": [
+   "DD+ ATMOS",
+   "DV (w/o HDR fallback)",
+   "DV Boost",
+   "DV sans repli HDR (P5 probable)",
+   "Language: Not French",
+   "MA",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "WEBDL-2160p",
+  "qualite_id": 18,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.DV.FEL.HDR.HEVC.DTS-HD.MA.5.1-QPTEST": {
+  "formats": [
+   80,
+   73,
+   119,
+   40,
+   12
+  ],
+  "formats_noms": [
+   "DTS-HD MA",
+   "DV Boost",
+   "DV P7 FEL",
+   "HDR",
+   "Language: Not French"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.DV.FEL.HDR.HEVC.TrueHD.7.1-QPTEST": {
+  "formats": [
+   73,
+   119,
+   40,
+   12,
+   79
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV P7 FEL",
+   "HDR",
+   "Language: Not French",
+   "TrueHD"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.DV.HDR.HEVC.TrueHD.Atmos.7.1-FraMeSToR": {
+  "formats": [
+   73,
+   122,
+   40,
+   12,
+   21,
+   75
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV P7 (disque FraMeSToR)",
+   "HDR",
+   "Language: Not French",
+   "Remux Tier 01",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.DV.HDR.HEVC.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   73,
+   134,
+   40,
+   12,
+   75
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV sans profil (remux du disque : P7 mesure)",
+   "HDR",
+   "Language: Not French",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.DV.HDR10.DTS-HD.MA.7.1-QPTEST": {
+  "formats": [
+   80,
+   73,
+   134,
+   40,
+   12
+  ],
+  "formats_noms": [
+   "DTS-HD MA",
+   "DV Boost",
+   "DV sans profil (remux du disque : P7 mesure)",
+   "HDR",
+   "Language: Not French"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.DV.MEL.HDR.HEVC.TrueHD.Atmos.7.1-FraMeSToR": {
+  "formats": [
+   73,
+   120,
+   40,
+   12,
+   21,
+   75
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV P7 MEL",
+   "HDR",
+   "Language: Not French",
+   "Remux Tier 01",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.DV.P7.FEL.HDR.HEVC.TrueHD.7.1-QPTEST": {
+  "formats": [
+   73,
+   119,
+   40,
+   12,
+   79
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV P7 FEL",
+   "HDR",
+   "Language: Not French",
+   "TrueHD"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.DV.P7.FEL.HDR.HEVC.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   73,
+   119,
+   40,
+   12,
+   75
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV P7 FEL",
+   "HDR",
+   "Language: Not French",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.DV.P7.MEL.HDR.HEVC.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   73,
+   120,
+   40,
+   12,
+   75
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV P7 MEL",
+   "HDR",
+   "Language: Not French",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.DV.P8.HDR10.HEVC.DD+.5.1-QPTEST": {
+  "formats": [
+   84,
+   73,
+   123,
+   40,
+   12
+  ],
+  "formats_noms": [
+   "DD+",
+   "DV Boost",
+   "DV P8",
+   "HDR",
+   "Language: Not French"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.DV.P8.HDR10.HEVC.DTS-HD.MA.7.1-QPTEST": {
+  "formats": [
+   80,
+   73,
+   123,
+   40,
+   12
+  ],
+  "formats_noms": [
+   "DTS-HD MA",
+   "DV Boost",
+   "DV P8",
+   "HDR",
+   "Language: Not French"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.DV.P8.HDR10.HEVC.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   73,
+   123,
+   40,
+   12,
+   75
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV P8",
+   "HDR",
+   "Language: Not French",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.HDR.DV.Profile.7.FEL.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   73,
+   119,
+   40,
+   12,
+   75
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV P7 FEL",
+   "HDR",
+   "Language: Not French",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.HDR.HEVC.DTS-HD.MA.5.1-QPTEST": {
+  "formats": [
+   80,
+   40,
+   129,
+   12
+  ],
+  "formats_noms": [
+   "DTS-HD MA",
+   "HDR",
+   "HDR10 / HDR10+ (sans DV)",
+   "Language: Not French"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.HDR10.HEVC.TrueHD.Atmos.7.1-FraMeSToR": {
+  "formats": [
+   40,
+   129,
+   12,
+   21,
+   75
+  ],
+  "formats_noms": [
+   "HDR",
+   "HDR10 / HDR10+ (sans DV)",
+   "Language: Not French",
+   "Remux Tier 01",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.HDR10Plus.HEVC.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   40,
+   129,
+   74,
+   12,
+   75
+  ],
+  "formats_noms": [
+   "HDR",
+   "HDR10 / HDR10+ (sans DV)",
+   "HDR10+ Boost",
+   "Language: Not French",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.Hybrid.DV.HDR10.HEVC.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   73,
+   125,
+   40,
+   12,
+   75
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV P8 (Hybrid)",
+   "HDR",
+   "Language: Not French",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.Hybrid.DV.P7.MEL.HDR10.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   73,
+   120,
+   40,
+   12,
+   75
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV P7 MEL",
+   "HDR",
+   "Language: Not French",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.Upscaled.WEB-DL.SDR.DDP5.1.x265-QPTEST": {
+  "formats": [
+   84,
+   12,
+   130,
+   53
+  ],
+  "formats_noms": [
+   "DD+",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)",
+   "Upscaled"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "WEBDL-2160p",
+  "qualite_id": 18,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.WEB-DL.AV1.DDP5.1.Atmos-QPTEST": {
+  "formats": [
+   43,
+   78,
+   12,
+   130
+  ],
+  "formats_noms": [
+   "AV1",
+   "DD+ ATMOS",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "WEBDL-2160p",
+  "qualite_id": 18,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.WEB-DL.DV.HDR10.DDP5.1.H.265-QPTEST": {
+  "formats": [
+   84,
+   73,
+   133,
+   40,
+   12,
+   130
+  ],
+  "formats_noms": [
+   "DD+",
+   "DV Boost",
+   "DV sans profil (repli HDR, hors remux)",
+   "HDR",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "WEBDL-2160p",
+  "qualite_id": 18,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.WEB-DL.DV.P5.DDP5.1.Atmos.H.265-QPTEST": {
+  "formats": [
+   78,
+   5,
+   73,
+   124,
+   12,
+   130
+  ],
+  "formats_noms": [
+   "DD+ ATMOS",
+   "DV (w/o HDR fallback)",
+   "DV Boost",
+   "DV P5 (explicite)",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "WEBDL-2160p",
+  "qualite_id": 18,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.WEB-DL.HDR10.DDP5.1.H.265-QPTEST": {
+  "formats": [
+   84,
+   40,
+   129,
+   12,
+   130
+  ],
+  "formats_noms": [
+   "DD+",
+   "HDR",
+   "HDR10 / HDR10+ (sans DV)",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "WEBDL-2160p",
+  "qualite_id": 18,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.WEB-DL.HDR10Plus.DDP5.1.Atmos.H.265-QPTEST": {
+  "formats": [
+   78,
+   40,
+   129,
+   74,
+   12,
+   130
+  ],
+  "formats_noms": [
+   "DD+ ATMOS",
+   "HDR",
+   "HDR10 / HDR10+ (sans DV)",
+   "HDR10+ Boost",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "WEBDL-2160p",
+  "qualite_id": 18,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.2160p.WEBRip.HDR10.DDP5.1.x265-QPTEST": {
+  "formats": [
+   84,
+   40,
+   129,
+   12
+  ],
+  "formats_noms": [
+   "DD+",
+   "HDR",
+   "HDR10 / HDR10+ (sans DV)",
+   "Language: Not French"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "WEBRip-2160p",
+  "qualite_id": 17,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.3D.1080p.BluRay.Half-SBS.x264.DTS-QPTEST": {
+  "formats": [
+   42,
+   86,
+   12,
+   130
+  ],
+  "formats_noms": [
+   "3D",
+   "DTS",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Bluray-1080p",
+  "qualite_id": 7,
+  "resolution": 1080,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.720p.BluRay.x264.DTS-QPTEST": {
+  "formats": [
+   86,
+   12,
+   130
+  ],
+  "formats_noms": [
+   "DTS",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Bluray-720p",
+  "qualite_id": 6,
+  "resolution": 720,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.COMPLETE.UHD.BLURAY-QPTEST": {
+  "formats": [
+   45,
+   12,
+   130
+  ],
+  "formats_noms": [
+   "BR-DISK",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "BR-DISK",
+  "qualite_id": 22,
+  "resolution": 1080,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.FRENCH.2160p.UHD.BluRay.REMUX.DV.HDR.HEVC.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   73,
+   134,
+   40,
+   11,
+   75
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV sans profil (remux du disque : P7 mesure)",
+   "HDR",
+   "Language: Not Original",
+   "TrueHD ATMOS"
+  ],
+  "langues": [
+   "French"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.FRENCH.2160p.UHD.BluRay.REMUX.HDR10.HEVC.DTS-HD.MA.5.1-QPTEST": {
+  "formats": [
+   80,
+   40,
+   129,
+   11
+  ],
+  "formats_noms": [
+   "DTS-HD MA",
+   "HDR",
+   "HDR10 / HDR10+ (sans DV)",
+   "Language: Not Original"
+  ],
+  "langues": [
+   "French"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.MULTI.VF2.2160p.UHD.BluRay.Remux.DV.HDR.DTS.HD.MA.7.1.HEVC-HYPERION": {
+  "formats": [
+   80,
+   73,
+   135,
+   40,
+   13,
+   2,
+   6
+  ],
+  "formats_noms": [
+   "DTS-HD MA",
+   "DV Boost",
+   "DV sans profil (remux Custom : P8 mesure)",
+   "HDR",
+   "Language: Original + French",
+   "MULTi",
+   "VF2"
+  ],
+  "langues": [
+   "English",
+   "French"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.MULTi.VFF.1080p.BluRay.HDLight.AC3.5.1.x265-QPTEST": {
+  "formats": [
+   88,
+   13,
+   130,
+   136,
+   1,
+   41,
+   39,
+   6
+  ],
+  "formats_noms": [
+   "DD",
+   "Language: Original + French",
+   "MULTi",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)",
+   "VFF",
+   "Version allegee (HDLight, 4KLight, mHD)",
+   "x265 (HD)",
+   "x265 (no HDR/DV)"
+  ],
+  "langues": [
+   "English",
+   "French"
+  ],
+  "orig": "English",
+  "qualite": "Bluray-1080p",
+  "qualite_id": 7,
+  "resolution": 1080,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.MULTi.VFF.2160p.4KLight.DV.HDR10.BluRay.DDP.7.1.x265-QPTEST": {
+  "formats": [
+   84,
+   73,
+   133,
+   40,
+   13,
+   130,
+   136,
+   1,
+   6
+  ],
+  "formats_noms": [
+   "DD+",
+   "DV Boost",
+   "DV sans profil (repli HDR, hors remux)",
+   "HDR",
+   "Language: Original + French",
+   "MULTi",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)",
+   "VFF",
+   "Version allegee (HDLight, 4KLight, mHD)"
+  ],
+  "langues": [
+   "English",
+   "French"
+  ],
+  "orig": "English",
+  "qualite": "Bluray-2160p",
+  "qualite_id": 19,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.MULTi.VFF.2160p.UHD.BluRay.REMUX.CUSTOM.HEVC.HDR.DV.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   73,
+   135,
+   40,
+   13,
+   75,
+   1,
+   6
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV sans profil (remux Custom : P8 mesure)",
+   "HDR",
+   "Language: Original + French",
+   "MULTi",
+   "TrueHD ATMOS",
+   "VFF"
+  ],
+  "langues": [
+   "English",
+   "French"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.MULTi.VFF.2160p.UHD.BluRay.REMUX.DV.HDR.HEVC.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   73,
+   134,
+   40,
+   13,
+   75,
+   1,
+   6
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV sans profil (remux du disque : P7 mesure)",
+   "HDR",
+   "Language: Original + French",
+   "MULTi",
+   "TrueHD ATMOS",
+   "VFF"
+  ],
+  "langues": [
+   "English",
+   "French"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.MULTi.VFF.2160p.UHD.BluRay.REMUX.HDR10.HEVC.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   40,
+   129,
+   13,
+   75,
+   1,
+   6
+  ],
+  "formats_noms": [
+   "HDR",
+   "HDR10 / HDR10+ (sans DV)",
+   "Language: Original + French",
+   "MULTi",
+   "TrueHD ATMOS",
+   "VFF"
+  ],
+  "langues": [
+   "English",
+   "French"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.MULTi.VFF.2160p.WEB-DL.DV.HDR10.DDP5.1.Atmos.H.265-QPTEST": {
+  "formats": [
+   78,
+   73,
+   133,
+   40,
+   13,
+   130,
+   1,
+   6
+  ],
+  "formats_noms": [
+   "DD+ ATMOS",
+   "DV Boost",
+   "DV sans profil (repli HDR, hors remux)",
+   "HDR",
+   "Language: Original + French",
+   "MULTi",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)",
+   "VFF"
+  ],
+  "langues": [
+   "English",
+   "French"
+  ],
+  "orig": "English",
+  "qualite": "WEBDL-2160p",
+  "qualite_id": 18,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.MULTi.VFQ.2160p.UHD.BluRay.REMUX.DV.HDR.HEVC.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   73,
+   134,
+   40,
+   13,
+   75,
+   3,
+   6
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV sans profil (remux du disque : P7 mesure)",
+   "HDR",
+   "Language: Original + French",
+   "MULTi",
+   "TrueHD ATMOS",
+   "VFQ"
+  ],
+  "langues": [
+   "English",
+   "French"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Dune.Part.Two.2024.VOSTFR.2160p.UHD.BluRay.REMUX.DV.HDR.HEVC.TrueHD.Atmos.7.1-QPTEST": {
+  "formats": [
+   73,
+   134,
+   40,
+   12,
+   75,
+   38
+  ],
+  "formats_noms": [
+   "DV Boost",
+   "DV sans profil (remux du disque : P7 mesure)",
+   "HDR",
+   "Language: Not French",
+   "TrueHD ATMOS",
+   "VOSTFR"
+  ],
+  "langues": [
+   "English"
+  ],
+  "orig": "English",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Dune: Part Two"
+ },
+ "Howls.Moving.Castle.2004.1080p.BluRay.x264.FLAC.2.0-QPTEST": {
+  "formats": [
+   81,
+   12,
+   130
+  ],
+  "formats_noms": [
+   "FLAC",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "Japanese"
+  ],
+  "orig": "Japanese",
+  "qualite": "Bluray-1080p",
+  "qualite_id": 7,
+  "resolution": 1080,
+  "titre_trouve": "Howl's Moving Castle"
+ },
+ "Howls.Moving.Castle.2004.1080p.WEB-DL.AAC.2.0.H.264-QPTEST": {
+  "formats": [
+   87,
+   12,
+   130
+  ],
+  "formats_noms": [
+   "AAC",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "Japanese"
+  ],
+  "orig": "Japanese",
+  "qualite": "WEBDL-1080p",
+  "qualite_id": 3,
+  "resolution": 1080,
+  "titre_trouve": "Howl's Moving Castle"
+ },
+ "Howls.Moving.Castle.2004.720p.BluRay.x264.AC3-QPTEST": {
+  "formats": [
+   88,
+   12,
+   130
+  ],
+  "formats_noms": [
+   "DD",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "Japanese"
+  ],
+  "orig": "Japanese",
+  "qualite": "Bluray-720p",
+  "qualite_id": 6,
+  "resolution": 720,
+  "titre_trouve": "Howl's Moving Castle"
+ },
+ "Howls.Moving.Castle.2004.FRENCH.1080p.BluRay.x264.AC3.5.1-QPTEST": {
+  "formats": [
+   88,
+   11,
+   130
+  ],
+  "formats_noms": [
+   "DD",
+   "Language: Not Original",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)"
+  ],
+  "langues": [
+   "French"
+  ],
+  "orig": "Japanese",
+  "qualite": "Bluray-1080p",
+  "qualite_id": 7,
+  "resolution": 1080,
+  "titre_trouve": "Howl's Moving Castle"
+ },
+ "Howls.Moving.Castle.2004.MULTi.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-QPTEST": {
+  "formats": [
+   80,
+   13,
+   6
+  ],
+  "formats_noms": [
+   "DTS-HD MA",
+   "Language: Original + French",
+   "MULTi"
+  ],
+  "langues": [
+   "Japanese"
+  ],
+  "orig": "Japanese",
+  "qualite": "Remux-1080p",
+  "qualite_id": 30,
+  "resolution": 1080,
+  "titre_trouve": "Howl's Moving Castle"
+ },
+ "Howls.Moving.Castle.2004.MULTi.2160p.UHD.BluRay.REMUX.HDR.HEVC.DTS-HD.MA.5.1-QPTEST": {
+  "formats": [
+   80,
+   40,
+   129,
+   13,
+   6
+  ],
+  "formats_noms": [
+   "DTS-HD MA",
+   "HDR",
+   "HDR10 / HDR10+ (sans DV)",
+   "Language: Original + French",
+   "MULTi"
+  ],
+  "langues": [
+   "Japanese"
+  ],
+  "orig": "Japanese",
+  "qualite": "Remux-2160p",
+  "qualite_id": 31,
+  "resolution": 2160,
+  "titre_trouve": "Howl's Moving Castle"
+ },
+ "Howls.Moving.Castle.2004.VOSTFR.1080p.BluRay.x264.FLAC.2.0-QPTEST": {
+  "formats": [
+   81,
+   12,
+   130,
+   38
+  ],
+  "formats_noms": [
+   "FLAC",
+   "Language: Not French",
+   "Source encode Blu-ray ou WEB-DL (pas WEBRip)",
+   "VOSTFR"
+  ],
+  "langues": [
+   "Japanese"
+  ],
+  "orig": "Japanese",
+  "qualite": "Bluray-1080p",
+  "qualite_id": 7,
+  "resolution": 1080,
+  "titre_trouve": "Howl's Moving Castle"
+ }
+}

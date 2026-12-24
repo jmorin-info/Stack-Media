@@ -1,0 +1,17 @@
+[Unit]
+Description=Contrôle d'intégrité de la bibliothèque (nuit, faible priorité, CPU seulement, pause pendant une lecture ; collections-20261219)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service local-fs.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/integrite-biblio.py --appliquer
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=10
+CPUQuota=100%
+Environment=INTEGRITE_DEBIT_MO=12 INTEGRITE_FIN=05:45
+TimeoutStartSec=5h
+TimeoutStopSec=60
+KillMode=mixed

@@ -1,0 +1,211 @@
+# Médiathèque : page d'accueil « salle de cinéma » (22/12/2026) : noir, accent laiton #D4A54A. Liens : adresses LAN de la station ; widgets : noms internes de media-net.
+# 2e passe (homepage-ntfy-20261222, soir) : quatre groupes Regarder / Santé / Demander / Gérer (ordre : settings.yaml > layout).
+# AUCUN secret ici : les clés viennent des variables HOMEPAGE_VAR_* (secrets/homepage.env, 600).
+# Groupe « Santé » : généré par scripts/homepage-etat.py (bloc ETAT-AUTO en bas, toutes les 10 min), qui écrit aussi les chiffres de
+# icons/etat.json lus par les widgets customapi ci-dessous (http://127.0.0.1:3000/icons/etat.json, vu de l'intérieur du conteneur).
+# Sauvegardes avant : /var/lib/autre-service/sauvegardes/homepage-ntfy-20261222/homepage/ (2e passe) et sauvegardes/homepage-ntfy-20261222/ (1re passe)
+
+- Regarder:
+    - Mes demandes:
+        icon: /icons/circle-play.svg
+        href: http://10.0.0.10:8480
+        description: "Reprendre, Pour toi, Ma liste, fiches : regarder ou garder"
+        siteMonitor: http://demandes:8080/health
+    - Sur le téléphone:
+        icon: /icons/smartphone.svg
+        href: https://station.exemple.ts.net:8484/
+        description: "Même page en HTTPS, hors de la maison (Tailscale), installable"
+    - Séance de la semaine:
+        icon: /icons/popcorn.svg
+        href: http://10.0.0.10:8480/w/seance
+        description: "Bandes-annonces des sorties, avant le film du soir"
+    - Ma liste:
+        icon: /icons/circle-plus.svg
+        href: http://10.0.0.10:8480/#ma-liste
+        description: "Ce que tu as mis de côté pour plus tard"
+    - Derniers films ajoutés:
+        icon: /icons/film.svg
+        href: http://10.0.0.10:8480
+        widget:
+          type: customapi
+          url: "http://radarr:7878/api/v3/history?page=1&pageSize=3&eventType=3&includeMovie=true&sortKey=date&sortDirection=descending"
+          refreshInterval: 300000
+          headers:
+            X-Api-Key: "{{HOMEPAGE_VAR_RADARR_KEY}}"
+          mappings:
+            - field: { records: { 0: { movie: title } } }
+              label: Dernier
+              format: text
+            - field: { records: { 1: { movie: title } } }
+              label: Avant
+              format: text
+            - field: { records: { 2: { movie: title } } }
+              label: Avant
+              format: text
+    - Dernier épisode ajouté:
+        icon: /icons/tv-minimal-play.svg
+        href: http://10.0.0.10:8480
+        widget:
+          type: customapi
+          url: "http://sonarr:8989/api/v3/history?page=1&pageSize=1&eventType=3&includeSeries=true&includeEpisode=true&sortKey=date&sortDirection=descending"
+          refreshInterval: 300000
+          headers:
+            X-Api-Key: "{{HOMEPAGE_VAR_SONARR_KEY}}"
+          mappings:
+            - field: { records: { 0: { series: title } } }
+              label: Série
+              format: text
+            - field: { records: { 0: { episode: seasonNumber } } }
+              label: Saison
+              format: number
+            - field: { records: { 0: { episode: episodeNumber } } }
+              label: Épisode
+              format: number
+
+- Demander:
+    - Médiathèque (Ombi):
+        icon: ombi.png
+        href: http://10.0.0.10:3579
+        description: "Découvrir et demander un film ou une série, signaler un souci"
+        siteMonitor: http://ombi:3579
+    - Chercher et demander:
+        icon: /icons/search.svg
+        href: http://10.0.0.10:8480/#chercher
+        description: "Recherche de Mes demandes : demande en un geste, suivi jusqu'à « Disponible »"
+    - À venir:
+        icon: /icons/calendar-days.svg
+        href: http://10.0.0.10:8480/#calendrier
+        widget:
+          type: calendar
+          view: agenda
+          maxEvents: 6
+          showTime: false
+          timezone: Europe/Paris
+          integrations:
+            - type: radarr
+              service_group: Gérer
+              service_name: Radarr
+            - type: sonarr
+              service_group: Gérer
+              service_name: Sonarr
+
+- Gérer:
+    - Radarr:
+        icon: radarr.png
+        href: http://10.0.0.10:7878
+        description: Films
+        siteMonitor: http://radarr:7878
+        widget:
+          type: radarr
+          url: http://radarr:7878
+          key: "{{HOMEPAGE_VAR_RADARR_KEY}}"
+          enableQueue: true
+          fields: ["movies", "missing", "queued"]
+    - Sonarr:
+        icon: sonarr.png
+        href: http://10.0.0.10:8989
+        description: Séries
+        siteMonitor: http://sonarr:8989
+        widget:
+          type: sonarr
+          url: http://sonarr:8989
+          key: "{{HOMEPAGE_VAR_SONARR_KEY}}"
+          enableQueue: true
+          fields: ["series", "wanted", "queued"]
+    - Bazarr:
+        icon: bazarr.png
+        href: http://10.0.0.10:6767
+        description: Sous-titres FR (+ forcés) puis EN
+        siteMonitor: http://bazarr:6767
+        widget:
+          type: customapi
+          url: http://127.0.0.1:3000/icons/etat.json
+          refreshInterval: 60000
+          mappings:
+            - field: st_trouves
+              label: Trouvés aujourd'hui
+              format: text
+            - field: st_recherches
+              label: Recherches
+              format: text
+    - Prowlarr:
+        icon: prowlarr.png
+        href: http://10.0.0.10:9696
+        description: "Indexeurs (C411 puis TorrentLeech)"
+        siteMonitor: http://prowlarr:9696
+        widget:
+          type: prowlarr
+          url: http://prowlarr:9696
+          key: "{{HOMEPAGE_VAR_PROWLARR_KEY}}"
+          fields: ["numberOfGrabs", "numberOfQueries", "numberOfFailGrabs"]
+    - Decypharr (AllDebrid):
+        icon: https://raw.githubusercontent.com/sirrobot01/decypharr/main/docs/src/assets/logo.png
+        href: http://10.0.0.10:8282
+        description: Débridage, montage, liens
+        siteMonitor: http://decypharr:8282/version
+        widget:
+          type: customapi
+          url: http://decypharr:8282/debug/stats
+          refreshInterval: 60000
+          headers:
+            Authorization: "Bearer {{HOMEPAGE_VAR_DECYPHARR_TOKEN}}"
+          mappings:
+            - field:
+                debrids: { 0: { profile: type } }
+              label: Compte
+              format: text
+            - field:
+                active_streams: count
+              label: Lectures
+              format: number
+            - field:
+                debrids: { 0: { library: bad } }
+              label: En échec
+              format: number
+    - Cleanuparr:
+        icon: https://raw.githubusercontent.com/Cleanuparr/Cleanuparr/main/Logo/48.png
+        href: http://10.0.0.10:11011
+        description: Nettoie la file des téléchargements bloqués
+        siteMonitor: http://cleanuparr:11011
+    - Trailarr:
+        icon: /icons/clapperboard.svg
+        href: http://10.0.0.10:7889
+        description: Bandes-annonces (fenêtre de nuit 01:00-04:15)
+        siteMonitor: http://trailarr:7889/status
+    - Byparr:
+        icon: flaresolverr.png
+        description: Passe-Cloudflare de Prowlarr (interne, sans page)
+        siteMonitor: http://byparr:8191/docs
+    - Meilleures versions:
+        icon: /icons/repeat.svg
+        description: Remplacements automatiques (Radarr)
+        widget:
+          type: customapi
+          url: http://127.0.0.1:3000/icons/etat.json
+          refreshInterval: 60000
+          mappings:
+            - field: gq_semaine
+              label: En 7 jours
+              format: text
+            - field: gq_file
+              label: En file
+              format: text
+    - Repères:
+        icon: /icons/skip-forward.svg
+        description: Passer l'intro, le récap, le générique
+        widget:
+          type: customapi
+          url: http://127.0.0.1:3000/icons/etat.json
+          refreshInterval: 60000
+          mappings:
+            - field: rp_etat
+              label: Calcul
+              format: text
+            - field: rp_dernier
+              label: Dernière passe
+              format: text
+    - Lecture de secours:
+        icon: /icons/life-buoy.svg
+        description: "media-stream : lecture AllDebrid directe (API, sans page)"
+        siteMonitor: http://stream:8080/health
+

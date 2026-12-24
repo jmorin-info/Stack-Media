@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PRÉPARÉ, NON ACTIVÉ (finitions 19/12/2026, analyse UI/UX prio 10) : à valider avec jmorin devant la TV, APRÈS avoir relevé les
+     codes CEC réels des 4 touches couleur de la Magic Remote (debug.showloginfo 1 minute, P12 étape 1).
+     Activation : copier ce fichier à la place de profiles/home/keymaps/remote.xml (copie datée d'abord), puis Action(reloadkeymaps).
+     Retour : remettre remote.xml du kit (v2-accueil/remote.xml). -->
+<keymap>
+  <global>
+    <remote>
+      <red>ContextMenu</red>
+    </remote>
+  </global>
+  <FullscreenVideo>
+    <remote>
+      <red>AudioNextLanguage</red>        <!-- langue audio suivante (VO / VF) -->
+      <green>NextSubtitle</green>         <!-- sous-titres suivants -->
+      <yellow>ShowSubtitles</yellow>      <!-- sous-titres affichés / masqués -->
+      <blue>CodecInfo</blue>              <!-- infos techniques (DV, Atmos), comme la touche O -->
+    </remote>
+  </FullscreenVideo>
+  <FullscreenLiveTV>
+    <remote>
+      <red>ActivateWindow(TVChannels)</red>
+    </remote>
+  </FullscreenLiveTV>
+</keymap>

@@ -1,0 +1,6 @@
+Archive (18/12/2026, revue automatisations) des scripts du remplacement VF du 14-15/12/2026, copiés tels quels (cp -a)
+depuis le scratchpad de session (/tmp, tmpfs, purgé au redémarrage et après 10 jours).
+NE PAS RELANCER : ces scripts pointent encore vers l'ancien scratchpad. Le pilote est terminé (« 03:35:54 pilote arrete », 15/12).
+États et journaux : /srv/media-stack/plan/trident/remplacement-vf-etat/ (pilote.json = fid0 d'origine, pilote.log, cand2.json,
+vague1.json, anim_state.json, anim_grab.log…). Accès SSH à la box : /srv/media-stack/scripts/trident/rssh.sh (mot de passe lu
+dans secrets/media.env via SSH_ASKPASS, rien en dur). Non copiés : scratchpad/.pw, scratchpad/rssh (sans .sh, cassé).

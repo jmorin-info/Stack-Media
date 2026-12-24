@@ -1,0 +1,11 @@
+{
+  "info": "get_filter_dir",
+  "library": "video",
+  "paths": [
+    "plugin://plugin.video.themoviedb.helper/?info=recommendations&tmdb_type=movie&tmdb_id=438631"
+  ],
+  "names": [
+    "Recommandés"
+  ],
+  "no_label_dupes": "true"
+}

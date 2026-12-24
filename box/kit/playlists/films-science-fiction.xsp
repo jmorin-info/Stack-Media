@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<smartplaylist type="movies">
+    <name>Science-fiction (non vus)</name>
+    <match>all</match>
+    <rule field="genre" operator="contains"><value>Science</value><value>Sci-Fi</value></rule>
+    <rule field="playcount" operator="is"><value>0</value></rule>
+    <limit>40</limit>
+    <order direction="ascending">random</order>
+</smartplaylist>

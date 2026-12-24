@@ -1,0 +1,12 @@
+[Unit]
+Description=Montee de qualite des series (22/12/2026) : episodes defectueux, saison recente, 2 series SD par nuit, budget de fond <= 150 req/h, espace Trident garde
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service local-fs.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/qualite/series-montee.py --nuit
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=3h

@@ -1,0 +1,13 @@
+[Unit]
+Description=Renouvellement des fonds de l'écran de chargement Kodi (nuit, puis rattrapage horaire si reporté)
+
+[Timer]
+# 05:45 : passage normal. 06:15 à 22:15 : rattrapage si le passage a été reporté (verrou tenu, lecture, box éteinte) ;
+# le script ne fait rien quand le renouvellement du jour est déjà fait (une requête légère à Kodi au plus).
+OnCalendar=*-*-* 05:45:00
+OnCalendar=*-*-* 06..22:15:00
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

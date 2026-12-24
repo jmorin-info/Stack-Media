@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<settings version="1">
+  <section id="plugin.video.mes.demandes">
+    <category id="service" label="30000">
+      <group id="1" label="30001">
+        <setting id="service_url" type="string" label="30010" help="">
+          <level>0</level>
+          <default>http://10.0.0.10:8480</default>
+          <control type="edit" format="string"><heading>30010</heading></control>
+        </setting>
+        <setting id="service_token" type="string" label="30011" help="">
+          <level>0</level>
+          <default/>
+          <constraints><allowempty>true</allowempty></constraints>
+          <control type="edit" format="string"><heading>30011</heading><hidden>true</hidden></control>
+        </setting>
+      </group>
+    </category>
+  </section>
+</settings>

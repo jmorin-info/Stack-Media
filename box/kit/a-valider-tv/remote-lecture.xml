@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PRÉPARÉ, NON ACTIVÉ (analyse UI/UX n° 10, finitions 19/12/2026) : touches couleur utiles PENDANT la lecture.
+     À valider devant la TV avec jmorin, APRÈS avoir relevé les vrais codes CEC des 4 touches (debug.showloginfo, 1 minute).
+     Activation : remplacer plan/am6b/kit/v2-accueil/remote.xml par ce fichier, puis scripts/v2-kodi-blocs.sh (mode appliquer, bloc telecommande).
+     Retour : scripts/v2-kodi-blocs.sh (mode retour, bloc telecommande, dossier de sauvegarde) (ou remettre l'ancien remote.xml du kit). -->
+<keymap>
+  <global>
+    <remote>
+      <red>ContextMenu</red>
+    </remote>
+  </global>
+  <FullscreenVideo>
+    <remote>
+      <red>AudioNextLanguage</red>      <!-- langue audio suivante (au lieu de « TV en direct », PVR masqué) -->
+      <green>NextSubtitle</green>       <!-- sous-titre suivant -->
+      <yellow>ShowSubtitles</yellow>    <!-- sous-titres oui / non -->
+      <blue>CodecInfo</blue>            <!-- infos DV / audio (remplace la touche O) -->
+    </remote>
+  </FullscreenVideo>
+</keymap>

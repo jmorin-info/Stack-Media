@@ -1,0 +1,13 @@
+[Unit]
+Description=Sauvegarde de la box AM6B+ (CoreELEC/Kodi : userdata, .config, connman) vers la station, lecture seule cote box
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+# sans --forcer : ne fait rien si la derniere reussite a moins de 6 jours ; box en veille, lecture en cours ou KODI-VERROU = report silencieux
+ExecStart=/srv/media-stack/scripts/sauvegarde-box.sh --appliquer
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=1800

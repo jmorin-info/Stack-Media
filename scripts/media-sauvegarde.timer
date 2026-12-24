@@ -1,0 +1,9 @@
+[Unit]
+Description=Sauvegarde quotidienne des configurations de la pile media (04:30)
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,28 @@
+{
+  "trash_id": "710908b76d900c4d5c54dba863b793c5",
+  "trash_scores": {
+    "default": 0
+  },
+  "name": "DV P7 FEL",
+  "includeCustomFormatWhenRenaming": false,
+  "specifications": [
+    {
+      "name": "FEL / Dual Layer",
+      "implementation": "ReleaseTitleSpecification",
+      "negate": false,
+      "required": true,
+      "fields": {
+        "value": "\\b(FEL|dual[ ._-]?layer|full[ ._-]?enhancement)\\b"
+      }
+    },
+    {
+      "name": "Dolby Vision (ou P7)",
+      "implementation": "ReleaseTitleSpecification",
+      "negate": false,
+      "required": true,
+      "fields": {
+        "value": "\\b(dv|dovi|dolby[ ._]?v(ision)?|p(rofile)?[ ._-]?7)\\b"
+      }
+    }
+  ]
+}

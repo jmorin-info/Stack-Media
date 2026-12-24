@@ -1,0 +1,34 @@
+[
+    {
+        "label": "Films",
+        "icon": "special://skin/extras/icons/film.png",
+        "path": "DefaultSearch-Movies",
+        "target": "videos",
+        "widget_style": "Poster",
+        "guid": "guid-ce182312"
+    },
+    {
+        "label": "Séries",
+        "icon": "special://skin/extras/icons/tv.png",
+        "path": "DefaultSearch-TvShows",
+        "target": "videos",
+        "widget_style": "Poster",
+        "guid": "guid-4af711ba"
+    },
+    {
+        "label": "Films (TMDb)",
+        "icon": "special://skin/extras/icons/film.png",
+        "path": "DefaultSearch-TMDBMovies",
+        "target": "videos",
+        "widget_style": "Poster",
+        "guid": "guid-5632f979"
+    },
+    {
+        "label": "Séries (TMDb)",
+        "icon": "special://skin/extras/icons/tv.png",
+        "path": "DefaultSearch-TMDBShows",
+        "target": "videos",
+        "widget_style": "Poster",
+        "guid": "guid-11611b4f"
+    }
+]

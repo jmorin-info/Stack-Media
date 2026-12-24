@@ -1,0 +1,6 @@
+Fichiers remote.conf officiels de CoreELEC pour les télécommandes Ugoos (dossier AmRemote du dépôt github.com/CoreELEC/remotes),
+copiés tels quels à la révision 6eb6623390b64464644845d79bdb20fa3cb38c4f (13/12/2026). Licence du dépôt : CC0 1.0 (domaine public).
+  ugoos-am6.conf  <- AmRemote/Ugoos AM6/remote.conf   (télécommande infrarouge livrée avec les AM6 / AM6 Plus)
+  ugoos-ur01.conf <- AmRemote/Ugoos UR-01/remote.conf (télécommande UR-01, partie infrarouge)
+  ugoos-ur02.conf <- AmRemote/Ugoos UR-02/remote.conf (télécommande UR-02, partie infrarouge)
+Le kit en pose un dans /storage/.config/remote.conf (lu par CoreELEC au démarrage) selon la réponse du questionnaire.

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 22/12/2026 (« pose tout ») : menu d'actions maison en tête de l'appui long (OK maintenu) et de la touche menu / « c », à la place du menu
+     contextuel natif, dans l'accueil, les listes vidéo et la fiche (profil HOME seulement : dossier profiles/home/keymaps ; le profil Enfants garde le natif).
+     La Flirc est un CLAVIER : sections <keyboard>. Valeurs natives reprises de keyboard.xml (global) : return/enter/ok/select en longpress, menu, c.
+     « Plus… » dans le menu rouvre le menu natif intact (Action(ContextMenu) ne repasse pas par le keymap). Lecture plein écran : non touché
+     (l'appui long y reste « pause », natif). Dépôt : /storage/.kodi/userdata/profiles/home/keymaps/zz-menu-actions.xml ; retour = supprimer + reloadkeymaps. -->
+<keymap>
+  <Home>
+    <keyboard>
+      <return mod="longpress">RunPlugin(plugin://plugin.video.mes.demandes/?action=actions)</return>
+      <enter mod="longpress">RunPlugin(plugin://plugin.video.mes.demandes/?action=actions)</enter>
+      <menu>RunPlugin(plugin://plugin.video.mes.demandes/?action=actions)</menu>
+      <c>RunPlugin(plugin://plugin.video.mes.demandes/?action=actions)</c>
+    </keyboard>
+  </Home>
+  <Videos>
+    <keyboard>
+      <return mod="longpress">RunPlugin(plugin://plugin.video.mes.demandes/?action=actions)</return>
+      <enter mod="longpress">RunPlugin(plugin://plugin.video.mes.demandes/?action=actions)</enter>
+      <menu>RunPlugin(plugin://plugin.video.mes.demandes/?action=actions)</menu>
+      <c>RunPlugin(plugin://plugin.video.mes.demandes/?action=actions)</c>
+    </keyboard>
+  </Videos>
+  <MovieInformation>
+    <keyboard>
+      <return mod="longpress">RunPlugin(plugin://plugin.video.mes.demandes/?action=actions)</return>
+      <enter mod="longpress">RunPlugin(plugin://plugin.video.mes.demandes/?action=actions)</enter>
+      <menu>RunPlugin(plugin://plugin.video.mes.demandes/?action=actions)</menu>
+      <c>RunPlugin(plugin://plugin.video.mes.demandes/?action=actions)</c>
+    </keyboard>
+  </MovieInformation>
+</keymap>

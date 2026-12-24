@@ -1,0 +1,16 @@
+[Unit]
+Description=Test de restauration a blanc de la derniere sauvegarde de la box AM6B+ (station seule, extraction dans /dev/shm, rien sur la box)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service local-fs.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+# --kodi : comparaison informative avec la box (2 appels JSON-RPC Get*, jamais bloquante) ; code 1 = anomalie -> OnFailure (ntfy)
+# verrou de sauvegarde-box.sh pris en partage ; sauvegarde encore en cours après ce délai = test REPORTÉ (code 0) ; reste < TimeoutStartSec
+Environment=MEDIA_BOX_VERROU_ATTENTE=600
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/box-restauration-test.py --appliquer --kodi
+Nice=19
+IOSchedulingClass=idle
+PrivateTmp=true
+TimeoutStartSec=900

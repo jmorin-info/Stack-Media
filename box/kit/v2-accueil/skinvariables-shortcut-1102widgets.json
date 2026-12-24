@@ -1,0 +1,93 @@
+[
+    {
+        "label": "Reprendre",
+        "path": "special://skin/extras/playlists/InProgressEpisodes.xsp",
+        "target": "videos",
+        "guid": "guid-ad1fe096",
+        "widget_style": "Landscape"
+    },
+    {
+        "label": "À suivre",
+        "path": "library://video/tvshows/inprogressshows.xml",
+        "target": "videos",
+        "guid": "guid-a565f6d4",
+        "widget_style": "Landscape"
+    },
+    {
+        "label": "Nouveaux épisodes",
+        "path": "plugin://plugin.video.mes.demandes/?action=nouveaux",
+        "target": "videos",
+        "guid": "guid-dfb48deb",
+        "widget_style": "Landscape"
+    },
+    {
+        "label": "Prochaines diffusions",
+        "icon": "",
+        "target": "videos",
+        "guid": "guid-nextaired-v3",
+        "widget_style": "Landscape",
+        "path": "plugin://plugin.video.themoviedb.helper/?startdate=0&days=7&info=library_nextaired&tmdb_type=tv"
+    },
+    {
+        "label": "Sorties pour toi",
+        "icon": "",
+        "target": "videos",
+        "guid": "guid-sorties-v2",
+        "widget_style": "Poster",
+        "path": "plugin://plugin.video.mes.suggestions/?action=liste&source=sorties"
+    },
+    {
+        "label": "Nouvelles séries",
+        "path": "special://skin/extras/playlists/NewShows.xsp",
+        "target": "videos",
+        "guid": "guid-92bc6a9e",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Non vues",
+        "path": "special://skin/extras/playlists/UnwatchedTVShows.xsp",
+        "target": "videos",
+        "guid": "guid-1fab7fa9",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Tendances de la semaine",
+        "icon": "",
+        "path": "plugin://plugin.video.themoviedb.helper/?info=trending_week&tmdb_type=tv",
+        "target": "videos",
+        "guid": "guid-15045c52",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Nouveautés streaming",
+        "icon": "",
+        "path": "plugin://plugin.video.themoviedb.helper/?info=discover&tmdb_type=tv&first_air_date.gte=t-365&watch_region=FR&with_watch_monetization_types=flatrate&with_watch_providers=8%7C119%7C337%7C350%7C381%7C1899%7C531&sort_by=popularity.desc",
+        "target": "videos",
+        "guid": "guid-47124090",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Les mieux notées",
+        "icon": "",
+        "path": "plugin://plugin.video.themoviedb.helper/?info=discover&tmdb_type=tv&sort_by=vote_average.desc&vote_count.gte=1500",
+        "target": "videos",
+        "guid": "guid-3e132a57",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Plateformes",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.suggestions/?action=tuiles&hub=series",
+        "target": "videos",
+        "guid": "guid-tuiles-series-v2",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Séries SF et fantastique",
+        "icon": "",
+        "path": "special://profile/playlists/video/kit-series-sf-fantastique.xsp",
+        "target": "videos",
+        "guid": "guid-813287fd",
+        "widget_style": "Poster"
+    }
+]

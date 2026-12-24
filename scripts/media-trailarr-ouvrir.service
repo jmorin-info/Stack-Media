@@ -1,0 +1,12 @@
+[Unit]
+Description=Trailarr : ouvre la fenetre nocturne de telechargement des bandes-annonces
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/trailarr-fenetre.py --ouvrir
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=300

@@ -1,0 +1,381 @@
+# -*- coding: utf-8 -*-
+"""tv : « Lire sur la TV » et mini-télécommande (19/12/2026, chantier registre-20261219), et page « Quoi de neuf ».
+Module de media-demandes (stdlib seule), chargé par serveur.py.
+
+Règles (demande de jmorin du 19/12/2026) :
+  - la box ne reçoit un ordre de lecture (Player.Open en JSON-RPC) QUE sur action explicite d'un utilisateur (bouton de la page 8480
+    ou lien d'une notification ntfy suivi d'un appui sur « Lire sur la TV ») ; aucune tâche de fond n'appelle ce module ;
+  - si une lecture est déjà en cours sur la box : rien n'est remplacé sans confirmation (réponse {confirmer: true}) ;
+  - profil Enfants (page) ou profil Kodi « enfants » : jamais un titre non familial (mêmes règles que portail.ok_enfants + classification) ;
+  - aucune commande CEC, aucun changement de profil Kodi, aucune écriture dans la bibliothèque Kodi.
+Lecture : fiche de la bibliothèque Kodi (film par identifiant TMDb, épisode par série + saison + numéro, reprise là où on s'était arrêté),
+sinon le lecteur « Streaming AllDebrid » de la box (plugin.video.stream.alldebrid, même chemin que TMDb Helper).
+
+Routes web (identifiants web ; POST : mêmes contrôles anti-CSRF que /w/action) :
+  GET  /w/tv/etat                      box joignable ?, lecture en cours (titre, position, pause, pistes audio et sous-titres)
+  POST /w/tv   {action: lire|pause|reprendre|stop|avancer|reculer|audio|soustitres, type, tmdb, s, e, profil, confirmer, index}
+  GET  /w/nouveautes                   « Quoi de neuf » (data/nouveautes.json, écrit par scripts/quoi-de-neuf.py)
+  GET  /w/quota                        V1-06 : indexeurs dont la recherche automatique est en pause (data/quota.json, scripts/hors-cache.py)
+Lien de notification (jeton signé, 24 h, usage unique, sans identifiants) : GET /a/tv/<jeton> -> page de confirmation ; POST -> lecture.
+"""
+import base64, html, json, os, re, secrets, socket, threading, time, urllib.error, urllib.parse, urllib.request
+
+E = os.environ
+CTX = {}
+HOTES = [h for h in E.get("KODI_HOTES", "10.0.0.20,10.0.0.21").split(",") if h]
+KODI_PORT = E.get("KODI_PORT", "8080")      # pwa-20261222 : essais avec un FAUX Kodi (jamais la vraie box)
+KUSER, KPASS = E.get("KODI_USER", ""), E.get("KODI_PASSWORD", "")
+APP = os.path.dirname(os.path.abspath(__file__))
+NOUVEAUTES = os.path.join(os.path.dirname(E.get("DEMANDES_ETAT", "/data/etat.db")), "nouveautes.json")
+PLUGIN = "plugin://plugin.video.stream.alldebrid/?"
+_MEMO, _VERROU = {}, threading.Lock()
+_DERNIER = {"t": 0.0}
+
+
+def init(ctx):
+    CTX.update(ctx)
+
+
+def P():
+    import sys
+    return sys.modules["portail"]
+
+
+def log(m):
+    CTX["log"]("tv : " + m)
+
+
+class Injoignable(Exception):
+    pass
+
+
+LECTURE_SEULE = ("Player.GetActivePlayers", "Player.GetItem", "Player.GetProperties", "Profiles.GetCurrentProfile",
+                 "VideoLibrary.GetMovies", "VideoLibrary.GetTVShows", "VideoLibrary.GetEpisodes", "JSONRPC.Ping")
+
+
+def rpc(methode, params=None, delai=4):
+    """REVUE-CODE M-1 : un ordre (Player.Open, Stop, Seek…) n'est renvoyé à l'adresse suivante que sur un refus de connexion,
+    jamais après un délai dépassé (les deux adresses peuvent être la même box : l'ordre serait exécuté deux fois)."""
+    auth = "Basic " + base64.b64encode(("%s:%s" % (KUSER, KPASS)).encode()).decode()
+    for h in HOTES:
+        try:
+            r = urllib.request.Request("http://%s:%s/jsonrpc" % (h, KODI_PORT), method="POST", headers={"Content-Type": "application/json", "Authorization": auth},
+                                       data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": methode, "params": params or {}}).encode())
+            with urllib.request.urlopen(r, timeout=delai) as f:
+                d = json.loads(f.read())
+            if "error" in d:
+                raise ValueError(d["error"].get("message", "erreur"))
+            return d.get("result")
+        except (urllib.error.URLError, OSError) as e:
+            cause = getattr(e, "reason", e)
+            if methode not in LECTURE_SEULE and isinstance(cause, (TimeoutError, socket.timeout)):
+                raise Injoignable()
+            continue
+    raise Injoignable()
+
+
+def memo(cle, ttl, f):
+    c = _MEMO.get(cle)
+    if c and time.time() - c[0] < ttl:
+        return c[1]
+    v = f()
+    _MEMO[cle] = (time.time(), v)
+    return v
+
+
+# ---------------------------------------------------------------- état de la box
+def lecteur():
+    """-> (playerid, type) du lecteur vidéo actif, ou (None, None)."""
+    for p in rpc("Player.GetActivePlayers") or []:
+        if p.get("type") == "video":
+            return p["playerid"], "video"
+        return p["playerid"], p.get("type")
+    return None, None
+
+
+def sec(t):
+    return int((t or {}).get("hours", 0)) * 3600 + int((t or {}).get("minutes", 0)) * 60 + int((t or {}).get("seconds", 0))
+
+
+def profil_kodi():
+    try:
+        return str((rpc("Profiles.GetCurrentProfile", delai=3) or {}).get("label") or "")
+    except (Injoignable, ValueError):
+        return ""
+
+
+_ETAT = {"t": 0.0, "v": None}
+
+
+def etat():
+    """revue-pm M-13 : la page interroge /w/tv/etat chaque minute et par appareil ; box éteinte, chaque appel attendait 4 s par adresse. Cache de 5 s,
+    et de 20 s quand la box est injoignable."""
+    now = time.time()
+    v = _ETAT["v"]
+    if v is not None and now - _ETAT["t"] < (5 if v.get("joignable") else 20):
+        return v
+    v = _etat()
+    _ETAT.update(t=time.time(), v=v)
+    return v
+
+
+def _etat():
+    try:
+        pid, typ = lecteur()
+    except Injoignable:
+        return {"joignable": False, "message": "La box est éteinte ou injoignable (Wi-Fi). Allume la télé et la box, puis réessaie."}
+    except ValueError:
+        return {"joignable": False, "message": "La box ne répond pas correctement pour l'instant."}
+    r = {"joignable": True, "lecture": None, "profil_kodi": profil_kodi()}
+    if pid is None:
+        return r
+    try:
+        it = (rpc("Player.GetItem", {"playerid": pid, "properties": ["title", "showtitle", "season", "episode", "year", "art"]}) or {}).get("item") or {}
+        pr = rpc("Player.GetProperties", {"playerid": pid, "properties": ["time", "totaltime", "speed", "audiostreams", "currentaudiostream",
+                                                                          "subtitles", "currentsubtitle", "subtitleenabled"]}) or {}
+    except (Injoignable, ValueError):
+        return r
+    titre = it.get("title") or it.get("label") or ""
+    if it.get("showtitle"):
+        titre = "%s · S%02dE%02d %s" % (it["showtitle"], it.get("season") or 0, it.get("episode") or 0, titre)
+    piste = lambda s: {"index": s.get("index"), "nom": " · ".join(x for x in (s.get("language") or "", s.get("name") or "", (s.get("codec") or "").upper()) if x) or "piste %s" % s.get("index")}
+    r["lecture"] = {"type": typ, "titre": titre[:160], "position": sec(pr.get("time")), "duree": sec(pr.get("totaltime")), "pause": pr.get("speed") == 0,
+                    "audio": [piste(s) for s in pr.get("audiostreams") or []], "audio_actuel": (pr.get("currentaudiostream") or {}).get("index"),
+                    "soustitres": [piste(s) for s in pr.get("subtitles") or []],
+                    "st_actuel": (pr.get("currentsubtitle") or {}).get("index") if pr.get("subtitleenabled") else None}
+    return r
+
+
+# ---------------------------------------------------------------- recherche dans la bibliothèque Kodi
+def film_kodi(tmdb):
+    films = memo("films", 600, lambda: (rpc("VideoLibrary.GetMovies", {"properties": ["uniqueid", "title", "file"]}, delai=15) or {}).get("movies") or [])
+    c = [m for m in films if str((m.get("uniqueid") or {}).get("tmdb")) == str(tmdb)]
+    c.sort(key=lambda m: 0 if str(m.get("file", "")).startswith("smb://") else 1)   # fiche de la station d'abord (pas le disque USB de la box)
+    return c[0] if c else None
+
+
+def episode_kodi(tmdb, s, e):
+    series = memo("series", 600, lambda: (rpc("VideoLibrary.GetTVShows", {"properties": ["uniqueid", "title"]}, delai=15) or {}).get("tvshows") or [])
+    for sh in [x for x in series if str((x.get("uniqueid") or {}).get("tmdb")) == str(tmdb)]:
+        eps = (rpc("VideoLibrary.GetEpisodes", {"tvshowid": sh["tvshowid"], "season": int(s), "properties": ["episode", "title", "file"]}, delai=8) or {}).get("episodes") or []
+        for x in eps:
+            if int(x.get("episode") or -1) == int(e):
+                return x, sh
+    return None, None
+
+
+def titre_ok_enfants(genre, tmdb, titre=""):
+    p = P()
+    try:
+        if not p.ok_enfants(genre, tmdb, titre):
+            return False
+        return genre != "movie" or p.certif_ok_enfants(p.certif_film(tmdb))
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------- lecture
+def lire(genre, tmdb, s=None, e=None, profil="parent", confirmer=False, titre="", annee=""):
+    if genre not in ("movie", "tv") or not tmdb or (genre == "tv" and (s is None or not e)):
+        return {"ok": False, "message": "requête invalide"}
+    with _VERROU:
+        if time.time() - _DERNIER["t"] < 3:
+            return {"ok": False, "message": "Un ordre vient d'être envoyé à la télé : patiente quelques secondes."}
+        try:
+            pid, _ = lecteur()
+        except Injoignable:
+            return {"ok": False, "message": "La box est éteinte ou injoignable : allume la télé (la box se réveille avec elle), puis réessaie."}
+        pk = profil_kodi()
+        if (profil == "enfants" or "enfant" in pk.lower()) and not titre_ok_enfants(genre, tmdb, titre):
+            return {"ok": False, "refuse": True, "message": "Profil Enfants : ce titre n'est pas un titre familial, il ne sera pas lancé sur la télé."}
+        if pid is not None and not confirmer:
+            _ETAT["t"] = 0
+            en = (etat().get("lecture") or {}).get("titre") or "un autre titre"
+            return {"ok": False, "confirmer": True, "message": "La télé lit déjà « %s ». Arrêter cette lecture et lancer le nouveau titre ?" % en}
+        try:
+            if genre == "movie":
+                m = film_kodi(tmdb)
+                item, nom, src = ({"movieid": m["movieid"]}, m.get("title"), "bibliotheque") if m else (None, None, None)
+            else:
+                x, sh = episode_kodi(tmdb, s, e)
+                item, nom, src = ({"episodeid": x["episodeid"]}, "%s S%02dE%02d" % (sh.get("title"), int(s), int(e)), "bibliotheque") if x else (None, None, None)
+            if item is None:
+                q = {"action": "play", "type": "movie" if genre == "movie" else "episode", "tmdb": int(tmdb)}
+                if genre == "tv":
+                    q.update(season=int(s), episode=int(e))
+                if titre:
+                    q["title"] = titre[:120]
+                if annee and str(annee).isdigit():
+                    q["year"] = int(annee)
+                item, nom, src = {"file": PLUGIN + urllib.parse.urlencode(q)}, titre or "titre", "streaming"
+            if pid is not None:
+                rpc("Player.Stop", {"playerid": pid})
+                time.sleep(1)
+            rpc("Player.Open", {"item": item, "options": {"resume": True}} if src == "bibliotheque" else {"item": item}, delai=10)
+        except Injoignable:
+            return {"ok": False, "message": "La box ne répond plus : réessaie dans un instant."}
+        except ValueError as x:
+            return {"ok": False, "message": "La box a refusé la lecture (%s)." % str(x)[:80]}
+        _DERNIER["t"] = time.time()
+    CTX["journaliser"]("tv" + ("-enfants" if profil == "enfants" else ""), genre, (nom or titre or str(tmdb))[:80], "lancé sur la TV (%s)" % src)
+    return {"ok": True, "source": src, "message": ("« %s » démarre sur la télé." % nom if src == "bibliotheque" else
+                                                   "Lancé sur la télé en streaming AllDebrid : la box cherche la meilleure version en cache (quelques secondes).")}
+
+
+def commande(action, index=None):
+    try:
+        pid, _ = lecteur()
+    except Injoignable:
+        return {"ok": False, "message": "La box est éteinte ou injoignable."}
+    if pid is None:
+        return {"ok": False, "message": "Rien n'est en lecture sur la télé."}
+    try:
+        if action in ("pause", "reprendre"):
+            rpc("Player.PlayPause", {"playerid": pid, "play": action == "reprendre"})
+        elif action == "stop":
+            rpc("Player.Stop", {"playerid": pid})
+        elif action in ("avancer", "reculer"):
+            rpc("Player.Seek", {"playerid": pid, "value": {"seconds": 30 if action == "avancer" else -30}})
+        elif action == "audio":
+            rpc("Player.SetAudioStream", {"playerid": pid, "stream": int(index) if str(index).isdigit() else "next"})
+        elif action == "soustitres":
+            if index in ("off", None, ""):
+                rpc("Player.SetSubtitle", {"playerid": pid, "subtitle": "off"})
+            else:
+                rpc("Player.SetSubtitle", {"playerid": pid, "subtitle": int(index) if str(index).isdigit() else "next", "enable": True})
+        else:
+            return {"ok": False, "message": "commande inconnue"}
+    except Injoignable:
+        return {"ok": False, "message": "La box ne répond plus."}
+    except ValueError as x:
+        return {"ok": False, "message": "Commande refusée par la box (%s)." % str(x)[:80]}
+    time.sleep(0.4)
+    _ETAT["t"] = 0      # après un ordre, l'état est relu pour de bon
+    return {"ok": True, "etat": etat()}
+
+
+def action(c):
+    a = c.get("action")
+    if a == "lire":
+        ent = lambda k: int(c[k]) if str(c.get(k, "")).lstrip("-").isdigit() else None
+        return lire(c.get("type"), ent("tmdb"), ent("s"), ent("e"), "enfants" if c.get("profil") == "enfants" else "parent",
+                    bool(c.get("confirmer")), str(c.get("titre") or "")[:120], str(c.get("annee") or "")[:4])
+    if a == "etat":
+        return etat()
+    return commande(a, c.get("index"))
+
+
+# ---------------------------------------------------------------- lien de notification ntfy (jeton signé)
+def jeton(genre, tmdb, titre, s=None, e=None):
+    d = {"g": genre, "m": int(tmdb), "t": titre[:80], "e": int(time.time()) + 24 * 3600, "n": secrets.token_hex(8)}   # REVUE-CODE M-2 : 24 h, usage unique
+    if s is not None and e:
+        d.update(s=int(s), p=int(e))
+    charge = base64.urlsafe_b64encode(json.dumps(d, separators=(",", ":"), ensure_ascii=False).encode()).decode().rstrip("=")
+    return "%s.%s" % (charge, CTX["signer"](charge, "tv"))
+
+
+def lire_jeton(j):
+    import hmac
+    try:
+        charge, sig = j.rsplit(".", 1)
+        if not hmac.compare_digest(sig, CTX["signer"](charge, "tv")):
+            return None
+        d = json.loads(base64.urlsafe_b64decode(charge + "=" * (-len(charge) % 4)))
+    except Exception:
+        return None
+    return d if d.get("e", 0) >= time.time() else None
+
+
+def action_ntfy(genre, tmdb, titre, s=None, e=None):
+    """Bouton de notification « Lire sur la TV » (ouvre une page de confirmation : rien ne démarre sans appui)."""
+    if not tmdb:
+        return None
+    return {"action": "view", "label": "▶ Lire sur la TV", "url": "%s/a/tv/%s" % (CTX["public"], jeton(genre, tmdb, titre, s, e)), "clear": False}
+
+
+def page_jeton(h, j, post):
+    d = lire_jeton(j)
+    if not d:
+        return h.page(403, "Lien refusé", "Lien invalide ou expiré (validité 24 h). Utilise la page Mes demandes.")
+    t = html.escape(d.get("t") or "ce titre")
+    if d.get("s") is not None:
+        t += " · S%02dE%02d" % (d["s"], d["p"])
+    if not post:
+        return h.page(200, "Lire sur la TV ?", "« %s » va démarrer sur la télé du salon." % t,
+                      '<form method="post"><button style="font-size:1.2em;padding:.6em 1.2em">Lire sur la TV</button></form>')
+    n = int(h.headers.get("Content-Length") or 0)
+    corps = urllib.parse.parse_qs(h.rfile.read(min(n, 1024)).decode(errors="replace")) if n else {}
+    if d.get("n") and not CTX["consommer"]("tv-" + d["n"], "tv"):
+        return h.page(409, "Déjà utilisé", "Ce lien a déjà lancé la lecture (usage unique). Utilise la page Mes demandes ou la télécommande.")
+    try:
+        r = lire(d["g"], d["m"], d.get("s"), d.get("p"), "parent", (corps.get("confirmer") or [""])[0] == "1", d.get("t") or "")
+    except Exception as e:      # revue-pm M-14 : jeton à usage unique rendu si lire() échoue de façon inattendue (le lien ne meurt plus)
+        CTX["log"]("tv jeton : %r" % (e,))
+        r = {"ok": False, "message": "Erreur inattendue : le lien reste utilisable, réessaie dans un instant."}
+    if not r.get("ok") and d.get("n"):
+        CTX["liberer"]("tv-" + d["n"])        # pas lancé (box éteinte, confirmation à donner) : le lien reste utilisable
+    if r.get("confirmer"):
+        return h.page(200, "Une lecture est en cours", html.escape(r["message"]),
+                      '<form method="post"><input type="hidden" name="confirmer" value="1"><button style="font-size:1.2em;padding:.6em 1.2em">Remplacer la lecture</button></form>')
+    return h.page(200 if r.get("ok") else 422, "Sur la TV" if r.get("ok") else "Pas lancé", html.escape(r.get("message") or ""))
+
+
+# ---------------------------------------------------------------- « Quoi de neuf »
+def nouveautes():
+    for f in (NOUVEAUTES, os.path.join(APP, "nouveautes.json")):
+        try:
+            with open(f, encoding="utf-8") as x:
+                return json.load(x)
+        except (OSError, ValueError):
+            continue
+    return {"entrees": [], "maj": None}
+
+
+# ---------------------------------------------------------------- V1-06 : quota des indexeurs (data/quota.json, écrit par scripts/hors-cache.py)
+def quota():
+    try:
+        with open(os.path.join(os.path.dirname(NOUVEAUTES), "quota.json"), encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return {"pauses": {}, "connu": False}
+    p = d.get("pauses") or {}
+    if not p:
+        return {"pauses": {}, "connu": True}
+    noms = ", ".join(sorted(p))
+    return {"pauses": p, "connu": True, "message": "Recherche automatique ralentie : le quota horaire de %s est atteint. "
+            "Tes demandes passent quand même (part du quota réservée) ; le reste reprend tout seul dans l'heure." % noms}
+
+
+# ---------------------------------------------------------------- aiguillage (appelé par serveur.do_GET / do_POST)
+def csrf_ok(h):
+    return h.headers.get("X-Requested-With") == "demandes" and "json" in h.headers.get("Content-Type", "") and h.origine_ok()   # revue-pm C-1 : liste blanche, plus le Host du client
+
+
+def route(h, meth, chemin):
+    """-> True si la requête a été traitée."""
+    m = re.fullmatch(r"/a/tv/([A-Za-z0-9_\-]+\.[0-9a-f]{32})", chemin)
+    if m:
+        page_jeton(h, m.group(1), meth == "POST")
+        return True
+    if chemin not in ("/w/tv/etat", "/w/tv", "/w/nouveautes", "/w/quota"):
+        return False
+    if not h.exiger_web():
+        return True
+    try:
+        if meth == "GET" and chemin == "/w/tv/etat":
+            h.envoyer(200, etat())
+        elif meth == "GET" and chemin == "/w/nouveautes":
+            h.envoyer(200, nouveautes())
+        elif meth == "GET" and chemin == "/w/quota":
+            h.envoyer(200, quota())
+        elif meth == "POST" and chemin == "/w/tv":
+            if not csrf_ok(h):
+                h.envoyer(403, {"ok": False, "message": "requête refusée"})
+            else:
+                h.envoyer(200, action(h.corps_json() or {}))
+        else:
+            h.envoyer(405, {"erreur": "méthode"})
+    except Exception as e:
+        log("%s : %s" % (chemin, type(e).__name__))
+        h.envoyer(502, {"ok": False, "message": "service indisponible pour l'instant"})
+    return True

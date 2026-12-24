@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""File « remux / piste sans perte » (19/12/2026, decision de jmorin : « ok pour tout le reste »).
+
+Films 2160p sans piste audio sans perte (audit audio du 19/12) et films signales « piste audio manquante » / « duree incoherente »
+par le controle d'integrite, a remplacer par une MEILLEURE version conforme, par le mecanisme existant (ameliorer.traiter_film : memes
+regles de langue, release en cache AllDebrid, ancien fichier en corbeille Radarr). Differences, volontaires :
+  - la release doit etre un REMUX avec piste SANS PERTE (TrueHD, DTS-HD MA, DTS:X) quand la file l'exige (motif « sans-perte ») ;
+    pas de cut « Extended / Unrated / Director's » si le fichier actuel n'en est pas un (la duree changerait) ;
+  - UN film par passage, jamais plus de PART_PROPRE remplacements de la file par 7 jours glisssants, et jamais au-dela du plafond de
+    l'audit hebdomadaire (lu dans media-qualite-audit.service.d : 5/7 j), compte dans la meme table `remplacements` ;
+  - budget des indexeurs de FOND : <= 150 req/h par indexeur (qualite_lib.budget_requetes(fond=True)) ; 1 recherche toutes les 25 s ;
+    grabs/h <= 7 par indexeur ; rien pendant l'audit hebdomadaire ; verrou commun avec ameliorer.py.
+Aucune suppression : l'ancien fichier va dans la corbeille Radarr (60 jours) ; retour d'un remplacement : qualite-audit.py --retour N.
+
+usage : python3 -I file-remux.py --etat
+        python3 -I file-remux.py --ajouter ID[,ID...] [--motif sans-perte|integrite-audio|integrite-duree|tronque|langue|langue-inconnue|qualite] [--prio N]
+            (22/12/2026 : prio 1 langue P1 et fichiers defectueux, 3 langue inconnue P3, 4 gain de qualite P4 ; « tronque » accepte une version de meme niveau ;
+             un passage examine jusqu'a MAX_EXAMENS films, s'arrete au premier remplacement envoye, plafonds inchanges)
+        python3 -I file-remux.py --simuler [--n N | --ids ID,ID]   examine N films en attente (defaut 2) ou ceux indiques, n'ecrit rien
+        python3 -I file-remux.py --appliquer           un passage (minuterie media-remux-file.timer, 03:10)
+        python3 -I file-remux.py --retour              arrete la minuterie, met la file de cote (les remplacements deja faits restent : qualite-audit.py --retour N)
+"""
+import datetime, fcntl, glob, json, os, re, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import qualite_lib as Q
+import ameliorer as A
+
+FILE = Q.DONNEES + '/file-remux.json'
+PART_PROPRE = 3                      # remplacements de la file par 7 jours glissants (le reste du plafond appartient a l'audit)
+MAX_EXAMENS = 6                      # examens (1 recherche chacun, 25 s d'ecart) par passage tant qu'aucun remplacement n'est envoye
+RETENTE_J = 7                        # « aucune meilleure version » : nouvel examen apres 7 jours
+CUT = re.compile(r'\b(extended|unrated|director.?s|final cut|imax|theatrical)\b', re.I)
+SANS_PERTE_MIN = 3                   # rang audio : DTS-HD MA 3, TrueHD 4, DTS:X 5, TrueHD Atmos 6
+
+def L(m): Q.log(m, Q.DONNEES + '/file-remux.log')
+
+def plafond_audit():
+    for f in glob.glob('/etc/systemd/system/media-qualite-audit.service.d/*.conf'):
+        m = re.findall(r'--max-remplacements\s+(\d+)', open(f).read())
+        if m: return int(m[-1])
+    return 30
+
+def charger():
+    try: return json.load(open(FILE))
+    except (OSError, ValueError): return {'films': []}
+
+def ecrire(d):
+    os.makedirs(Q.DONNEES, exist_ok=True)
+    tmp = FILE + '.tmp'
+    json.dump(d, open(tmp, 'w'), ensure_ascii=False, indent=1); os.replace(tmp, FILE)
+
+def remplacements_7j(db, propres=False):
+    lim = (Q.maintenant() - datetime.timedelta(days=7)).strftime('%Y-%m-%d %H:%M:%S')
+    sql = "SELECT COUNT(*) FROM remplacements WHERE date>? AND statut NOT IN ('annule','refuse')" + (" AND detail LIKE '%file-remux%'" if propres else '')
+    return db.execute(sql, (lim,)).fetchone()[0]
+
+def prochaine_place(db):
+    """Date/heure a partir de laquelle un remplacement redevient possible (plafond audit et part propre)."""
+    lim7 = datetime.timedelta(days=7)
+    def attente(sql, cap):
+        dates = sorted(datetime.datetime.strptime(r[0], '%Y-%m-%d %H:%M:%S') for r in db.execute(sql))
+        dates = [d for d in dates if d + lim7 > datetime.datetime.now()]
+        return None if len(dates) < cap else dates[len(dates) - cap] + lim7
+    a = attente("SELECT date FROM remplacements WHERE statut NOT IN ('annule','refuse')", plafond_audit())
+    b = attente("SELECT date FROM remplacements WHERE statut NOT IN ('annule','refuse') AND detail LIKE '%file-remux%'", PART_PROPRE)
+    c = [x for x in (a, b) if x]
+    return max(c) if c else None
+
+def filtre_candidats(exiger_sans_perte, actuel_cut, gain_lang=False):
+    original = Q.candidats
+    def f(film, etat, releases):
+        out = []
+        for c in original(film, etat, releases):
+            t = c['rel']['title']
+            if CUT.search(t) and not (actuel_cut or CUT.search(etat.get('chemin', ''))): continue
+            if exiger_sans_perte and (c['audio'] < SANS_PERTE_MIN or 'remux' not in c['rel']['quality']['quality']['name'].lower()
+                                      and not re.search(r'remux', t, re.I)): continue
+            if gain_lang and not Q.gain_langue(film, etat['langues'], c['rel']): continue      # « piste manquante » : la release doit apporter la piste
+            out.append(c)
+        return out
+    return f
+
+def examiner(radarr, sonarr, db, e, simuler):
+    t = A.nouveau_ticket('movie', e['id'])
+    film = radarr('GET', f"/movie/{e['id']}")
+    exiger = e['motif'] == 'sans-perte'
+    original, original_mq = Q.candidats, Q.meilleur_que
+    Q.candidats = filtre_candidats(exiger, bool(CUT.search(((film.get('movieFile') or {}).get('relativePath')) or '')), e['motif'] in ('integrite-audio', 'langue'))
+    if e['motif'] == 'tronque':            # fichier tronque / illisible : une version de MEME niveau (ou mieux) est acceptee, jamais une moins bonne
+        Q.meilleur_que = lambda c, etat: c['tier'] >= etat['tier']
+    try: etat, msg = A.traiter_film(radarr, sonarr, db, t, simuler)
+    finally: Q.candidats, Q.meilleur_que = original, original_mq
+    return t, etat, msg
+
+def etat_cmd():
+    d = charger(); db = A.init_db()
+    print(f"plafond audit {plafond_audit()}/7 j : {remplacements_7j(db)} en cours de fenetre ; part de la file {PART_PROPRE} : {remplacements_7j(db, True)} ; prochaine place : {prochaine_place(db) or 'maintenant'}")
+    for e in d['films']: print(f"{e['id']:>5} {e.get('titre','?')[:38]:<38} {e['motif']:<15} {e['etat']:<9} {e.get('message','')[:100]}")
+
+def ajouter(ids, motif, prio=5):
+    d = charger(); radarr = Q.Arr('radarr'); vus = {e['id'] for e in d['films']}
+    for i in ids:
+        if i in vus: print(f'{i} deja dans la file'); continue
+        f = radarr('GET', f'/movie/{i}')
+        d['films'].append({'id': i, 'titre': f['title'], 'motif': motif, 'ajoute': Q.horodatage(), 'etat': 'attente', 'message': '', 'dernier_examen': 0, 'prio': prio})
+        print(f"ajoute {i} {f['title']} ({motif})")
+    ecrire(d)
+
+def passage(simuler, n, ids=None):
+    d = charger()
+    if not d['films']: print('file vide'); return
+    radarr, sonarr = Q.Arr('radarr'), Q.Arr('sonarr'); db = A.init_db()
+    if not simuler:
+        if subprocess.run(['systemctl', 'is-active', '--quiet', 'media-qualite-audit.service']).returncode == 0:
+            L('audit hebdomadaire en cours : passage ignore'); return
+        pl = plafond_audit(); utilises = remplacements_7j(db)
+        if utilises >= pl: L(f'plafond audit atteint ({utilises}/{pl}) : prochaine place {prochaine_place(db)}'); print('plafond atteint'); return
+        if remplacements_7j(db, True) >= PART_PROPRE: L('part de la file atteinte'); print('part atteinte'); return
+        g = Q.grabs_derniere_heure(radarr)
+        if max(g.values() or [0]) > 7 or len(radarr('GET', '/queue?pageSize=200')['records']) > 3: L('grabs/h ou file Radarr trop charges : report'); return
+        if A.tickets_actifs(): L('un ticket « meilleure qualite » est actif : report'); return
+    ok, det = Q.budget_requetes(8, fond=True)
+    if not ok: L(f'budget de fond depasse ({det}) : report'); print('budget', det); return
+    maintenant = time.time()
+    att = [e for e in d['films'] if e['etat'] == 'attente' or (e['etat'] == 'aucune' and maintenant - e.get('dernier_examen', 0) > RETENTE_J * 86400)]
+    if ids: att = [e for e in d['films'] if e['id'] in ids]
+    att.sort(key=lambda e: (e.get('prio', 5), e.get('dernier_examen', 0)))     # prio 1 = langue (P1) / fichier defectueux, 3 = langue inconnue (P3), 4 = gain de qualite (P4)
+    examines = 0
+    for e in att[:(n if simuler else MAX_EXAMENS)]:
+        if not simuler and examines:
+            ok, det = Q.budget_requetes(8, fond=True)       # budget de fond verifie avant CHAQUE examen supplementaire
+            if not ok: L(f'budget de fond depasse ({det}) : arret du passage'); break
+        examines += 1
+        t, etat, msg = examiner(radarr, sonarr, db, e, simuler)
+        print(f"{e['id']} {e.get('titre')} : {etat} : {msg}")
+        L(f"{'SIM ' if simuler else ''}film:{e['id']} {e.get('titre')} : {etat} : {msg}")
+        if simuler: continue
+        e['dernier_examen'] = int(maintenant); e['message'] = msg
+        if etat == 'envoye':
+            e['etat'] = 'envoye'; e['envoye'] = Q.horodatage()
+            t['etat'], t['message'] = etat, msg; A.ecrire_ticket(t)           # suivi + ntfy a l'import par media-ameliorer
+            if t.get('remplacement'):
+                db.execute("UPDATE remplacements SET detail=COALESCE(detail||' ','')||'file-remux' WHERE id=?", (t['remplacement'],)); db.commit()
+            Q.ntfy('Remux : ' + e['titre'], msg, 3, 'sparkles', categorie='meilleure', **Q.options_film_id(e['id']))
+        elif etat == 'aucune': e['etat'] = 'aucune'
+        elif etat in ('refuse',): e['etat'] = 'abandon'
+        # quota / echec : reste en attente
+        ecrire(d)
+        if etat in ('envoye', 'quota'): break          # un remplacement par passage ; limite des indexeurs : on s'arrete
+
+def retour():
+    subprocess.run(['systemctl', 'disable', '--now', 'media-remux-file.timer'])
+    if os.path.exists(FILE): os.replace(FILE, FILE + '.retour-' + time.strftime('%Y%m%d-%H%M%S'))
+    print('minuterie arretee, file mise de cote')
+
+def main():
+    a = sys.argv[1:]
+    if not a: print(__doc__); return
+    try: os.nice(10)
+    except OSError: pass
+    if a[0] == '--etat': etat_cmd(); return
+    if a[0] == '--ajouter':
+        motif = a[a.index('--motif') + 1] if '--motif' in a else 'sans-perte'
+        ajouter([int(x) for x in a[1].split(',')], motif, int(a[a.index('--prio') + 1]) if '--prio' in a else 5); return
+    if a[0] == '--retour': retour(); return
+    if a[0] not in ('--simuler', '--appliquer'): print(__doc__); return
+    os.makedirs(Q.DONNEES, exist_ok=True)
+    lock = open(A.VERROU, 'w')
+    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError: print('un autre traitement est en cours'); return
+    passage(a[0] == '--simuler', int(a[a.index('--n') + 1]) if '--n' in a else 2,
+            {int(x) for x in a[a.index('--ids') + 1].split(',')} if '--ids' in a else None)
+
+if __name__ == '__main__':
+    main()

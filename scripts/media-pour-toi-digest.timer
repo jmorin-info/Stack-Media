@@ -1,0 +1,9 @@
+[Unit]
+Description=Pour toi : digest ntfy chaque vendredi à 18:30
+
+[Timer]
+OnCalendar=Fri *-*-* 18:30:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,6 @@
+# Clés SSH autorisées à signer les versions publiées du kit (étiquettes kit-v*). Format « allowed signers » de git / ssh-keygen :
+#   publication-kit namespaces="git" ssh-ed25519 AAAA...
+# Une ligne par clé PUBLIQUE (jamais la clé privée), sans commentaire nominatif.
+# mettre-a-jour.sh lit CE fichier dans la copie du kit déjà installée (/var/lib/media-kit/kit/) : une nouvelle clé n'est
+# prise en compte qu'une fois arrivée par une version signée par une clé déjà autorisée.
+# Tant que ce fichier ne contient aucune clé, mettre-a-jour.sh refuse toute mise à jour.

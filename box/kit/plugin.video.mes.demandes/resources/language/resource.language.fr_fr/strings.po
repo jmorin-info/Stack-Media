@@ -1,0 +1,52 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: fr-fr\n"
+
+msgctxt "#30000"
+msgid "Service de demandes"
+msgstr "Service de demandes"
+
+msgctxt "#30001"
+msgid "Station (media-demandes)"
+msgstr "Station (media-demandes)"
+
+msgctxt "#30010"
+msgid "Adresse du service"
+msgstr "Adresse du service"
+
+msgctxt "#30011"
+msgid "Jeton du service"
+msgstr "Jeton du service"
+
+msgctxt "#30100"
+msgid "Supprimer de la médiathèque"
+msgstr "Supprimer de la médiathèque"
+
+msgctxt "#30101"
+msgid "↑ Meilleure qualité"
+msgstr "Meilleure qualité"
+
+msgctxt "#30102"
+msgid "More…"
+msgstr "Plus…"
+
+msgctxt "#30103"
+msgid "+ My list"
+msgstr "+ Ma liste"
+
+msgctxt "#30104"
+msgid "Trailer"
+msgstr "Bande-annonce"
+
+msgctxt "#30105"
+msgid "Garder sur le disque"
+msgstr "Garder sur le disque"
+
+msgctxt "#30106"
+msgid "Noter"
+msgstr "Noter"
+
+msgctxt "#30107"
+msgid "Choisir la version"
+msgstr "Choisir la version"

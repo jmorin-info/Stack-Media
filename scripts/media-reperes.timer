@@ -1,0 +1,10 @@
+[Unit]
+Description=Repères d'intro et de générique : de 23:00 à 19:00 (accord jmorin 20/12) (reperes-20261219)
+
+[Timer]
+OnCalendar=*-*-* 23:00
+RandomizedDelaySec=5min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

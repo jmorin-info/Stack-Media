@@ -1,0 +1,66 @@
+[
+    {
+        "label": "Reprendre",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=reprendre",
+        "target": "videos",
+        "guid": "guid-reprendre-v2",
+        "widget_style": "Landscape"
+    },
+    {
+        "label": "Demandes en cours",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=widget&reload=$INFO[Window(Home).Property(Demandes.Reload)]",
+        "target": "videos",
+        "guid": "guid-demandes-encours",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Arrivés récemment",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=bib&chemin=special%3A%2F%2Fskin%2Fextras%2Fplaylists%2FNewMovies.xsp",
+        "target": "videos",
+        "guid": "guid-f99618aa",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Nouveaux épisodes",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=nouveaux",
+        "target": "videos",
+        "guid": "guid-ad69d95c",
+        "widget_style": "Landscape"
+    },
+    {
+        "label": "Ma liste",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.suggestions/?action=maliste&reload=$INFO[Window(Home).Property(MaListe.Reload)]",
+        "target": "videos",
+        "guid": "guid-maliste-01",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "À voir maintenant",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.suggestions/?action=liste&source=disponibles",
+        "target": "videos",
+        "guid": "guid-disponibles-v2",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Pour toi",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.suggestions/?action=liste&source=pourtoi",
+        "target": "videos",
+        "guid": "guid-reco-01",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Séance de la semaine",
+        "icon": "",
+        "target": "videos",
+        "guid": "guid-seance-v1",
+        "widget_style": "Landscape",
+        "path": "plugin://service.seance.cinema/"
+    }
+]

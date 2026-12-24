@@ -1,0 +1,11 @@
+[Unit]
+Description=Page « Mes demandes » : applique sur la box les actions vu / non vu / reprendre du début demandées par jmorin (box libre seulement ; playcount, lastplayed, resume) (pwa-vus-20261222)
+Documentation=file:///srv/media-stack/plan/GUIDE-USAGE.md
+After=media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/vus-appliquer.py --appliquer
+Nice=5
+TimeoutStartSec=10min

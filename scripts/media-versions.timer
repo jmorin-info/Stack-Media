@@ -1,0 +1,9 @@
+[Unit]
+Description=Suivi des changements de version (import, vérification), toutes les 5 minutes (sans effet s'il n'y a rien en cours)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

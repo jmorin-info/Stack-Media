@@ -1,0 +1,9 @@
+[Unit]
+Description=Trailarr : fermeture de la fenetre (04:15)
+
+[Timer]
+OnCalendar=*-*-* 04:15:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target

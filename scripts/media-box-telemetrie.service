@@ -1,0 +1,14 @@
+[Unit]
+Description=Telemetrie legere de la memoire de Kodi sur la box (une ligne toutes les 15 min, alerte ntfy si RssAnon > 1,2 Go ou MemAvailable < 500 Mo)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+StateDirectory=media-box-telemetrie
+RuntimeDirectory=media-box-telemetrie
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/box-telemetrie.py --cycle
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=60

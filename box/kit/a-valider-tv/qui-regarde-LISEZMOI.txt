@@ -1,0 +1,10 @@
+« Qui regarde ? » par les UTILISATEURS DU SKIN AF3 (analyse UI/UX n° 8) — PRÉPARÉ, NON ACTIVÉ (finitions 19/12/2026).
+À faire devant la TV avec jmorin (accord sur le principe, choix du code) :
+ 1. Paramètres du skin > Utilisateurs (fenêtre 1195, script.skinvariables 2.3.21) : créer « Parent » (code PIN numérique) et « Enfants ».
+    La bascule fait un ReloadSkin(), SANS LoadProfile : pas le chemin qui a gelé Kodi le 14/12 (changement de profil Kodi).
+ 2. Session « Enfants » : y poser l'accueil de qui-regarde-accueil-enfants.json (Reprendre, Dessins animés MULTi, Pour toi enfants,
+    Animés, Sagas, Ma liste enfants), sans Recherche ni hub « Mes demandes ».
+ 3. Remettre l'entrée « Changer d'utilisateur » (1195) au menu marche ; option SkinUserLogin.StartupLoginScreen = choix au démarrage.
+ 4. Tester 5 bascules hors lecture, surveiller /storage/.kodi/temp/kodi_crashlog_*.
+Limite à dire clairement : même base Kodi, même état « vu », mêmes réglages de lecture : c'est un AIGUILLAGE, pas un contrôle parental.
+Garder le profil Kodi « Enfants » existant, sans y entrer.

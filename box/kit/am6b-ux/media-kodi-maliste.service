@@ -1,0 +1,11 @@
+[Unit]
+Description=Ma liste Kodi : les favoris TMDb deviennent des demandes Radarr / Sonarr (téléchargement à la sortie)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/kodi-maliste-sync.py --appliquer
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=300

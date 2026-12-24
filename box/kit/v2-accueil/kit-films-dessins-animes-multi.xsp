@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<smartplaylist type="movies">
+    <name>Dessins animés MULTi</name>
+    <match>all</match>
+    <rule field="genre" operator="is"><value>Animation</value></rule>
+    <rule field="audiolanguage" operator="is"><value>fre</value></rule>
+    <rule field="tag" operator="isnot"><value>anime</value></rule>
+    <limit>40</limit>
+    <order direction="descending">dateadded</order>
+</smartplaylist>

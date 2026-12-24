@@ -1,0 +1,16 @@
+[Unit]
+Description=Repères « Passer l'intro / récap / générique » : passe de 23:00 à 19:00, CPU seulement, très basse priorité (reperes-20261219)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service docker.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Environment=REPERES_DEBRID_GO_H=60
+Environment=REPERES_DEBIT_DEBRID=25e6
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/reperes/reperes-calcul.py --appliquer --nuit --jusqua 19:00
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=200%
+MemoryMax=1500M
+TimeoutStartSec=21h

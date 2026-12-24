@@ -1,0 +1,14 @@
+[Unit]
+Description=Garde ecran noir a l'allumage de la TV (hpd_state, hdmi-phy-cycle puis ReloadSkin)
+After=kodi.service
+# Pas de WantedBy=multi-user.target ni graphical.target : kodi.service est After=graphical.target, donc After=kodi + cible = cycle (incident du 22/12)
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /storage/.config/hdmi-garde.py
+Restart=always
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=kodi.service

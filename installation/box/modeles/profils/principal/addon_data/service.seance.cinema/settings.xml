@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<settings version="2">
+    <setting id="actif" default="true">true</setting>
+    <setting id="nombre" default="true">4</setting>
+    <setting id="jour" default="true">2</setting>
+    <setting id="ouverture" default="true">true</setting>
+    <setting id="intro" default="true">true</setting>
+    <setting id="intro_mode" default="true">0</setting>
+    <setting id="dossier_local" default="true">/storage/seance-clips/</setting>
+    <setting id="interception">false</setting>
+</settings>

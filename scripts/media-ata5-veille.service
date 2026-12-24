@@ -1,0 +1,15 @@
+[Unit]
+Description=media : met en veille (runtime PM) le port SATA ata5 vide (ancien Seagate sde) : coupe la boucle noyau « SATA link up / disabling » (~4 lignes par seconde dans le journal) - audit perf 22/12/2026
+After=local-fs.target systemd-udev-settle.service
+ConditionPathExists=/sys/class/ata_port/ata5/power/control
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Retour arriere : systemctl disable --now media-ata5-veille ; echo on > /sys/class/ata_port/ata5/power/control (a faire AVANT de rebrancher un disque sur ce port)
+ExecStart=/bin/sh -c 'echo auto > /sys/class/ata_port/ata5/power/control'
+ExecStop=/bin/sh -c 'echo on > /sys/class/ata_port/ata5/power/control'
+
+[Install]
+WantedBy=multi-user.target

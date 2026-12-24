@@ -1,0 +1,25 @@
+[Unit]
+Description=Relevé quotidien de l'espace libre du Trident et du pool, tendance (jours avant 300 Go libres et avant saturation) (fiabilite-disques-20261223)
+Documentation=file:///srv/media-stack/plan/FIABILITE-DISQUES-20261223.md
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=5min
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/disques-veille.py --releve --appliquer
+Nice=15
+IOSchedulingClass=idle
+StateDirectory=media-disques
+StateDirectoryMode=0755
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=/etc/autre-service /srv/autre-service-secrets /srv/autre-service-kb /srv/autre-service-app /root
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+SystemCallArchitectures=native

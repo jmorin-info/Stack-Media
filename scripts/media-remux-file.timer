@@ -1,0 +1,10 @@
+[Unit]
+Description=File remux / piste sans perte, chaque nuit a 03:10 (hors audit du samedi 01:30)
+
+[Timer]
+OnCalendar=*-*-* 03:10:00
+RandomizedDelaySec=300
+Persistent=false
+
+[Install]
+WantedBy=timers.target

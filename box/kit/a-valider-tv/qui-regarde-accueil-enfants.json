@@ -1,0 +1,50 @@
+[
+    {
+        "label": "Reprendre et À suivre",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=reprendre",
+        "target": "videos",
+        "guid": "guid-reprendre-v2",
+        "widget_style": "Landscape"
+    },
+    {
+        "label": "Dessins animés MULTi",
+        "icon": "",
+        "path": "special://profile/playlists/video/kit-films-dessins-animes-multi.xsp",
+        "target": "videos",
+        "guid": "guid-80ac3ab2",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Pour toi",
+        "icon": "",
+        "target": "videos",
+        "guid": "guid-reco-enfants",
+        "widget_style": "Poster",
+        "path": "plugin://plugin.video.mes.suggestions/?action=liste&source=pourtoi&profil=enfants"
+    },
+    {
+        "label": "Animés",
+        "icon": "",
+        "path": "special://profile/playlists/video/kit-series-animes.xsp",
+        "target": "videos",
+        "guid": "guid-animes-v2",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Sagas",
+        "icon": "",
+        "path": "library://video/movies/sets.xml/",
+        "target": "videos",
+        "guid": "guid-sagas-01",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Ma liste",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.suggestions/?action=maliste&profil=enfants",
+        "target": "videos",
+        "guid": "guid-maliste-01",
+        "widget_style": "Poster"
+    }
+]

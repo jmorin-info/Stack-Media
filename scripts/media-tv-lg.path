@@ -1,0 +1,9 @@
+[Unit]
+Description=TV LG : demande d'alimentation déposée par la page « Mes demandes » (allumer, éteindre, programmer) (tv-lg-20261222)
+
+[Path]
+DirectoryNotEmpty=/srv/media-stack/config/demandes/data/tv-lg/demandes
+Unit=media-tv-lg.service
+
+[Install]
+WantedBy=multi-user.target

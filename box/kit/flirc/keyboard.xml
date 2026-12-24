@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PRÉPARÉ LE 22/12/2026, NON DÉPLOYÉ : à poser dans /storage/.kodi/userdata/profiles/home/keymaps/keyboard.xml SEULEMENT après relevé des vrais
+     codes de la Flirc Skip 1s (scripts/flirc-relever.sh) et choix de la touche à lui affecter (côté logiciel Flirc de jmorin si besoin).
+     La Flirc est un CLAVIER USB : seules les sections <keyboard> comptent (le <remote><yellow> de remote.xml ne la déclenche pas).
+     Raccourcis déjà natifs dans keyboard.xml de Kodi 21 (rien à écrire, à programmer sur une touche de la Skip) :
+       menu contextuel = « c » ou « menu » ; sous-titre suivant = « subtitle » ou bas LONG ; audio suivant = « language » / « leftquote » ou haut LONG ;
+       sous-titres oui/non = « t » ; infos de lecture = « o » ; Info = « i ».
+     Seule entrée à ajouter : Infos techniques. Touche proposée : F6 (aucune action native ; à remplacer par la touche réellement relevée). -->
+<keymap>
+  <FullscreenVideo>
+    <keyboard>
+      <!-- INFOS-TECH-CLAVIER:debut -->
+      <f6>RunScript(script.infos.techniques)</f6>
+      <!-- INFOS-TECH-CLAVIER:fin -->
+    </keyboard>
+  </FullscreenVideo>
+</keymap>

@@ -1,0 +1,10 @@
+[Unit]
+Description=Remplacements de langue : chaque nuit a 00:20 (nouvelles prises jusqu'a 02:40, fin au plus tard 03:00 ; ni 03:30, ni 04:30, ni 05:30)
+
+[Timer]
+OnCalendar=*-*-* 00:20:00
+RandomizedDelaySec=5min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,28 @@
+{
+  "trash_id": "689f04ae132b6b93c9161b11be731e47",
+  "trash_scores": {
+    "default": 0
+  },
+  "name": "Source encode Blu-ray ou WEB-DL (pas WEBRip)",
+  "includeCustomFormatWhenRenaming": false,
+  "specifications": [
+    {
+      "name": "Blu-ray",
+      "implementation": "SourceSpecification",
+      "negate": false,
+      "required": false,
+      "fields": {
+        "value": 6
+      }
+    },
+    {
+      "name": "WEB-DL",
+      "implementation": "SourceSpecification",
+      "negate": false,
+      "required": false,
+      "fields": {
+        "value": 3
+      }
+    }
+  ]
+}

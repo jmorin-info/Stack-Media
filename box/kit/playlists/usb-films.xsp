@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<smartplaylist type="movies">
+    <name>Sur disque USB : films</name>
+    <match>all</match>
+    <rule field="path" operator="startswith"><value>/var/media/</value></rule>
+    <limit>30</limit>
+    <order direction="descending">dateadded</order>
+</smartplaylist>

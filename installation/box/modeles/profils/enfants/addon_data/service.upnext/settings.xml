@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<settings version="2">
+    <setting id="simpleMode">1</setting>
+    <setting id="autoPlayMode">0</setting>
+    <setting id="customAutoPlayTime">false</setting>
+    <setting id="autoPlaySeasonTime">30</setting>
+    <setting id="playedInARow">3</setting>
+    <setting id="includeWatched">true</setting>
+    <setting id="enablePlaylist">true</setting>
+</settings>

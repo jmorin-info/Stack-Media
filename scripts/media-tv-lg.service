@@ -1,0 +1,35 @@
+[Unit]
+Description=TV LG : traite les demandes de la page (tv-lg.py demandes ; réseau seulement, jamais de CEC) (tv-lg-20261222)
+Documentation=file:///srv/media-stack/plan/GUIDE-EXPLOITATION.md
+After=network-online.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+StateDirectory=media-tv-lg
+ExecStart=/srv/media-stack/outils/venv-tv-lg/bin/python -I /srv/media-stack/scripts/tv-lg.py demandes
+TimeoutStartSec=120
+# durcissement (même modèle que durcir-unite.sh) ; ReadWritePaths : dépôt partagé avec le conteneur ; systemd-run (extinction programmée) passe par D-Bus
+ReadWritePaths=/srv/media-stack/config/demandes/data/tv-lg
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=/etc/autre-service /srv/autre-service-secrets /srv/autre-service-kb /srv/autre-service-app /root
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressAllow=localhost 10.0.0.0/24 172.31.90.0/24 255.255.255.255
+IPAddressDeny=any
+CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE
+SystemCallFilter=@system-service
+SystemCallArchitectures=native

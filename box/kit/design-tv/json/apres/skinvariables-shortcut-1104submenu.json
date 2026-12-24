@@ -1,0 +1,8 @@
+[
+    {
+        "label": "Liste complète",
+        "path": "plugin://plugin.video.mes.suggestions/?action=maliste",
+        "target": "videos",
+        "guid": "guid-dtv-maliste-sub"
+    }
+]

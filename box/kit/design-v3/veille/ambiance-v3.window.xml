@@ -1,0 +1,113 @@
+<window>
+    <defaultcontrol always="true">1297</defaultcontrol>
+    <controls>
+        <!-- Ambiance v3 (22/12/2026) : fond noir, fanart de la médiathèque à 55 %, fondu enchaîné lent (2,5 s) toutes les 45 s, AUCUN zoom ni mouvement (rien à redessiner entre deux images),
+             logo du titre et horloge discrète en bas, alternativement à gauche et à droite (anti-marquage OLED), extinction progressive : après 20 min, 60 s de fondu vers le noir complet. -->
+        <control type="group">
+            <animation effect="fade" start="100" end="0" delay="1200000" time="60000" tween="sine" easing="inout" condition="true">Conditional</animation>
+
+            <control type="image">
+                <texture colordiffuse="ff000000">common/white.png</texture>
+            </control>
+
+            <control type="image" id="1298">
+                <width>1</width>
+                <height>1</height>
+                <top>-1000</top>
+                <left>-1000</left>
+                <texture />
+            </control>
+
+            <control type="list" id="1297">
+                <content sortby="random">$VAR[Defs_ScreensaverWidget]</content>
+                <autoscroll time="45000">true</autoscroll>
+                <orientation>horizontal</orientation>
+                <itemlayout />
+                <focusedlayout />
+            </control>
+
+            <control type="image">
+                <width>1920</width>
+                <height>1080</height>
+                <fadetime>2500</fadetime>
+                <aspectratio>scale</aspectratio>
+                <texture background="true" colordiffuse="8cffffff">$INFO[Container(1297).ListItem.Art(fanart)]</texture>
+            </control>
+
+            <control type="image">
+                <texture background="true">special://skin/extras/backgrounds/screensaver/vignette.png</texture>
+            </control>
+            <control type="image">
+                <bottom>0</bottom>
+                <height>520</height>
+                <texture colordiffuse="d9000000" border="4,0,4,0">common/gradient-v.png</texture>
+            </control>
+
+            <!-- logo + horloge : à gauche sur les images paires, à droite sur les impaires -->
+            <control type="group">
+                <left>view_pad</left>
+                <bottom>view_pad</bottom>
+                <width>640</width>
+                <height>260</height>
+                <visible>!Integer.IsOdd(Container(1297).ListItem.CurrentItem)</visible>
+                <animation effect="fade" start="0" end="100" time="1200" tween="sine" easing="in">Visible</animation>
+                <animation effect="fade" start="100" end="0" time="600" tween="sine" easing="out">Hidden</animation>
+                <control type="image">
+                    <height>170</height>
+                    <aspectratio align="left" aligny="bottom">keep</aspectratio>
+                    <texture background="true" colordiffuse="b3ffffff">$INFO[Container(1297).ListItem.Art(clearlogo)]</texture>
+                    <visible>!String.IsEmpty(Container(1297).ListItem.Art(clearlogo))</visible>
+                </control>
+                <control type="label">
+                    <height>170</height>
+                    <aligny>bottom</aligny>
+                    <font>font_title_midi</font>
+                    <textcolor>main_fg_70</textcolor>
+                    <label>$INFO[Container(1297).ListItem.Title]</label>
+                    <visible>String.IsEmpty(Container(1297).ListItem.Art(clearlogo))</visible>
+                </control>
+                <control type="label">
+                    <top>190</top>
+                    <height>60</height>
+                    <aligny>center</aligny>
+                    <font>font_main</font>
+                    <textcolor>main_fg_50</textcolor>
+                    <label>$INFO[System.Time(hh:mm)]</label>
+                </control>
+            </control>
+            <control type="group">
+                <right>view_pad</right>
+                <bottom>view_pad</bottom>
+                <width>640</width>
+                <height>260</height>
+                <visible>Integer.IsOdd(Container(1297).ListItem.CurrentItem)</visible>
+                <animation effect="fade" start="0" end="100" time="1200" tween="sine" easing="in">Visible</animation>
+                <animation effect="fade" start="100" end="0" time="600" tween="sine" easing="out">Hidden</animation>
+                <control type="image">
+                    <height>170</height>
+                    <aspectratio align="right" aligny="bottom">keep</aspectratio>
+                    <texture background="true" colordiffuse="b3ffffff">$INFO[Container(1297).ListItem.Art(clearlogo)]</texture>
+                    <visible>!String.IsEmpty(Container(1297).ListItem.Art(clearlogo))</visible>
+                </control>
+                <control type="label">
+                    <height>170</height>
+                    <align>right</align>
+                    <aligny>bottom</aligny>
+                    <font>font_title_midi</font>
+                    <textcolor>main_fg_70</textcolor>
+                    <label>$INFO[Container(1297).ListItem.Title]</label>
+                    <visible>String.IsEmpty(Container(1297).ListItem.Art(clearlogo))</visible>
+                </control>
+                <control type="label">
+                    <top>190</top>
+                    <height>60</height>
+                    <align>right</align>
+                    <aligny>center</aligny>
+                    <font>font_main</font>
+                    <textcolor>main_fg_50</textcolor>
+                    <label>$INFO[System.Time(hh:mm)]</label>
+                </control>
+            </control>
+        </control>
+    </controls>
+</window>

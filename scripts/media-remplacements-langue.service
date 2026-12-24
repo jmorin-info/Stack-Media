@@ -1,0 +1,12 @@
+[Unit]
+Description=Remplacements de langue : 10 films et 1 ou 2 saisons par nuit, VF + VO en cache vérifiées avant et après import (remplacements-langue-20261222)
+Documentation=file:///srv/media-stack/plan/GUIDE-EXPLOITATION.md
+After=media-stack.service local-fs.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/qualite/remplacements-langue.py --appliquer --nuit
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=3h

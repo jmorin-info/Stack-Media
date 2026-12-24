@@ -1,0 +1,8 @@
+# addon version attendue (à mettre à jour après une mise à jour manuelle volontaire, puis af3-patchs.sh --appliquer)
+skin.arctic.fuse.3 3.7.5
+plugin.video.themoviedb.helper 6.22.8
+script.skinvariables 2.3.21
+service.languagepreferencemanager 1.1.0
+script.module.autocompletion 2.1.1
+service.upnext 1.4.1
+screensaver.arctic.mirage 1.9

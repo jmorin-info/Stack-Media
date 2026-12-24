@@ -1,0 +1,10 @@
+[Unit]
+Description=media : rappel d'expiration des certificats HTTPS de la maison (revue-pm M-8)
+Documentation=file:///srv/media-stack/GUIDE.md
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/tls-expiration.py
+Nice=10
+TimeoutStartSec=2min

@@ -1,0 +1,34 @@
+[Unit]
+Description=Heures calmes de Sonarr et Radarr : sujet ntfy « media-nuit » de 23:00 à 07:30, « media » sinon (nuit-suites-20261223)
+Documentation=file:///srv/media-stack/plan/GUIDE-EXPLOITATION.md
+After=media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+Nice=10
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/arr-ntfy-nuit.py --appliquer
+TimeoutStartSec=2min
+# Bac à sable (modèle de media-bilan-matin) : aucune écriture sur le disque, réseau : boucle locale (Sonarr, Radarr) seulement.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=/etc/autre-service /srv/autre-service-secrets /srv/autre-service-kb /srv/autre-service-app /root
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressAllow=localhost
+IPAddressDeny=any
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+SystemCallArchitectures=native

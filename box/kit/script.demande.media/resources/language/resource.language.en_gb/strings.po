@@ -1,0 +1,52 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en_GB\n"
+
+msgctxt "#30000"
+msgid "Films (Radarr)"
+msgstr "Films (Radarr)"
+
+msgctxt "#30001"
+msgid "Radarr"
+msgstr "Radarr"
+
+msgctxt "#30002"
+msgid "Séries (Sonarr)"
+msgstr "Séries (Sonarr)"
+
+msgctxt "#30003"
+msgid "Sonarr"
+msgstr "Sonarr"
+
+msgctxt "#30010"
+msgid "Adresse de Radarr"
+msgstr "Adresse de Radarr"
+
+msgctxt "#30011"
+msgid "Clé API de Radarr"
+msgstr "Clé API de Radarr"
+
+msgctxt "#30012"
+msgid "Profil de qualité (films)"
+msgstr "Profil de qualité (films)"
+
+msgctxt "#30013"
+msgid "Dossier racine (films, vu par Radarr)"
+msgstr "Dossier racine (films, vu par Radarr)"
+
+msgctxt "#30020"
+msgid "Adresse de Sonarr"
+msgstr "Adresse de Sonarr"
+
+msgctxt "#30021"
+msgid "Clé API de Sonarr"
+msgstr "Clé API de Sonarr"
+
+msgctxt "#30022"
+msgid "Profil de qualité (séries)"
+msgstr "Profil de qualité (séries)"
+
+msgctxt "#30023"
+msgid "Dossier racine (séries, vu par Sonarr)"
+msgstr "Dossier racine (séries, vu par Sonarr)"

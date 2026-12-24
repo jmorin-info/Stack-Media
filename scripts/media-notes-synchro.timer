@@ -1,0 +1,10 @@
+[Unit]
+Description=Notes : synchro avec Kodi toutes les 15 minutes (notes-20261222)
+
+[Timer]
+OnBootSec=6min
+OnUnitActiveSec=15min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

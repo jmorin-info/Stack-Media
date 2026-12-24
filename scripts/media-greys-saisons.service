@@ -1,0 +1,11 @@
+[Unit]
+Description=Grey's Anatomy : recherche douce des saisons sans fichier (B2-16, 2 saisons par passage, budget Prowlarr)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service docker.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+Nice=10
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/greys-saisons.py --appliquer --max 2
+TimeoutStartSec=45min

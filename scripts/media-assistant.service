@@ -1,0 +1,41 @@
+[Unit]
+Description=Relais de l'assistant cinema (socket UNIX pour media-demandes -> Ollama 127.0.0.1:11434, priorite au travail de la station)
+Documentation=file:///srv/media-stack/plan/portails-20261218/page_demandes.md
+After=network.target ollama.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=simple
+User=media
+Group=media
+UMask=0117
+Environment=ASSISTANT_MODELE=qwen3:14b
+Environment=ASSISTANT_BESOIN_VRAM_MIO=10800
+Environment=ASSISTANT_KEEP_ALIVE=30s
+Environment=ASSISTANT_DELAI=15
+Environment=ASSISTANT_SOCK=/run/media-assistant/relais.sock
+# copie installee de scripts/media-assistant-relais.py (/srv/media-stack est en 0700 : illisible pour l'utilisateur media)
+ExecStart=/usr/bin/python3 -I /usr/local/lib/media-assistant/media-assistant-relais.py
+# dossier de la socket : garde son inode d'un redemarrage a l'autre (il est monte dans media-demandes)
+RuntimeDirectory=media-assistant
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+Restart=on-failure
+RestartSec=5
+# Durcissement : rien d'autre que la boucle locale (Ollama, ComfyUI en lecture), ecriture dans le seul dossier de la socket
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadWritePaths=/run/media-assistant
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressAllow=localhost
+IPAddressDeny=any
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+MemoryMax=128M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

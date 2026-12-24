@@ -1,0 +1,11 @@
+[Unit]
+Description=Mode secours : index AllDebrid, toutes les heures
+
+[Timer]
+OnBootSec=10min
+OnCalendar=*-*-* *:17:00
+RandomizedDelaySec=120
+Persistent=false
+
+[Install]
+WantedBy=timers.target

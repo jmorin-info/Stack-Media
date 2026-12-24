@@ -1,0 +1,10 @@
+[Unit]
+Description=Garde-fou de la page « Mes demandes » : chaque nuit à 05:45 (avant les contrôles de 06:25-06:35 et le bilan de 07:30) (pwa-qualite-20261223)
+
+[Timer]
+OnCalendar=*-*-* 05:45:00
+RandomizedDelaySec=2min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

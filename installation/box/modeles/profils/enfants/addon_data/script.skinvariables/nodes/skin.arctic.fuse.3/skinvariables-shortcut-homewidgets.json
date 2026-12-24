@@ -1,0 +1,42 @@
+[
+  {
+    "label": "Reprendre",
+    "icon": "",
+    "path": "special://profile/playlists/video/kit-enfants-reprendre.xsp",
+    "target": "videos",
+    "guid": "guid-enf-0001",
+    "widget_style": "Landscape"
+  },
+  {
+    "label": "Nouveautés",
+    "icon": "",
+    "path": "special://profile/playlists/video/kit-enfants-nouveautes.xsp",
+    "target": "videos",
+    "guid": "guid-enf-0002",
+    "widget_style": "Poster"
+  },
+  {
+    "label": "À voir ce soir",
+    "icon": "",
+    "path": "special://profile/playlists/video/kit-enfants-a-voir.xsp",
+    "target": "videos",
+    "guid": "guid-enf-0003",
+    "widget_style": "Poster"
+  },
+  {
+    "label": "Séries",
+    "icon": "",
+    "path": "special://profile/playlists/video/kit-enfants-series.xsp",
+    "target": "videos",
+    "guid": "guid-enf-0004",
+    "widget_style": "Poster"
+  },
+  {
+    "label": "Tous les films",
+    "icon": "",
+    "path": "special://profile/playlists/video/kit-enfants-films.xsp",
+    "target": "videos",
+    "guid": "guid-enf-0005",
+    "widget_style": "Poster"
+  }
+]

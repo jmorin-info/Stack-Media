@@ -1,0 +1,13 @@
+[Unit]
+Description=Test de restauration a blanc de la derniere sauvegarde des configurations (station seule, extraction dans /dev/shm, supprimee ensuite)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-sauvegarde.service local-fs.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/config-restauration-test.py --appliquer
+Nice=19
+IOSchedulingClass=idle
+PrivateTmp=true
+TimeoutStartSec=900

@@ -1,0 +1,8 @@
+[
+    {
+        "label": "Liste complète",
+        "path": "plugin://plugin.video.mes.demandes/?action=liste",
+        "target": "videos",
+        "guid": "guid-demandes2"
+    }
+]

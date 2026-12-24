@@ -1,0 +1,11 @@
+[Unit]
+Description=Retrait programmé de media-greys-saisons (dernier passage 25/12 01:30) : passage unique, s'archive lui-même ensuite
+# Suite de l'audit des automatisations du 22/12/2026 (§ 5 point 1, accord de jmorin). 04:00 : après le dernier passage, avant controle-nuit (06:25)
+# pour que le contrôle « Cohérence » (minuterie à date fixe échue) reste vert. Retour : systemctl disable --now media-greys-retrait.timer
+
+[Timer]
+OnCalendar=2026-12-25 04:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Animes japonais : recherche complementaire quotidienne (03:50)
+
+[Timer]
+OnCalendar=*-*-* 03:50:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

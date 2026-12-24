@@ -1,0 +1,145 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: fr_FR\n"
+
+msgctxt "#30000"
+msgid "Streaming AllDebrid"
+msgstr "Streaming AllDebrid"
+
+msgctxt "#30001"
+msgid "Service media-stream (station)"
+msgstr "Service media-stream (station)"
+
+msgctxt "#30010"
+msgid "Adresse du service"
+msgstr "Adresse du service"
+
+msgctxt "#30011"
+msgid "Jeton du service"
+msgstr "Jeton du service"
+
+msgctxt "#30012"
+msgid "Délai maximal de recherche (s)"
+msgstr "Délai maximal de recherche (s)"
+
+msgctxt "#30013"
+msgid "Intercepter les lectures en échec de la bibliothèque"
+msgstr "Intercepter les lectures en échec de la bibliothèque"
+
+msgctxt "#30014"
+msgid "Proposer « Ajouter à ma médiathèque » après un streaming"
+msgstr "Proposer « Ajouter à ma médiathèque » après un streaming"
+
+msgctxt "#30015"
+msgid "Proposer de demander le titre si aucune source immédiate"
+msgstr "Proposer de demander le titre si aucune source immédiate"
+
+msgctxt "#30100"
+msgid "Disque absent : lecture en streaming"
+msgstr "Disque absent : lecture en streaming"
+
+msgctxt "#30101"
+msgid "Recherche d'une source en streaming..."
+msgstr "Recherche d'une source en streaming..."
+
+msgctxt "#30102"
+msgid "Streaming AllDebrid"
+msgstr "Streaming AllDebrid"
+
+msgctxt "#30103"
+msgid "Aucune source en streaming immédiat pour « %s »."
+msgstr "Aucune source en streaming immédiat pour « %s »."
+
+msgctxt "#30104"
+msgid "Demander ce titre à Radarr/Sonarr ?"
+msgstr "Demander ce titre à Radarr/Sonarr ?"
+
+msgctxt "#30105"
+msgid "Ajouter « %s » à ma médiathèque ?"
+msgstr "Ajouter « %s » à ma médiathèque ?"
+
+msgctxt "#30106"
+msgid "Service de streaming injoignable"
+msgstr "Service de streaming injoignable"
+
+msgctxt "#30107"
+msgid "Annulé"
+msgstr "Annulé"
+
+msgctxt "#30016"
+msgid "Proposer le choix « Regarder maintenant / Ajouter » pour un titre hors bibliothèque"
+msgstr "Proposer le choix « Regarder maintenant / Ajouter » pour un titre hors bibliothèque"
+
+msgctxt "#30017"
+msgid "Choisir la saison et l'épisode avant le streaming (séries)"
+msgstr "Choisir la saison et l'épisode avant le streaming (séries)"
+
+msgctxt "#30120"
+msgid "Regarder maintenant (streaming)"
+msgstr "Regarder maintenant (streaming)"
+
+msgctxt "#30121"
+msgid "Ajouter à ma médiathèque"
+msgstr "Ajouter à ma médiathèque"
+
+msgctxt "#30122"
+msgid "Que souhaitez-vous faire ?"
+msgstr "Que souhaitez-vous faire ?"
+
+msgctxt "#30123"
+msgid "Saison"
+msgstr "Saison"
+
+msgctxt "#30124"
+msgid "Épisode"
+msgstr "Épisode"
+
+msgctxt "#30125"
+msgid "Choisir la saison"
+msgstr "Choisir la saison"
+
+msgctxt "#30126"
+msgid "Choisir l'épisode"
+msgstr "Choisir l'épisode"
+
+
+msgctxt "#30130"
+msgid "« %s » : fichier inaccessible et aucune source en streaming pour l'instant. Réessayez plus tard (disque à rebrancher ?)."
+msgstr "« %s » : fichier inaccessible et aucune source en streaming pour l'instant. Réessayez plus tard (disque à rebrancher ?)."
+
+msgctxt "#30131"
+msgid "Nouvelle version du fichier : lecture"
+msgstr "Nouvelle version du fichier : lecture"
+
+msgctxt "#30132"
+msgid "Pas encore disponible : « %s »."
+msgstr "Pas encore disponible : « %s »."
+
+msgctxt "#30133"
+msgid "Pas encore sorti en vidéo"
+msgstr "Pas encore sorti en vidéo"
+
+msgctxt "#30134"
+msgid "Épisode pas encore diffusé"
+msgstr "Épisode pas encore diffusé"
+
+msgctxt "#30135"
+msgid "Déjà demandé : il arrivera automatiquement (notification à l'arrivée)."
+msgstr "Déjà demandé : il arrivera automatiquement (notification à l'arrivée)."
+
+msgctxt "#30136"
+msgid "Mes demandes"
+msgstr "Mes demandes"
+
+msgctxt "#30140"
+msgid "Mode secours (PC éteint)"
+msgstr "Mode secours (PC éteint)"
+
+msgctxt "#30141"
+msgid "Activer le mode secours"
+msgstr "Activer le mode secours"
+
+msgctxt "#30142"
+msgid "Adresse du PC testée (essai : une adresse inaccessible simule le PC éteint)"
+msgstr "Adresse du PC testée (essai : une adresse inaccessible simule le PC éteint)"

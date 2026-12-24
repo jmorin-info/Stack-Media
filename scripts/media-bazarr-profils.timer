@@ -1,0 +1,10 @@
+[Unit]
+Description=Bazarr : profils selon la langue audio (toutes les 30 min)
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

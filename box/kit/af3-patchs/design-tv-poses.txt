@@ -1,0 +1,11 @@
+# design-tv-20261222 : patchs DTV posés ET vérifiés à l'écran (écrit par scripts/design-tv-20261222.py ; lu par scripts/af3-patchs.sh)
+# format : nom|script|fichier[,fichier...] (chemins du kit ; fichiers du dossier 1080i du skin)
+fondu|plan/am6b/kit/design-tv/patchs/patch-tv-fondu.py|Includes_Animations.xml
+focus|plan/am6b/kit/design-tv/patchs/patch-tv-focus.py|Includes_Actions.xml
+indice|plan/am6b/kit/design-tv/patchs/patch-tv-indice.py|DialogSeekBar.xml
+compteur|plan/am6b/kit/design-tv/patchs/patch-tv-compteur.py|Dialog_Parts.xml
+osd-titre|plan/am6b/kit/design-tv/patchs/patch-tv-osd-titre.py|Includes_Labels.xml
+osd-temps|plan/am6b/kit/design-tv/patchs/patch-tv-osd-temps.py|Includes_OSD.xml
+osdalign|plan/am6b/kit/design-tv/patchs/patch-tv-osdalign.py|VideoOSD.xml
+pastilles|plan/am6b/kit/design-tv/patchs/patch-tv-pastilles.py|Includes_Layouts.xml
+fiche|plan/am6b/kit/design-tv/patchs/patch-tv-fiche.py|Includes_Buttons.xml,Includes_DialogInfo.xml,Includes_Labels.xml,DialogVideoInfo.xml

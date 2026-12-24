@@ -1,0 +1,10 @@
+[Unit]
+Description=Preuve « meilleure version » (23:50, sauf le vendredi : audit hebdomadaire) (qualite-preuve-20261223)
+
+[Timer]
+OnCalendar=Mon,Tue,Wed,Thu,Sat,Sun *-*-* 23:50:00
+RandomizedDelaySec=2min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,9 @@
+[Unit]
+Description=Nettoyage des anciennes sauvegardes « avant » de la pile media (tous les jours 09:30)
+
+[Timer]
+OnCalendar=*-*-* 09:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

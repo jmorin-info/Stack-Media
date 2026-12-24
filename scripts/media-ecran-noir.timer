@@ -1,0 +1,10 @@
+[Unit]
+Description=Chien de garde ecran noir de la box (toutes les minutes)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

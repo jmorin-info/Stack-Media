@@ -1,0 +1,9 @@
+[Unit]
+Description=Homepage : met a jour le groupe « Etat et documentation » (tests disques, sauvegardes, Diun, bandes-annonces)
+After=media-stack.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/homepage-etat.py --appliquer
+Nice=19
+TimeoutStartSec=120

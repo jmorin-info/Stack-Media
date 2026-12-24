@@ -1,0 +1,19 @@
+{
+  "trash_id": "990069c663cc99e295b6752f71a16e20",
+  "trash_scores": {
+    "default": 0
+  },
+  "name": "HDR10 / HDR10+ (sans DV)",
+  "includeCustomFormatWhenRenaming": false,
+  "specifications": [
+    {
+      "name": "HDR sans DV",
+      "implementation": "ReleaseTitleSpecification",
+      "negate": false,
+      "required": true,
+      "fields": {
+        "value": "^(?!.*\\b(dv|dovi|dolby[ ._]?v(ision)?)\\b)(?=.*(\\b(HDR(10)?|HDR10(\\+|P(lus)?)|HLG|PQ)(\\b|\\+)|\\bFraMeSToR\\b.*\\b2160p\\b|\\b2160p\\b.*\\bFraMeSToR\\b))"
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+[Unit]
+Description=Films demandes introuvables : passage toutes les 2 heures (chaque film au plus une recherche par 12 h)
+
+[Timer]
+OnCalendar=*-*-* 01/2:17:00
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

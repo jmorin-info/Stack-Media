@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PRÉPARÉ LE 19/12/2026 ; 22/12 : « pose tout » de jmorin, <sleep> (menu extinction du clavier global) ajouté ; posé par scripts/box-bouton-marche.sh. Bouton marche = ne rien faire.
+     Constat : le réglage powermanagement.shutdownstate de cette version de Kodi/CoreELEC n'offre que 1 (Arrêter) et 3 (Mettre en veille) :
+     « ne rien faire » et « Quitter » n'y sont pas proposés. La touche <power> de la télécommande et du clavier (flirc) appelle ShutDown(),
+     qui obéit à ce réglage (3 = veille système, le Wi-Fi Broadcom ne revient pas). On remplace donc l'action de la touche par « noop ».
+     Dépôt : /storage/.kodi/userdata/keymaps/zz-bouton-marche-ignorer.xml (profil maître, vaut pour tous les profils) ; lu au démarrage de Kodi
+     ou après Action(reloadkeymaps). Retour arrière : supprimer ce fichier. -->
+<keymap>
+  <global>
+    <remote>
+      <power>noop</power>
+    </remote>
+    <keyboard>
+      <power>noop</power>
+      <sleep>noop</sleep>
+    </keyboard>
+  </global>
+</keymap>

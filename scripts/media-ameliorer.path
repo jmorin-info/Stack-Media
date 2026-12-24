@@ -1,0 +1,9 @@
+[Unit]
+Description=Nouvelle demande « Chercher une meilleure qualite » deposee par le service media-demandes
+
+[Path]
+PathChanged=/srv/media-stack/config/demandes/data/ameliorations
+Unit=media-ameliorer.service
+
+[Install]
+WantedBy=multi-user.target

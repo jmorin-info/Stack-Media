@@ -1,0 +1,33 @@
+[Unit]
+Description=Choisir la version (page Mes demandes / Kodi) : traitement des choix, suivi de l'import, garder mon choix (pwa-versions-20261222)
+Documentation=file:///srv/media-stack/plan/GUIDE-EXPLOITATION.md
+After=media-stack.service local-fs.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/versions-prendre.py --appliquer
+Nice=10
+TimeoutStartSec=1h
+# Bac à sable (même modèle que media-ameliorer) : écriture seulement dans les données de media-demandes et /run/lock
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/media-stack/config/demandes/data /run/lock
+ProtectHome=yes
+InaccessiblePaths=/etc/autre-service /srv/autre-service-secrets /srv/autre-service-kb /srv/autre-service-app /root
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE
+SystemCallFilter=@system-service
+SystemCallArchitectures=native

@@ -1,0 +1,12 @@
+[Unit]
+Description=Meilleure qualite automatique : inventaire de la qualite reelle (plan/QUALITE-INVENTAIRE.md) et etiquettes dv-*
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service local-fs.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/qualite/qualite-inventaire.py --etiqueter
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=4h

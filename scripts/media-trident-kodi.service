@@ -1,0 +1,10 @@
+[Unit]
+Description=Trident : file d'attente Kodi (scans ciblés des films importés, retraits ciblés ; jamais VideoLibrary.Clean)
+Documentation=file:///srv/media-stack/GUIDE.md
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/trident/trident-hebdo.py --kodi
+Nice=19
+TimeoutStartSec=3600

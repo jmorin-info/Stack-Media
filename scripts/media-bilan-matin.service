@@ -1,0 +1,11 @@
+[Unit]
+Description=Bilan du matin : une notification qui résume la nuit (arrivées, remplacements, échecs annulés, santé, action) (bilan-matin-20261223)
+Documentation=file:///srv/media-stack/plan/GUIDE-EXPLOITATION.md
+After=media-stack.service media-controle-nuit.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+Nice=10
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/bilan-matin.py --envoyer
+TimeoutStartSec=5min

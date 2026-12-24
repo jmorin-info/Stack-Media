@@ -1,0 +1,10 @@
+[Unit]
+Description=Essai de restauration complet de la pile média, chaque mercredi à 05:50 (après les tests de 05:30, avant le contrôle de 06:25)
+
+[Timer]
+OnCalendar=Wed *-*-* 05:50:00
+RandomizedDelaySec=2min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

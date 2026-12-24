@@ -1,0 +1,9 @@
+[Unit]
+Description=Relevé quotidien de l'espace des disques (06:55, avant le bilan du matin de 07:30) (fiabilite-disques-20261223)
+
+[Timer]
+OnCalendar=*-*-* 06:55:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

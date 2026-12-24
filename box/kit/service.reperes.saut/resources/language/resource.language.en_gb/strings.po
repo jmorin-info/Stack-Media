@@ -1,0 +1,54 @@
+# Kodi Media Center language file
+# Addon id: service.reperes.saut
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en_GB\n"
+
+msgctxt "#32000"
+msgid "Skip intro"
+msgstr "Skip intro"
+
+msgctxt "#32001"
+msgid "Enable buttons"
+msgstr "Enable buttons"
+
+msgctxt "#32002"
+msgid "Skip automatically (no press)"
+msgstr "Skip automatically (no press)"
+
+msgctxt "#32003"
+msgid "Fallback jump (seconds)"
+msgstr "Fallback jump (seconds)"
+
+msgctxt "#32004"
+msgid "Station address (empty = Mes demandes)"
+msgstr "Station address (empty = the one of « Mes demandes »)"
+
+msgctxt "#32005"
+msgid "Station token (empty = Mes demandes)"
+msgstr "Station token (empty = the one of « Mes demandes »)"
+
+msgctxt "#32006"
+msgid "Empty: Mes demandes settings of the current profile, otherwise of the home profile (read only)."
+msgstr "Empty: « Mes demandes » settings of the current profile, otherwise those of the home profile (read only)."
+
+msgctxt "#32010"
+msgid "Stop playback after a long pause"
+msgstr "Stop playback after a long pause"
+
+msgctxt "#32011"
+msgid "Minutes of pause before stopping"
+msgstr "Minutes of pause before stopping"
+
+msgctxt "#32012"
+msgid "Also apply to demo clips (tests)"
+msgstr "Also apply to demo clips (tests)"
+
+msgctxt "#32013"
+msgid "Épisode suivant avec Up Next (suite calculée sur la médiathèque)"
+msgstr "Épisode suivant avec Up Next (suite calculée sur la médiathèque)"
+
+msgctxt "#32014"
+msgid "Désactivé : Up Next revient à son fonctionnement d'origine (bibliothèque Kodi), sans message ni lecture anticipée."
+msgstr "Désactivé : Up Next revient à son fonctionnement d'origine (bibliothèque Kodi), sans message ni lecture anticipée."

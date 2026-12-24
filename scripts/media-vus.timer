@@ -1,0 +1,10 @@
+[Unit]
+Description=Actions « vu / non vu » restées en attente (lecture en cours, box éteinte) : nouvel essai chaque minute (pwa-vus-20261222)
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=1min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

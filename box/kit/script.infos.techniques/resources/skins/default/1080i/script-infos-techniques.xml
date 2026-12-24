@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Panneau « Infos techniques » : lisible à 3 m (polices du skin font_midi_bold 32 / font_mini 24), couleurs d'Arctic Fuse 3 (main_bg_*, main_fg_*, ColorSelected),
+     zone sûre 80/60 px. 7 cartes alimentées par des propriétés de fenêtre it.<carte> (fenetre.py, une passe toutes les 2 s). Retour ferme. -->
+<window type="dialog">
+    <defaultcontrol always="true">900</defaultcontrol>
+    <animation effect="fade" time="200">WindowOpen</animation>
+    <animation effect="fade" time="150">WindowClose</animation>
+    <controls>
+        <control type="image">
+            <left>0</left><top>0</top><width>1920</width><height>1080</height>
+            <texture colordiffuse="E6000008">common/white.png</texture>
+        </control>
+        <control type="label">
+            <left>80</left><top>40</top><width>1200</width><height>60</height>
+            <font>font_midi_bold</font>
+            <textcolor>main_fg_100</textcolor>
+            <label>Infos techniques</label>
+        </control>
+        <control type="label">
+            <right>80</right><top>48</top><width>800</width><height>44</height>
+            <align>right</align>
+            <font>font_mini</font>
+            <textcolor>main_fg_50</textcolor>
+            <label>$INFO[VideoPlayer.Title]</label>
+        </control>
+        <!-- carte fichier -->
+        <control type="image"><left>80</left><top>115</top><width>560</width><height>390</height><texture colordiffuse="B3101018" border="40">common/box.png</texture></control>
+        <control type="label"><left>104</left><top>127</top><width>512</width><height>50</height><font>font_midi_bold</font><textcolor>$VAR[ColorSelected]</textcolor><label>FICHIER</label></control>
+        <control type="textbox">
+            <left>104</left><top>181</top><width>512</width><height>310</height>
+            <font>font_mini</font><textcolor>main_fg_90</textcolor><aligny>top</aligny><align>left</align>
+            <label>$INFO[Window.Property(it.fichier)]</label>
+        </control>
+        <!-- carte video -->
+        <control type="image"><left>680</left><top>115</top><width>560</width><height>390</height><texture colordiffuse="B3101018" border="40">common/box.png</texture></control>
+        <control type="label"><left>704</left><top>127</top><width>512</width><height>50</height><font>font_midi_bold</font><textcolor>$VAR[ColorSelected]</textcolor><label>VIDÉO</label></control>
+        <control type="textbox">
+            <left>704</left><top>181</top><width>512</width><height>310</height>
+            <font>font_mini</font><textcolor>main_fg_90</textcolor><aligny>top</aligny><align>left</align>
+            <label>$INFO[Window.Property(it.video)]</label>
+        </control>
+        <!-- carte audio -->
+        <control type="image"><left>1280</left><top>115</top><width>560</width><height>390</height><texture colordiffuse="B3101018" border="40">common/box.png</texture></control>
+        <control type="label"><left>1304</left><top>127</top><width>512</width><height>50</height><font>font_midi_bold</font><textcolor>$VAR[ColorSelected]</textcolor><label>AUDIO</label></control>
+        <control type="textbox">
+            <left>1304</left><top>181</top><width>512</width><height>310</height>
+            <font>font_mini</font><textcolor>main_fg_90</textcolor><aligny>top</aligny><align>left</align>
+            <label>$INFO[Window.Property(it.audio)]</label>
+        </control>
+        <!-- carte soustitres -->
+        <control type="image"><left>80</left><top>530</top><width>560</width><height>330</height><texture colordiffuse="B3101018" border="40">common/box.png</texture></control>
+        <control type="label"><left>104</left><top>542</top><width>512</width><height>50</height><font>font_midi_bold</font><textcolor>$VAR[ColorSelected]</textcolor><label>SOUS-TITRES</label></control>
+        <control type="textbox">
+            <left>104</left><top>596</top><width>512</width><height>250</height>
+            <font>font_mini</font><textcolor>main_fg_90</textcolor><aligny>top</aligny><align>left</align>
+            <label>$INFO[Window.Property(it.soustitres)]</label>
+        </control>
+        <!-- carte hdmi -->
+        <control type="image"><left>680</left><top>530</top><width>560</width><height>330</height><texture colordiffuse="B3101018" border="40">common/box.png</texture></control>
+        <control type="label"><left>704</left><top>542</top><width>512</width><height>50</height><font>font_midi_bold</font><textcolor>$VAR[ColorSelected]</textcolor><label>SORTIE HDMI</label></control>
+        <control type="textbox">
+            <left>704</left><top>596</top><width>512</width><height>250</height>
+            <font>font_mini</font><textcolor>main_fg_90</textcolor><aligny>top</aligny><align>left</align>
+            <label>$INFO[Window.Property(it.hdmi)]</label>
+        </control>
+        <!-- carte lecture -->
+        <control type="image"><left>1280</left><top>530</top><width>560</width><height>330</height><texture colordiffuse="B3101018" border="40">common/box.png</texture></control>
+        <control type="label"><left>1304</left><top>542</top><width>512</width><height>50</height><font>font_midi_bold</font><textcolor>$VAR[ColorSelected]</textcolor><label>LECTURE ET RÉSEAU</label></control>
+        <control type="textbox">
+            <left>1304</left><top>596</top><width>512</width><height>250</height>
+            <font>font_mini</font><textcolor>main_fg_90</textcolor><aligny>top</aligny><align>left</align>
+            <label>$INFO[Window.Property(it.lecture)]</label>
+        </control>
+        <!-- carte box -->
+        <control type="image"><left>80</left><top>872</top><width>1760</width><height>122</height><texture colordiffuse="B3101018" border="40">common/box.png</texture></control>
+        <control type="label"><left>104</left><top>912</top><width>240</width><height>50</height><font>font_midi_bold</font><textcolor>$VAR[ColorSelected]</textcolor><label>BOX</label></control>
+        <control type="textbox">
+            <left>340</left><top>884</top><width>1480</width><height>104</height>
+            <font>font_mini</font><textcolor>main_fg_90</textcolor><aligny>top</aligny><align>left</align>
+            <label>$INFO[Window.Property(it.box)]</label>
+        </control>
+        <control type="button" id="900">
+            <left>0</left><top>0</top><width>1</width><height>1</height>
+            <label></label><texturefocus></texturefocus><texturenofocus></texturenofocus>
+        </control>
+        <control type="label">
+            <left>80</left><top>1000</top><width>1760</width><height>40</height>
+            <font>font_tiny</font>
+            <textcolor>main_fg_50</textcolor>
+            <label>Retour : fermer  ·  mise à jour toutes les 2 s</label>
+        </control>
+    </controls>
+</window>

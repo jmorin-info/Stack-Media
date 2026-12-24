@@ -1,0 +1,10 @@
+[Unit]
+Description=Heures calmes de Sonarr et Radarr : bascule du sujet ntfy à 23:00 et 07:30 (passage toutes les 30 min pour rattraper une bascule manquée)
+
+[Timer]
+OnCalendar=*-*-* *:00,30:00
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

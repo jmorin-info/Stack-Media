@@ -1,0 +1,28 @@
+title: Médiathèque
+language: fr
+theme: dark
+color: neutral
+headerStyle: clean
+statusStyle: dot
+hideVersion: true
+useEqualHeights: true
+target: _blank
+# 2e passe homepage-ntfy-20261222 : quatre groupes, la Santé juste après Regarder pour être vue sans faire défiler.
+# Avant : /var/lib/autre-service/sauvegardes/homepage-ntfy-20261222/homepage/settings.yaml
+layout:
+  Regarder:
+    style: row
+    columns: 3
+    icon: /icons/circle-play.svg
+  Santé:
+    style: row
+    columns: 4
+    icon: /icons/heart-pulse.svg
+  Demander:
+    style: row
+    columns: 3
+    icon: /icons/circle-plus.svg
+  Gérer:
+    style: row
+    columns: 4
+    icon: /icons/wrench.svg

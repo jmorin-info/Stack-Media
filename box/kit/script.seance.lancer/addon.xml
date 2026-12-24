@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="script.seance.lancer" name="Lancer la séance" version="1.0.0" provider-name="jmorin">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+  </requires>
+  <extension point="xbmc.python.script" library="lancer.py">
+    <provides>executable</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <reuselanguageinvoker>false</reuselanguageinvoker>
+    <summary lang="fr_FR">Lance la séance de la semaine (appel fixe, pour la télécommande de la PWA)</summary>
+    <description lang="fr_FR">Point d'entrée unique et figé : fait exactement ce que fait l'entrée « Séance de la semaine » de l'accueil, soit RunPlugin(plugin://service.seance.cinema/?action=jouer). Aucun paramètre n'est lu. Utilisé par la télécommande de la PWA (Addons.ExecuteAddon sur cet identifiant seulement).</description>
+    <platform>all</platform>
+    <license>GPL-3.0-or-later</license>
+    <assets><icon>icon.png</icon></assets>
+  </extension>
+</addon>

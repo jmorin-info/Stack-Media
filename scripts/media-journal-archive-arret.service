@@ -1,0 +1,13 @@
+[Unit]
+Description=Archive du journal systemd a l'arret de la machine (dernieres lignes avant extinction)
+After=systemd-journald.service
+Before=shutdown.target
+DefaultDependencies=no
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/srv/media-stack/scripts/journal-archive.sh
+TimeoutStopSec=60
+[Install]
+WantedBy=multi-user.target

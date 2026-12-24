@@ -1,0 +1,10 @@
+[Unit]
+Description=Pour toi : calcul des goûts et suggestions chaque nuit à 02:40 (avant la vérification de disponibilité de 03:10)
+
+[Timer]
+OnCalendar=*-*-* 02:40:00
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

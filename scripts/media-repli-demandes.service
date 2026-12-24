@@ -1,0 +1,11 @@
+[Unit]
+Description=Films demandes introuvables : nouvelle recherche toutes les 12 h et repli progressif (demandes-introuvables-20261222)
+Documentation=file:///srv/media-stack/plan/GUIDE-EXPLOITATION.md
+After=media-stack.service local-fs.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/qualite/repli-demandes.py --appliquer
+Nice=10
+TimeoutStartSec=1h

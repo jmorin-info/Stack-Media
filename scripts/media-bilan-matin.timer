@@ -1,0 +1,9 @@
+[Unit]
+Description=Bilan du matin : chaque jour à 07:30, après le contrôle de 06:25 (heure = fin des heures calmes, scripts/nuit_calme.py FIN_CALME)
+
+[Timer]
+OnCalendar=*-*-* 07:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Budget des indexeurs et heures calmes pour la page « Mes demandes » : chaque minute (pwa-qualite-20261223)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

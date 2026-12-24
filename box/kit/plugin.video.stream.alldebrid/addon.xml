@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="plugin.video.stream.alldebrid" name="Streaming AllDebrid (secours)" version="1.3.2" provider-name="jmorin">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="resolve.py"/>
+  <extension point="xbmc.service" library="service.py"/>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="fr_FR">Lecture de secours en streaming depuis AllDebrid</summary>
+    <description lang="fr_FR">Quand le fichier d'un film ou d'un épisode est inaccessible (disque débranché, partage indisponible), ou pour un titre hors bibliothèque, demande au service media-stream de la station une release déjà en cache chez AllDebrid et la lit en streaming. Mode secours (1.3.0) : PC éteint, lit seul les titres déjà dans le compte AllDebrid (clé dans un fichier 600 de la box, liste tirée de la station). Aucune dépendance externe ; le jeton du service se saisit dans les réglages (addon_data, jamais dans le code).</description>
+    <platform>all</platform>
+    <license>GPL-3.0-or-later</license>
+    <assets>
+      <icon>icon.png</icon>
+    </assets>
+  </extension>
+</addon>

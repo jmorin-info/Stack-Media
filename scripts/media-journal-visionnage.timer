@@ -1,0 +1,10 @@
+[Unit]
+Description=Journal de visionnage, chaque minute (collections-20261219)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<smartplaylist type="movies">
+    <name>Nouveautés de mes disques</name>
+    <match>all</match>
+    <rule field="path" operator="contains"><value>/trident/</value></rule>
+    <rule field="dateadded" operator="inthelast"><value>30 days</value></rule>
+    <limit>40</limit>
+    <order direction="descending">dateadded</order>
+</smartplaylist>

@@ -1,0 +1,11 @@
+[Unit]
+Description=Bazarr : profil de sous-titres selon la langue audio (VF seule -> forces FR uniquement)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/bazarr-profil-audio.py --appliquer
+Nice=19
+TimeoutStartSec=300

@@ -1,0 +1,13 @@
+{
+    "info": "get_filter_dir",
+    "library": "video",
+    "paths": [
+        "special://profile/playlists/video/kit-spotlight-films.xsp"
+    ],
+    "names": [
+        "Films récemment ajoutés"
+    ],
+    "sort_by": "dateadded",
+    "sort_how": "desc",
+    "no_label_dupes": "true"
+}

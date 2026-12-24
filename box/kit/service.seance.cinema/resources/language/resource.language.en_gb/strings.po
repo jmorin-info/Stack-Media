@@ -1,0 +1,150 @@
+# Kodi Media Center language file
+# Addon id: service.seance.cinema
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en_GB\n"
+
+msgctxt "#32000"
+msgid "Screening"
+msgstr ""
+
+msgctxt "#32001"
+msgid "Weekly screening"
+msgstr ""
+
+msgctxt "#32002"
+msgid "Sound intro before the movie"
+msgstr ""
+
+msgctxt "#32010"
+msgid "Play the screening before the first movie of the week"
+msgstr ""
+
+msgctxt "#32011"
+msgid "Number of trailers"
+msgstr ""
+
+msgctxt "#32012"
+msgid "Screening offered from"
+msgstr ""
+
+msgctxt "#32013"
+msgid "« Coming soon » card before the trailers"
+msgstr ""
+
+msgctxt "#32014"
+msgid "Replay the screening before the next movie"
+msgstr ""
+
+msgctxt "#32015"
+msgid "Sound intro (Dolby / DTS / neutral) right before the movie"
+msgstr ""
+
+msgctxt "#32016"
+msgid "Sound intro"
+msgstr ""
+
+msgctxt "#32017"
+msgid "Intercept movie playback"
+msgstr ""
+
+msgctxt "#32030"
+msgid "Monday"
+msgstr ""
+
+msgctxt "#32031"
+msgid "Tuesday"
+msgstr ""
+
+msgctxt "#32032"
+msgid "Wednesday"
+msgstr ""
+
+msgctxt "#32033"
+msgid "Thursday"
+msgstr ""
+
+msgctxt "#32034"
+msgid "Friday"
+msgstr ""
+
+msgctxt "#32035"
+msgid "Saturday"
+msgstr ""
+
+msgctxt "#32036"
+msgid "Sunday"
+msgstr ""
+
+msgctxt "#32040"
+msgid "with the weekly screening"
+msgstr ""
+
+msgctxt "#32041"
+msgid "before every movie"
+msgstr ""
+
+msgctxt "#32050"
+msgid "Once a week, never for an episode, a resume or the Kids profile."
+msgstr ""
+
+msgctxt "#32051"
+msgid "The first trailers of the screening (ranked by taste)."
+msgstr ""
+
+msgctxt "#32052"
+msgid "The weekly screening is only offered from this day."
+msgstr ""
+
+msgctxt "#32053"
+msgid "Short opening card (station clips folder)."
+msgstr ""
+
+msgctxt "#32054"
+msgid "Clears « seen »: the screening will play before the next movie."
+msgstr ""
+
+msgctxt "#32055"
+msgid "Chosen from the movie: Dolby Vision + Atmos, Atmos, DTS:X, else neutral. Skippable with one press."
+msgstr ""
+
+msgctxt "#32056"
+msgid "With the weekly screening only (default), or before every library movie."
+msgstr ""
+
+msgctxt "#32057"
+msgid "Off: the screening only starts from the home row or button."
+msgstr ""
+
+msgctxt "#32018"
+msgid "Local folder for intros and demos (box)"
+msgstr ""
+
+msgctxt "#32058"
+msgid "Copy made by scripts/seance-clips-box.sh (internal storage or USB disk): the intro works even with the station off. Otherwise Samba."
+msgstr ""
+
+msgctxt "#32019"
+msgid "« Your movie is about to start » card before the Dolby / DTS intro"
+msgstr ""
+
+msgctxt "#32059"
+msgid "6-second house card (fade to black) right before the Dolby or DTS intro."
+msgstr ""
+
+msgctxt "#32060"
+msgid "Screening before"
+msgstr "Screening before"
+
+msgctxt "#32061"
+msgid "Movies only"
+msgstr "Movies only"
+
+msgctxt "#32062"
+msgid "Movies and series"
+msgstr "Movies and series"
+
+msgctxt "#32064"
+msgid "Once a week, before a movie (or an episode started by hand from its info screen; never a resume nor Up Next chaining)"
+msgstr "Once a week, before a movie (or an episode started by hand from its info screen; never a resume nor Up Next chaining)"

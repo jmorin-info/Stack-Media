@@ -1,0 +1,9 @@
+[Unit]
+Description=Notification ntfy : echec de %i
+Documentation=file:///srv/media-stack/plan/RAPPORT-DEPLOIEMENT.md
+# pas d'OnFailure ici : aucune boucle possible
+
+[Service]
+Type=oneshot
+ExecStart=/srv/media-stack/scripts/media-notifier.sh %i
+TimeoutStartSec=60

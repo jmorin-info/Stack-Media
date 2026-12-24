@@ -1,0 +1,34 @@
+[Unit]
+Description=TV LG : éteint la TV si allumée sur l'entrée de la box, sans lecture (pause comprise), box inactive depuis 30 min, KODI-VERROU libre (tv-lg-20261222)
+Documentation=file:///srv/media-stack/plan/GUIDE-EXPLOITATION.md
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+StateDirectory=media-tv-lg
+ExecStart=/srv/media-stack/outils/venv-tv-lg/bin/python -I /srv/media-stack/scripts/tv-lg.py veille --appliquer
+Nice=10
+TimeoutStartSec=90
+ReadWritePaths=/srv/media-stack/config/demandes/data/tv-lg
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=/etc/autre-service /srv/autre-service-secrets /srv/autre-service-kb /srv/autre-service-app /root
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressAllow=localhost 10.0.0.0/24 172.31.90.0/24 255.255.255.255
+IPAddressDeny=any
+CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE
+SystemCallFilter=@system-service
+SystemCallArchitectures=native

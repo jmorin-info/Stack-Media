@@ -1,0 +1,122 @@
+[
+    {
+        "label": "Reprendre et À suivre",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=reprendre",
+        "target": "videos",
+        "guid": "guid-reprendre-v2",
+        "widget_style": "Landscape"
+    },
+    {
+        "label": "Mes demandes",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=widget&reload=$INFO[Window(Home).Property(Demandes.Reload)]",
+        "target": "videos",
+        "guid": "guid-demandes-encours",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Disponibles maintenant",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.suggestions/?action=liste&source=disponibles",
+        "target": "videos",
+        "guid": "guid-disponibles-v2",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Ma liste",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.suggestions/?action=maliste&reload=$INFO[Window(Home).Property(MaListe.Reload)]",
+        "target": "videos",
+        "guid": "guid-maliste-01",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Séance de la semaine",
+        "icon": "",
+        "target": "videos",
+        "guid": "guid-seance-v1",
+        "widget_style": "Landscape",
+        "path": "plugin://service.seance.cinema/"
+    },
+    {
+        "label": "Nouveaux films",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=bib&chemin=special%3A%2F%2Fskin%2Fextras%2Fplaylists%2FNewMovies.xsp",
+        "target": "videos",
+        "guid": "guid-f99618aa",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Nouveaux épisodes",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=nouveaux",
+        "target": "videos",
+        "guid": "guid-ad69d95c",
+        "widget_style": "Landscape"
+    },
+    {
+        "label": "Image et son d'exception",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=exception",
+        "target": "videos",
+        "guid": "guid-4kdv-01",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Animés",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=bib&chemin=special%3A%2F%2Fprofile%2Fplaylists%2Fvideo%2Fkit-series-animes.xsp",
+        "target": "videos",
+        "guid": "guid-animes-v2",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Dessins animés MULTi",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=bib&chemin=special%3A%2F%2Fprofile%2Fplaylists%2Fvideo%2Fkit-films-dessins-animes-multi.xsp",
+        "target": "videos",
+        "guid": "guid-80ac3ab2",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Films français",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=bib&chemin=special%3A%2F%2Fprofile%2Fplaylists%2Fvideo%2Fkit-films-francais.xsp",
+        "target": "videos",
+        "guid": "guid-francais-v2",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Recommandés pour toi",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.suggestions/?action=liste&source=pourtoi",
+        "target": "videos",
+        "guid": "guid-reco-01",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Sélection du jour",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=collection_du_jour",
+        "target": "videos",
+        "guid": "guid-collection-jour",
+        "widget_style": "Landscape"
+    },
+    {
+        "label": "Populaires en France",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.suggestions/?action=enveloppe&chemin=plugin%3A%2F%2Fplugin.video.themoviedb.helper%2F%3Finfo%3Ddiscover%26tmdb_type%3Dmovie%26primary_release_date.gte%3Dt-150%26watch_region%3DFR%26with_watch_monetization_types%3Dflatrate%26sort_by%3Dpopularity.desc&chemin=plugin%3A%2F%2Fplugin.video.themoviedb.helper%2F%3Finfo%3Ddiscover%26tmdb_type%3Dtv%26first_air_date.gte%3Dt-365%26watch_region%3DFR%26with_watch_monetization_types%3Dflatrate%26sort_by%3Dpopularity.desc&limite=20",
+        "target": "videos",
+        "guid": "guid-top10f-01",
+        "widget_style": "Ranked"
+    },
+    {
+        "label": "Sur disque USB",
+        "icon": "",
+        "path": "special://profile/playlists/video/usb-films.xsp",
+        "target": "videos",
+        "guid": "guid-c1e602d5",
+        "widget_style": "Poster"
+    }
+]

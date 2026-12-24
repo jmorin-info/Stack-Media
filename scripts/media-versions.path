@@ -1,0 +1,9 @@
+[Unit]
+Description=Nouveau choix « Choisir la version » déposé par le service media-demandes (pwa-versions-20261222)
+
+[Path]
+PathChanged=/srv/media-stack/config/demandes/data/versions/file
+Unit=media-versions.service
+
+[Install]
+WantedBy=multi-user.target

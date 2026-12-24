@@ -1,0 +1,10 @@
+[Unit]
+Description=Repères des nouveaux imports, toutes les 15 min (reperes-20261219)
+
+[Timer]
+OnBootSec=10min
+OnUnitInactiveSec=15min
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

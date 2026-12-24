@@ -1,0 +1,10 @@
+[Unit]
+Description=Inventaire de la qualite reelle (vendredi 22:00)
+
+[Timer]
+OnCalendar=Fri *-*-* 22:00:00
+RandomizedDelaySec=600
+Persistent=true
+
+[Install]
+WantedBy=timers.target

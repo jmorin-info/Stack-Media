@@ -1,0 +1,28 @@
+[Unit]
+Description=Garder sur le disque : rapatriement des titres demandés, un à la fois (copie à l'octet, vérifiée ; rapatriement-20261219)
+Documentation=file:///srv/media-stack/plan/RAPATRIEMENT.md
+After=media-stack.service local-fs.target srv-media-library.mount
+OnFailure=media-notifier-echec@%n.service
+# Pas de limite de démarrage (défaut systemd : 5 démarrages en 10 s, puis start-limit-hit, et l'unité .path passe en échec) :
+# une rafale de clics « Garder sur le disque » traités vite (refus, doublons, retours) relance le service autant de fois que nécessaire.
+# Sans risque de boucle : chaque passage vide file/ (acceptée, différée ou écartée dans rejets/), même sur une exception de validation.
+# Une rafale de clics (20 demandes en 5 s) reste sous la limite ; une panne persistante (disque en lecture seule…) est coupée
+# après 40 démarrages en 2 min au lieu de boucler sans fin ; le filet horaire media-rapatriement.timer relance ensuite.
+StartLimitIntervalSec=120
+StartLimitBurst=40
+
+[Service]
+Type=oneshot
+# --attendre : vide file/ puis attend le verrou si --surveiller ou un --retour le tient (au lieu de rendre la main sans rien traiter) ;
+# reprend d'abord une opération interrompue (journal d'intention du registre), puis traite a-traiter/ jusqu'à ce qu'elle soit vide.
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/rapatrier.py --traiter --appliquer --attendre
+# filet : si l'unité path a quand même échoué (start-limit-hit), elle est réarmée ; une unité arrêtée volontairement (inactive) n'est pas touchée
+ExecStopPost=-/bin/sh -c 'systemctl is-failed --quiet media-rapatriement.path && systemctl reset-failed media-rapatriement.path && systemctl --no-block start media-rapatriement.path; exit 0'
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=20
+# un remux de 75 Go à 80 Mo/s : ~16 min de copie + relecture ; une saison entière peut durer plusieurs heures (pauses pendant les lectures comprises)
+TimeoutStartSec=24h
+# SIGTERM : la copie s'arrête au dernier point fsyncé, le ticket passe « en attente » et reprendra au même octet
+KillMode=mixed
+TimeoutStopSec=90

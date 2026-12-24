@@ -1,0 +1,13 @@
+# Tranche systemd dédiée à la pile média (proposition 1 de plan/AUDIT-PERF-20261222.md, préparée le 22/12/2026).
+# Les 17 conteneurs media-* y sont placés par `cgroup_parent` dans compose.yaml (scripts/media-slice.sh --appliquer les recrée).
+# Tranche de premier niveau : elle ne touche ni si.slice ni si-interactif.slice (périmètre si-*). Poids bas : en cas de saturation,
+# la pile passe après le reste de la station ; MemoryHigh = ralentissement (pas de tuerie) au-delà de 12 Go (la pile en utilise ~3 Go).
+# Installation : cp scripts/media.slice /etc/systemd/system/ && systemctl daemon-reload (fait par media-slice.sh). Retrait : media-slice.sh --retour.
+[Unit]
+Description=Pile média (jmorin) : tranche dédiée aux conteneurs media-*
+Before=slices.target
+
+[Slice]
+CPUWeight=20
+IOWeight=20
+MemoryHigh=12G

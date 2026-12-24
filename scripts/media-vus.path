@@ -1,0 +1,9 @@
+[Unit]
+Description=Nouvelle action « vu / non vu » déposée par la page « Mes demandes » (pwa-vus-20261222)
+
+[Path]
+PathChanged=/srv/media-stack/config/demandes/data/vus-signal
+Unit=media-vus.service
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,41 @@
+[Unit]
+Description=Veille des disques Trident et pool : alerte urgente immédiate si un disque disparaît, repasse en lecture seule ou signale des erreurs ; quarantaine des écritures (fiabilite-disques-20261223)
+Documentation=file:///srv/media-stack/plan/FIABILITE-DISQUES-20261223.md
+After=local-fs.target docker.service
+OnFailure=media-notifier-echec@%n.service
+# Service résident sans boucle active : réveillé par la table des montages (poll) et le journal noyau (journalctl -k -f), sinon toutes les 5 min.
+# Retour : scripts/fiabilite-disques-20261223.sh --retour
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/disques-veille.py --veiller
+Restart=always
+RestartSec=30
+Nice=5
+MemoryMax=150M
+TasksMax=32
+StateDirectory=media-disques
+StateDirectoryMode=0755
+# Bac à sable : lit la table des montages, /proc/fs/ntfs3, /dev/disk, le journal ; écrit seulement son état ; parle à ntfy (127.0.0.1) et à
+# systemd (arrêt des tâches d'écriture gardées). Pas de PrivateDevices (/dev/disk/by-uuid), pas de PrivateMounts (vraie table des montages).
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=/etc/autre-service /srv/autre-service-secrets /srv/autre-service-kb /srv/autre-service-app /root
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressAllow=localhost
+IPAddressDeny=any
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,6 @@
+[Unit]
+Description=Garde de /dev/null (droits root:root 0666 ; corrige, garde une preuve et alerte)
+OnFailure=media-notifier-echec@%n.service
+[Service]
+Type=oneshot
+ExecStart=/srv/media-stack/scripts/garde-devnull.sh --appliquer

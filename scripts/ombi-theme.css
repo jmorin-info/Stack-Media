@@ -1,0 +1,112 @@
+/* Médiathèque (Ombi 4.53.10) : personnalisation du 18/12/2026, appliquée par scripts/ombi-portail.py --appliquer
+   (réglage natif « Custom CSS » d'Ombi : Paramètres > Personnalisation). Couleurs alignées sur la page « Mes demandes » (8480).
+   Retour : scripts/ombi-portail.py --retour (remet le CSS vide d'avant). */
+:root{--mt-fond:#000;--mt-carte:#0d0d0f;--mt-ligne:#26262a;--mt-texte:#f1ede4;--mt-pale:#aaa598;--mt-accent:#D4A54A;--mt-ok:#6fcf97;--mt-jaune:#D4A54A}
+
+/* Menu : « Faire un don » (PayPal du projet Ombi) et « Suggestions » (site features.ombi.io) masqués ;
+   l'entrée de don personnalisée est détournée en lien « Mes demandes » vers le suivi (8480). */
+#nav-adminDonate,#nav-featureSuggestion{display:none!important}
+#nav-userDonate,#nav-userDonate *{color:inherit!important}
+#nav-userDonate .fa-dollar-sign:before{content:"\f0ae"}
+
+/* Découvrir : les titres sortis d'abord (Tendances, Populaire), puis mes demandes, les genres, et « Bientôt » à part, en dernier. */
+.discover-content{display:flex!important;flex-direction:column}
+.discover-content>section:has(#trendingCombined){order:1;margin-top:44px}   /* sous les points du bandeau */
+.discover-content>section:has(#popularCombined){order:2}
+.discover-content>section:has(ombi-recently-list){order:3}
+.discover-content>section.genre-section{order:4}
+.discover-content>section:has(#seasonalCombined){order:5}
+.discover-content>section:has(#upcomingCombined){order:9;margin-top:12px;padding:22px 18px 6px;border:1px dashed var(--mt-ligne);border-radius:16px;background:rgba(77,150,255,.04)}
+.discover-content>section:has(#upcomingCombined) h2:after{content:" · pas encore sorti : « Me prévenir » via Demander";font-size:.8rem;font-weight:400;color:var(--mt-pale)}
+
+/* Compte « enfants » (classe posée par /portail.js) : genres en premier, rappel de la règle en tête de Découvrir. */
+body.mt-enfants .discover-content>section.genre-section{order:0;margin-top:44px}
+body.mt-enfants .discover-content>section:has(#trendingCombined){margin-top:0}
+body.mt-enfants .discover-content:before{content:"Compte Enfants : dessins animés et films familiaux. Chaque demande est validée par Parent.";order:-1;display:block;margin:44px 0 0;padding:12px 16px;border-radius:12px;background:var(--mt-carte);border:1px solid var(--mt-ligne);color:var(--mt-texte);font:600 15px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body.mt-enfants .discover-content>section.genre-section{margin-top:18px}
+
+/* Fiche : bouton « Bande-annonce » bien visible (bouton YouTube natif d'Ombi, vidéo TMDb VF puis VO). */
+[data-testid=social-trailer]{order:-1;display:inline-flex!important;align-items:center;gap:6px;width:auto!important;height:auto!important;padding:7px 14px!important;margin-right:8px;border-radius:20px!important;background:var(--mt-accent)!important;color:#fff!important;font:600 14px/1 system-ui,-apple-system,Segoe UI,Roboto,sans-serif!important}
+[data-testid=social-trailer] i{color:#fff!important;font-size:16px!important}
+[data-testid=social-trailer]:after{content:"Bande-annonce"}
+#ba-secours{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;margin:6px 8px 6px 0;border-radius:20px;background:var(--mt-carte);border:1px solid var(--mt-ligne);color:var(--mt-texte)!important;font:600 14px/1 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-decoration:none}
+#ba-secours:hover{border-color:var(--mt-accent)}
+
+/* Bouton flottant « Mes demandes » (ajouté par config/ombi-init/10-pwa.sh) : couleurs de la page de suivi, discret sur téléphone. */
+#lien-demandes{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:2000;display:inline-flex;align-items:center;gap:8px;background:var(--mt-accent);color:#fff!important;padding:10px 16px;border-radius:24px;font:600 14px/1 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.45);opacity:.95}
+#lien-demandes:hover{opacity:1;filter:brightness(1.08)}
+@media (max-width:700px){#lien-demandes{right:12px;bottom:calc(76px + env(safe-area-inset-bottom));padding:12px;border-radius:50%}#lien-demandes span{display:none}}
+
+/* ===== Style de la maison (22/12/2026) : vrai noir, accent laiton #D4A54A, typographie fine, cartes sobres =====
+   Remplace le bleu nuit et le cyan d'Ombi (#0f171f, #1b242f, #1a2634, #62d2fa, thème Material « my-theme ») par les couleurs de Mes demandes et d'Homepage.
+   Seul le CSS change : aucun réglage fonctionnel. Retour : /var/lib/autre-service/sauvegardes/ombi-theme-20261222/ (CSS d avant et réglages complets), ou git show HEAD:scripts/ombi-theme.css. */
+:root{--mt-fond2:#070708;--mt-laiton-doux:rgba(212,165,74,.12);--mt-laiton-bord:rgba(212,165,74,.4);--mt-sur-laiton:#0d0d0f}
+body,.sidenav-container,.mat-sidenav-container,.content-container,.wizard-background{background:#000!important}
+body{font-weight:300;letter-spacing:.01em}
+h1,h2,h3,h4,.hero-title,.mat-card-title{font-weight:300!important;letter-spacing:.02em}
+.sidenav-container .sidenav,mat-sidenav.sidenav{background:var(--mt-fond2)!important;border-right:1px solid var(--mt-ligne)}
+.top-bar{background:rgba(0,0,0,.88)!important;border-bottom:1px solid var(--mt-ligne)}
+.sidebar-brand .brand-link,.sidebar-brand .brand-link:hover,.sidebar-brand .brand-link:focus,.sidebar-brand .brand-link:active{color:var(--mt-accent)!important;font-weight:400!important;letter-spacing:.22em}
+.nav-item{font-weight:300}
+.nav-item .nav-indicator{background:var(--mt-accent)!important}
+.nav-item--active{background:var(--mt-laiton-doux)!important}
+.nav-item--active:hover{background:rgba(212,165,74,.18)!important}
+.nav-item--active .nav-icon,.nav-item:hover .nav-icon{color:var(--mt-accent)!important}
+.nav-action:focus-visible,.hero-cta:focus-visible{outline:2px solid var(--mt-accent)!important}
+.profile-link:hover .profile-avatar{box-shadow:0 0 0 2px var(--mt-laiton-bord)!important}
+/* cartes, panneaux, menus, tableaux, boîtes de dialogue */
+.detailed-card,.card-inner,.mat-card,.mat-expansion-panel,.mat-table,.mat-paginator,.mat-menu-panel,.mat-dialog-container,.mat-bottom-sheet-container,
+.mat-autocomplete-panel,.mat-stepper-horizontal,.mat-stepper-vertical,.form-control{background:var(--mt-carte)!important;border:1px solid var(--mt-ligne)!important;border-radius:12px;box-shadow:none!important}
+.mat-tooltip{background:#17171a!important;border:1px solid var(--mt-ligne)}
+.mat-table,.mat-paginator{border-radius:12px}
+.mat-expansion-panel:not(.mat-expanded):not([aria-disabled=true]) .mat-expansion-panel-header:hover{background:#141416!important}
+.form-control:focus,.search-wrapper.expanded:focus-within,.input-wrapper--focused{border-color:var(--mt-accent)!important;box-shadow:0 0 0 3px rgba(212,165,74,.15)!important}
+hr{border-top:1px solid var(--mt-ligne)!important}
+/* dégradés de l'affiche d'accueil et des cartes : noir pur au lieu du bleu nuit */
+.hero-overlay{background:linear-gradient(to right,rgba(0,0,0,.95) 0%,rgba(0,0,0,.7) 35%,rgba(0,0,0,.2) 65%,transparent 100%)!important}
+.hero-overlay::after{background:linear-gradient(to top,#000 0%,transparent 100%)!important}
+.card-actions{background:linear-gradient(to top,rgba(0,0,0,.95),transparent)!important}
+.p-carousel-prev,.p-carousel-next{background:rgba(0,0,0,.7)!important}
+/* accent : cyan -> laiton (texte, icônes, champs) */
+.mat-accent .mat-option.mat-selected:not(.mat-option-disabled),.mat-button.mat-accent,.mat-icon-button.mat-accent,.mat-stroked-button.mat-accent,.mat-icon.mat-accent,
+.mat-datepicker-toggle-active.mat-accent,.mat-form-field.mat-focused .mat-form-field-label,.mat-form-field.mat-focused .mat-form-field-label.mat-accent,.mat-focused .mat-form-field-required-marker,
+.mat-form-field-appearance-outline.mat-focused .mat-form-field-outline-thick,.mat-form-field-appearance-outline.mat-focused.mat-accent .mat-form-field-outline-thick,.forgot-link:hover,
+.grow:hover,.input-wrapper--focused .input-icon,.chip.active,.dark .nav-link.active,.mat-form-field.mat-focused.mat-accent .mat-select-arrow{color:var(--mt-accent)!important}
+.mat-input-element,.mat-form-field.mat-accent .mat-input-element,.login-input{caret-color:var(--mt-accent)!important}
+.chip.active{background:var(--mt-laiton-doux)!important;border-color:var(--mt-laiton-bord)!important}
+.chip.active:hover{background:rgba(212,165,74,.2)!important}
+/* accent : fonds pleins (boutons, interrupteurs, cases, barres) */
+.mat-flat-button,.mat-raised-button,.mat-fab,.mat-mini-fab,.mat-flat-button.mat-accent,.mat-raised-button.mat-accent,.mat-fab.mat-accent,.mat-mini-fab.mat-accent,
+.mat-flat-button.mat-primary,.mat-raised-button.mat-primary,.buttons .mat-raised-button,.dark .buttons button,.btn-submit,.btn-login--primary,.login-buttons button#sign-in,
+.mat-step-header .mat-step-icon,.mat-badge-accent .mat-badge-content,.mat-toolbar.mat-accent,.mat-chip.mat-standard-chip.mat-chip-selected.mat-accent{background-color:var(--mt-accent)!important;color:var(--mt-sur-laiton)!important;font-weight:500;border-radius:10px;box-shadow:none!important}
+.btn-submit:hover,.btn-login--primary:hover{box-shadow:0 6px 20px rgba(212,165,74,.3)!important}
+.mat-flat-button .mat-button-wrapper,.mat-raised-button .mat-button-wrapper{color:inherit}
+.hero-cta{background:var(--mt-accent)!important;color:var(--mt-sur-laiton)!important;font-weight:500;border-radius:10px}
+.request-btn{color:var(--mt-sur-laiton)!important}
+.mat-tab-group .mat-ink-bar,.mat-tab-nav-bar .mat-ink-bar,.mat-form-field.mat-focused .mat-form-field-ripple,.mat-form-field.mat-focused .mat-form-field-ripple.mat-accent,
+.mat-progress-bar.mat-accent .mat-progress-bar-fill::after,.mat-slider.mat-accent .mat-slider-track-fill,.mat-slider.mat-accent .mat-slider-thumb,
+.mat-pseudo-checkbox-checked,.mat-pseudo-checkbox-indeterminate,.mat-checkbox-checked.mat-accent .mat-checkbox-background,.mat-checkbox-indeterminate.mat-accent .mat-checkbox-background,
+.mat-radio-button.mat-accent .mat-radio-inner-circle,.mat-slide-toggle.mat-checked .mat-slide-toggle-thumb,.custom-checkbox .checkmark::after,
+.mat-datepicker-content.mat-accent .mat-calendar-body-selected{background-color:var(--mt-accent)!important}
+.mat-slide-toggle.mat-checked .mat-slide-toggle-bar{background-color:rgba(212,165,74,.5)!important}
+.mat-radio-button.mat-accent.mat-radio-checked .mat-radio-outer-circle,.custom-checkbox input:checked+.checkmark{border-color:var(--mt-accent)!important}
+.mat-progress-spinner.mat-accent circle,.mat-spinner.mat-accent circle{stroke:var(--mt-accent)!important}
+/* panneau de connexion */
+.login-panel{background:rgba(0,0,0,.72)!important;border:1px solid var(--mt-ligne);border-radius:16px}
+.login-panel h1,.login-panel h2{font-weight:300!important}
+/* états : vert doux et laiton au lieu du turquoise et du jaune vif */
+.btn-green{background-color:var(--mt-ok)!important;color:var(--mt-sur-laiton)!important}
+.card-status-badge.badge-success .status-dot,.status-badge.available .status-dot{background:var(--mt-ok)!important;box-shadow:0 0 6px rgba(111,207,151,.5)!important}
+.card-status-badge.badge-primary .status-dot,.status-badge.approved .status-dot,.status-badge.partly-available .status-dot{background:var(--mt-accent)!important;box-shadow:0 0 6px rgba(212,165,74,.5)!important}
+.approve-btn{background:rgba(111,207,151,.9)!important;color:var(--mt-sur-laiton)!important}
+.approve-btn:hover{background:var(--mt-ok)!important}
+.hero-rating,.hero-rating i{color:var(--mt-accent)!important}
+.card-status-badge,.status-badge,.type-badge{background:rgba(0,0,0,.72)!important;border:1px solid rgba(255,255,255,.08)}
+/* reste du bleu : Bootstrap (liens, pagination, listes), onglets, fiches, alertes */
+a:not([class]),.page-link,.text-primary,.card-title a:hover,.social-link:hover,.admin-cog-btn,.poster-overlay .view-details,.status-badge.status-processing{color:var(--mt-accent)!important}
+.bg-primary,.badge-primary,.progress-bar,.dropdown-item.active,.dropdown-item:active,.list-group-item.active,.page-item.active .page-link,.tab-item.active,.fab-button,.action-btn--primary,.section-title::before{background:var(--mt-accent)!important}
+.tab-item.active,.fab-button,.action-btn--primary{color:var(--mt-sur-laiton)!important}
+.border-primary,.page-item.active .page-link,.list-group-item.active,.request-card.selected,.details-cast .carousel-item:hover .cast-profile-img{border-color:var(--mt-accent)!important}
+.tab-item:focus-visible,.btn:focus{outline:2px solid var(--mt-accent)!important;box-shadow:none!important}
+.container-alert{background-color:var(--mt-carte)!important;border-color:var(--mt-laiton-bord)!important;border-radius:12px}
+.admin-cog-btn{border-color:var(--mt-laiton-bord)!important}

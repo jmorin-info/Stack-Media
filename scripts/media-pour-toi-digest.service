@@ -1,0 +1,10 @@
+[Unit]
+Description=Pour toi : notification ntfy hebdomadaire « N sorties pour toi cette semaine » (boutons Choisir / Me prévenir)
+Documentation=file:///srv/media-stack/GUIDE.md file:///srv/media-stack/plan/portails-20261218/gouts.md
+After=media-stack.service docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker exec media-demandes python3 -I /app/gouts.py --digest
+TimeoutStartSec=10min

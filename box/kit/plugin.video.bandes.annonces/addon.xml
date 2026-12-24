@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="plugin.video.bandes.annonces" name="Bandes-annonces" version="1.0.5" provider-name="jmorin">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="main.py">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.service" library="service.py" start="startup"/>
+  <extension point="xbmc.addon.metadata">
+    <reuselanguageinvoker>false</reuselanguageinvoker>
+    <summary lang="fr_FR">Bandes-annonces des titres hors bibliothèque, via le service de la station</summary>
+    <description lang="fr_FR">Lit la bande-annonce d'un titre TMDb (rangées Tendances de TMDb Helper) en la demandant au service « media-trailers » de la station (yt-dlp, mp4 1080p en cache 6 h). Appel : plugin://plugin.video.bandes.annonces/?tmdb=ID&amp;type=movie|tv[&amp;yt=ID_YOUTUBE][&amp;lang=fr]. Le service associé (service.py) vérifie toutes les 10 minutes que les deux lignes de TMDb Helper qui renvoient vers cet add-on sont en place et les remet après une mise à jour de TMDb Helper. Aucune dépendance externe ; l'adresse et le jeton sont dans addon_data/plugin.video.bandes.annonces/config.json (600).</description>
+    <platform>all</platform>
+    <license>GPL-3.0-or-later</license>
+    <assets><icon>icon.png</icon></assets>
+  </extension>
+</addon>

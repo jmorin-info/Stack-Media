@@ -1,0 +1,10 @@
+[Unit]
+Description=Controle de conformite aux regles de langue, le dimanche 09:10
+
+[Timer]
+OnCalendar=Sun *-*-* 09:10:00
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

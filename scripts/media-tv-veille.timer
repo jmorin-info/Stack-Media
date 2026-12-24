@@ -1,0 +1,10 @@
+[Unit]
+Description=TV LG : filet de sécurité, éteint la TV oubliée allumée sur la box (toutes les 10 min) (tv-lg-20261222)
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=10min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

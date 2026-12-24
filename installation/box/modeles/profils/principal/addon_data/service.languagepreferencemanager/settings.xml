@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<settings version="2">
+    <setting id="enabled">true</setting>
+    <setting id="log_level">2</setting>
+    <setting id="turnSubsOn">true</setting>
+    <setting id="turnSubsOff">true</setting>
+    <setting id="signs">true</setting>
+    <setting id="delay">300</setting>
+    <setting id="FastSubsDisplay">0</setting>
+    <setting id="enableAudioKeywordBlacklist">true</setting>
+    <setting id="AudioKeywordBlacklist">commentary,commentaire,audiodescription,audio description,descriptive</setting>
+    <setting id="enableAudio">true</setting>
+    <setting id="CustomAudio">animation,anime#jpn&gt;eng&gt;fre|eng&gt;jpn&gt;kor&gt;chi&gt;ita&gt;spa&gt;ger&gt;por&gt;rus&gt;fre</setting>
+    <setting id="enableAudioOriginalPreflist">true</setting>
+    <setting id="AudioOriginalPreflist">any</setting>
+    <setting id="enableSub">false</setting>
+    <setting id="enableCondSub">true</setting>
+    <setting id="CustomCondSub">fre:non&gt;any:fre&gt;any:eng</setting>
+    <setting id="movieOverrides">false</setting>
+    <setting id="tvShowOverrides">false</setting>
+</settings>

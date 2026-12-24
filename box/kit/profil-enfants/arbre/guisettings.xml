@@ -1,0 +1,1048 @@
+<settings version="2">
+    <setting id="gamesgeneral.enable" default="true">true</setting>
+    <setting id="gamesgeneral.showosdhelp" default="true">true</setting>
+    <setting id="gamesgeneral.enableautosave" default="true">true</setting>
+    <setting id="gamesgeneral.enablerewind" default="true">false</setting>
+    <setting id="gamesgeneral.rewindtime" default="true">60</setting>
+    <setting id="gamesachievements.username" default="true" />
+    <setting id="gamesachievements.password" default="true" />
+    <setting id="gamesachievements.token" default="true" />
+    <setting id="gamesachievements.loggedin" default="true">false</setting>
+    <setting id="lookandfeel.skin">skin.arctic.fuse.3</setting>
+    <setting id="lookandfeel.skintheme" default="true">SKINDEFAULT</setting>
+    <setting id="lookandfeel.skincolors" default="true">SKINDEFAULT</setting>
+    <setting id="lookandfeel.font" default="true">Default</setting>
+    <setting id="lookandfeel.skinzoom" default="true">0</setting>
+    <setting id="lookandfeel.stereostrength" default="true">5</setting>
+    <setting id="lookandfeel.enablerssfeeds" default="true">false</setting>
+    <setting id="lookandfeel.rssedit" default="true" />
+    <setting id="locale.language">resource.language.fr_fr</setting>
+    <setting id="locale.charset" default="true">DEFAULT</setting>
+    <setting id="locale.keyboardlayouts">French AZERTY|English QWERTY</setting>
+    <setting id="locale.activekeyboardlayout">French AZERTY</setting>
+    <setting id="locale.country">France</setting>
+    <setting id="locale.timezonecountry" default="true">France</setting>
+    <setting id="locale.timezone" default="true">Europe/Paris</setting>
+    <setting id="locale.shortdateformat" default="true">regional</setting>
+    <setting id="locale.longdateformat" default="true">regional</setting>
+    <setting id="locale.timeformat" default="true">regional</setting>
+    <setting id="locale.use24hourclock" default="true">regional</setting>
+    <setting id="locale.temperatureunit" default="true">regional</setting>
+    <setting id="locale.speedunit" default="true">regional</setting>
+    <setting id="screensaver.mode">screensaver.xbmc.builtin.black</setting>
+    <setting id="screensaver.time">5</setting>
+    <setting id="screensaver.disableforaudio" default="true">true</setting>
+    <setting id="screensaver.usedimonpause">false</setting>
+    <setting id="masterlock.startuplock" default="true">false</setting>
+    <setting id="masterlock.maxretries" default="true">3</setting>
+    <setting id="lookandfeel.startupaction" default="true">0</setting>
+    <setting id="lookandfeel.startupwindow" default="true">10000</setting>
+    <setting id="window.width" default="true">1920</setting>
+    <setting id="window.height" default="true">1080</setting>
+    <setting id="videolibrary.updateonstartup">true</setting>
+    <setting id="videolibrary.backgroundupdate">true</setting>
+    <setting id="videolibrary.ignorevideoversions" default="true">true</setting>
+    <setting id="videolibrary.ignorevideoextras" default="true">true</setting>
+    <setting id="musiclibrary.updateonstartup" default="true">false</setting>
+    <setting id="musiclibrary.backgroundupdate">true</setting>
+    <setting id="musiclibrary.exportfiletype" default="true">0</setting>
+    <setting id="musiclibrary.exportfolder" default="true" />
+    <setting id="musiclibrary.exportitems" default="true">48</setting>
+    <setting id="musiclibrary.exportunscraped" default="true">false</setting>
+    <setting id="musiclibrary.exportoverwrite" default="true">false</setting>
+    <setting id="musiclibrary.exportartwork" default="true">false</setting>
+    <setting id="musiclibrary.exportskipnfo" default="true">false</setting>
+    <setting id="filelists.showparentdiritems">false</setting>
+    <setting id="filelists.ignorethewhensorting" default="true">true</setting>
+    <setting id="filelists.showextensions" default="true">true</setting>
+    <setting id="filelists.showaddsourcebuttons">false</setting>
+    <setting id="filelists.showhidden" default="true">true</setting>
+    <setting id="filelists.allowfiledeletion">false</setting>
+    <setting id="myvideos.selectaction">2</setting>
+    <setting id="myvideos.selectdefaultversion" default="true">false</setting>
+    <setting id="myvideos.playaction">2</setting>
+    <setting id="myvideos.usetags" default="true">false</setting>
+    <setting id="myvideos.extractflags" default="true">true</setting>
+    <setting id="myvideos.extracthdr10plus" default="true">true</setting>
+    <setting id="myvideos.extractchapterthumbs" default="true">true</setting>
+    <setting id="myvideos.stackvideos" default="true">false</setting>
+    <setting id="myvideos.replacelabels" default="true">true</setting>
+    <setting id="videolibrary.showallitems" default="true">true</setting>
+    <setting id="videolibrary.showunwatchedplots">0,1</setting>
+    <setting id="videolibrary.groupmoviesets">true</setting>
+    <setting id="videolibrary.groupsingleitemsets" default="true">false</setting>
+    <setting id="videolibrary.showvideoversionsasfolder" default="true">false</setting>
+    <setting id="myvideos.flatten" default="true">false</setting>
+    <setting id="videolibrary.flattentvshows" default="true">1</setting>
+    <setting id="videolibrary.showemptytvshows" default="true">true</setting>
+    <setting id="videolibrary.tvshowsselectfirstunwatcheditem">1</setting>
+    <setting id="videolibrary.tvshowsincludeallseasonsandspecials" default="true">0</setting>
+    <setting id="videolibrary.moviesetsfolder" default="true" />
+    <setting id="videolibrary.musicvideosallperformers" default="true">true</setting>
+    <setting id="videolibrary.artworklevel" default="true">0</setting>
+    <setting id="videolibrary.movieartwhitelist" default="true" />
+    <setting id="videolibrary.tvshowartwhitelist" default="true" />
+    <setting id="videolibrary.episodeartwhitelist" default="true" />
+    <setting id="videolibrary.musicvideoartwhitelist" default="true" />
+    <setting id="videolibrary.actorthumbs" default="true">true</setting>
+    <setting id="myvideos.extractthumb" default="true">true</setting>
+    <setting id="musiclibrary.showallitems" default="true">true</setting>
+    <setting id="musiclibrary.showcompilationartists" default="true">true</setting>
+    <setting id="musiclibrary.showdiscs" default="true">true</setting>
+    <setting id="musiclibrary.useartistsortname" default="true">false</setting>
+    <setting id="musiclibrary.useoriginaldate" default="true">false</setting>
+    <setting id="musiclibrary.downloadinfo" default="true">false</setting>
+    <setting id="musiclibrary.artistsfolder" default="true" />
+    <setting id="musiclibrary.albumsscraper" default="true">metadata.generic.albums</setting>
+    <setting id="musiclibrary.artistsscraper" default="true">metadata.generic.artists</setting>
+    <setting id="musiclibrary.overridetags" default="true">false</setting>
+    <setting id="musiclibrary.artworklevel" default="true">0</setting>
+    <setting id="musiclibrary.usealllocalart" default="true">false</setting>
+    <setting id="musiclibrary.useallremoteart" default="true">false</setting>
+    <setting id="musiclibrary.artistartwhitelist" default="true" />
+    <setting id="musiclibrary.albumartwhitelist" default="true" />
+    <setting id="musiclibrary.musicthumbs" default="true">folder.jpg, cover.jpg, cover.jpeg, thumb.jpg</setting>
+    <setting id="musiclibrary.preferonlinealbumart" default="true">false</setting>
+    <setting id="musicfiles.selectaction" default="true">false</setting>
+    <setting id="musicfiles.trackformat" default="true">[%N. ]%A - %T</setting>
+    <setting id="musicfiles.nowplayingtrackformat" default="true" />
+    <setting id="musicfiles.librarytrackformat" default="true" />
+    <setting id="musicfiles.findremotethumbs" default="true">true</setting>
+    <setting id="musicfiles.usetags" default="true">true</setting>
+    <setting id="mymusic.songthumbinvis" default="true">false</setting>
+    <setting id="mymusic.defaultlibview" default="true" />
+    <setting id="pictures.usetags" default="true">true</setting>
+    <setting id="pictures.generatethumbs" default="true">true</setting>
+    <setting id="pictures.showvideos" default="true">true</setting>
+    <setting id="pictures.displayresolution">21</setting>
+    <setting id="scrapers.moviesdefault" default="true">metadata.themoviedb.org.python</setting>
+    <setting id="scrapers.tvshowsdefault" default="true">metadata.tvshows.themoviedb.org.python</setting>
+    <setting id="scrapers.musicvideosdefault" default="true">metadata.local</setting>
+    <setting id="videoplayer.autoplaynextitem" default="true" />
+    <setting id="videoplayer.seeksteps" default="true">-600,-300,-180,-60,-30,-10,10,30,60,180,300,600</setting>
+    <setting id="videoplayer.seekdelay" default="true">750</setting>
+    <setting id="videoplayer.adjustrefreshrate" default="true">2</setting>
+    <setting id="winsystem.ishdrdisplay" default="true">true</setting>
+    <setting id="videoplayer.usedisplayasclock" default="true">false</setting>
+    <setting id="videoplayer.errorinaspect" default="true">0</setting>
+    <setting id="videoplayer.stretch43" default="true">0</setting>
+    <setting id="coreelec.mkveditions" default="true">false</setting>
+    <setting id="coreelec.amlogic.fastseek" default="true">true</setting>
+    <setting id="coreelec.amlogic.detectbrokenfiles" default="true">false</setting>
+    <setting id="coreelec.codeclogotimeout" default="true">15</setting>
+    <setting id="videoplayer.rendermethod" default="true">0</setting>
+    <setting id="videoplayer.hqscalers" default="true">20</setting>
+    <setting id="videoplayer.usesuperresolution" default="true">false</setting>
+    <setting id="videoplayer.useamcodec" default="true">true</setting>
+    <setting id="videoplayer.useamcodecmpeg2" default="true">0</setting>
+    <setting id="videoplayer.amlmpeg2keepprog" default="true">false</setting>
+    <setting id="videoplayer.useamcodecmpeg4" default="true">0</setting>
+    <setting id="videoplayer.useamcodech264" default="true">0</setting>
+    <setting id="videoplayer.useamcodecvc1" default="true">0</setting>
+    <setting id="videoplayer.usemediacodecsurface" default="true">true</setting>
+    <setting id="videoplayer.usemediacodec" default="true">true</setting>
+    <setting id="videoplayer.usedxva2" default="true">true</setting>
+    <setting id="videoplayer.usevtb" default="true">true</setting>
+    <setting id="videoplayer.highprecision" default="true">true</setting>
+    <setting id="videoplayer.allowedhdrformats" default="true">0,1</setting>
+    <setting id="videoplayer.usevdpau" default="true">true</setting>
+    <setting id="videoplayer.usevdpaumixer" default="true">true</setting>
+    <setting id="videoplayer.usevdpaumpeg2" default="true">false</setting>
+    <setting id="videoplayer.usevdpaumpeg4" default="true">false</setting>
+    <setting id="videoplayer.usevdpauvc1" default="true">true</setting>
+    <setting id="videoplayer.usevaapi" default="true">true</setting>
+    <setting id="videoplayer.usevaapimpeg2" default="true">false</setting>
+    <setting id="videoplayer.usevaapimpeg4" default="true">true</setting>
+    <setting id="videoplayer.usevaapivc1" default="true">true</setting>
+    <setting id="videoplayer.usevaapivp8" default="true">true</setting>
+    <setting id="videoplayer.usevaapivp9" default="true">true</setting>
+    <setting id="videoplayer.usevaapihevc" default="true">true</setting>
+    <setting id="videoplayer.usevaapiav1" default="true">true</setting>
+    <setting id="videoplayer.prefervaapirender" default="true">true</setting>
+    <setting id="videoplayer.useprimedecoder" default="true">false</setting>
+    <setting id="videoplayer.useprimedecoderforhw" default="true">true</setting>
+    <setting id="videoplayer.useprimerenderer" default="true">1</setting>
+    <setting id="videoplayer.stereoscopicplaybackmode" default="true">0</setting>
+    <setting id="videoplayer.quitstereomodeonstop" default="true">true</setting>
+    <setting id="videoplayer.teletextenabled" default="true">true</setting>
+    <setting id="videoplayer.teletextscale" default="true">true</setting>
+    <setting id="musicplayer.autoplaynextitem" default="true">true</setting>
+    <setting id="musicplayer.queuebydefault" default="true">false</setting>
+    <setting id="musicplayer.seeksteps" default="true">-60,-30,-10,10,30,60</setting>
+    <setting id="musicplayer.seekdelay" default="true">750</setting>
+    <setting id="musicplayer.crossfade" default="true">0</setting>
+    <setting id="musicplayer.crossfadealbumtracks" default="true">true</setting>
+    <setting id="musicplayer.visualisation" default="true" />
+    <setting id="musicplayer.replaygaintype" default="true">1</setting>
+    <setting id="musicplayer.replaygainpreamp" default="true">89</setting>
+    <setting id="musicplayer.replaygainnogainpreamp" default="true">89</setting>
+    <setting id="musicplayer.replaygainavoidclipping" default="true">false</setting>
+    <setting id="dvds.autorun" default="true">false</setting>
+    <setting id="dvds.playerregion" default="true">0</setting>
+    <setting id="dvds.automenu" default="true">false</setting>
+    <setting id="bluray.playerregion" default="true">1</setting>
+    <setting id="disc.playback" default="true">0</setting>
+    <setting id="disc.allowbdjtopmenu" default="true">false</setting>
+    <setting id="audiocds.autoaction" default="true">0</setting>
+    <setting id="audiocds.usecddb" default="true">true</setting>
+    <setting id="audiocds.recordingpath" default="true" />
+    <setting id="audiocds.trackpathformat" default="true">%A/%A - %B/[%N. ][%A - ]%T</setting>
+    <setting id="audiocds.encoder" default="true">audioencoder.kodi.builtin.aac</setting>
+    <setting id="audiocds.ejectonrip" default="true">true</setting>
+    <setting id="slideshow.staytime" default="true">5</setting>
+    <setting id="slideshow.displayeffects" default="true">true</setting>
+    <setting id="slideshow.shuffle" default="true">false</setting>
+    <setting id="slideshow.highqualitydownscaling" default="true">false</setting>
+    <setting id="locale.audiolanguage">French</setting>
+    <setting id="videoplayer.preferdefaultflag">true</setting>
+    <setting id="locale.subtitlelanguage">none</setting>
+    <setting id="accessibility.audiovisual" default="true">false</setting>
+    <setting id="accessibility.audiohearing" default="true">false</setting>
+    <setting id="accessibility.subhearing" default="true">false</setting>
+    <setting id="subtitles.captionsimpaired" default="true">false</setting>
+    <setting id="subtitles.pgsverticalmode">3</setting>
+    <setting id="subtitles.pgsverticaloffset" default="true">0</setting>
+    <setting id="subtitles.pgsmanualactiveaspect" default="true">auto</setting>
+    <setting id="subtitles.align" default="true">5</setting>
+    <setting id="subtitles.restrict.to.active.area" default="true">false</setting>
+    <setting id="subtitles.dolbyvision.l5.signal.mode" default="true">2</setting>
+    <setting id="subtitles.fontname" default="true">DEFAULT</setting>
+    <setting id="subtitles.fontsize">32</setting>
+    <setting id="subtitles.style" default="true">0</setting>
+    <setting id="subtitles.colorpick">FFE6E6E6</setting>
+    <setting id="subtitles.opacity" default="true">100</setting>
+    <setting id="subtitles.bordersize">12</setting>
+    <setting id="subtitles.bordercolorpick" default="true">FF000000</setting>
+    <setting id="subtitles.blur" default="true">0</setting>
+    <setting id="subtitles.backgroundtype" default="true">0</setting>
+    <setting id="subtitles.bgcolorpick" default="true">FF000000</setting>
+    <setting id="subtitles.bgopacity" default="true">80</setting>
+    <setting id="subtitles.shadowcolor" default="true">FF000000</setting>
+    <setting id="subtitles.shadowopacity" default="true">100</setting>
+    <setting id="subtitles.shadowsize" default="true">15</setting>
+    <setting id="videoscreen.hdrpgspeakluminance" default="true">50</setting>
+    <setting id="videoscreen.hdrpgssaturation" default="true">50</setting>
+    <setting id="videoscreen.sdrpgspeakluminance" default="true">50</setting>
+    <setting id="videoscreen.sdrpgssaturation" default="true">50</setting>
+    <setting id="subtitles.bitmapzoom">85</setting>
+    <setting id="subtitles.marginvertical" default="true">4.95</setting>
+    <setting id="coreelec.resetptsonseek" default="true">false</setting>
+    <setting id="coreelec.subtitles.recallfromfile" default="true">false</setting>
+    <setting id="subtitles.overridefonts">true</setting>
+    <setting id="subtitles.overridestyles">2</setting>
+    <setting id="subtitles.overrideass" default="true">false</setting>
+    <setting id="subtitles.stereoscopicdepth" default="true">0</setting>
+    <setting id="subtitles.charset" default="true">DEFAULT</setting>
+    <setting id="subtitles.parsecaptions" default="true">false</setting>
+    <setting id="subtitles.captionsalign" default="true">0</setting>
+    <setting id="subtitles.languages">French</setting>
+    <setting id="subtitles.storagemode" default="true">0</setting>
+    <setting id="subtitles.custompath" default="true" />
+    <setting id="subtitles.pauseonsearch" default="true">true</setting>
+    <setting id="subtitles.downloadfirst" default="true">false</setting>
+    <setting id="subtitles.tv" default="true" />
+    <setting id="subtitles.movie" default="true" />
+    <setting id="pvrmanager.backendchannelgroupsorder" default="true">true</setting>
+    <setting id="pvrmanager.backendchannelorder" default="true">true</setting>
+    <setting id="pvrmanager.usebackendchannelnumbersalways" default="true">false</setting>
+    <setting id="pvrmanager.usebackendchannelnumbers" default="true">false</setting>
+    <setting id="pvrmanager.startgroupchannelnumbersfromone" default="true">false</setting>
+    <setting id="pvrmenu.iconpath" default="true" />
+    <setting id="epg.pastdaystodisplay" default="true">1</setting>
+    <setting id="epg.futuredaystodisplay" default="true">3</setting>
+    <setting id="epg.selectaction" default="true">2</setting>
+    <setting id="epg.hidenoinfoavailable" default="true">true</setting>
+    <setting id="epg.epgupdate" default="true">120</setting>
+    <setting id="epg.preventupdateswhileplayingtv" default="true">true</setting>
+    <setting id="pvrplayback.switchtofullscreenchanneltypes" default="true">3</setting>
+    <setting id="pvrmanager.preselectplayingchannel" default="true">false</setting>
+    <setting id="pvrmenu.displaychannelinfo" default="true">5</setting>
+    <setting id="pvrmenu.closechannelosdonswitch" default="true">true</setting>
+    <setting id="pvrplayback.confirmchannelswitch" default="true">true</setting>
+    <setting id="pvrplayback.channelentrytimeout" default="true">0</setting>
+    <setting id="pvrplayback.delaymarklastwatched" default="true">0</setting>
+    <setting id="pvrplayback.signalquality" default="true">false</setting>
+    <setting id="pvrplayback.fps" default="true">0</setting>
+    <setting id="pvrplayback.autoplaynextprogramme" default="true">true</setting>
+    <setting id="pvrplayback.enableradiords" default="true">true</setting>
+    <setting id="pvrplayback.trafficadvisory" default="true">false</setting>
+    <setting id="pvrplayback.trafficadvisoryvolume" default="true">10</setting>
+    <setting id="pvrrecord.instantrecordaction" default="true">0</setting>
+    <setting id="pvrrecord.instantrecordtime" default="true">120</setting>
+    <setting id="pvrrecord.marginstart" default="true">0</setting>
+    <setting id="pvrrecord.marginend" default="true">0</setting>
+    <setting id="pvrrecord.timernotifications" default="true">true</setting>
+    <setting id="pvrrecord.grouprecordings" default="true">true</setting>
+    <setting id="pvrreminders.autoclosedelay" default="true">10</setting>
+    <setting id="pvrreminders.autorecord" default="true">true</setting>
+    <setting id="pvrreminders.autoswitch" default="true">false</setting>
+    <setting id="pvrpowermanagement.enabled" default="true">false</setting>
+    <setting id="pvrpowermanagement.backendidletime" default="true">15</setting>
+    <setting id="pvrpowermanagement.setwakeupcmd" default="true">/usr/bin/setwakeup.sh</setting>
+    <setting id="pvrpowermanagement.prewakeup" default="true">15</setting>
+    <setting id="pvrpowermanagement.dailywakeup" default="true">false</setting>
+    <setting id="pvrpowermanagement.dailywakeuptime" default="true">00:00:00</setting>
+    <setting id="pvrparental.enabled" default="true">false</setting>
+    <setting id="pvrparental.pin" default="true" />
+    <setting id="pvrparental.duration" default="true">300</setting>
+    <setting id="pvrtimers.hidedisabledtimers" default="true">false</setting>
+    <setting id="services.devicename" default="true">Kodi</setting>
+    <setting id="services.zeroconf" default="true">true</setting>
+    <setting id="services.deviceuuid">3c7cf0de-e248-4000-a107-08b1f655294b</setting>
+    <setting id="services.webserver">true</setting>
+    <setting id="services.webserverport" default="true">8080</setting>
+    <setting id="services.webserverauthentication" default="true">true</setting>
+    <setting id="services.webserverusername"></setting>
+    <setting id="services.webserverpassword"></setting>
+    <setting id="services.webserverssl" default="true">false</setting>
+    <setting id="services.webskin" default="true">webinterface.default</setting>
+    <setting id="services.esenabled" default="true">true</setting>
+    <setting id="services.esport" default="true">9777</setting>
+    <setting id="services.esportrange" default="true">10</setting>
+    <setting id="services.esmaxclients" default="true">20</setting>
+    <setting id="services.esallinterfaces" default="true">false</setting>
+    <setting id="services.esinitialdelay" default="true">750</setting>
+    <setting id="services.escontinuousdelay" default="true">25</setting>
+    <setting id="services.upnp" default="true">false</setting>
+    <setting id="services.upnpserver" default="true">false</setting>
+    <setting id="services.upnpannounce" default="true">true</setting>
+    <setting id="services.upnplookforexternalsubtitles" default="true">false</setting>
+    <setting id="services.upnpcontroller" default="true">false</setting>
+    <setting id="services.upnpplayervolumesync" default="true">true</setting>
+    <setting id="services.upnprenderer" default="true">false</setting>
+    <setting id="services.airplay" default="true">true</setting>
+    <setting id="services.airplayvolumecontrol" default="true">true</setting>
+    <setting id="services.airplayvideosupport" default="true">false</setting>
+    <setting id="services.useairplaypassword" default="true">false</setting>
+    <setting id="services.airplaypassword" default="true" />
+    <setting id="smb.workgroup" default="true">WORKGROUP</setting>
+    <setting id="smb.winsserver" default="true">0.0.0.0</setting>
+    <setting id="smb.minprotocol">3</setting>
+    <setting id="smb.maxprotocol" default="true">0</setting>
+    <setting id="smb.legacysecurity" default="true">false</setting>
+    <setting id="services.wsdiscovery">false</setting>
+    <setting id="smb.chunksize" default="true">2048</setting>
+    <setting id="nfs.version" default="true">3</setting>
+    <setting id="nfs.chunksize" default="true">2048</setting>
+    <setting id="filecache.buffermode" default="true">4</setting>
+    <setting id="filecache.memorysize">512</setting>
+    <setting id="filecache.readfactor">0</setting>
+    <setting id="filecache.chunksize">524288</setting>
+    <setting id="weather.currentlocation" default="true">1</setting>
+    <setting id="weather.addon">weather.openmeteo</setting>
+    <setting id="videoscreen.monitor" default="true">Default</setting>
+    <setting id="videoscreen.screen" default="true">0</setting>
+    <setting id="videoscreen.resolution">43</setting>
+    <setting id="videoscreen.screenmode">0384002160060.00000pstd</setting>
+    <setting id="videoscreen.fakefullscreen" default="true">true</setting>
+    <setting id="videoscreen.blankdisplays">true</setting>
+    <setting id="coreelec.amlogic.disableguiscaling" default="true">false</setting>
+    <setting id="coreelec.amlogic.limitcd" default="true">0</setting>
+    <setting id="coreelec.amlogic.forcecs" default="true">0</setting>
+    <setting id="videoscreen.delayrefreshchange">15</setting>
+    <setting id="videoscreen.10bitsurfaces" default="true">0</setting>
+    <setting id="videoscreen.dither" default="true">false</setting>
+    <setting id="videoscreen.ditherdepth" default="true">8</setting>
+    <setting id="videoscreen.cmsenabled" default="true">false</setting>
+    <setting id="videoscreen.cmsmode" default="true">0</setting>
+    <setting id="videoscreen.cms3dlut" default="true" />
+    <setting id="videoscreen.displayprofile" default="true" />
+    <setting id="videoscreen.cmswhitepoint" default="true">0</setting>
+    <setting id="videoscreen.cmsprimaries" default="true">0</setting>
+    <setting id="videoscreen.cmsgammamode" default="true">0</setting>
+    <setting id="videoscreen.cmsgamma" default="true">220</setting>
+    <setting id="videoscreen.cmslutsize" default="true">6</setting>
+    <setting id="coreelec.amlogic.hdr10.limiter" default="true">false</setting>
+    <setting id="coreelec.amlogic.hdr10.max.luminance" default="true">0</setting>
+    <setting id="coreelec.amlogic.hdr10.max.cll" default="true">0</setting>
+    <setting id="coreelec.amlogic.prefer.12bit" default="true">true</setting>
+    <setting id="coreelec.amlogic.usedisplayasclock" default="true">true</setting>
+    <setting id="coreelec.amlogic.videosync.fallback.on.stall" default="true">true</setting>
+    <setting id="coreelec.amlogic.dolbyvision.masterclock.vsync.offset" default="true">8</setting>
+    <setting id="videoscreen.hwscalingfilter" default="true">true</setting>
+    <setting id="videoscreen.limitguisize" default="true">0</setting>
+    <setting id="videoscreen.limitedrange" default="true">false</setting>
+    <setting id="videoscreen.usesystemsdrpeakluminance" default="true">true</setting>
+    <setting id="videoscreen.guipeakluminance.hlg" default="true">50</setting>
+    <setting id="videoscreen.guisaturation.hlg" default="true">50</setting>
+    <setting id="videoscreen.guipeakluminance">100</setting>
+    <setting id="videoscreen.guisdrsaturation" default="true">65</setting>
+    <setting id="videoscreen.guisrgbtransfer" default="true">true</setting>
+    <setting id="videoscreen.guidither8bit" default="true">true</setting>
+    <setting id="videoscreen.guipeakluminance.dolbyvision" default="true">40</setting>
+    <setting id="videoscreen.guisaturation.dolbyvision" default="true">50</setting>
+    <setting id="videoscreen.whitelist">0384002160023.97602pstd,0384002160024.00000pstd,0384002160025.00000pstd,0384002160029.97003pstd,0384002160030.00000pstd,0384002160050.00000pstd,0384002160059.94006pstd,0384002160060.00000pstd,0192001080023.97602pstd,0192001080024.00000pstd,0192001080025.00000pstd,0192001080029.97003pstd,0192001080030.00000pstd,0192001080050.00000pstd,0192001080059.94006pstd,0192001080060.00000pstd</setting>
+    <setting id="videoscreen.whitelistpulldown" default="true">false</setting>
+    <setting id="videoscreen.whitelistdoublerefreshrate" default="true">false</setting>
+    <setting id="videoscreen.stereoscopicmode" default="true">0</setting>
+    <setting id="videoscreen.preferedstereoscopicmode" default="true">100</setting>
+    <setting id="audiooutput.audiodevice">ALSA:hdmi:CARD=AMLAUGESOUND,DEV=0|AML-AUGESOUND</setting>
+    <setting id="audiooutput.channels">10</setting>
+    <setting id="audiooutput.config" default="true">3</setting>
+    <setting id="audiooutput.volumesteps" default="true">20</setting>
+    <setting id="audiooutput.maintainoriginalvolume">false</setting>
+    <setting id="audiooutput.stereoupmix" default="true">false</setting>
+    <setting id="audiooutput.boostcenter" default="true">0</setting>
+    <setting id="audiooutput.drc" default="true">100</setting>
+    <setting id="audiooutput.lowlatency" default="true">true</setting>
+    <setting id="coreelec.audio.ddr_priority" default="true">true</setting>
+    <setting id="audiooutput.processquality">50</setting>
+    <setting id="audiooutput.atempothreshold" default="true">2</setting>
+    <setting id="audiooutput.samplerate" default="true">48000</setting>
+    <setting id="audiooutput.streamsilence" default="true">1</setting>
+    <setting id="audiooutput.streamnoise" default="true">false</setting>
+    <setting id="audiooutput.mixsublevel" default="true">0</setting>
+    <setting id="audiooutput.lfemixto" default="true">0</setting>
+    <setting id="audiooutput.ignoredownmixmetadata" default="true">false</setting>
+    <setting id="coreelec.amlogic.dolbyvision.audio.seamlessbranch" default="true">5</setting>
+    <setting id="audiooutput.guisoundmode" default="true">1</setting>
+    <setting id="audiooutput.guisoundvolume" default="true">100</setting>
+    <setting id="lookandfeel.soundskin" default="true">resource.uisounds.kodi</setting>
+    <setting id="audiooutput.passthrough">true</setting>
+    <setting id="audiooutput.passthroughdevice">ALSA:hdmi:CARD=AMLAUGESOUND,DEV=0|AML-AUGESOUND</setting>
+    <setting id="audiooutput.ac3passthrough" default="true">true</setting>
+    <setting id="audiooutput.ac3transcode" default="true">false</setting>
+    <setting id="audiooutput.eac3passthrough">true</setting>
+    <setting id="coreelec.audio.eac3.small.spf.pcm" default="true">0</setting>
+    <setting id="audiooutput.dtspassthrough">true</setting>
+    <setting id="audiooutput.truehdpassthrough">true</setting>
+    <setting id="audiooutput.dtshdpassthrough">true</setting>
+    <setting id="audiooutput.dtshdcorefallback" default="true">true</setting>
+    <setting id="coreelec.audio.ac3.dialnorm" default="true">false</setting>
+    <setting id="coreelec.audio.eac3.atmos.dialnorm" default="true">false</setting>
+    <setting id="coreelec.audio.truehd.atmos.dialnorm" default="true">false</setting>
+    <setting id="coreelec.audio.dts.dialnorm" default="true">false</setting>
+    <setting id="input.enablemouse" default="true">true</setting>
+    <setting id="input.enablejoystick" default="true">true</setting>
+    <setting id="input.asknewcontrollers" default="true">true</setting>
+    <setting id="input.rumblenotify" default="true">false</setting>
+    <setting id="input.controllerpoweroff" default="true">false</setting>
+    <setting id="input.libinputkeyboardlayout" default="true">us</setting>
+    <setting id="network.usehttpproxy" default="true">false</setting>
+    <setting id="network.httpproxytype" default="true">0</setting>
+    <setting id="network.httpproxyserver" default="true" />
+    <setting id="network.httpproxyport" default="true">8080</setting>
+    <setting id="network.httpproxyusername" default="true" />
+    <setting id="network.httpproxypassword" default="true" />
+    <setting id="network.bandwidth" default="true">0</setting>
+    <setting id="powermanagement.displaysoff" default="true">0</setting>
+    <setting id="powermanagement.shutdowntime" default="true">0</setting>
+    <setting id="powermanagement.shutdownstate">3</setting>
+    <setting id="powermanagement.waitfornetwork" default="true">0</setting>
+    <setting id="powermanagement.wakeonaccess" default="true">false</setting>
+    <setting id="general.addonupdates">1</setting>
+    <setting id="general.addonnotifications" default="true">false</setting>
+    <setting id="addons.unknownsources">true</setting>
+    <setting id="addons.updatemode">1</setting>
+    <setting id="debug.showonscreendebuginfo" default="true">false</setting>
+    <setting id="debug.showloginfo" default="true">false</setting>
+    <setting id="debug.extralogging" default="true">false</setting>
+    <setting id="debug.setextraloglevel" default="true" />
+    <setting id="debug.screenshotpath" default="true">/storage/screenshots/</setting>
+    <setting id="eventlog.enabled" default="true">true</setting>
+    <setting id="eventlog.enablednotifications" default="true">false</setting>
+    <setting id="coreelec.amlogic.dolbyvision.mode" default="true">1</setting>
+    <setting id="coreelec.amlogic.dolbyvision.mode.on.luminance" default="true">100</setting>
+    <setting id="coreelec.amlogic.dolbyvision.video.processor" default="true">0</setting>
+    <setting id="coreelec.amlogic.dolbyvision.video.processor.tm" default="true">4</setting>
+    <setting id="coreelec.amlogic.dolbyvision.type">0</setting>
+    <setting id="coreelec.amlogic.dolbyvision.video.type.vp.auto" default="true">false</setting>
+    <setting id="coreelec.amlogic.dolbyvision.vsvdb.inject" default="true">false</setting>
+    <setting id="coreelec.amlogic.dolbyvision.vsvdb.colour.space">3</setting>
+    <setting id="coreelec.amlogic.dolbyvision.vsvdb.max.luminance">1082</setting>
+    <setting id="coreelec.amlogic.dolbyvision.vsvdb.min.luminance" default="true">0</setting>
+    <setting id="coreelec.amlogic.dolbyvision.vsvdb.payload">490382825C6D8E</setting>
+    <setting id="coreelec.amlogic.dolbyvision.dual.priority" default="true">0</setting>
+    <setting id="coreelec.amlogic.dolbyvision.hdr10plus.convert" default="true">false</setting>
+    <setting id="coreelec.amlogic.dolbyvision.hdr10plus.prefer.convert" default="true">false</setting>
+    <setting id="coreelec.amlogic.dolbyvision.hdr10plus.peak.brightness.source" default="true">4</setting>
+    <setting id="coreelec.amlogic.dolbyvision.vs10.sdr8" default="true">5</setting>
+    <setting id="coreelec.amlogic.dolbyvision.vs10.sdr10" default="true">5</setting>
+    <setting id="coreelec.amlogic.dolbyvision.vs10.hdr10">5</setting>
+    <setting id="coreelec.amlogic.dolbyvision.vs10.hdr10plus" default="true">5</setting>
+    <setting id="coreelec.amlogic.dolbyvision.vs10.hdrhlg">5</setting>
+    <setting id="coreelec.amlogic.dolbyvision.vs10.dv">0</setting>
+    <setting id="coreelec.amlogic.dolbyvision.type.assigned">true</setting>
+    <setting id="coreelec.amlogic.dolbyvision.vs10.sdr.boost" default="true">0</setting>
+    <setting id="coreelec.amlogic.dolbyvision.vs10.sdr.source.max.nits" default="true">1000</setting>
+    <setting id="coreelec.amlogic.dolbyvision.std.source.metadata.level5" default="true">true</setting>
+    <setting id="coreelec.amlogic.dolbyvision.std.source.metadata.level5.osdst" default="true">true</setting>
+    <setting id="videoplayer.convertdovi" default="true">0</setting>
+    <setting id="coreelec.amlogic.dolbyvision.cmv40.append" default="true">0</setting>
+    <setting id="coreelec.amlogic.dolbyvision.cmv40.auto.trigger" default="true">0</setting>
+    <setting id="coreelec.amlogic.dolbyvision.cmv40.auto2.threshold" default="true">20</setting>
+    <setting id="cache.harddisk" default="true">256</setting>
+    <setting id="cachevideo.dvdrom" default="true">2048</setting>
+    <setting id="cachevideo.lan" default="true">2048</setting>
+    <setting id="cachevideo.internet" default="true">4096</setting>
+    <setting id="cacheaudio.dvdrom" default="true">256</setting>
+    <setting id="cacheaudio.lan" default="true">256</setting>
+    <setting id="cacheaudio.internet" default="true">256</setting>
+    <setting id="cachedvd.dvdrom" default="true">2048</setting>
+    <setting id="cachedvd.lan" default="true">2048</setting>
+    <setting id="cacheunknown.internet" default="true">4096</setting>
+    <setting id="system.playlistspath">special://profile/playlists/</setting>
+    <setting id="general.addonforeignfilter" default="true">false</setting>
+    <setting id="general.addonbrokenfilter" default="true">true</setting>
+    <resolutions>
+        <resolution>
+            <description>720x480 @ 60.00 - Full Screen</description>
+            <subtitles>463</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>720</right>
+                <bottom>480</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>720x480 @ 59.94 - Full Screen</description>
+            <subtitles>463</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>720</right>
+                <bottom>480</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>720x576 @ 50.00 - Full Screen</description>
+            <subtitles>555</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>720</right>
+                <bottom>576</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1280x720 @ 60.00 - Full Screen</description>
+            <subtitles>694</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1280</right>
+                <bottom>720</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1280x720 @ 59.94 - Full Screen</description>
+            <subtitles>694</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1280</right>
+                <bottom>720</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1920x1080 @ 60.00i - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1920x1080 @ 59.94i - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1920x1080 @ 60.00 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1920x1080 @ 59.94 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1920x1080 @ 120.00 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1280x720 @ 50.00 - Full Screen</description>
+            <subtitles>694</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1280</right>
+                <bottom>720</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1920x1080 @ 50.00i - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1920x1080 @ 30.00 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1920x1080 @ 29.97 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1920x1080 @ 50.00 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1920x1080 @ 25.00 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1920x1080 @ 24.00 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1920x1080 @ 23.98 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>3840x2160 @ 30.00 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>3840x2160 @ 29.97 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>3840x2160 @ 25.00 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>3840x2160 @ 24.00 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>3840x2160 @ 23.98 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>23</left>
+                <top>14</top>
+                <right>1905</right>
+                <bottom>1073</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>4096x2160 @ 24.00 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>4096x2160 @ 23.98 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>3840x2160 @ 50.00 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>3840x2160 @ 60.00 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>3840x2160 @ 59.94 - Full Screen</description>
+            <subtitles>1042</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1920</right>
+                <bottom>1080</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>640x480 @ 60.00 - Full Screen</description>
+            <subtitles>463</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>640</right>
+                <bottom>480</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>640x480 @ 59.94 - Full Screen</description>
+            <subtitles>463</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>640</right>
+                <bottom>480</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>800x600 @ 60.00 - Full Screen</description>
+            <subtitles>579</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>800</right>
+                <bottom>600</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>800x600 @ 59.94 - Full Screen</description>
+            <subtitles>579</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>800</right>
+                <bottom>600</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1024x768 @ 60.00 - Full Screen</description>
+            <subtitles>741</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1024</right>
+                <bottom>768</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1024x768 @ 59.94 - Full Screen</description>
+            <subtitles>741</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1024</right>
+                <bottom>768</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1280x1024 @ 60.00 - Full Screen</description>
+            <subtitles>988</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1280</right>
+                <bottom>1024</bottom>
+            </overscan>
+        </resolution>
+        <resolution>
+            <description>1280x1024 @ 59.94 - Full Screen</description>
+            <subtitles>988</subtitles>
+            <pixelratio>1.000000</pixelratio>
+            <overscan>
+                <left>0</left>
+                <top>0</top>
+                <right>1280</right>
+                <bottom>1024</bottom>
+            </overscan>
+        </resolution>
+    </resolutions>
+    <viewstates>
+        <games>
+            <viewmode>720896</viewmode>
+            <sortmethod>1</sortmethod>
+            <sortorder>1</sortorder>
+            <sortattributes>0</sortattributes>
+        </games>
+        <musicfiles>
+            <viewmode>720896</viewmode>
+            <sortmethod>1</sortmethod>
+            <sortorder>1</sortorder>
+            <sortattributes>0</sortattributes>
+        </musicfiles>
+        <musiclastfm>
+            <viewmode>65536</viewmode>
+            <sortmethod>1</sortmethod>
+            <sortorder>1</sortorder>
+            <sortattributes>0</sortattributes>
+        </musiclastfm>
+        <musicnavalbums>
+            <viewmode>65536</viewmode>
+            <sortmethod>1</sortmethod>
+            <sortorder>1</sortorder>
+            <sortattributes>0</sortattributes>
+        </musicnavalbums>
+        <musicnavartists>
+            <viewmode>65536</viewmode>
+            <sortmethod>1</sortmethod>
+            <sortorder>1</sortorder>
+            <sortattributes>0</sortattributes>
+        </musicnavartists>
+        <musicnavsongs>
+            <viewmode>65536</viewmode>
+            <sortmethod>8</sortmethod>
+            <sortorder>1</sortorder>
+            <sortattributes>0</sortattributes>
+        </musicnavsongs>
+        <pictures>
+            <viewmode>720896</viewmode>
+            <sortmethod>1</sortmethod>
+            <sortorder>1</sortorder>
+            <sortattributes>0</sortattributes>
+        </pictures>
+        <programs>
+            <viewmode>720896</viewmode>
+            <sortmethod>1</sortmethod>
+            <sortorder>1</sortorder>
+            <sortattributes>0</sortattributes>
+        </programs>
+        <videofiles>
+            <viewmode>720896</viewmode>
+            <sortmethod>1</sortmethod>
+            <sortorder>1</sortorder>
+            <sortattributes>0</sortattributes>
+        </videofiles>
+        <videonavactors>
+            <viewmode>65536</viewmode>
+            <sortmethod>1</sortmethod>
+            <sortorder>1</sortorder>
+            <sortattributes>0</sortattributes>
+        </videonavactors>
+        <videonavepisodes>
+            <viewmode>720896</viewmode>
+            <sortmethod>23</sortmethod>
+            <sortorder>1</sortorder>
+            <sortattributes>0</sortattributes>
+        </videonavepisodes>
+        <videonavgenres>
+            <viewmode>65536</viewmode>
+            <sortmethod>1</sortmethod>
+            <sortorder>1</sortorder>
+            <sortattributes>0</sortattributes>
+        </videonavgenres>
+        <videonavmusicvideos>
+            <viewmode>65536</viewmode>
+            <sortmethod>1</sortmethod>
+            <sortorder>1</sortorder>
+            <sortattributes>0</sortattributes>
+        </videonavmusicvideos>
+        <videonavseasons>
+            <viewmode>65536</viewmode>
+            <sortmethod>1</sortmethod>
+            <sortorder>1</sortorder>
+            <sortattributes>0</sortattributes>
+        </videonavseasons>
+        <videonavtitles>
+            <viewmode>65536</viewmode>
+            <sortmethod>1</sortmethod>
+            <sortorder>1</sortorder>
+            <sortattributes>0</sortattributes>
+        </videonavtitles>
+        <videonavtvshows>
+            <viewmode>65536</viewmode>
+            <sortmethod>1</sortmethod>
+            <sortorder>1</sortorder>
+            <sortattributes>0</sortattributes>
+        </videonavtvshows>
+        <videonavyears>
+            <viewmode>65536</viewmode>
+            <sortmethod>1</sortmethod>
+            <sortorder>1</sortorder>
+            <sortattributes>0</sortattributes>
+        </videonavyears>
+    </viewstates>
+    <general>
+        <settinglevel>3</settinglevel>
+        <eventlog>
+            <level>0</level>
+            <showhigherlevels>true</showhigherlevels>
+        </eventlog>
+        <systemtotaluptime>311821</systemtotaluptime>
+    </general>
+    <defaultvideosettings>
+        <interlacemethod>1</interlacemethod>
+        <scalingmethod>1</scalingmethod>
+        <noisereduction>0.000000</noisereduction>
+        <postprocess>false</postprocess>
+        <sharpness>0.000000</sharpness>
+        <viewmode>0</viewmode>
+        <zoomamount>1.000000</zoomamount>
+        <pixelratio>1.000000</pixelratio>
+        <verticalshift>0.000000</verticalshift>
+        <volumeamplification>0.000000</volumeamplification>
+        <showsubtitles>true</showsubtitles>
+        <brightness>50.000000</brightness>
+        <contrast>50.000000</contrast>
+        <gamma>20.000000</gamma>
+        <audiodelay>0.000000</audiodelay>
+        <subtitledelay>0.000000</subtitledelay>
+        <nonlinstretch>false</nonlinstretch>
+        <stereomode>0</stereomode>
+        <centermixlevel>0</centermixlevel>
+        <tonemapmethod>1</tonemapmethod>
+        <tonemapparam>1.000000</tonemapparam>
+    </defaultvideosettings>
+    <defaultaudiosettings />
+    <defaultgamesettings>
+        <videofilter></videofilter>
+        <stretchmode>normal</stretchmode>
+        <rotation>0</rotation>
+    </defaultgamesettings>
+    <mymusic>
+        <playlist>
+            <repeat>false</repeat>
+            <shuffle>false</shuffle>
+        </playlist>
+        <needsupdate>0</needsupdate>
+    </mymusic>
+    <myvideos>
+        <watchmodemovies>0</watchmodemovies>
+        <watchmodetvshows>0</watchmodetvshows>
+        <watchmodemusicvideos>0</watchmodemusicvideos>
+        <watchmoderecordings>0</watchmoderecordings>
+        <playlist>
+            <repeat>false</repeat>
+            <shuffle>false</shuffle>
+        </playlist>
+        <needsupdate>0</needsupdate>
+    </myvideos>
+    <audio>
+        <mute>false</mute>
+        <fvolumelevel>1.000000</fvolumelevel>
+    </audio>
+</settings>

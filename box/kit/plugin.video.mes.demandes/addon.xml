@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="plugin.video.mes.demandes" name="Mes demandes" version="1.7.0" provider-name="jmorin">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="main.py">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.service" library="service.py"/>
+  <extension point="kodi.context.item">
+    <menu id="kodi.core.main">
+      <!-- finitions 19/12 (jmorin) : Bande-annonce en plein écran, puis + Ma liste, Meilleure qualité, et « Plus… » (Supprimer) tout en bas -->
+      <item library="contexte_ba.py">
+        <label>30104</label>
+        <visible>String.IsEqual(ListItem.DBType,movie) | String.IsEqual(ListItem.DBType,tvshow) | !String.IsEmpty(ListItem.Property(tmdb_id))</visible>
+      </item>
+      <!-- finitions 19/12 : « + Ma liste » en tête (bibliothèque, TMDb Helper, rangées maison) -->
+      <item library="contexte_maliste.py">
+        <label>30103</label>
+        <visible>String.IsEqual(ListItem.DBType,movie) | String.IsEqual(ListItem.DBType,tvshow) | !String.IsEmpty(ListItem.Property(tmdb_id))</visible>
+      </item>
+      <!-- rapatriement-20261219 : « Garder sur le disque » (film, épisode, saison, série), masqué en profil Enfants ; la station copie, vérifie et bascule -->
+      <item library="contexte_garder.py">
+        <label>30105</label>
+        <visible>[String.IsEqual(ListItem.DBType,movie) | String.IsEqual(ListItem.DBType,episode) | String.IsEqual(ListItem.DBType,season) | String.IsEqual(ListItem.DBType,tvshow)] + !String.IsEmpty(ListItem.DBID) + !String.Contains(System.ProfileName,enfant) + !String.Contains(System.ProfileName,kids)</visible>
+      </item>
+      <!-- notes-20261222 : « Noter » (Je n'aime pas / J'aime / J'adore) ; ecrit le champ natif userrating (lui seul) et previent la station -->
+      <item library="contexte_noter.py">
+        <label>30106</label>
+        <visible>[String.IsEqual(ListItem.DBType,movie) | String.IsEqual(ListItem.DBType,tvshow)] + !String.IsEmpty(ListItem.DBID) + !String.Contains(System.ProfileName,enfant) + !String.Contains(System.ProfileName,kids)</visible>
+      </item>
+      <!-- pwa-versions-20261222 : « Choisir la version » (film, épisode, saison de la bibliothèque ; jamais en profil Enfants) -->
+      <item library="contexte_versions.py">
+        <label>30107</label>
+        <visible>[String.IsEqual(ListItem.DBType,movie) | String.IsEqual(ListItem.DBType,episode) | String.IsEqual(ListItem.DBType,season)] + !String.IsEmpty(ListItem.DBID) + !String.Contains(System.ProfileName,enfant) + !String.Contains(System.ProfileName,kids)</visible>
+      </item>
+      <item library="contexte_ameliorer.py">
+        <label>30101</label>
+        <visible>[String.IsEqual(ListItem.DBType,movie) | String.IsEqual(ListItem.DBType,tvshow) | String.IsEqual(ListItem.DBType,season)] + !String.IsEmpty(ListItem.DBID)</visible>
+      </item>
+      <!-- finitions 19/12 : « Supprimer » rangé dans le sous-menu « Plus… », loin de « Meilleure qualité » (un appui volontaire de plus) -->
+      <menu>
+        <label>30102</label>
+        <item library="contexte.py">
+          <label>30100</label>
+          <visible>[String.IsEqual(ListItem.DBType,movie) | String.IsEqual(ListItem.DBType,tvshow)] + !String.IsEmpty(ListItem.DBID)</visible>
+        </item>
+      </menu>
+    </menu>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="fr_FR">Suivre mes demandes de films et séries, et supprimer un titre de la médiathèque</summary>
+    <description lang="fr_FR">Liste les titres demandés récemment (Radarr/Sonarr) avec leur état en français (en recherche, téléchargement, disponible...), permet de relancer la recherche ou d'annuler une demande, et ajoute « Supprimer de la médiathèque » et « Chercher une meilleure qualité » (film, série, saison) au menu contextuel. La suppression passe par le service interne de la station, qui refuse tout titre du disque Trident ou d'un disque USB. Rangée d'accueil « En cours de téléchargement » (barre de progression sur l'affiche). Aucune dépendance externe ; le jeton du service se saisit dans les réglages (addon_data).</description>
+    <platform>all</platform>
+    <license>GPL-3.0-or-later</license>
+    <assets><icon>icon.png</icon></assets>
+  </extension>
+</addon>

@@ -1,0 +1,13 @@
+[Unit]
+Description=Essai de restauration complet de la pile média dans un bac isolé (copie sous un autre nom de projet, sans réseau ; la pile réelle n'est jamais visée)
+Documentation=file:///srv/media-stack/plan/RESTAURATION-ESSAI-20261222.md
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+ExecStart=/srv/media-stack/scripts/restauration-essai-complet.sh --lancer
+# En cas d'échec en cours de route, ne rien laisser derrière soi (projet d'essai seulement).
+ExecStopPost=/srv/media-stack/scripts/restauration-essai-complet.sh --nettoyer
+TimeoutStartSec=30min

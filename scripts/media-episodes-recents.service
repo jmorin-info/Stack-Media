@@ -1,0 +1,11 @@
+[Unit]
+Description=Nouveaux episodes des series suivies : rattrapage cible sous budget et ntfy a l'arrivee (19/12/2026)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service docker.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/episodes-recents.py --appliquer
+Nice=10
+TimeoutStartSec=10min

@@ -1,0 +1,13 @@
+[Unit]
+Description=Chien de garde ecran noir de la box Kodi (Accueil + framebuffer noir 2 fois : reaffichage, ReloadSkin puis redemarrage, 1 par 30 min)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+StateDirectory=media-ecran-noir
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/kodi-ecran-noir.py --cycle
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=300

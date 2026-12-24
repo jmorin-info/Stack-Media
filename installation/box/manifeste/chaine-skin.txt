@@ -1,0 +1,43 @@
+# Chaîne des correctifs maison d'Arctic Fuse 3 (3.7.5), dans l'ordre de la box de référence, jouée HORS LIGNE sur une copie du skin
+# (kit_box.py skin-construire) ; le skin n'est envoyé à la box que si TOUT est « présent ». Scripts : dans le kit de la box du dépôt
+# (plan/am6b/kit/ du dépôt d'origine, box/kit/ de la copie publique), jamais copiés ni modifiés par le kit box.
+# Format : nom|type|script (relatif au dossier du kit)|fichiers du dossier 1080i[|si:ÉTAPE (joué seulement si ÉTAPE a été jouée)]
+# types : box (script prévu pour la box, chemin remplacé), francais, fichiers, dossier (argument = dossier 1080i),
+#         polices (sautée, avec ses dépendantes, si le dossier n'a aucune police : les .ttf ne sont pas dans la copie publique)
+demandes|box|skin-demandes/patch-skin.py|
+dispo|box|skin-dispo/patch-skin.py|
+francais|francais|skin-francais/francais.py|
+provenance|fichiers|skin-provenance/patch-provenance.py|Includes_Layouts.xml,DialogVideoInfo.xml
+ba-plein-ecran|fichiers|ba-plein-ecran/patch-ba.py|Custom_1123_Dialog_Trailer.xml
+seance-depart|fichiers|seance-depart/patch-lecture.py|Includes_Actions.xml
+logos-studios|fichiers|v3-logos/patch-logos.py|Includes_Images.xml
+polices-cjk|polices|af3-patchs/polices-cjk|
+focus-retour|fichiers|focus-retour/patch-focus.py|MyVideoNav.xml
+a-suivre|fichiers|focus-retour/patch-suivre.py|Custom_1143_OSD_NextOverlay.xml
+bouton-ba|fichiers|ba-plein-ecran/patch-bouton-ba.py|Includes_DialogInfo.xml
+pastille-fel|fichiers|af3-patchs/patch-fel.py|Includes_InfoLine.xml
+osd-episodes|fichiers|af3-patchs/patch-osd-episodes.py|Includes_Paths.xml
+indice-osd|fichiers|af3-patchs/patch-hint-osd.py|DialogSeekBar.xml
+infos-techniques|fichiers|af3-patchs/patch-infos-techniques.py|Custom_1148_OSD_VideoStreams.xml
+date-sortie|fichiers|af3-patchs/patch-sortie.py|Includes_InfoLine.xml
+ligne-technique|fichiers|af3-patchs/patch-ligne-tech.py|Includes_DialogInfo.xml
+repli-cjk|fichiers|af3-patchs/patch-cjk.py|Includes_Font.xml|si:polices-cjk
+classification-fr|fichiers|af3-patchs/patch-classification.py|Includes_Maps_MPAA.xml
+osd-suivant|fichiers|af3-patchs/patch-osd-suivant.py|Includes_Actions.xml
+pastille-dispo|fichiers|af3-patchs/patch-pastille.py|Includes_Layouts.xml,DialogVideoInfo.xml
+vague-2212|fichiers|skin-vague-2212/patch-vague-2212.py|Includes_Labels.xml,Includes_Info.xml
+v3-fond|dossier|design-v3/patch-v3-fond.py|
+v3-ligne-info|dossier|design-v3/patch-v3-ligne-info.py|
+v3-spotlight|dossier|design-v3/patch-v3-spotlight.py|
+v3-fiche|dossier|design-v3/patch-v3-fiche.py|
+v3-osd|dossier|design-v3/patch-v3-osd.py|
+v3-veille|dossier|design-v3/patch-v3-veille.py|
+tv-fondu|fichiers|design-tv/patchs/patch-tv-fondu.py|Includes_Animations.xml
+tv-focus|fichiers|design-tv/patchs/patch-tv-focus.py|Includes_Actions.xml
+tv-indice|fichiers|design-tv/patchs/patch-tv-indice.py|DialogSeekBar.xml
+tv-compteur|fichiers|design-tv/patchs/patch-tv-compteur.py|Dialog_Parts.xml
+tv-osd-titre|fichiers|design-tv/patchs/patch-tv-osd-titre.py|Includes_Labels.xml
+tv-osd-temps|fichiers|design-tv/patchs/patch-tv-osd-temps.py|Includes_OSD.xml
+tv-osdalign|fichiers|design-tv/patchs/patch-tv-osdalign.py|VideoOSD.xml
+tv-pastilles|fichiers|design-tv/patchs/patch-tv-pastilles.py|Includes_Layouts.xml
+tv-fiche|fichiers|design-tv/patchs/patch-tv-fiche.py|Includes_Buttons.xml,Includes_DialogInfo.xml,Includes_Labels.xml,DialogVideoInfo.xml

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 22/12/2026 (box-episodes-20261222, demande de jmorin : « passage à l'épisode suivant plus fluide ») : touches « suivant » pendant la lecture
+     plein écran = « Épisode suivant » (RunScript(service.reperes.saut,suivant) : élément suivant de la liste de lecture s'il y en a un, sinon épisode
+     suivant de la médiathèque, sinon message ; film ou autre vidéo : comportement natif PlayerControl(Next)).
+     La Flirc est un CLAVIER : sections <keyboard>. Ce sont les touches que Kodi associe nativement à SkipNext en lecture (pageup, channel_up,
+     next_track) : avec la Flirc, programmer la touche voulue de la Skip 1s (par exemple « piste suivante ») sur l'une d'elles dans le logiciel Flirc
+     si elle ne l'envoie pas déjà. Le bouton ⏭ de l'OSD (OK puis droite) fait la même chose (patch OSD-SUIVANT).
+     Dépôt : /storage/.kodi/userdata/keymaps/zz-episode-suivant.xml (tous les profils) ; retour = supprimer + Action(reloadkeymaps). -->
+<keymap>
+  <FullscreenVideo>
+    <keyboard>
+      <pageup>RunScript(service.reperes.saut,suivant)</pageup>
+      <channel_up>RunScript(service.reperes.saut,suivant)</channel_up>
+      <next_track>RunScript(service.reperes.saut,suivant)</next_track>
+    </keyboard>
+  </FullscreenVideo>
+</keymap>

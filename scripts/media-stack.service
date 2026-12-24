@@ -1,0 +1,29 @@
+[Unit]
+Description=Pile média (Docker Compose, projet "media") - reference de demarrage/arret
+Documentation=file:///srv/media-stack/plan/RAPPORT-DEPLOIEMENT.md
+# Wants (et non Requires) : redemarrer docker.service pour une autre raison ne doit pas entrainer ce service
+Wants=network-online.target docker.service
+After=network-online.target docker.service local-fs.target
+RequiresMountsFor=/srv/media/library /srv/media-stack
+StartLimitIntervalSec=3600
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=HOME=/root
+WorkingDirectory=/srv/media-stack
+TimeoutStartSec=600
+TimeoutStopSec=180
+# attente bornee (120 s) : docker, IP 10.0.0.10 sur enp4s0, pool mergerfs ; nettoie un FUSE AllDebrid orphelin
+ExecStartPre=/srv/media-stack/scripts/media-attendre-prerequis.sh attendre
+ExecStart=/usr/bin/docker compose -p media -f /srv/media-stack/compose.yaml up -d --wait --wait-timeout 300
+ExecStop=/usr/bin/docker compose -p media -f /srv/media-stack/compose.yaml down --timeout 30
+# toujours execute, meme si le down echoue : demontage du FUSE AllDebrid residuel
+ExecStopPost=/srv/media-stack/scripts/media-attendre-prerequis.sh nettoyer-montage
+# IP DHCP tardive, etc. : nouvel essai (5 max par heure)
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target

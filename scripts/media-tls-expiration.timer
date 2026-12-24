@@ -1,0 +1,9 @@
+[Unit]
+Description=media : contrôle hebdomadaire de l'expiration des certificats HTTPS de la maison
+
+[Timer]
+OnCalendar=Mon *-*-* 08:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

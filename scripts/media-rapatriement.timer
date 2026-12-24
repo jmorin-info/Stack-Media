@@ -1,0 +1,13 @@
+[Unit]
+Description=Garder sur le disque : filet horaire du traitement (ticket interrompu par une coupure, file interne en attente, unité path à réarmer)
+Documentation=file:///srv/media-stack/plan/RAPATRIEMENT.md
+
+[Timer]
+# démarre media-rapatriement.service (sans effet s'il tourne déjà) ; file vide : il rend la main en moins d'une seconde
+OnBootSec=10min
+OnCalendar=*:35
+RandomizedDelaySec=120
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,12 @@
+[Unit]
+Description=media-trailers : mise a jour hebdomadaire de yt-dlp (image locale, test avant bascule)
+Documentation=file:///srv/media-stack/plan/am6b/CONFIG-APPLIQUEE.md
+After=media-stack.service network-online.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/srv/media-stack/scripts/trailers-maj.sh --appliquer
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=900

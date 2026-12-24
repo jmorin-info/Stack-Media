@@ -1,0 +1,32 @@
+[
+    {
+        "label": "Tous les films",
+        "path": "library://video/movies/titles.xml/",
+        "target": "videos",
+        "guid": "guid-0c4bb243"
+    },
+    {
+        "label": "Genres",
+        "path": "library://video/movies/genres.xml/",
+        "target": "videos",
+        "guid": "guid-d3962d28"
+    },
+    {
+        "label": "Sagas",
+        "path": "library://video/movies/sets.xml/",
+        "target": "videos",
+        "guid": "guid-56bb29ea"
+    },
+    {
+        "label": "Années",
+        "path": "library://video/movies/years.xml/",
+        "target": "videos",
+        "guid": "guid-6c99b540"
+    },
+    {
+        "label": "Acteurs",
+        "path": "library://video/movies/actors.xml/",
+        "target": "videos",
+        "guid": "guid-be7675f2"
+    }
+]

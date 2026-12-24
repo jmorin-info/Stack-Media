@@ -1,0 +1,9 @@
+[Unit]
+Description=Nouveaux episodes des series suivies, toutes les 30 minutes
+
+[Timer]
+OnBootSec=8min
+OnUnitActiveSec=30min
+
+[Install]
+WantedBy=timers.target

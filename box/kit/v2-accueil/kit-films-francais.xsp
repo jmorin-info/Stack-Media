@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<!-- finitions 19/12/2026 : langue ORIGINALE française (étiquette vo-fr de V3-03) au lieu du pays de production
+     (« France » ramenait Taken 3, Resident Evil, The Passenger : coproductions tournées en anglais). -->
+<smartplaylist type="movies">
+    <name>Films français</name>
+    <match>all</match>
+    <rule field="tag" operator="is"><value>vo-fr</value></rule>
+    <rule field="tag" operator="isnot"><value>type-animation</value></rule>
+    <rule field="tag" operator="isnot"><value>type-anime</value></rule>
+    <limit>40</limit>
+    <order direction="descending">dateadded</order>
+</smartplaylist>

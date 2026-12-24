@@ -1,0 +1,10 @@
+[Unit]
+Description=Garder sur le disque : contrôle horaire des titres gardés (mises à niveau, fiche Kodi, file en attente)
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=300
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<settings version="1">
+  <section id="script.demande.media">
+    <category id="radarr" label="30000">
+      <group id="1" label="30001">
+        <setting id="radarr_url" type="string" label="30010" help="">
+          <level>0</level>
+          <default>http://10.0.0.10:7878</default>
+          <control type="edit" format="string"><heading>30010</heading></control>
+        </setting>
+        <setting id="radarr_key" type="string" label="30011" help="">
+          <level>0</level>
+          <default/>
+          <constraints><allowempty>true</allowempty></constraints>
+          <control type="edit" format="string"><heading>30011</heading><hidden>true</hidden></control>
+        </setting>
+        <setting id="movie_profile" type="string" label="30012" help="">
+          <level>0</level>
+          <default>2160p Remux VO</default>
+          <control type="edit" format="string"><heading>30012</heading></control>
+        </setting>
+        <setting id="movie_root" type="string" label="30013" help="">
+          <level>0</level>
+          <default>/data/library/movies</default>
+          <control type="edit" format="string"><heading>30013</heading></control>
+        </setting>
+      </group>
+    </category>
+    <category id="sonarr" label="30002">
+      <group id="1" label="30003">
+        <setting id="sonarr_url" type="string" label="30020" help="">
+          <level>0</level>
+          <default>http://10.0.0.10:8989</default>
+          <control type="edit" format="string"><heading>30020</heading></control>
+        </setting>
+        <setting id="sonarr_key" type="string" label="30021" help="">
+          <level>0</level>
+          <default/>
+          <constraints><allowempty>true</allowempty></constraints>
+          <control type="edit" format="string"><heading>30021</heading><hidden>true</hidden></control>
+        </setting>
+        <setting id="tv_profile" type="string" label="30022" help="">
+          <level>0</level>
+          <default>WEB-DL 2160p VO</default>
+          <control type="edit" format="string"><heading>30022</heading></control>
+        </setting>
+        <setting id="tv_root" type="string" label="30023" help="">
+          <level>0</level>
+          <default>/data/library/tv</default>
+          <control type="edit" format="string"><heading>30023</heading></control>
+        </setting>
+      </group>
+    </category>
+  </section>
+</settings>

@@ -1,0 +1,12 @@
+# Add-ons MAISON (code du mainteneur, dans le dépôt) : copiés depuis le kit de la box du dépôt (plan/am6b/kit/, ou box/kit/ dans la copie publique), sans caches Python. Format : id|dossier relatif au kit
+plugin.video.mes.demandes|plugin.video.mes.demandes
+plugin.video.mes.suggestions|plugin.video.mes.suggestions
+plugin.video.stream.alldebrid|plugin.video.stream.alldebrid
+plugin.video.bandes.annonces|plugin.video.bandes.annonces
+script.demande.media|script.demande.media
+script.infos.techniques|script.infos.techniques
+script.seance.lancer|script.seance.lancer
+service.reperes.saut|service.reperes.saut
+service.seance.cinema|service.seance.cinema
+resource.uisounds.maison.discret|uisounds-maison/resource.uisounds.maison.discret
+resource.uisounds.maison.present|uisounds-maison/resource.uisounds.maison.present

@@ -1,0 +1,19 @@
+{
+  "trash_id": "723be701835230d383fa88d737947b25",
+  "trash_scores": {
+    "default": 0
+  },
+  "name": "Version allegee (HDLight, 4KLight, mHD)",
+  "includeCustomFormatWhenRenaming": false,
+  "specifications": [
+    {
+      "name": "Allegee",
+      "implementation": "ReleaseTitleSpecification",
+      "negate": false,
+      "required": true,
+      "fields": {
+        "value": "\\b(hd|4k|fhd|uhd|web|1080p|720p)[ ._-]?light\\b|\\bmhd\\b|\\bmini[ ._-]?(hd|4k|1080p|720p)\\b"
+      }
+    }
+  ]
+}

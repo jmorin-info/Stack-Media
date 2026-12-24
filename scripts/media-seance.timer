@@ -1,0 +1,12 @@
+[Unit]
+Description=media : Seance de la semaine (mercredi 06:30, jour des sorties en France)
+
+[Timer]
+OnCalendar=Wed *-*-* 06:30:00
+# filet de sécurité (revue-pm I-6) : sans effet si la séance de la semaine existe déjà
+OnCalendar=Thu *-*-* 06:30:00
+RandomizedDelaySec=600
+Persistent=true
+
+[Install]
+WantedBy=timers.target

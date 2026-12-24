@@ -1,0 +1,16 @@
+[Unit]
+Description=Garder sur le disque : nouvelle demande de rapatriement (page 8480, menu Kodi, rapatrier.py --ajouter, --surveiller)
+Documentation=file:///srv/media-stack/plan/RAPATRIEMENT.md
+
+[Path]
+# Conception (correction du 19/12) : file/ ne reçoit QUE des demandes neuves (et des marqueurs de réveil). rapatrier.py --traiter les déplace
+# aussitôt, sous un verrou court et AVANT d'attendre le verrou de traitement, vers la file interne a-traiter/ (non surveillée) ; un ticket
+# illisible part dans rejets/. Le service ne rend donc jamais la main avec file/ non vide : pas de relance en boucle ni de start-limit-hit.
+# Les fichiers cachés (écriture atomique .tmp en cours) sont ignorés par DirectoryNotEmpty ; oubliés plus de 10 min, ils sont écartés.
+DirectoryNotEmpty=/srv/media-stack/config/rapatriement/file
+# demandes déposées par le service media-demandes (/data/rapatriement/demandes dans le conteneur), si la session principale l'a créé
+DirectoryNotEmpty=/srv/media-stack/config/demandes/data/rapatriement/demandes
+Unit=media-rapatriement.service
+
+[Install]
+WantedBy=multi-user.target

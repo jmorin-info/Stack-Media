@@ -1,0 +1,1135 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mes demandes</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="apple-touch-startup-image" href="/splash/1290x2796.png" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1179x2556.png" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1284x2778.png" media="(device-width:428px) and (device-height:926px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1170x2532.png" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1125x2436.png" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1242x2688.png" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="/splash/828x1792.png" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="/splash/750x1334.png" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1320x2868.png" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1206x2622.png" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<meta name="theme-color" content="#000000" id="d-theme-color">
+<meta name="color-scheme" content="dark light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Demandes">
+<script>/* design-20261222 D8 : thème posé AVANT le premier affichage (pas d'éclair) : sombre par défaut, clair, ou automatique (réglage du système) */
+(function(){try{var v=localStorage.getItem("theme")||"sombre",t=v==="auto"?(matchMedia("(prefers-color-scheme: light)").matches?"clair":"sombre"):v,d=document.documentElement;
+d.setAttribute("data-theme",t==="clair"?"clair":"sombre");d.style.colorScheme=t==="clair"?"light":"dark";d.style.background=t==="clair"?"#F4F1EA":"#000";
+if(t==="clair"){var m=document.getElementById("d-theme-color");if(m)m.content="#F4F1EA";var b=document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');if(b)b.content="default"}
+window.__THEME_HEAD=t}catch(e){}})();</script>
+<!-- Page « Mes demandes » v3 (19/12/2026) : vues Accueil / Calendrier / Ma liste (onglets en bas sur téléphone), Reprendre (Kodi, lecture),
+     fiche enrichie (casting, durée, qualité, bande-annonce intégrée), recherche tolérante aux fautes, filtres. Routes : portail.py. -->
+<style>
+:root{--bg:#0f1522;--bg2:#0a0f19;--card:#1a2335;--card2:#222d44;--txt:#eef1f7;--dim:#a9b3c7;--line:#2c3a56;
+  --ok:#4cc38a;--info:#5aa2ff;--warn:#ffc83d;--bad:#ff7272;--orange:#ff9f45;--violet:#b18cff;--accent:#ffc400;--accent-txt:#141a26;
+  --b-ok:#16603f;--b-info:#1f4f94;--b-violet:#55329a;--b-orange:#8a4a0c;--b-gris:#3a4660;--b-tech:#0b0f18e6;--ombre:0 6px 22px #0008;
+  --nav-h:62px}
+@media (prefers-color-scheme: light){
+  :root{--bg:#f3f5f9;--bg2:#e3e8f1;--card:#ffffff;--card2:#eef2f8;--txt:#141a26;--dim:#4d586c;--line:#cfd7e4;
+    --ok:#137a4b;--info:#1d5fc4;--warn:#8a6500;--bad:#b3261e;--orange:#a24e00;--violet:#6a3fc4;--accent:#8a6500;--accent-txt:#fff;--ombre:0 4px 16px #0002}
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:130px;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;
+  padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 10px)}
+a{color:var(--info)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* pas de backdrop-filter sur header : il ferait de l'en-tête le repère de la barre d'onglets « fixed » */
+header{position:sticky;top:0;z-index:20;background:var(--bg);
+  border-bottom:1px solid var(--line);padding:max(8px,env(safe-area-inset-top)) 16px 10px}
+.haut{display:flex;align-items:center;gap:10px;max-width:1180px;margin:0 auto}
+h1{font-size:1.2rem;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h1 small{display:block;font-size:.72rem;font-weight:400;color:var(--dim)}
+.profils{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px;flex:none}
+.profils button{min-height:36px;border:0;background:none;color:var(--dim);padding:5px 12px;border-radius:999px;font-weight:600}
+.profils button[aria-checked="true"]{background:var(--accent);color:var(--accent-txt)}
+.lien{font-size:.88rem;white-space:nowrap;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--txt);background:var(--card);flex:none}
+.recherche{max-width:1180px;margin:8px auto 0;position:relative}
+.recherche input{width:100%;font:inherit;font-size:1rem;padding:10px 40px 10px 38px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt)}
+.recherche input::placeholder{color:var(--dim)}
+.recherche input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+body.cherche .vue{display:none}
+.recherche .loupe{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--dim);pointer-events:none}
+#effacer{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:36px;min-width:36px;padding:4px 10px;border:0;background:none;color:var(--dim);font-size:1.1rem;display:none}
+/* onglets : barre du bas (téléphone), sous l'en-tête (PC) */
+nav.vues{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:color-mix(in srgb,var(--bg2) 94%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-top:1px solid var(--line);padding:4px 6px calc(4px + env(safe-area-inset-bottom))}
+nav.vues a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;text-decoration:none;color:var(--dim);font-size:.72rem;font-weight:600;border-radius:12px;position:relative}
+nav.vues a svg{width:24px;height:24px}
+nav.vues a[aria-current="page"]{color:var(--txt)}
+nav.vues a[aria-current="page"] svg{color:var(--accent)}
+nav.vues .pastille{position:absolute;top:4px;left:calc(50% + 6px);background:var(--info);color:#fff;font-size:.62rem;border-radius:999px;padding:1px 5px;min-width:16px;text-align:center}
+@media(min-width:900px){
+  body{padding-bottom:30px}
+  nav.vues{position:static;max-width:1180px;margin:8px auto 0;background:none;backdrop-filter:none;border:0;padding:0;gap:6px;justify-content:flex-start}
+  nav.vues a{flex:none;flex-direction:row;gap:8px;min-height:40px;padding:6px 14px;font-size:.92rem;background:var(--card);border:1px solid var(--line);border-radius:999px}
+  nav.vues a svg{width:18px;height:18px}
+  nav.vues a[aria-current="page"]{background:var(--card2);border-color:var(--accent)}
+  nav.vues .pastille{position:static}
+  .en-tete-nav{display:block}
+}
+main{max-width:1180px;margin:0 auto;padding:4px 16px 30px}
+.vue[hidden]{display:none}
+section{margin:20px 0 6px}
+section>h2{font-size:1.12rem;margin:0 0 4px;display:flex;align-items:baseline;gap:8px}
+section>h2 .n{color:var(--dim);font-weight:400;font-size:.88rem}
+section>h2 .plus{margin-left:auto;font-size:.85rem;font-weight:600;min-height:32px;padding:4px 10px;border-radius:999px}
+.sous{color:var(--dim);font-size:.86rem;margin:0 0 10px}
+.vide{color:var(--dim);font-size:.92rem;padding:14px;border:1px dashed var(--line);border-radius:12px;text-align:center;margin:0}
+/* cartes larges (En cours) */
+.carte{display:flex;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 12px}
+.carte .aff{width:92px;height:138px;border-radius:9px;object-fit:cover;background:var(--bg2);flex:none;cursor:pointer;border:0;padding:0;overflow:hidden}
+.carte .aff img{width:100%;height:100%;object-fit:cover;display:block}
+.corps{flex:1;min-width:0}
+.titre{font-weight:650;font-size:1.06rem;margin:0;line-height:1.25}
+.meta{color:var(--dim);font-size:.82rem;margin:2px 0}
+.etat{margin:6px 0;font-weight:650}
+.c-disponible,.c-partiel{color:var(--ok)}.c-telechargement,.c-import{color:var(--info)}.c-recherche,.c-attente{color:var(--warn)}
+.c-introuvable{color:var(--orange)}.c-echec,.c-bloque{color:var(--bad)}.c-pause{color:var(--dim)}
+.etapes{display:flex;gap:4px;margin:6px 0 8px}
+.etape{flex:1;text-align:center;font-size:.72rem;color:var(--dim);border-top:3px solid var(--line);padding-top:4px;line-height:1.15}
+.etape.fait{border-color:var(--ok);color:var(--txt)}
+.etape.en{border-color:var(--info);color:var(--txt);font-weight:700}
+.etape.en.c-attente{border-color:var(--warn)}.etape.en.mauvais{border-color:var(--bad)}
+.barre{height:10px;background:var(--bg2);border-radius:6px;overflow:hidden;margin:6px 0 2px}
+.barre>i{display:block;height:100%;background:linear-gradient(90deg,var(--info),#7ab8ff);transition:width .8s}
+.barre.fini>i{background:var(--ok)}
+.pct-grand{font-size:1.5rem;font-weight:800;color:var(--info);font-variant-numeric:tabular-nums}
+.detail{color:var(--dim);font-size:.86rem}
+.raison{font-size:.86rem;color:var(--dim);background:var(--card2);border-radius:9px;padding:7px 10px;margin:6px 0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button{font:inherit;font-size:.9rem;padding:8px 13px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--txt);cursor:pointer;min-height:44px}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.55;cursor:default}
+button.danger{background:#5b2330;border-color:#8b3345;color:#fff}
+button.ok{background:#1f4a39;border-color:#2e7a5c;color:#fff}
+button.prim{background:var(--accent);border-color:var(--accent);color:var(--accent-txt);font-weight:700}
+button.ba{background:#e8edf6;color:#141a26;border-color:#e8edf6;font-weight:650}
+button.liste[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+@media (prefers-color-scheme: light){button.ba{background:#141a26;color:#fff;border-color:#141a26}}
+.garde{color:var(--ok);font-size:.86rem;align-self:center}
+/* badges */
+.badges{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.bd{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.02em;padding:3px 7px;border-radius:6px;color:#fff;background:var(--b-gris);line-height:1.2}
+.bd.dispo{background:var(--b-ok)}.bd.bib{background:var(--b-info)}.bd.bientot{background:var(--b-violet)}.bd.cinema{background:var(--b-orange)}
+.bd.encours{background:var(--b-info)}.bd.tech{background:var(--b-tech);border:1px solid #ffffff40}.bd.fel{background:#3b1a5c;border:1px solid #c79bff}
+.bd.lang{background:transparent;color:var(--txt);border:1px solid var(--line);font-weight:600}
+.bd.suivi{background:#2a3c5e}.bd.sugg{background:transparent;color:var(--violet);border:1px solid var(--violet)}.bd.tele{background:var(--b-ok)}
+/* rangées horizontales (Netflix) et grilles */
+.rangee{display:grid;grid-auto-flow:column;grid-auto-columns:150px;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px;margin:0 -16px;padding-left:16px;padding-right:16px;scroll-padding-left:16px;scrollbar-width:thin;overscroll-behavior-x:contain}
+.rangee>*{scroll-snap-align:start}
+.rangee>.vide{grid-column:1/-1;width:calc(100vw - 32px);max-width:1148px}
+@media(min-width:700px){.rangee{grid-auto-columns:168px;gap:14px}}
+#l-recents.rangee{grid-auto-columns:172px}
+@media(min-width:700px){#l-recents.rangee{grid-auto-columns:180px}}
+.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:14px}
+@media(max-width:520px){.grille{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.tuile{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.tuile .vis{position:relative;aspect-ratio:2/3;background:var(--bg2);border:0;padding:0;margin:0;cursor:pointer;display:block;width:100%;border-radius:0;min-height:0}
+.tuile .vis img{width:100%;height:100%;object-fit:cover;display:block}
+.tuile .vis .sansimg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:10px;color:var(--dim);font-size:.9rem;text-align:center}
+.tuile .haut-g{position:absolute;left:6px;top:6px;right:6px;display:flex;flex-wrap:wrap;gap:4px}
+.tuile .bas-g{position:absolute;left:6px;bottom:8px;right:6px;display:flex;flex-wrap:wrap;gap:4px}
+.tuile .barre{position:absolute;left:0;right:0;bottom:0;margin:0;border-radius:0;height:5px;background:#0009}
+.tuile .barre>i{background:var(--bad)}
+.tuile .txt{padding:8px 9px 4px;flex:1}
+.tuile .t{font-weight:650;font-size:.92rem;line-height:1.25;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tuile .m{color:var(--dim);font-size:.76rem;margin-top:2px}
+.tuile .r{color:var(--dim);font-size:.74rem;margin-top:3px;font-style:italic;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tuile .act{display:flex;gap:6px;padding:6px 8px 9px}
+.tuile .act button{flex:1;min-width:0;padding:6px 4px;font-size:.82rem;min-height:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tuile .act button.icone{flex:0 0 42px}
+.masque{display:none!important}
+/* filtres */
+.filtres{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;margin-top:14px}
+.filtres::-webkit-scrollbar{display:none}
+.puce{flex:none;font-size:.84rem;min-height:36px;padding:5px 12px;border-radius:999px;background:var(--card);font-weight:600;color:var(--dim)}
+.puce[aria-pressed="true"]{background:var(--txt);color:var(--bg);border-color:var(--txt)}
+.filtres select{flex:none;font:inherit;font-size:.84rem;min-height:36px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--txt)}
+/* calendrier */
+.jour{margin:16px 0 6px}
+.jour h3::first-letter{text-transform:uppercase}
+.jour h3{font-size:.95rem;margin:0 0 8px;color:var(--dim);font-weight:700;position:sticky;top:118px;background:var(--bg);padding:4px 0;z-index:2}
+.jour h3.auj{color:var(--accent)}
+.evt{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;margin:0 0 8px;cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit;min-height:0}
+.evt img,.evt .sansimg{width:52px;height:78px;border-radius:7px;object-fit:cover;background:var(--bg2);flex:none}
+.evt .c{flex:1;min-width:0}
+.evt .t{font-weight:650;line-height:1.25}
+.evt .s{color:var(--dim);font-size:.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:900px){.evts{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}}
+.evt .h{color:var(--dim);font-size:.8rem;flex:none;text-align:right}
+/* modales */
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--txt);padding:0;max-width:min(780px,calc(100vw - 20px));width:100%;box-shadow:var(--ombre);max-height:calc(100dvh - 24px)}
+dialog::backdrop{background:#000c}
+@media(max-width:600px){dialog#fiche{max-width:100vw;width:100vw;max-height:100dvh;height:100dvh;margin:0;border-radius:0;border:0}}
+.fiche-haut{position:relative;aspect-ratio:16/9;max-height:300px;width:100%;background:var(--bg2) center/cover no-repeat}
+.fiche-haut::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0000 35%,var(--card) 100%);pointer-events:none}
+.fiche-haut.joue{max-height:none;background:#000}
+.fiche-haut.joue::after{display:none}
+.fiche-haut video,.fiche-haut iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+.fiche-haut .lire{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);z-index:2;border-radius:999px;min-height:56px;padding:10px 20px;background:#000a;color:#fff;border:1px solid #fff6;font-weight:700;backdrop-filter:blur(4px)}
+.fiche-haut .attente{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#ddd;z-index:2;text-align:center;font-size:.9rem}
+.fiche-in{display:flex;gap:16px;padding:0 18px 6px;margin-top:-56px;position:relative;z-index:1}
+.fiche-haut.joue+.fiche-in{margin-top:12px}
+.fiche-in img{width:110px;height:165px;object-fit:cover;border-radius:10px;flex:none;box-shadow:var(--ombre);background:var(--bg2)}
+.fiche-in h3{margin:44px 0 2px;font-size:1.3rem;line-height:1.2}
+.fiche-haut.joue+.fiche-in h3{margin-top:0}
+.tagline{font-style:italic;color:var(--dim);font-size:.9rem;margin:2px 0 4px}
+.fiche-txt{padding:0 18px 4px}
+.fiche-txt p{margin:8px 0}
+.bloc{background:var(--card2);border-radius:12px;padding:10px 12px;margin:10px 0}
+/* sorties-20261219 : jalons de sortie, bonne version attendue */
+.jalons{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:4px}.jalons li{display:flex;gap:8px;align-items:baseline;font-size:.92rem}
+.jalons .d{min-width:7.2em;font-weight:700;font-variant-numeric:tabular-nums}.jalons li.passe{color:var(--dim)}.jalons li.passe .d::before{content:"";display:inline-block;width:16px;height:16px;margin-right:4px;vertical-align:-3px;background:var(--ok);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat}
+.jalons small{color:var(--dim)}.bonne{display:inline-block;margin-top:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--violet);color:var(--txt);font-size:.88rem;font-weight:600}
+.bonne.dispo{border-color:var(--ok)}.evt .bv{display:block;color:var(--dim);font-size:.8rem;margin-top:2px}
+/* BILAN-20261219 : statistiques, ménage, séries en pause */
+body.enfants nav.vues a[data-v="bilan"],body.enfants nav.vues a[data-v="gardes"]{display:none}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:8px 0}.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi b{display:block;font-size:1.5rem;font-variant-numeric:tabular-nums}.kpi span{color:var(--dim);font-size:.85rem}
+.barres{display:flex;align-items:flex-end;gap:4px;height:120px;margin:10px 0 2px;padding:0 2px;border-bottom:1px solid var(--line)}
+.barres div{flex:1;background:var(--info);border-radius:4px 4px 0 0;min-height:2px;position:relative}.barres div.auj{background:var(--accent)}
+.barres-l{display:flex;gap:4px;font-size:.66rem;color:var(--dim)}.barres-l span{flex:1;text-align:center;overflow:hidden;white-space:nowrap}
+.jauges{display:grid;gap:6px;margin:6px 0}.jauge{display:grid;grid-template-columns:9em 1fr 3em;gap:8px;align-items:center;font-size:.9rem}
+.jauge i{display:block;height:10px;border-radius:6px;background:var(--line);overflow:hidden}.jauge i b{display:block;height:100%;background:var(--violet)}.jauge em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.ligne-b{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}
+.ligne-b img{width:46px;height:69px;object-fit:cover;border-radius:6px;flex:none}.ligne-b .c{flex:1;min-width:0}.ligne-b .c .t{font-weight:700}.ligne-b .c .s{color:var(--dim);font-size:.85rem}
+.ligne-b .a{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.ligne-b input[type=checkbox]{width:22px;height:22px;flex:none}
+.prov{display:inline-block;min-width:1.4em;text-align:center;border-radius:6px;font-weight:800;font-size:.75rem;padding:1px 5px;margin-right:4px;background:var(--card2);border:1px solid var(--line)}
+.prov.A{color:var(--info);border-color:var(--info)}.prov.H{color:var(--ok);border-color:var(--ok)}
+#b-reglages{flex-wrap:wrap;overflow:visible}
+.sante{color:var(--dim);font-size:.88rem;margin:18px 0 6px}.sante a{color:inherit}
+@media (max-width:560px){.ligne-b{flex-wrap:wrap}.ligne-b .a{width:100%;justify-content:flex-start}}
+.bloc h4{margin:0 0 4px;font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--dim)}
+.casting{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.casting span{flex:none;background:var(--card2);border-radius:10px;padding:6px 10px;font-size:.84rem;line-height:1.2}
+.casting small{display:block;color:var(--dim);font-size:.74rem}
+.plates{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.plates span{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;background:var(--card2);border-radius:8px;padding:3px 8px 3px 3px}
+.plates img{width:26px;height:26px;border-radius:6px}
+.fermer{position:absolute;right:10px;top:max(10px,env(safe-area-inset-top));z-index:5;min-height:44px;min-width:44px;border-radius:999px;background:#000b;color:#fff;border:0;font-size:1.2rem}
+.fiche-act{display:flex;flex-wrap:wrap;gap:8px;padding:8px 18px 20px;position:sticky;bottom:0;background:linear-gradient(180deg,#0000,var(--card) 30%)}
+@media(max-width:600px){.fiche-act button{flex:1 1 auto}}
+#ba{max-width:min(980px,calc(100vw - 16px));background:#000;border-color:#000}
+#ba .cadre{position:relative;aspect-ratio:16/9;background:#000;display:flex;align-items:center;justify-content:center;color:#ddd;text-align:center}
+#ba video,#ba iframe{width:100%;height:100%;border:0;display:block}
+#ba .legende{color:#cfd6e4;font-size:.86rem;padding:8px 12px;background:#000;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#ba .legende a{color:#9cc4ff}
+.roue{width:38px;height:38px;border-radius:50%;border:4px solid #ffffff30;border-top-color:#fff;animation:tourne 1s linear infinite;margin:0 auto 12px}
+@keyframes tourne{to{transform:rotate(360deg)}}
+.squelette{background:linear-gradient(90deg,var(--card) 0,var(--card2) 50%,var(--card) 100%);background-size:200% 100%;animation:sq 1.4s ease infinite;border-radius:12px;aspect-ratio:2/3}
+@keyframes sq{to{background-position:-200% 0}}
+@media (prefers-reduced-motion: reduce){.roue{animation-duration:3s}.barre>i{transition:none}.squelette{animation:none}}
+#msg{position:fixed;left:50%;bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0b0f18f2;color:#fff;border:1px solid #2f3d5a;padding:11px 16px;border-radius:12px;max-width:92vw;display:none;z-index:50}
+@media(min-width:900px){#msg{bottom:24px}}
+.enfants-bandeau{display:none;max-width:1180px;margin:10px auto 0;font-size:.85rem;color:#141a26;background:#ffd76a;border-radius:10px;padding:6px 10px}
+body.enfants .enfants-bandeau{display:block}
+.corrige{font-size:.9rem;color:var(--dim);margin:0 0 10px}
+@media(max-width:520px){.carte .aff{width:74px;height:111px}.etape{font-size:.66rem}h1{font-size:1.08rem}.fiche-in img{width:92px;height:138px}.fiche-in h3{margin-top:48px;font-size:1.12rem}
+  .lien .txt-long{display:none}.profils button{padding:5px 10px}}
+</style>
+<style id="icones-lucide">
+/* lot 4 (pwa-20261222) : icônes Lucide (ISC), trait fin, 20 px (24 px en .g), couleur héritée (blanc cassé) ou laiton (.l) ; cibles tactiles de 44 px minimum */
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px;display:inline-block}
+.ic.g{width:24px;height:24px;vertical-align:-6px}.ic.l{color:#D4A54A}
+button:has(>.ic:only-child),a.lien:has(>.ic:only-child){display:inline-flex;align-items:center;justify-content:center}
+.fermer,#effacer,button.icone,.tuile .act button.icone,.ep .bt button,.rc button,#tv-pastille{min-height:44px;min-width:44px}
+.tuile .act button.icone{flex:0 0 44px}
+.recherche .loupe{width:18px;height:18px}
+:where(button,a.lien):has(>.ic){display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#b-aide{min-width:44px;min-height:44px}
+</style>
+<style id="theme-laiton">
+/* ux-20261222 : « salle de cinéma premium » comme la TV : vrai noir, accent laiton #D4A54A, typographie fine, pastilles A/H, grille de 4 px.
+   Couche de jetons : les modules (assistant, tv, collec, retro, options, garder) lisent les mêmes variables. Sombre en tout temps (cohérent TV, Ombi, Homepage). */
+:root,:root:root{--bg:#000;--bg2:#050506;--card:#0d0d0f;--card2:#161618;--txt:#f1ede4;--dim:#aaa598;--line:#26262a;
+  --ok:#6fcf97;--info:#D4A54A;--warn:#e8c06a;--bad:#ff8a80;--orange:#e8903d;--violet:#c4a8f0;--accent:#D4A54A;--accent-txt:#15100a;
+  --b-ok:#17492f;--b-info:#3a2f14;--b-violet:#3d2c63;--b-orange:#6b3a0e;--b-gris:#2a2a2e;--b-tech:#000000d9;--ombre:0 8px 28px #000c;
+  --nav-h:60px;--r:14px;--t:.16s;color-scheme:dark}
+body{font-family:system-ui,-apple-system,"Segoe UI",Inter,Roboto,sans-serif;font-weight:400;letter-spacing:.005em;background:#000}
+a{color:var(--accent)}
+::selection{background:#D4A54A55}
+header{background:#000;border-bottom:1px solid var(--line)}
+h1{font-weight:300;font-size:1.3rem;letter-spacing:.02em}
+h1 small{font-size:.72rem;letter-spacing:.04em}
+h1 .mc{display:none}
+section>h2{font-weight:500;font-size:1.1rem;letter-spacing:.015em}
+section>h2 .n{font-weight:400}
+section>h2::before{content:"";align-self:center;width:3px;height:1em;border-radius:2px;background:var(--accent);margin-right:2px;opacity:.9}
+.sous{font-size:.84rem;font-weight:300;line-height:1.4;color:var(--dim)}
+.profils{background:var(--card);border-color:var(--line)}
+.profils button{transition:background var(--t),color var(--t)}
+.profils button[aria-checked="true"]{background:var(--accent);color:var(--accent-txt)}
+.lien{background:var(--card);border-radius:12px;min-height:44px;display:inline-flex;align-items:center;transition:border-color var(--t)}
+.lien:hover{border-color:var(--accent)}
+.recherche input{background:var(--card);border-radius:14px;min-height:46px;transition:border-color var(--t),box-shadow var(--t)}
+.recherche input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px #D4A54A33}
+#effacer{min-height:44px;min-width:44px}
+/* navigation */
+nav.vues{background:#000000f2;border-top:1px solid var(--line)}
+nav.vues a{font-weight:500;letter-spacing:.02em;transition:color var(--t);min-height:52px}
+nav.vues a[aria-current="page"]{color:var(--accent)}
+nav.vues a[aria-current="page"]::before{content:"";position:absolute;top:0;left:30%;right:30%;height:2px;border-radius:2px;background:var(--accent)}
+nav.vues .pastille{background:var(--accent);color:var(--accent-txt);font-weight:700}
+@media(min-width:900px){
+  nav.vues a{background:transparent;border:1px solid var(--line)}
+  nav.vues a:hover{border-color:#D4A54A88}
+  nav.vues a[aria-current="page"]{background:#D4A54A1a;border-color:var(--accent)}
+  nav.vues a[aria-current="page"]::before{display:none}
+}
+/* vues : fondu court, sans bloquer */
+.vue:not([hidden]){animation:ux-fondu .18s ease-out}
+@keyframes ux-fondu{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* cartes et tuiles */
+.carte,.tuile,.evt,.kpi,.ligne-b{background:var(--card);border-color:var(--line);border-radius:var(--r)}
+.tuile{transition:transform var(--t),border-color var(--t)}
+@media(hover:hover){.tuile:hover{border-color:#D4A54A88;transform:translateY(-2px)}}
+.tuile .t,.titre{font-weight:550;letter-spacing:.005em}
+.tuile .m,.meta{font-weight:300}
+.tuile .vis img{transition:opacity .25s}
+.tuile .barre>i{background:var(--accent)}
+.barre{background:#1e1e22}
+.barre>i{background:linear-gradient(90deg,#a9832f,var(--accent))}
+.barre.fini>i{background:var(--ok)}
+.pct-grand{color:var(--accent);font-weight:300;font-size:1.7rem}
+.c-telechargement,.c-import{color:var(--accent)}
+.etape.en{border-color:var(--accent)}
+.etape.fait{border-color:var(--ok)}
+/* boutons */
+button{border-radius:12px;font-weight:500;transition:background var(--t),border-color var(--t),transform .08s;background:var(--card2);border-color:#333338}
+button:hover:not(:disabled){border-color:#D4A54A88}
+button.prim{background:var(--accent);border-color:var(--accent);color:var(--accent-txt);font-weight:650}
+button.prim:hover:not(:disabled){background:#e2b65e}
+button.ba{background:#f1ede4;color:#15100a;border-color:#f1ede4}
+button.danger{background:#3a1519;border-color:#6d2a31}
+button.ok{background:#15382a;border-color:#2c6a4f}
+button.liste[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.puce{min-height:40px;background:var(--card);font-weight:500}
+.puce[aria-pressed="true"]{background:var(--accent);color:var(--accent-txt);border-color:var(--accent)}
+.filtres select{min-height:40px}
+.tuile .act button{min-height:44px}
+/* pastilles : petites, nettes ; A orange / H gris comme sur la TV */
+.bd{font-size:.68rem;font-weight:650;letter-spacing:.04em;padding:3px 8px;border-radius:999px;text-transform:none}
+.bd.dispo{background:var(--b-ok);color:#c9f3dc}
+.bd.bib{background:#1d1d20;color:var(--txt);border:1px solid #3a3a40}
+.bd.bientot{background:var(--b-violet)}
+.bd.cinema{background:var(--b-orange);color:#ffe2c2}
+.bd.encours{background:#3a2f14;color:#f3d894;border:1px solid #6b5521}
+.bd.suivi{background:#1d1d20;color:var(--dim);border:1px solid #333338}
+.prov{border-radius:6px;font-weight:800;min-width:1.7em;background:#1d1d20;border:1px solid #3a3a40}
+.prov.A{color:#ffb25e;border-color:#b86a1c;background:#2a1a08}
+.prov.H{color:#c8c8cc;border-color:#555;background:#1d1d20}
+/* fiche */
+dialog{background:var(--card);border-color:var(--line);border-radius:18px}
+dialog::backdrop{background:#000d;backdrop-filter:blur(3px)}
+dialog[open]{animation:ux-monte .2s ease-out}
+@keyframes ux-monte{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+.fiche-in h3{font-weight:500;letter-spacing:.01em}
+.bloc{background:var(--card2);border:1px solid #232327;border-radius:var(--r)}
+.bloc h4{letter-spacing:.09em;font-weight:600;color:var(--accent)}
+/* barre d'actions de la fiche : opaque (le texte ne transparaît plus dessous) */
+.fiche-act{background:var(--card);border-top:1px solid var(--line);padding:10px 18px calc(12px + env(safe-area-inset-bottom));margin-top:8px}
+.fiche-txt{padding-bottom:10px}
+.fermer{background:#000c;border:1px solid #ffffff30}
+/* état « vide » et squelettes */
+.vide{border-color:#33333a;color:var(--dim);font-weight:300;border-radius:var(--r);padding:20px 14px}
+.squelette,.sq-ligne{background:linear-gradient(90deg,#0d0d0f 0,#1b1b1f 50%,#0d0d0f 100%);background-size:200% 100%;animation:sq 1.4s ease infinite;border-radius:var(--r)}
+.sq-ligne{height:120px;margin:0 0 12px;border:1px solid #1a1a1e}
+.sq-ligne.c{height:84px}
+/* calendrier : jour collant sur fond noir, aujourd'hui en laiton */
+.jour h3{background:#000;font-weight:600;letter-spacing:.04em;font-size:.88rem;text-transform:uppercase}
+.jour h3.auj{color:var(--accent)}
+.jour h3::first-letter{text-transform:uppercase}
+/* bandeaux, assistant, TV : plus discrets */
+body[data-vue]:not([data-vue="accueil"]) #as-barre,body[data-vue]:not([data-vue="accueil"]) #aide-bandeau{display:none}
+body.cherche #as-barre,body.cherche #aide-bandeau{display:none}
+#as-barre{margin:8px 0 12px}
+#as-barre .sous{font-size:.74rem}
+@media(max-width:520px){#as-barre:not(:focus-within) .sous{display:none}}
+#as-barre input{background:var(--card);border-radius:14px}
+#as-barre input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px #D4A54A33}
+#aide-bandeau{background:var(--card);border-color:#6b5521;border-radius:var(--r)}
+#tv-pastille{background:#000d!important;border:1px solid #6b5521!important;color:var(--accent)!important;min-height:44px;box-shadow:0 4px 18px #000c}
+.enfants-bandeau{background:var(--accent);color:var(--accent-txt);border-radius:12px;font-weight:500}
+/* rétrospective : accent laiton au lieu du violet/orange */
+.wr-hero{background:linear-gradient(135deg,#2a2112 0%,#6b5224 55%,#D4A54A 120%)!important}
+/* toast : retour clair après une action */
+#msg{background:#0d0d0ff5;border:1px solid #3a3a40;border-left:3px solid var(--accent);border-radius:12px;font-size:.92rem;line-height:1.35;cursor:pointer;box-shadow:var(--ombre);animation:ux-monte .18s ease-out}
+#msg.ok{border-left-color:var(--ok)}
+#msg.err{border-left-color:var(--bad)}
+/* alignements : grille de 4 px, marges de page homogènes */
+main{padding:8px 16px 32px}
+section{margin:24px 0 8px}
+@media(max-width:520px){
+  h1{font-size:1.12rem}
+  h1 .mes{display:none}
+  h1 small{display:none}
+  h1 .mc{display:inline}
+  header{padding-bottom:8px}
+  .lien{padding:8px 6px;min-width:40px;justify-content:center}
+  .profils button{padding:5px 7px;font-size:.88rem}
+  .haut{gap:6px}
+  .recherche{margin-top:6px}
+  #tv-pastille{right:10px!important;bottom:calc(var(--nav-h) + 10px + env(safe-area-inset-bottom))!important;opacity:.92}
+}
+/* lot 8 : petit téléphone (360 px) : titre « Demandes » et indication de recherche entiers (avant : « Dem… » et « tolérées » coupé) */
+@media(max-width:380px){.haut{gap:4px}.profils button{padding:5px 6px;font-size:.86rem}.lien{padding:8px 4px;min-width:38px}h1{font-size:1.04rem;letter-spacing:0}.recherche input::placeholder{font-size:.9rem}}
+/* pwa-20261222 */
+#hors{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:1180px;margin:8px 16px 0;padding:8px 12px;border:1px solid #6b5521;border-radius:12px;background:#0d0d0f;color:var(--txt);font-size:.88rem}
+@media(min-width:1212px){#hors{margin:8px auto 0}}
+#hors[hidden]{display:none}
+#hors button{min-height:44px;padding:4px 14px;flex:none}
+.vide button{margin-top:10px}
+.enfants-bandeau{margin:10px 16px 0;max-width:none}
+@media(min-width:1212px){.enfants-bandeau{margin:10px auto 0;max-width:1180px}}
+header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+nav.vues{padding-left:max(6px,env(safe-area-inset-left));padding-right:max(6px,env(safe-area-inset-right))}
+.fiche-act{padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+@media(max-width:520px){#tv-pastille{padding:0!important;width:48px!important;min-width:48px!important;height:48px!important;border-radius:50%!important;justify-content:center!important;font-size:0!important}#tv-pastille .pt{position:absolute;top:7px;right:7px}#tv-pastille .ic{width:24px;height:24px}}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.vue:not([hidden]),dialog[open],#msg{animation:none}.tuile,button,.profils button{transition:none}}
+/* lot 6 (ergonomie, 22/12/2026) */
+/* barre du bas : 5 entrées sur téléphone (Gardés et Bilan dans « Plus » ; Chercher = champ de l'en-tête, toujours visible) */
+nav.vues .onglet-plus{display:none}
+@media(max-width:899px){
+  nav.vues a[data-v="gardes"],nav.vues a[data-v="bilan"],nav.vues a[data-v="chercher"]{display:none}
+  body.enfants nav.vues a[data-v="chercher"]{display:flex}
+  nav.vues .onglet-plus{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;padding:0;border:0;background:none;border-radius:12px;color:var(--dim);font-size:.72rem;font-weight:500;letter-spacing:.02em;position:relative}
+  .onglet-plus:hover:not(:disabled){border:0}
+  .onglet-plus svg{width:24px;height:24px}
+  .onglet-plus.actif,.onglet-plus[aria-expanded="true"]{color:var(--accent)}
+  .onglet-plus.actif::before{content:"";position:absolute;top:0;left:30%;right:30%;height:2px;border-radius:2px;background:var(--accent)}
+  body.enfants nav.vues .onglet-plus{display:none}
+  nav.vues a{font-size:.72rem}
+}
+#menu-plus{position:fixed;z-index:60;right:max(10px,env(safe-area-inset-right));bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px);min-width:230px;background:#0d0d0f;border:1px solid #333338;border-radius:var(--r);box-shadow:var(--ombre);padding:6px;display:flex;flex-direction:column;animation:ux-monte .16s ease-out}
+#menu-plus[hidden]{display:none}
+#menu-plus a{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 12px;border-radius:10px;color:var(--txt);text-decoration:none;font-weight:500}
+#menu-plus a small{display:block;color:var(--dim);font-size:.76rem;font-weight:400}
+#menu-plus a:hover,#menu-plus a[aria-current="page"]{background:var(--card2)}
+#menu-plus a[aria-current="page"] svg{color:var(--accent)}
+@media(min-width:900px){#menu-plus{display:none!important}}
+/* cibles tactiles : 44 px de zone d'appui sans grossir le dessin (pastilles, « Tout voir », profils) */
+.plus,.puce,.filtres select,.profils button{position:relative}
+.plus::after,.profils button::after{content:"";position:absolute;inset:-6px -2px}
+.puce::after{content:"";position:absolute;inset:-2px -1px}
+.profils button{min-height:38px}
+.lien{position:relative}.lien::after{content:"";position:absolute;inset:0 -2px}
+#as-barre input::placeholder,#rc-q::placeholder{color:var(--dim);opacity:1}
+/* fiche : colonne du titre pleine largeur ; barre du bas sur une ligne (Partager en icône sur téléphone) */
+.fiche-in>div{flex:1;min-width:0}
+.fiche-in .badges .bd.encours{font-weight:600}
+.bloc.gerer .actions{margin-top:6px}.bloc.gerer .garde{align-self:center}
+@media(max-width:600px){.fiche-act .txt-p{display:none}.fiche-act button[data-a="partager"]{flex:0 0 48px;padding:0}}
+/* état « injoignable » : un seul bandeau clair, pas trois boutons */
+#hors{gap:10px;justify-content:flex-start}
+#hors #hors-txt{flex:1;line-height:1.35}
+#hors #hors-txt b{display:block;font-weight:600}#hors #hors-txt small{display:block;color:var(--dim);font-size:.8rem}
+#hors .ic{flex:none}
+.vide.injoignable{border-style:solid;border-color:#26262a;padding:14px}
+/* lot 7 (finitions visuelles, 22/12/2026) */
+/* cartes des rangées : hauteur de leur contenu (plus de grand vide quand une voisine a un texte long) */
+.rangee>.tuile{align-self:start}
+/* « Arrivés récemment » : trois boutons à icône de même largeur (Qualité en icône seule, nom accessible conservé) */
+#l-recents .tuile .act button{flex:1 1 0;min-width:44px}
+/* bouton TV rangé dans la barre de navigation : il ne recouvre plus jamais une carte ni un bouton */
+nav.vues #tv-pastille{position:relative!important;right:auto!important;bottom:auto!important;z-index:auto;flex:none;box-shadow:none;opacity:1!important;align-self:center}
+@media(max-width:899px){
+  nav.vues #tv-pastille{width:48px!important;min-width:48px!important;height:48px!important;padding:0!important;border-radius:50%!important;justify-content:center!important;margin:0 2px 0 4px}
+  nav.vues #tv-pastille .tv-txt{display:none}
+  nav.vues #tv-pastille .pt{position:absolute;top:7px;right:7px}
+  nav.vues #tv-pastille .ic{width:24px;height:24px}
+}
+@media(min-width:900px){nav.vues #tv-pastille{margin-left:auto;min-height:40px;padding:6px 16px;font-size:.92rem;font-weight:500}}
+/* fiche : jamais de défilement horizontal ; l'anneau de focus n'apparaît qu'au clavier (la fiche elle-même prend le focus à l'ouverture) */
+#fiche{overflow-x:hidden}
+#fiche:focus,#fiche:focus-visible,#ba:focus,#ba:focus-visible{outline:none}
+.fiche-txt,.fiche-in>div{overflow-wrap:anywhere}
+.bloc.gerer [data-a="garder"]{white-space:nowrap}
+/* « Meilleure qualité » : une seule fois par fiche (la carte « Dans ta médiathèque » la propose déjà) */
+#f-corps:has(.opt [data-o="ameliorer"]) .bloc.gerer [data-a="ameliorer"]{display:none}
+</style>
+</head>
+<body>
+<!--ICONES--><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <rect x="9" y="2" width="6" height="13" rx="3" /></symbol><symbol id="i-tv" viewBox="0 0 24 24"><path d="m17 2-5 5-5-5" /> <rect width="20" height="15" x="2" y="7" rx="2" /></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></symbol><symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1" /> <rect x="5" y="3" width="5" height="18" rx="1" /></symbol><symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol><symbol id="i-skip-forward" viewBox="0 0 24 24"><path d="M21 4v16" /> <path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol><symbol id="i-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="m16 12-4-4-4 4" /> <path d="M12 16V8" /></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></symbol><symbol id="i-hard-drive" viewBox="0 0 24 24"><path d="M10 16h.01" /> <path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /> <path d="M21.946 12.013H2.054" /> <path d="M6 16h.01" /></symbol><symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M5 22h14" /> <path d="M5 2h14" /> <path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22" /> <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" /></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol><symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7" /> <path d="M19 12H5" /></symbol><symbol id="i-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6" /> <path d="M10 14 21 3" /> <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></symbol><symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol><symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol><symbol id="i-volume-1" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /></symbol><symbol id="i-volume-2" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></symbol><symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" ry="2" /> <path d="M12 18h.01" /></symbol><symbol id="i-monitor-play" viewBox="0 0 24 24"><path d="M15.033 9.44a.647.647 0 0 1 0 1.12l-4.065 2.352a.645.645 0 0 1-.968-.56V7.648a.645.645 0 0 1 .967-.56z" /> <path d="M12 17v4" /> <path d="M8 21h8" /> <rect x="2" y="3" width="20" height="14" rx="2" /></symbol><symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-loader-circle" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></symbol><symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol><symbol id="i-calendar-days" viewBox="0 0 24 24"><path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /> <path d="M8 13h.01" /> <path d="M12 13h.01" /> <path d="M16 13h.01" /> <path d="M8 17h.01" /> <path d="M12 17h.01" /> <path d="M16 17h.01" /></symbol><symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z" /></symbol><symbol id="i-chart-no-axes-column" viewBox="0 0 24 24"><path d="M5 21v-6" /> <path d="M12 21V3" /> <path d="M19 21V9" /></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol><symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="m16 9-5.5 5.5L8 12" /></symbol><symbol id="i-clapperboard" viewBox="0 0 24 24"><path d="m12.296 3.464 3.02 3.956" /> <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z" /> <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /> <path d="m6.18 5.276 3.1 3.899" /></symbol><symbol id="i-file-down" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M12 18v-6" /> <path d="m9 15 3 3 3-3" /></symbol><symbol id="i-film" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M7 3v18" /> <path d="M3 7.5h4" /> <path d="M3 12h18" /> <path d="M3 16.5h4" /> <path d="M17 3v18" /> <path d="M17 7.5h4" /> <path d="M17 16.5h4" /></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 16v-4" /> <path d="M12 8h.01" /></symbol><symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /></symbol><symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /></symbol><symbol id="i-captions" viewBox="0 0 24 24"><rect width="18" height="14" x="3" y="5" rx="2" ry="2" /> <path d="M7 15h4m4 0h2M7 11h2m4 0h4" /></symbol><symbol id="i-hard-drive-download" viewBox="0 0 24 24"><path d="M10 18h.01" /> <path d="M12 2v8" /> <path d="m15 7-3 3-3-3" /> <path d="M6 18h.01" /> <rect x="2" y="14" width="20" height="8" rx="2" /></symbol><symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M10 8h.01" /> <path d="M12 12h.01" /> <path d="M14 8h.01" /> <path d="M16 12h.01" /> <path d="M18 8h.01" /> <path d="M6 8h.01" /> <path d="M7 16h10" /> <path d="M8 12h.01" /> <rect width="20" height="16" x="2" y="4" rx="2" /></symbol><symbol id="i-folder-down" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /> <path d="M12 10v6" /> <path d="m15 13-3 3-3-3" /></symbol><symbol id="i-circle-play" viewBox="0 0 24 24"><path d="M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z" /> <circle cx="12" cy="12" r="10" /></symbol><symbol id="i-circle-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="m15 9-6 6" /> <path d="m9 9 6 6" /></symbol><symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /> <path d="M12 9v4" /> <path d="M12 17h.01" /></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /> <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-circle-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" /> <path d="M12 17h.01" /></symbol><symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="19" cy="12" r="1" /> <circle cx="5" cy="12" r="1" /></symbol><symbol id="i-share" viewBox="0 0 24 24"><path d="M12 2v13" /> <path d="m16 6-4-4-4 4" /> <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /></symbol><symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M12 20h.01" /> <path d="M8.5 16.429a5 5 0 0 1 7 0" /> <path d="M5 12.859a10 10 0 0 1 5.17-2.69" /> <path d="M19 12.859a10 10 0 0 0-2.007-1.523" /> <path d="M2 8.82a15 15 0 0 1 4.177-2.643" /> <path d="M22 8.82a15 15 0 0 0-11.288-3.764" /> <path d="m2 2 20 20" /></symbol><symbol id="i-layout-grid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1" /> <rect width="7" height="7" x="14" y="3" rx="1" /> <rect width="7" height="7" x="14" y="14" rx="1" /> <rect width="7" height="7" x="3" y="14" rx="1" /></symbol></svg><!--/ICONES--><script>window.ic=(n,c)=>`<svg class="ic${c?" "+c:""}" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`</script>
+<header>
+  <div class="haut">
+    <h1><span class="mes">Mes demandes</span><span class="mc">Demandes</span><small id="maj">chargement…</small></h1>
+    <div class="profils" role="radiogroup" aria-label="Profil">
+      <button type="button" role="radio" aria-checked="true" data-p="parent">Parent</button>
+      <button type="button" role="radio" aria-checked="false" data-p="enfants">Enfants</button>
+    </div>
+    <a class="lien" id="ombi" href="#" rel="noopener" title="Médiathèque (Ombi)" aria-label="Ouvrir la Médiathèque (Ombi)"><span class="txt-long">Médiathèque </span><svg class="ic" aria-hidden="true"><use href="#i-external-link"/></svg></a>
+    <a class="lien" id="seance" href="/w/seance" title="Séance de la semaine : bandes-annonces des sorties" aria-label="Ouvrir la Séance de la semaine"><span class="txt-long">Séance </span><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></a><!-- seance-20261219 -->
+  </div>
+  <div class="recherche">
+    <svg class="loupe ic" aria-hidden="true"><use href="#i-search"/></svg>
+    <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Film, série… (les fautes sont tolérées)" aria-label="Rechercher un film ou une série">
+    <button type="button" id="effacer" aria-label="Effacer la recherche"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </div>
+  <nav class="vues" aria-label="Vues">
+    <a href="#accueil" data-v="accueil"><svg class="ic" aria-hidden="true"><use href="#i-house"/></svg>Accueil<span class="pastille masque" id="p-encours"></span></a>
+    <a href="#calendrier" data-v="calendrier"><svg class="ic" aria-hidden="true"><use href="#i-calendar-days"/></svg>Calendrier</a>
+    <a href="#ma-liste" data-v="ma-liste"><svg class="ic" aria-hidden="true"><use href="#i-bookmark"/></svg>Ma liste</a>
+    <a href="#gardes" data-v="gardes"><svg class="ic" aria-hidden="true"><use href="#i-hard-drive"/></svg>Gardés</a><!-- notes-20261222 -->
+    <a href="#bilan" data-v="bilan"><svg class="ic" aria-hidden="true"><use href="#i-chart-no-axes-column"/></svg>Bilan</a>
+    <a href="#chercher" data-v="chercher" id="v-chercher"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>Chercher</a>
+    <button type="button" class="onglet-plus" id="onglet-plus" aria-expanded="false" aria-controls="menu-plus"><svg class="ic" aria-hidden="true"><use href="#i-ellipsis"/></svg>Plus</button><!-- lot 6 : Gardés et Bilan regroupés sur téléphone -->
+  </nav>
+</header>
+<div id="menu-plus" hidden><a href="#gardes" data-mv="gardes"><svg class="ic" aria-hidden="true"><use href="#i-hard-drive"/></svg><span>Gardés<small>Gardés et supprimés récemment</small></span></a><a href="#bilan" data-mv="bilan"><svg class="ic" aria-hidden="true"><use href="#i-chart-no-axes-column"/></svg><span>Bilan<small>Visionnage, ménage, rétrospective</small></span></a></div><!-- lot 6 : hors de l'en-tête (son contexte d'empilement passerait sous le bouton TV) -->
+<div id="hors" role="status" hidden><svg class="ic l" aria-hidden="true"><use href="#i-wifi-off"/></svg><span id="hors-txt"></span><button type="button" data-reessayer>Réessayer</button></div>
+<p class="enfants-bandeau" role="note">Profil Enfants : dessins animés et films familiaux, en VF. Suppression et changement de qualité réservés au profil Parent.</p>
+<main>
+  <section id="s-recherche" class="masque" aria-live="polite"><h2>Résultats<span class="n" id="c-recherche"></span></h2><p class="corrige masque" id="corrige"></p><p class="sous">Catalogue TMDb, avec l'état de chaque titre chez toi (aucune recherche de téléchargement n'est lancée).</p><div class="grille" id="l-recherche"></div></section>
+
+  <div class="vue" id="vue-accueil">
+    <section id="s-reprendre" class="masque"><h2>Reprendre<span class="n" id="c-reprendre"></span></h2><p class="sous">En cours sur la télé (Kodi) : à reprendre depuis la box.</p><div class="rangee" id="l-reprendre"></div></section>
+    <section id="s-encours"><h2>En cours<span class="n" id="c-encours"></span></h2><div id="l-encours"><div class="sq-ligne"></div></div></section>
+    <section id="s-recents"><h2>Arrivés récemment<span class="n" id="c-recents"></span><button type="button" class="plus" data-plus="recents">Tout voir</button></h2><p class="sous">Tes demandes arrivées dans la médiathèque (30 derniers jours).</p><div class="rangee" id="l-recents"></div></section>
+    <div class="filtres" role="group" aria-label="Filtrer les suggestions">
+      <button type="button" class="puce" data-f="type" data-val="all" aria-pressed="true">Tout</button>
+      <button type="button" class="puce" data-f="type" data-val="movie" aria-pressed="false">Films</button>
+      <button type="button" class="puce" data-f="type" data-val="tv" aria-pressed="false">Séries</button>
+      <select id="f-genre" aria-label="Genre"><option value="">Tous les genres</option></select>
+      <select id="f-annee" aria-label="Époque"><option value="">Toutes les années</option><option value="recent">Moins de 3 ans</option><option value="2010">2010 à aujourd'hui</option><option value="2000">Années 2000</option><option value="classique">Avant 2000</option></select>
+      <button type="button" class="puce" data-f="dispo" data-val="1" aria-pressed="false">Dispo tout de suite</button>
+    </div>
+    <section id="s-pourtoi"><h2>Pour toi<span class="n" id="c-pourtoi"></span><button type="button" class="plus" data-plus="pourtoi">Tout voir</button></h2><p class="sous" id="sous-pourtoi">D'après ce que tu regardes.</p><div class="rangee" id="l-pourtoi"></div></section>
+    <section id="s-sagas" class="masque"><h2>Sagas à compléter<span class="n" id="c-sagas"></span><button type="button" class="plus" data-plus="sagas">Tout voir</button></h2><p class="sous">Il te manque ces films dans des sagas que tu as déjà commencées (collections de Radarr).</p><div class="rangee" id="l-sagas"></div></section>
+    <section id="s-dispo"><h2>À voir maintenant<span class="n" id="c-dispo"></span><button type="button" class="plus" data-plus="dispo">Tout voir</button></h2><p class="sous">Sortis, bien notés et disponibles tout de suite (vérifié chaque nuit, règles de langue de la maison).</p><div class="rangee" id="l-dispo"></div></section>
+    <section id="s-bientot"><h2>Bientôt<span class="n" id="c-bientot"></span><button type="button" class="plus" data-plus="bientot">Tout voir</button></h2><p class="sous">Tes titres surveillés d'abord, puis les sorties qui pourraient te plaire. « Me prévenir » = téléchargement automatique à la sortie.</p><div class="rangee" id="l-bientot"></div></section>
+  </div>
+
+  <div class="vue" id="vue-calendrier" hidden>
+    <section><h2>Calendrier des sorties<span class="n" id="c-cal"></span></h2>
+      <p class="sous">Épisodes de tes séries suivies, films surveillés (cinéma, VOD, Blu-ray) et sorties qui pourraient te plaire. Heures françaises.</p>
+      <div class="filtres" role="group" aria-label="Filtrer le calendrier" style="margin-top:0">
+        <button type="button" class="puce" data-fc="tout" aria-pressed="true">Tout</button>
+        <button type="button" class="puce" data-fc="suivi" aria-pressed="false">Mes séries et films</button>
+        <button type="button" class="puce" data-fc="sugg" aria-pressed="false">Suggestions</button>
+      </div>
+      <div id="l-cal"><div class="sq-ligne c"></div><div class="sq-ligne c"></div><div class="sq-ligne c"></div></div></section>
+  </div>
+
+  <div class="vue" id="vue-bilan" hidden>
+    <section><h2>Ton visionnage</h2><p class="sous" id="b-maj">Relevé de la télé chaque nuit (lecture seule, sans ralentir la box).</p><div id="b-stats"><p class="vide">Chargement…</p></div></section>
+    <section><h2>Séries en cours<span class="n" id="c-encours-s"></span></h2><div id="b-encours"></div></section>
+    <section><h2>Séries en pause<span class="n" id="c-pause"></span></h2><p class="sous">Commencées, mais sans lecture depuis longtemps. Rien n'est jamais fait tout seul.</p><div id="b-pause"></div></section>
+    <section><h2>Vu, à supprimer ?<span class="n" id="c-menage"></span></h2>
+      <p class="sous">Titres terminés depuis un moment. Rien n'est supprimé sans ton appui ; la suppression passe par Radarr/Sonarr (corbeille 60 jours). <span class="prov A">A</span> = en streaming AllDebrid (libère un emplacement), <span class="prov H">H</span> = fichier sur disque.</p>
+      <div class="filtres" id="b-reglages" style="margin-top:0"></div>
+      <div id="b-menage"></div></section>
+    <p class="sante" id="b-sante"></p>
+  </div>
+
+  <div class="vue" id="vue-gardes" hidden><!-- notes-20261222 : rempli par notes.js (« Gardés / supprimés récemment ») --></div>
+
+  <div class="vue" id="vue-ma-liste" hidden>
+    <section><h2>Ma liste<span class="n" id="c-liste"></span></h2>
+      <p class="sous">À voir plus tard, sans rien télécharger. Ajoute un titre depuis sa fiche (« + Ma liste »). Les favoris de la télé apparaissent aussi (repère « Télé »). Ta liste nourrit les suggestions « Pour toi ».</p>
+      <div class="grille" id="l-liste"><div class="squelette"></div><div class="squelette"></div><div class="squelette"></div><div class="squelette"></div></div></section>
+  </div>
+</main>
+
+<dialog id="fiche" aria-labelledby="f-titre" tabindex="-1"><button type="button" class="fermer" data-fermer aria-label="Fermer"><svg class="ic g" aria-hidden="true"><use href="#i-x"/></svg></button><div id="f-corps"></div></dialog>
+<dialog id="ba" aria-label="Bande-annonce"><button type="button" class="fermer" data-fermer aria-label="Fermer la bande-annonce"><svg class="ic g" aria-hidden="true"><use href="#i-x"/></svg></button><div class="cadre" id="ba-cadre"></div><div class="legende" id="ba-leg"></div></dialog>
+<div id="msg" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const urlOk=u=>/^https?:\/\//.test(u||"")?u:"";
+const norm=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+const stock={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let profil=(new URLSearchParams(location.search).get("profil")||stock.get("profil")||"parent")==="enfants"?"enfants":"parent";
+let VUE={demandes:[]},VIT={pour_toi:[],bientot:[],dispo:[]},LISTE={items:[]},CAL=null,REP={items:[]},minuteur=null,minVit=null,cherche=null,vueCour="accueil";
+const FILT={type:"all",genre:"",annee:"",dispo:false},FCAL={mode:"tout"},OUVERT=new Set();
+try{const f=JSON.parse(stock.get("filtres")||"{}");if(["all","movie","tv"].includes(f.type))FILT.type=f.type;if(typeof f.annee==="string"&&/^[a-z0-9]*$/.test(f.annee))FILT.annee=f.annee;if(f.genre)FILT.genre=String(f.genre).slice(0,40);FILT.dispo=!!f.dispo;if(["tout","suivi","sugg"].includes(f.cal))FCAL.mode=f.cal}catch(e){}
+const memoFiltres=()=>stock.set("filtres",JSON.stringify({type:FILT.type,genre:FILT.genre,annee:FILT.annee,dispo:FILT.dispo,cal:FCAL.mode}));
+const CARTES=new Map();
+const ANNEE=new Date().getFullYear();
+const ICO_SUPPR=ic("trash-2");
+$("#ombi").href=location.protocol+"//"+location.hostname+":3579/";
+
+function msg(t,type){const m=$("#msg");m.textContent=t;m.className=type||(/^(échec|erreur|impossible|refus|introuvable)|injoignable|indisponible/i.test(t)?"err":"");m.style.display="block";clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display="none",type==="err"||m.className==="err"?9000:5500)}
+$("#msg").addEventListener("click",()=>{$("#msg").style.display="none"});
+function dur(s){return s<90?s+" s":s<5400?Math.round(s/60)+" min":Math.floor(s/3600)+" h "+String(Math.floor(s%3600/60)).padStart(2,"0")}
+function hm(min){return min<60?min+" min":Math.floor(min/60)+" h "+String(min%60).padStart(2,"0")}
+function typeTxt(t){return t==="movie"?"Film":"Série"}
+function cle(o){return (o.type||"")+":"+(o.tmdb||("i"+o.id))}
+function garder(o){const k=cle(o)+"|"+(o._m||o.section||o._sec||o.genre_evt||o.source||"x");CARTES.set(k,o);return k}
+function enListe(o){return (LISTE.items||[]).some(x=>x.type===o.type&&+x.tmdb===+o.tmdb&&x.dans_liste)}
+const sq=n=>Array.from({length:n},()=>'<div class="squelette"></div>').join("");
+
+function badgeStatut(code,badge,date_fr){
+  switch(code){
+    case "dispo":return `<span class="bd dispo">Dispo</span>`;
+    case "bib":case "disponible":case "partiel":return `<span class="bd bib">Dans ta médiathèque</span>`;
+    case "bientot":return `<span class="bd bientot">Bientôt${date_fr?" · "+esc(date_fr):""}</span>`;
+    case "cinema":return `<span class="bd cinema">Au cinéma</span>`;
+    case "encours":return `<span class="bd encours">${esc(badge||"Demandé")}</span>`;
+    case "indispo":return `<span class="bd">Pas encore dispo</span>`;
+    default:return "";
+  }
+}
+function badgesTech(l){return (l||[]).map(b=>`<span class="bd ${b==="DV FEL"?"fel":"tech"}">${esc(b)}</span>`).join("")}
+
+/* ---------- En cours : cartes larges, % en direct ---------- */
+function carteEnCours(d){
+  const k=garder(d);
+  const mauvais=d.code==="echec"||d.code==="bloque";
+  const etapes=d.etapes.map((n,i)=>{
+    const cl=i<d.etape?"fait":(i===d.etape?"en "+(d.code==="attente"?"c-attente":"")+(mauvais?" mauvais":""):"");
+    const lib=(i===1&&d.code==="attente")?"Attente meilleure version (30 min)":n;
+    return `<div class="etape ${cl}">${esc(lib)}</div>`}).join("");
+  const dl=d.code==="telechargement"||d.code==="import";
+  const barre=dl?`<div class="barre"><i style="width:${+d.progres||0}%"></i></div>`:"";
+  const detail=d.code==="telechargement"?[d.vitesse>0?d.vitesse.toFixed(1)+" Mo/s":null,d.reste_s!=null?"reste "+dur(d.reste_s):null].filter(Boolean).join(" · "):"";
+  let act=`<button class="ba" data-a="ba" data-k="${k}" aria-label="Bande-annonce de ${esc(d.titre)}">${ic("play")} Bande-annonce</button>`;
+  if(!d.amelioration){
+    act+=`<button data-a="relancer" data-k="${k}">Relancer la recherche</button>`;
+    if(profil!=="enfants")act+=`<button class="danger" data-a="annuler" data-k="${k}">Annuler</button>`;
+  }
+  const img=urlOk(d.poster)?`<img src="${esc(d.poster)}" alt="">`:"";
+  return `<article class="carte" data-n="${esc(norm(d.titre))}"><button class="aff" data-a="fiche" data-k="${k}" aria-label="Fiche de ${esc(d.titre)}">${img}</button><div class="corps">
+    <div class="meta">${typeTxt(d.type)}${d.demande_le?" · demandé le "+esc(d.demande_le):""}</div>
+    <h3 class="titre">${esc(d.titre)}${d.annee?" ("+d.annee+")":""}</h3>
+    <div class="badges"><span class="bd lang" title="Langue prévue">${esc(d.langue_prevue||"")}</span></div>
+    <div class="etat c-${esc(d.code)}">${dl?`<span class="pct-grand">${+d.progres||0} %</span> `:""}${esc(d.etat)}</div><div class="etapes" aria-hidden="true">${etapes}</div>${barre}<div class="detail">${esc(detail)}</div>
+    ${d.raison?`<div class="raison">${esc(d.raison)}</div>`:""}
+    <div class="actions">${act}</div></div></article>`}
+
+/* ---------- tuiles d'affiche ---------- */
+function tuile(o,mode){
+  const k=garder(o);
+  const img=urlOk(o.poster)?`<img src="${esc(o.poster)}" alt="" loading="lazy" decoding="async">`:`<span class="sansimg">${esc(o.titre)}</span>`;
+  let statut,tech="",barre="",sous=[];
+  if(mode==="recent"){
+    statut=badgeStatut(o.code);tech=badgesTech(o.badges);
+    if(o.code==="partiel")sous.push(esc(o.etat));
+    if(o.demande_le)sous.push("demandé le "+esc(o.demande_le));
+  }else if(mode==="surveille"){
+    statut=badgeStatut(o.statut||"bientot","",o.sortie_fr)+`<span class="bd suivi">Surveillé</span>`;
+    sous.push(o.sortie_fr?"sortie le "+esc(o.sortie_fr):"date à venir");
+  }else if(mode==="reprendre"){
+    statut="";barre=`<span class="barre"><i style="width:${Math.max(+o.pct||0,2)}%"></i></span>`;
+    sous.push(esc(o.sous||""));
+  }else{
+    statut=badgeStatut(o.code,o.badge,o.date_fr);
+    if(o.source==="tv-kodi")statut+=`<span class="bd suivi">Télé</span>`;
+    if(o.auto)statut+=`<span class="bd suivi" title="Demandé automatiquement à la sortie numérique">Auto</span>`;
+    if(o.bonne_court)sous.push(esc(o.bonne_court));
+    if((o.code==="bientot"||o.code==="cinema")&&o.date_fr)sous.push((o.code==="cinema"?"vidéo ":"")+esc(o.date_fr));
+    if(o.note)sous.push(ic("star","l")+" "+(+o.note).toFixed(1));
+    if(o.affinite&&profil!=="enfants")sous.push(o.affinite+" % pour toi");
+  }
+  let princ="";
+  if(mode==="recent"){
+    if(profil!=="enfants"){
+      princ=`<button class="icone" data-a="ameliorer" data-k="${k}" title="Chercher une meilleure qualité" aria-label="Meilleure qualité pour ${esc(o.titre)}">${ic("circle-arrow-up")}</button>`;   // lot 7 : icône seule (libellé coupé sur 184 px)
+      if(o.supprimable)princ+=`<button class="danger icone" data-a="supprimer" data-k="${k}" title="Supprimer de la médiathèque" aria-label="Supprimer ${esc(o.titre)}">${ICO_SUPPR}</button>`;
+    }
+  }else if(mode==="liste"){
+    if(o.code==="dispo")princ=`<button class="prim" data-a="demander" data-k="${k}">Demander</button>`;
+    else if(["bientot","cinema","indispo"].includes(o.code))princ=`<button data-a="prevenir" data-k="${k}">Me prévenir</button>`;
+    if(o.dans_liste)princ+=`<button class="icone" data-a="liste_retirer" data-k="${k}" title="Retirer de Ma liste" aria-label="Retirer ${esc(o.titre)} de Ma liste">${ic("x")}</button>`;
+  }else if(mode==="surveille"){   // pwa-bugs-20261222 : « Me prévenir » ne pouvait pas être annulé depuis la page (bouton seulement sur « En cours »)
+    if(profil!=="enfants"&&o.id!=null)princ=`<button class="danger" data-a="annuler" data-k="${k}" aria-label="Ne plus surveiller ${esc(o.titre)}" title="Ne plus surveiller (rien n'a été téléchargé)">Annuler</button>`;
+  }else if(mode!=="reprendre"){
+    if(o.code==="dispo")princ=`<button class="prim" data-a="demander" data-k="${k}">Demander</button>`;
+    else if(["bientot","cinema","indispo"].includes(o.code))princ=`<button data-a="prevenir" data-k="${k}">Me prévenir</button>`;
+  }
+  const act=`<button class="ba icone" data-a="ba" data-k="${k}" aria-label="Bande-annonce de ${esc(o.titre)}" title="Bande-annonce">${ic("play")}</button>${princ||`<button data-a="fiche" data-k="${k}">Détails</button>`}`;
+  const raison=o.raison&&(mode==="sugg"||mode==="liste")?`<div class="r">${esc(o.raison)}</div>`:"";
+  return `<article class="tuile" data-n="${esc(norm(o.titre+" "+(o.titre_orig||"")))}" data-type="${esc(o.type)}" data-genres="${esc((o.genres||[]).join("|"))}" data-annee="${+o.annee||0}" data-code="${esc(o.code||"")}"><button class="vis" data-a="fiche" data-k="${k}" aria-label="${esc(o.titre)} : détails">${img}
+      <span class="haut-g">${statut}</span><span class="bas-g">${tech}</span>${barre}</button>
+    <div class="txt"><h3 class="t">${esc(o.titre)}${o.annee?` <span class="m">(${o.annee})</span>`:""}</h3><div class="m">${typeTxt(o.type)}${sous.length?" · "+sous.join(" · "):""}</div>${raison}</div>
+    <div class="act">${act}</div></article>`}
+
+function remplir(id,html,n,videTxt){
+  const el=$("#l-"+id);if(!el)return;
+  el.innerHTML=html||`<p class="vide">${videTxt}</p>`;
+  const c=$("#c-"+id);if(c)c.textContent=n?" "+n:"";
+}
+
+function rendreVue(){
+  const L=VUE.demandes||[];
+  const enc=L.filter(d=>d.section==="encours"),rec=L.filter(d=>d.section==="recents"),bie=L.filter(d=>d.section==="bientot");
+  remplir("encours",enc.map(carteEnCours).join(""),enc.length,"");
+  $("#s-encours").classList.toggle("masque",!enc.length);   // lot 6 : rien en cours = pas de section (la pastille de l'onglet Accueil compte les demandes)
+  remplir("recents",rec.map(d=>tuile(d,"recent")).join(""),rec.length,"Aucune demande arrivée ces 30 derniers jours.");
+  const p=$("#p-encours");p.textContent=enc.length;p.classList.toggle("masque",!enc.length);
+  rendreBientot(bie);
+  filtrer();
+}
+function rendreBientot(bie){
+  bie=bie||(VUE.demandes||[]).filter(d=>d.section==="bientot");
+  const sugg=(VIT.bientot||[]);
+  remplir("bientot",bie.map(d=>tuile(d,"surveille")).join("")+sugg.map(o=>tuile(o,"sugg")).join(""),bie.length+sugg.length,"Aucune sortie à venir repérée pour l'instant (calcul chaque nuit).");
+}
+function rendreVitrine(){
+  (VIT.pour_toi||[]).forEach(o=>o._sec="pourtoi");
+  remplir("pourtoi",(VIT.pour_toi||[]).map(o=>tuile(o,"sugg")).join(""),(VIT.pour_toi||[]).length,"Pas encore assez d'historique : regarde quelques titres sur la télé, les suggestions s'affineront.");
+  $("#sous-pourtoi").textContent=VIT.source_pour_toi==="gouts"?(profil==="enfants"?"D'après ce que les enfants regardent. La raison est sous chaque titre.":"D'après ce que tu regardes, ta liste et tes demandes. La raison est sous chaque titre."):"D'après tes derniers titres (recommandations TMDb).";
+  remplir("dispo",(VIT.dispo||[]).map(o=>tuile(o,"sugg")).join(""),(VIT.dispo||[]).length,"Aucun titre vérifié disponible pour l'instant (vérification chaque nuit).");
+  rendreBientot();
+  // genres présents (filtre)
+  const g=new Map();[...(VIT.pour_toi||[]),...(VIT.dispo||[]),...(VIT.bientot||[])].forEach(o=>(o.genres||[]).forEach(x=>g.set(x,(g.get(x)||0)+1)));
+  const sel=$("#f-genre"),cour=sel.value||FILT.genre;
+  sel.innerHTML=`<option value="">Tous les genres</option>`+[...g.entries()].sort((a,b)=>b[1]-a[1]).slice(0,18).map(([x])=>`<option value="${esc(x)}">${esc(x.charAt(0).toUpperCase()+x.slice(1))}</option>`).join("");
+  sel.value=cour;
+  filtrer();
+}
+function rendreReprendre(){
+  const it=REP.items||[];
+  $("#s-reprendre").classList.toggle("masque",!it.length);
+  remplir("reprendre",it.map(o=>tuile(o,"reprendre")).join(""),it.length,"");
+}
+function rendreListe(){
+  const it=LISTE.items||[];
+  remplir("liste",it.map(o=>tuile(o,"liste")).join(""),it.length,"Ta liste est vide. Ouvre la fiche d'un titre et touche « + Ma liste ».");
+}
+function rendreCal(){
+  if(!CAL)return;
+  let n=0;
+  const jours=(CAL.jours||[]).map(j=>{
+    const its=j.items.filter(e=>FCAL.mode==="tout"||(FCAL.mode==="suivi"?e.suivi:!e.suivi));
+    if(!its.length)return "";
+    n+=its.length;
+    return `<div class="jour"><h3 class="${j.libelle==="Aujourd'hui"?"auj":""}">${esc(j.libelle)}</h3><div class="evts">${its.map(e=>{
+      const k=garder(Object.assign({},e,{code:e.code||""}));
+      const img=urlOk(e.poster)?`<img src="${esc(e.poster)}" alt="" loading="lazy" decoding="async">`:`<span class="sansimg"></span>`;
+      const b=e.liste?`<span class="bd suivi">${e.auto?"Ma liste · auto":"Ma liste"}</span>`:e.suivi?(e.etat?`<span class="bd tele">${esc(e.etat==="Téléchargé"?"Arrivé":e.etat)}</span>`:`<span class="bd suivi">${e.type==="tv"?"Suivie":"Surveillé"}</span>`):`<span class="bd sugg">Suggestion</span>`;
+      return `<button class="evt" data-a="fiche" data-k="${k}">${img}<span class="c"><span class="t">${esc(e.titre)}</span><span class="s" style="display:block">${esc(e.sous||"")}</span>${e.bonne&&e.genre_evt!=="cinema"?`<span class="bv">${esc(e.bonne)}</span>`:""}<span class="badges">${b}${e.langue_prevue?`<span class="bd lang">${esc(e.langue_prevue)}</span>`:""}</span></span><span class="h">${esc(e.heure||"")}</span></button>`}).join("")}</div></div>`}).join("");
+  $("#l-cal").innerHTML=jours||`<p class="vide">Rien de prévu dans les semaines à venir${FCAL.mode!=="tout"?" pour ce filtre":""}.</p>`;
+  $("#c-cal").textContent=n?" "+n:"";
+}
+
+/* ---------- chargements ---------- */
+const CACHEABLE=/^\/w\/(vue|vitrine|ma-liste|calendrier|bilan|menage)\?/;let HORS=false;
+function majHors(h,t){
+  HORS=h;const b=$("#hors");if(!b)return;b.hidden=!h;
+  if(h)$("#hors-txt").innerHTML=t?"<b>Hors ligne</b><small>Données du "+esc(new Date(t).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))+" · nouvel essai automatique</small>":"<b>Station injoignable</b><small>Wi-Fi de la maison ou Tailscale ? Nouvel essai automatique.</small>";
+}
+async function j(u,opt){
+  const get=!opt,ctl=get&&window.AbortController?new AbortController():null,to=ctl?setTimeout(()=>ctl.abort(),15000):0;
+  try{
+    const r=await fetch(u,Object.assign({cache:"no-store",credentials:"same-origin"},ctl?{signal:ctl.signal}:{},opt||{}));clearTimeout(to);
+    if(r.status===401){location.reload();throw new Error("auth")}
+    if(!r.ok&&r.status>=500)throw new Error("http "+r.status);
+    const d=await r.json();if(get&&CACHEABLE.test(u)){stock.set("c:"+u,JSON.stringify({t:Date.now(),d}))}
+    if(get)majHors(false);return d;
+  }catch(e){
+    clearTimeout(to);
+    if(get&&e.message!=="auth"){
+      let c=null;try{c=JSON.parse(stock.get("c:"+u)||"null")}catch(x){}
+      if(c&&CACHEABLE.test(u)){majHors(true,c.t);return c.d}
+      majHors(true);
+    }
+    throw e;
+  }
+}
+function echecChargement(){
+  // lot 6 : le bandeau du haut porte le seul bouton « Réessayer » ; les rangées disent simplement ce qui manque
+  for(const id of ["encours","recents"]){const el=$("#l-"+id);if(el&&el.querySelector(".sq-ligne,.squelette"))el.innerHTML=`<p class="vide injoignable">${id==="encours"?"Demandes en cours":"Derniers arrivés"} : affichage dès que la station répond.</p>`}
+}
+document.addEventListener("click",e=>{if(e.target.closest("[data-reessayer]")){chargerVue();chargerVitrine();chargerListe()}});
+async function chargerVue(){
+  clearTimeout(minuteur);let actif=false;
+  try{
+    VUE=await j("/w/vue?profil="+profil);
+    actif=(VUE.demandes||[]).some(d=>d.code==="telechargement"||d.code==="import");
+    rendreVue();
+    $("#maj").textContent="mis à jour à "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+  }catch(e){$("#maj").textContent="hors ligne : nouvel essai bientôt";echecChargement()}
+  minuteur=setTimeout(chargerVue,document.hidden?60000:(actif?5000:30000));
+}
+async function chargerVitrine(){
+  clearTimeout(minVit);
+  try{VIT=await j("/w/vitrine?profil="+profil);rendreVitrine()}catch(e){if(!VIT.maj){["pourtoi","dispo"].forEach(i=>remplir(i,"",0,"Suggestions indisponibles pour l'instant."))}}
+  minVit=setTimeout(chargerVitrine,600000);
+}
+async function chargerReprendre(){try{REP=await j("/w/reprendre?profil="+profil);rendreReprendre()}catch(e){}}
+async function chargerListe(){try{LISTE=await j("/w/ma-liste?profil="+profil);rendreListe()}catch(e){if(vueCour==="ma-liste")remplir("liste","",0,"Liste indisponible pour l'instant.")}}
+/* ---------- BILAN-20261219 : statistiques, séries en pause, « Vu, à supprimer ? », santé ---------- */
+let BIL=null,MEN=null;const SEL=new Set();
+async function chargerBilan(){
+  if(profil==="enfants")return;
+  try{[BIL,MEN]=await Promise.all([j("/w/bilan?profil="+profil),j("/w/menage?profil="+profil)])}catch(e){$("#b-stats").innerHTML=`<p class="vide">Bilan indisponible pour l'instant.</p>`;return}
+  rendreBilan();rendreMenage();
+}
+function rendreBilan(){
+  const s=BIL.stats||{};
+  if(!s.pret){$("#b-stats").innerHTML=`<p class="vide">Premier relevé de la télé cette nuit (03:20).</p>`}
+  else{
+    const mx=Math.max(1,...s.semaines.map(w=>w.heures));
+    const P=s.parts||{};
+    const jg=(nom,v)=>`<div class="jauge"><span>${esc(nom)}</span><i><b style="width:${+v||0}%"></b></i><em>${+v||0} %</em></div>`;
+    $("#b-maj").textContent="Relevé de la télé du "+new Date(s.maj*1000).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+" (chaque nuit, lecture seule). Une reprise compte comme une seule lecture.";
+    $("#b-stats").innerHTML=`<div class="kpis"><div class="kpi"><b>${String(s.heures_12s).replace(".",",")} h</b><span>vues en 12 semaines</span></div><div class="kpi"><b>${s.films_vus}</b><span>films vus</span></div><div class="kpi"><b>${s.episodes_vus}</b><span>épisodes vus</span></div><div class="kpi"><b>${s.heures_total} h</b><span>au total</span></div></div>
+      <div class="bloc"><h4>Heures par semaine</h4><div class="barres" role="img" aria-label="Heures vues par semaine sur 12 semaines">${s.semaines.map((w,i)=>`<div class="${i===s.semaines.length-1?"auj":""}" style="height:${Math.round(100*w.heures/mx)}%" title="Semaine du ${esc(w.libelle)} : ${w.heures} h, ${w.films} film(s), ${w.episodes} épisode(s)"></div>`).join("")}</div>
+        <div class="barres-l" aria-hidden="true">${s.semaines.map((w,i)=>`<span>${i%3===2||i===s.semaines.length-1?esc(w.debut.slice(8,10)+"/"+w.debut.slice(5,7)):""}</span>`).join("")}</div>
+        <div class="detail">Cette semaine : ${s.semaines[s.semaines.length-1].films} film(s), ${s.semaines[s.semaines.length-1].episodes} épisode(s).</div></div>
+      ${(s.genres||[]).length?`<div class="bloc"><h4>Genres (12 mois)</h4><div class="jauges">${s.genres.map(g=>jg(g.nom,g.pct)).join("")}</div></div>`:""}
+      ${s.n90?`<div class="bloc"><h4>Image, son et source (90 jours, ${s.n90} lectures)</h4><div class="jauges">${jg("4K",P.k4)}${jg("Dolby Vision",P.dv)}${jg("Atmos",P.atmos)}${jg("DTS:X",P.dtsx)}${jg("A · streaming AllDebrid",P.A)}${jg("H · disque",P.H)}${P.U?jg("Disque USB de la box",P.U):""}</div></div>`:""}`;
+    const enc=s.en_cours||[];$("#c-encours-s").textContent=enc.length?" "+enc.length:"";
+    $("#b-encours").innerHTML=enc.length?enc.map(x=>`<div class="ligne-b"><div class="c"><div class="t">${esc(x.titre)}</div><div class="s">${x.vus}/${x.total} épisodes · encore ${x.reste} · vu le ${esc(x.der)}</div></div></div>`).join(""):`<p class="vide">Aucune série en cours.</p>`;
+  }
+  const pa=BIL.pause||[],ar=BIL.arretees||[];$("#c-pause").textContent=pa.length?" "+pa.length:"";
+  $("#b-pause").innerHTML=(pa.length?pa.map(x=>{const k=x.type+":"+x.tmdb;return `<div class="ligne-b">${urlOk(x.poster)?`<img src="${esc(x.poster)}" alt="" loading="lazy" decoding="async">`:""}<div class="c"><div class="t">${esc(x.titre)}</div><div class="s">${x.vus}/${x.total} épisodes${x.dernier?" · dernier vu "+esc(x.dernier):""} · pas de lecture depuis ${x.jours} jours</div></div>
+      <div class="a"><button data-b="pause_reprendre" data-t="${k}">Reprendre</button><button data-b="pause_plus_tard" data-t="${k}">Plus tard</button><button class="danger" data-b="pause_arreter" data-t="${k}" data-nom="${esc(x.titre)}">Arrêter le suivi</button></div></div>`}).join(""):`<p class="vide">Aucune série délaissée depuis plus de ${(MEN&&MEN.reglages&&MEN.reglages.jours_abandon)||60} jours.</p>`)
+    +(ar.length?`<div class="detail" style="margin-top:8px">Suivi arrêté :</div>`+ar.map(x=>`<div class="ligne-b"><div class="c"><div class="t">${esc(x.titre)}</div><div class="s">arrêté le ${esc(x.depuis)}</div></div><div class="a"><button data-b="pause_resuivre" data-t="tv:${x.tmdb}">Reprendre le suivi</button></div></div>`).join(""):"");
+  const sa=BIL.sante||{};
+  $("#b-sante").innerHTML=`Santé de la bibliothèque : ${esc(sa.texte||"—")} · <a href="${location.protocol}//${location.hostname}:3010/" rel="noopener">détail dans Homepage ${ic("external-link")}</a>`;
+}
+function rendreMenage(){
+  const M=MEN||{items:[]},R=M.reglages||{},it=M.items||[];
+  $("#c-menage").textContent=it.length?" "+it.length:"";
+  $("#b-reglages").innerHTML=`<label class="puce" style="display:inline-flex;gap:6px;align-items:center">Film vu depuis <select data-r="jours_film" aria-label="Jours depuis la lecture d'un film">${[14,30,60,90,180].map(n=>`<option ${+R.jours_film===n?"selected":""}>${n}</option>`).join("")}</select> j</label>
+    <label class="puce" style="display:inline-flex;gap:6px;align-items:center">Série finie depuis <select data-r="jours_serie" aria-label="Jours depuis la fin d'une série">${[14,30,60,90,180].map(n=>`<option ${+R.jours_serie===n?"selected":""}>${n}</option>`).join("")}</select> j</label>
+    <button type="button" class="puce" data-r="trident" aria-pressed="${!!R.trident}">Inclure le Trident (fichiers réels)</button>`;
+  if(!it.length){$("#b-menage").innerHTML=`<p class="vide">Rien à proposer : aucun titre terminé depuis ${R.jours_film||30} jours${R.trident?"":" (hors Trident)"}.</p>`;return}
+  for(const k of [...SEL])if(!it.some(x=>x.type+":"+x.tmdb===k))SEL.delete(k);
+  $("#b-menage").innerHTML=`<p class="detail">${it.length} titre(s) · ${M.go_total} Go${M.n_alldebrid?" · "+M.n_alldebrid+" emplacement(s) AllDebrid":""}</p>`+it.map(x=>{const k=x.type+":"+x.tmdb;return `<div class="ligne-b"><input type="checkbox" data-sel="${k}" ${SEL.has(k)?"checked":""} aria-label="Sélectionner ${esc(x.titre)}">${urlOk(x.poster)?`<img src="${esc(x.poster)}" alt="" loading="lazy" decoding="async">`:""}
+      <div class="c"><div class="t"><span class="prov ${esc(x.prov)}" title="${x.prov==="A"?"Streaming AllDebrid":"Fichier sur disque"}">${esc(x.prov)}</span>${esc(x.titre)}${x.annee?" ("+x.annee+")":""}</div><div class="s">${x.type==="movie"?"Film":"Série ("+x.episodes+" épisodes)"} · vu le ${esc(x.vu_le)} · ${x.go} Go${x.trident?" · Trident":""}</div></div>
+      <div class="a"><button data-b="menage_garder" data-t="${k}" title="Ne plus proposer ce titre à la suppression">Protéger</button><button class="danger" data-b="menage_supprimer" data-t="${k}" data-nom="${esc(x.titre)}" data-go="${x.go}" data-prov="${esc(x.prov)}">Supprimer</button></div></div>`}).join("")
+    +`<div class="fiche-act" style="position:static"><button class="danger" data-b="menage_selection" ${SEL.size?"":"disabled"}>Supprimer la sélection (${SEL.size})</button></div>`;
+}
+async function actionB(corps){
+  try{   // pwa-bugs-20261222 : hors ligne, le réglage et la suppression par lot échouaient sans message (promesse rejetée, bouton resté grisé)
+    const r=await fetch("/w/action",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Requested-With":"demandes"},body:JSON.stringify(Object.assign({profil},corps))});
+    return await r.json();
+  }catch(e){return {ok:false,message:"Échec : la station ne répond pas. Réessaie dans un instant."}}
+}
+document.addEventListener("change",async e=>{
+  const c=e.target.closest("[data-sel]");if(c){c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);rendreMenage();return}
+  const s=e.target.closest("select[data-r]");if(s){const d=await actionB({action:"menage_reglage",[s.dataset.r]:s.value});msg(d.message||"Fait.");chargerBilan()}
+});
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-b],[data-r=trident]");if(!b)return;
+  if(b.dataset.r==="trident"){const on=b.getAttribute("aria-pressed")!=="true";
+    if(on&&!confirm("Proposer aussi les films et séries du Trident (fichiers réels sur ton disque) ?\nRien ne sera supprimé sans ton appui."))return;
+    const d=await actionB({action:"menage_reglage",trident:on});msg(d.message||"Fait.");return chargerBilan()}
+  const a=b.dataset.b;
+  if(a==="menage_selection"){
+    const it=(MEN.items||[]).filter(x=>SEL.has(x.type+":"+x.tmdb));if(!it.length)return;
+    const go=it.reduce((s,x)=>s+x.go,0).toFixed(1);
+    if(!confirm("Supprimer ces "+it.length+" titre(s) ("+go+" Go) ?\n\n"+it.map(x=>"• "+x.titre+(x.trident?" (Trident, fichier réel)":"")).join("\n")+"\n\nRadarr/Sonarr les mettent dans leur corbeille 60 jours."))return;
+    b.disabled=true;let ok=0;
+    for(const x of it){const d=await actionB({action:"menage_supprimer",type:x.type,tmdb:x.tmdb,confirme:true});if(d.ok){ok++;SEL.delete(x.type+":"+x.tmdb)}else msg(d.message||"Refusé.")}
+    msg(ok+" titre(s) supprimé(s). Corbeille Radarr/Sonarr 60 jours.");return chargerBilan();
+  }
+  const [type,tmdb]=(b.dataset.t||":").split(":");
+  if(a==="menage_supprimer"&&!confirm("Supprimer « "+b.dataset.nom+" » ("+b.dataset.go+" Go"+(b.dataset.prov==="A"?", streaming AllDebrid":", fichier sur disque")+") ?\nRadarr/Sonarr le mettent dans leur corbeille 60 jours ; la fiche disparaîtra de la télé."))return;
+  if(a==="pause_arreter"&&!(window.confirmerFeuille?await window.confirmerFeuille("Arrêter le suivi","Arrêter le suivi de « "+b.dataset.nom+" » ? Plus aucun nouvel épisode ne sera demandé. Rien n'est supprimé ; tu pourras reprendre le suivi.","Arrêter le suivi",true):confirm("Arrêter le suivi de « "+b.dataset.nom+" » ?")))return;   // pwa-design-20261223b : feuille de la page
+  b.disabled=true;
+  try{const d=await actionB({action:a,type,tmdb:+tmdb,confirme:a==="menage_supprimer"?true:undefined});msg(d.message||"Fait.");if(!d.ok)b.disabled=false;else chargerBilan()}
+  catch(err){msg("Échec : service injoignable");b.disabled=false}
+});
+let SAGAS={items:[]};
+async function chargerSagas(){try{SAGAS=await j("/w/sagas?profil="+profil);const it=(SAGAS.items||[]);it.forEach(o=>o._sec="sagas");$("#s-sagas").classList.toggle("masque",!it.length);remplir("sagas",it.map(o=>tuile(o,"sugg")).join(""),it.length,"");filtrer()}catch(e){}}
+async function chargerCal(){try{CAL=await j("/w/calendrier?profil="+profil);rendreCal()}catch(e){$("#l-cal").innerHTML=`<p class="vide">Calendrier indisponible pour l'instant.</p>`}}
+
+/* ---------- filtres (suggestions) ---------- */
+function okFiltre(el){
+  if(FILT.type!=="all"&&el.dataset.type!==FILT.type)return false;
+  if(FILT.genre&&!(el.dataset.genres||"").split("|").includes(FILT.genre))return false;
+  const a=+el.dataset.annee||0;
+  if(FILT.annee==="recent"&&a&&a<ANNEE-2)return false;
+  if(FILT.annee==="2010"&&a&&a<2010)return false;
+  if(FILT.annee==="2000"&&(a<2000||a>2009))return false;
+  if(FILT.annee==="classique"&&(!a||a>=2000))return false;
+  if(FILT.dispo&&el.dataset.code!=="dispo")return false;
+  return true;
+}
+function filtrer(){
+  const q=norm($("#q").value);
+  document.querySelectorAll("#vue-accueil [data-n], #vue-ma-liste [data-n]").forEach(el=>{
+    const sugg=el.closest("#s-pourtoi,#s-dispo,#s-bientot,#s-sagas");
+    el.classList.toggle("masque",(!!q&&!el.dataset.n.includes(q))||(!!sugg&&!okFiltre(el)));
+  });
+}
+document.querySelectorAll(".puce[data-f]").forEach(b=>b.addEventListener("click",()=>{
+  if(b.dataset.f==="type"){FILT.type=b.dataset.val;document.querySelectorAll('.puce[data-f="type"]').forEach(x=>x.setAttribute("aria-pressed",String(x===b)))}
+  else{FILT.dispo=!FILT.dispo;b.setAttribute("aria-pressed",String(FILT.dispo))}
+  filtrer();memoFiltres();
+}));
+$("#f-genre").addEventListener("change",e=>{FILT.genre=e.target.value;filtrer();memoFiltres()});
+$("#f-annee").addEventListener("change",e=>{FILT.annee=e.target.value;filtrer();memoFiltres()});
+document.querySelectorAll(".puce[data-fc]").forEach(b=>b.addEventListener("click",()=>{FCAL.mode=b.dataset.fc;memoFiltres();document.querySelectorAll(".puce[data-fc]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));rendreCal()}));
+document.querySelectorAll("[data-plus]").forEach(b=>b.addEventListener("click",()=>{
+  const l=$("#l-"+b.dataset.plus),grand=l.classList.contains("rangee");
+  l.classList.toggle("rangee",!grand);l.classList.toggle("grille",grand);b.textContent=grand?"Réduire":"Tout voir";
+}));
+
+/* ---------- recherche instantanée (tolérante aux fautes côté serveur) ---------- */
+const RCACHE=new Map();
+$("#q").addEventListener("input",()=>{
+  const v=$("#q").value.trim();$("#effacer").style.display=v?"block":"none";filtrer();
+  clearTimeout(cherche);
+  if(v.length<3){$("#s-recherche").classList.add("masque");document.body.classList.remove("cherche");return}
+  if(!document.body.classList.contains("cherche")){document.body.classList.add("cherche");window.scrollTo({top:0})}
+  $("#s-recherche").classList.remove("masque");
+  if(!$("#l-recherche").children.length)$("#l-recherche").innerHTML=sq(4);
+  cherche=setTimeout(async()=>{
+    try{
+      const ck=profil+"|"+norm(v);let r=RCACHE.get(ck);if(!r){r=await j("/w/chercher?profil="+profil+"&q="+encodeURIComponent(v));RCACHE.set(ck,r);if(RCACHE.size>30)RCACHE.delete(RCACHE.keys().next().value)}
+      if($("#q").value.trim()!==v)return;
+      const it=(r.items||[]);
+      $("#l-recherche").innerHTML=it.length?it.map(o=>tuile(o,"sugg")).join(""):`<p class="vide">Aucun titre trouvé pour « ${esc(v)} ».</p>`;
+      $("#c-recherche").textContent=" "+it.length;
+      const c=$("#corrige");c.classList.toggle("masque",!r.corrige);if(r.corrige)c.innerHTML=`Résultats aussi pour <strong>« ${esc(r.corrige)} »</strong>.`;
+    }catch(e){$("#l-recherche").innerHTML=`<p class="vide">La recherche ne répond pas pour l'instant. Réessaie dans un instant.</p>`}
+  },RCACHE.has(profil+"|"+norm(v))?0:(window._immediat?0:240));window._immediat=false;
+});
+$("#q").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();window._immediat=true;$("#q").dispatchEvent(new Event("input"));window._immediat=false;$("#q").blur()}else if(e.key==="Escape"&&$("#q").value){$("#effacer").click()}});
+$("#effacer").addEventListener("click",()=>{$("#q").value="";$("#q").dispatchEvent(new Event("input"));$("#l-recherche").innerHTML="";$("#q").focus()});
+
+/* ---------- fiche enrichie ---------- */
+// lot 7 : dernière interaction au clavier ? (sinon, à l'ouverture d'une fiche, le focus va à la fiche et non à la croix : pas d'anneau doré au toucher ni par lien direct)
+window.navClavier=false;
+document.addEventListener("keydown",e=>{if(e.key==="Tab"||e.key==="Enter"||e.key===" ")window.navClavier=true},true);
+document.addEventListener("pointerdown",()=>{window.navClavier=false},true);
+/* pwa-bugs-20261222 : numéro de la fiche affichée ; une réponse arrivée après l'ouverture d'une autre fiche (ou après la fermeture) est ignorée
+   (avant : la fiche précédente, plus lente, remplaçait la nouvelle ; ses options, sa note et son bloc « Gérer » s'y ajoutaient) */
+window.ficheN=0;
+async function ficheTMDb(o){
+  const dlg=$("#fiche");
+  if(!o.tmdb){msg("Pas de fiche TMDb pour ce titre.");return false}
+  const n=++window.ficheN;
+  $("#f-corps").innerHTML=`<div class="fiche-haut"></div><div class="fiche-txt" style="padding-top:12px"><p>Chargement de la fiche…</p></div>`;
+  if(!dlg.open){dlg.showModal();if(!window.navClavier)dlg.focus({preventScroll:true})}   // lot 7 : sans clavier, le focus va à la fiche et non à la croix (pas d'anneau doré)
+  let f;
+  try{f=await j(`/w/fiche?type=${o.type}&tmdb=${o.tmdb}&profil=${profil}`)}catch(e){if(n===window.ficheN)$("#f-corps").innerHTML=`<div class="fiche-txt" style="padding:60px 18px"><p>Fiche indisponible pour l'instant.</p></div>`;return false}
+  if(n!==window.ficheN||!dlg.open)return false;
+  if(f.erreur){$("#f-corps").innerHTML=`<div class="fiche-txt" style="padding:60px 18px"><p>${esc(f.erreur)}</p></div>`;return false}
+  const k=garder(Object.assign({},o,f,{_m:"fiche"}));
+  const mien=(VUE.demandes||[]).find(d=>d.type===f.type&&+d.tmdb===+f.tmdb);
+  let act="";
+  const pDem=mien&&mien.code!=="disponible"?`<span class="bd encours">Demande : ${esc(mien.etat)}${mien.code==="telechargement"?" ("+(+mien.progres||0)+" %)":""}</span>`:"";   // lot 6
+  if(mien){/* statut déjà affiché en pastille (pDem) */}
+  else if(f.code==="dispo")act+=`<button class="prim" data-a="demander" data-k="${k}">Demander (télécharger)</button>`;
+  else if(["bientot","cinema"].includes(f.code))act+=`<button class="prim" data-a="prevenir" data-k="${k}">Me prévenir à la sortie</button>`;
+  else if(f.code==="indispo")act+=`<button class="prim" data-a="prevenir" data-k="${k}">Me prévenir dès que disponible</button>`;
+  else if(f.code==="verif")act+=`<button class="prim" data-a="demander" data-k="${k}">Demander quand même</button>`;
+  const so=f.sorties||{},bo=so.bonne||null;
+  if(!mien&&f.code!=="bib"&&bo&&bo.etat==="attendu")act+=`<button class="liste" data-a="liste_auto" data-k="${k}" aria-pressed="${!!f.auto}" title="Reste dans Ma liste ; demandé tout seul le jour de la sortie numérique, avec une notification">${f.auto?ic("check","l")+" Demande auto à la sortie":"Demander auto à la sortie"}</button>`;
+  act+=`<button class="liste" data-a="${f.dans_liste?"liste_retirer":"liste_ajouter"}" data-k="${k}" aria-pressed="${!!f.dans_liste}">${f.dans_liste?ic("check","l")+" Dans ma liste":ic("plus")+" Ma liste"}</button>`;
+  if(o._sec==="pourtoi"&&VIT.source_pour_toi==="gouts")act+=`<button data-a="ignorer" data-k="${k}">Ne plus proposer</button>`;
+  const plates=(f.plateformes||[]).length?`<div class="plates"><span style="background:none;padding:0">En streaming en France :</span>${f.plateformes.map(p=>`<span>${urlOk(p.logo)?`<img src="${esc(p.logo)}" alt="">`:""}${esc(p.nom)}</span>`).join("")}</div>`:"";
+  const genres=(f.genres||[]).slice(0,3).map(g=>g.charAt(0).toUpperCase()+g.slice(1)).join(", ");
+  const meta=[typeTxt(f.type),f.annee,f.duree?(f.type==="tv"?hm(f.duree)+" / épisode":hm(f.duree)):null,f.saisons?f.saisons+" saison"+(f.saisons>1?"s":""):null,f.chaine,f.certif?(/^\d+$/.test(f.certif)?f.certif+" ans":f.certif):null].filter(Boolean).map(esc).join(" · ")+(f.note?(" · "+ic("star","l")+" "+(+f.note).toFixed(1)):"");
+  const q=f.qualite||[];
+  const qual=`<div class="bloc"><h4>Qualité et langue</h4>
+     ${q.length?`<div class="badges">${badgesTech(q)}</div><div class="detail">${f.qualite_source==="mediatheque"?"Version dans ta médiathèque":"Version disponible maintenant (vérifiée)"}${f.langue_dispo?" · "+esc(f.langue_dispo):""}</div>`:f.langue_dispo?`<div class="detail">Disponible : ${esc(f.langue_dispo)}</div>`:""}
+     <div class="detail">Langue prévue : <strong>${esc(f.langue_prevue||"")}</strong></div>${f.vise&&f.qualite_source!=="mediatheque"?`<div class="detail">${esc(f.vise)}</div>`:""}</div>`;
+  const jal=(so.jalons||[]).length||bo?`<div class="bloc"><h4>Sorties</h4>${(so.jalons||[]).length?`<ul class="jalons">${so.jalons.map(x=>`<li class="${x.passe?"passe":""}"><span class="d">${esc(x.date_txt)}</span><span>${esc(x.quoi)}${x.estime?" <small>(estimation)</small>":""}</span></li>`).join("")}</ul>`:""}
+     ${bo&&bo.texte?`<span class="bonne ${bo.etat==="dispo"?"dispo":""}">${esc(bo.texte)}</span>`:""}${f.type==="movie"&&(so.jalons||[]).length?`<div class="detail" style="margin-top:6px">Dates TMDb ; TMDb ne distingue pas le Blu-ray du 4K UHD.</div>`:""}</div>`:"";
+  const cast=(f.casting||[]).length?`<div class="bloc"><h4>${f.realisation&&f.realisation.length?"De "+esc(f.realisation.join(", "))+" · avec":"Avec"}</h4><div class="casting">${f.casting.map(c=>`<span>${esc(c.nom)}${c.role?`<small>${esc(c.role)}</small>`:""}</span>`).join("")}</div></div>`:"";
+  const fond=urlOk(f.fanart)?`background-image:url('${esc(f.fanart)}')`:"";
+  $("#f-corps").innerHTML=`<div class="fiche-haut" id="f-haut" style="${fond}"><button type="button" class="lire" data-a="ba-ici" data-k="${k}">${ic("play")} Bande-annonce</button></div>
+    <div class="fiche-in">${urlOk(f.poster)?`<img src="${esc(f.poster)}" alt="">`:""}<div><h3 id="f-titre">${esc(f.titre)}</h3>
+      ${f.tagline?`<div class="tagline">${esc(f.tagline)}</div>`:""}
+      <div class="meta">${meta}</div><div class="meta">${esc(genres)}${f.saga?" · "+esc(f.saga):""}</div>
+      <div class="badges">${badgeStatut(f.code,f.badge,f.date_fr)}${pDem}</div></div></div>
+    <div class="fiche-txt">${f.resume?`<p class="f-resume">${esc(f.resume)}</p>`:""}${f.detail?`<p><strong>${esc(f.detail)}</strong></p>`:""}${jal}${qual}${cast}${plates}${o.raison?`<p class="detail">Pourquoi : ${esc(o.raison)}</p>`:""}</div>
+    <div class="fiche-act">${act}<button type="button" data-a="partager" data-k="${k}" aria-label="Partager la fiche" title="Partager">${ic("share")}<span class="txt-p">Partager</span></button></div>`;
+  if(f.code==="verif"&&!(o._essais>=5)){o._essais=(o._essais||0)+1;setTimeout(()=>{if(dlg.open&&$("#f-titre")&&$("#f-titre").textContent===f.titre)ficheTMDb(o)},6000)}
+  if(window.apresFiche)window.apresFiche(Object.assign({},o,f));   // portails-20261219 : choix Regarder / Télécharger, épisodes (options.js)
+  return true;
+}
+
+/* ---------- bande-annonce : dans la fiche (en haut) ou fenêtre dédiée ---------- */
+async function resoudreBA(o){try{return await j(`/w/bande-annonce?type=${o.type}&tmdb=${o.tmdb}&profil=${profil}`)}catch(e){return {ok:false}}}
+function iframeYT(id,titre){return /^[A-Za-z0-9_-]{11}$/.test(id||"")?`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&hl=fr&cc_lang_pref=fr" title="Bande-annonce de ${esc(titre||"")} (YouTube)" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`:""}
+async function baIci(o){
+  const h=$("#f-haut");if(!h)return bandeAnnonce(o);
+  h.classList.add("joue");h.style.backgroundImage="";
+  h.innerHTML=`<div class="attente"><div class="roue"></div>Préparation de la bande-annonce…<br><small>jusqu'à une minute la première fois</small></div>`;
+  const r=await resoudreBA(o);
+  if(!$("#fiche").open||$("#f-haut")!==h)return;
+  if(r.ok&&r.url){h.innerHTML=`<video controls autoplay playsinline preload="auto" src="${esc(r.url)}"></video>`;h.querySelector("video").addEventListener("error",()=>{h.innerHTML=iframeYT(r.youtube,o.titre)||`<div class="attente">Bande-annonce illisible ici.</div>`})}
+  else h.innerHTML=iframeYT(r.youtube,o.titre)||`<div class="attente">Aucune bande-annonce disponible pour ce titre${r.message?" ("+esc(r.message)+")":""}.</div>`;
+}
+async function bandeAnnonce(o){
+  const dlg=$("#ba"),cadre=$("#ba-cadre"),leg=$("#ba-leg");
+  if(!o.tmdb){msg("Pas de bande-annonce connue pour ce titre.");return}
+  if($("#fiche").open)$("#fiche").close();
+  cadre.innerHTML=`<div><div class="roue"></div>Préparation de la bande-annonce…<br><small>jusqu'à une minute la première fois</small></div>`;
+  leg.textContent=o.titre||"";dlg.showModal();
+  const r=await resoudreBA(o);
+  if(!dlg.open)return;
+  if(r.ok&&r.url){
+    cadre.innerHTML=`<video controls autoplay playsinline preload="auto" src="${esc(r.url)}"></video>`;
+    leg.innerHTML=`${esc(o.titre||"")}${r.youtube?` · <a href="https://www.youtube.com/watch?v=${esc(r.youtube)}" target="_blank" rel="noopener">voir sur YouTube</a>`:""}`;
+    cadre.querySelector("video").addEventListener("error",()=>secoursYT(r,o));
+  }else secoursYT(r,o);
+}
+function secoursYT(r,o){
+  const cadre=$("#ba-cadre"),leg=$("#ba-leg");const f=iframeYT(r&&r.youtube,o.titre);
+  if(f){cadre.innerHTML=f;leg.textContent=(o.titre||"")+" · lecture de secours (YouTube)"}
+  else cadre.innerHTML=`<p style="padding:20px">Aucune bande-annonce disponible pour ce titre${r&&r.message?" ("+esc(r.message)+")":""}.</p>`;
+}
+function couperVideos(el){el.querySelectorAll("video").forEach(v=>{v.pause();v.removeAttribute("src");v.load()});el.querySelectorAll("iframe").forEach(f=>f.remove())}
+$("#ba").addEventListener("close",()=>{couperVideos($("#ba-cadre"));$("#ba-cadre").innerHTML=""});
+$("#fiche").addEventListener("close",()=>{window.ficheN++;couperVideos($("#f-corps"))});   // pwa-bugs-20261222 : réponses en retard ignorées
+document.querySelectorAll("dialog").forEach(d=>d.addEventListener("click",e=>{if(e.target===d||e.target.closest("[data-fermer]"))d.close()}));
+
+/* ---------- actions ---------- */
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-a]");if(!b)return;
+  const o=CARTES.get(b.dataset.k);if(!o)return;
+  const a=b.dataset.a;
+  if(a==="fiche")return ouvrirFiche(o);
+  if(a==="ba")return bandeAnnonce(o);
+  if(a==="ba-ici")return baIci(o);
+  if(a==="partager"){   // sorties-20261219 : lien profond de la fiche (réseau de la maison seulement)
+    const u=location.origin+"/#fiche/"+o.type+"/"+o.tmdb;
+    try{if(navigator.share){await navigator.share({title:o.titre||"Fiche",text:(o.titre||"")+(o.annee?" ("+o.annee+")":""),url:u});return}}catch(err){if(err&&err.name==="AbortError")return}
+    try{await navigator.clipboard.writeText(u);msg("Lien copié : "+u)}catch(err){msg("Lien : "+u)}
+    return;
+  }
+  const nom=o.titre+(o.annee?" ("+o.annee+")":"");
+  /* pwa-design-20261223b : feuille de confirmation de la page (window.confirmerFeuille, design.js) au lieu de la boîte du navigateur ; mots de tous les jours */
+  const cf=(t,x,bt,d)=>window.confirmerFeuille?window.confirmerFeuille(t,x,bt,d):Promise.resolve(confirm(x));
+  if(a==="supprimer"&&!await cf("Supprimer","« "+nom+" » sera retiré de la médiathèque et de la TV (corbeille 60 jours).","Supprimer",true))return;
+  if(a==="annuler"&&!await cf("Annuler la demande","Annuler la demande de « "+nom+" » ? Rien n'a été gardé.","Annuler la demande",true))return;
+  if(a==="ameliorer"&&!await cf("Meilleure qualité","Chercher une meilleure qualité pour « "+nom+" » ? La version actuelle reste jusqu'à l'arrivée de la nouvelle.","Chercher"))return;
+  if(a==="demander"&&!await cf("Demander","« "+nom+" » sera ajouté à la médiathèque de la maison.\nLangue prévue : "+(o.langue_prevue||"règles de la maison"),"Demander"))return;
+  b.disabled=true;
+  const corps={action:a,type:o.type,profil};
+  if(["demander","prevenir","ignorer","liste_ajouter","liste_retirer","liste_auto"].includes(a))corps.tmdb=+o.tmdb;else corps.id=+o.id;
+  if(a==="liste_auto")corps.actif=b.getAttribute("aria-pressed")!=="true";
+  try{
+    const r=await fetch("/w/action",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Requested-With":"demandes"},body:JSON.stringify(corps)});
+    const d=await r.json();msg(d.message||"Fait.",d.ok===false?"err":"ok");
+    b.disabled=false;
+    if(d.ok&&a==="liste_auto"){const on=corps.actif;b.setAttribute("aria-pressed",String(on));b.innerHTML=on?ic("check","l")+" Demande auto à la sortie":"Demander auto à la sortie";
+      const bl=document.querySelector('#f-corps button[data-a="liste_ajouter"]');if(bl&&on){bl.dataset.a="liste_retirer";bl.setAttribute("aria-pressed","true");bl.innerHTML=ic("check","l")+" Dans ma liste"}
+      chargerListe();CAL=null;return}
+    if(d.ok&&(a==="liste_ajouter"||a==="liste_retirer")){
+      if(b.classList.contains("liste")){const aj=a==="liste_ajouter";b.dataset.a=aj?"liste_retirer":"liste_ajouter";b.setAttribute("aria-pressed",String(aj));b.innerHTML=aj?ic("check","l")+" Dans ma liste":ic("plus")+" Ma liste"}
+      chargerListe();return;
+    }
+    if(d.ok&&(a==="demander"||a==="prevenir"||a==="ignorer")){b.disabled=true;b.innerHTML=(a==="demander"?"Demandé":a==="prevenir"?"Surveillé":"Masqué")+" "+ic("check","l");setTimeout(chargerVitrine,1500)}
+  }catch(err){msg("Échec : la station ne répond pas. Réessaie dans un instant.","err");b.disabled=false}
+  if($("#fiche").open&&(a==="demander"||a==="prevenir"||a==="ignorer"||a==="supprimer"))setTimeout(()=>$("#fiche").close(),900);
+  chargerVue();
+});
+
+/* ---------- fiche des demandes arrivées (gestion) ---------- */
+async function ouvrirFiche(o){
+  if(o.id!=null&&(o.code==="disponible"||o.code==="partiel")&&o.section==="recents"){
+    if(!(await ficheTMDb(o)))return;   // pwa-bugs-20261222 : une autre fiche a été ouverte entre-temps : pas de bloc « Gérer » chez elle
+    const txt=document.querySelector("#f-corps .fiche-txt");if(!txt)return;
+    const k=garder(o);let h="";
+    if(profil!=="enfants"){
+      if(o.supprimable){h+=o.garde?`<span class="garde">${ic("check","l")} Protégé du ménage</span>`:`<button class="ok" data-a="garder" data-k="${k}" title="Le ménage automatique ne le proposera plus à la suppression">Protéger du ménage</button>`;h+=`<button class="danger" data-a="supprimer" data-k="${k}">Supprimer</button>`}
+      else h+=`<span class="detail" style="align-self:center">Titre protégé (Trident ou disque USB : non supprimable ici)</span>`;
+      if(o.code==="partiel")h+=`<button data-a="relancer" data-k="${k}">Chercher les épisodes manquants</button>`;
+      h+=`<button data-a="ameliorer" data-k="${k}">${ic("circle-arrow-up")} Meilleure qualité</button>`;
+    }
+    // lot 6 (22/12) : la gestion (garder, supprimer, qualité) va dans un bloc « Gérer » en bas de la fiche ; la barre collante ne garde que Ma liste et Partager
+    if(h)txt.insertAdjacentHTML("beforeend",`<div class="bloc gerer"><h4>Gérer ce titre</h4><div class="actions">${h}</div></div>`);
+    return;
+  }
+  return ficheTMDb(o);
+}
+
+/* ---------- vues (onglets) ---------- */
+function lienFiche(h){   // #fiche/<movie|tv>/<tmdb>[/ba] : lien profond (bouton de secours d'Ombi, partage)
+  const m=/^fiche\/(movie|tv)\/(\d+)(\/ba)?$/.exec(h||"");if(!m)return false;
+  const o={type:m[1],tmdb:+m[2],titre:"",_m:"lien"};
+  ficheTMDb(o).then(ok=>{if(ok&&m[3]){const b=document.querySelector("#f-haut .lire");if(b)b.click()}});
+  history.replaceState(null,"","#"+vueCour);return true;
+}
+function montrerVue(v,depuisHash){
+  if(depuisHash&&lienFiche(v))return;
+  if(!["accueil","calendrier","ma-liste","chercher","bilan","gardes"].includes(v)||((v==="bilan"||v==="gardes")&&profil==="enfants"))v="accueil";
+  if(v==="chercher"){$("#q").focus();window.scrollTo({top:0});if(!depuisHash)return;v=vueCour}
+  vueCour=v;document.body.dataset.vue=v;
+  document.querySelectorAll(".vue").forEach(el=>el.hidden=el.id!=="vue-"+v);
+  document.querySelectorAll("nav.vues a,#menu-plus a").forEach(a=>{if((a.dataset.v||a.dataset.mv)===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
+  $("#onglet-plus").classList.toggle("actif",v==="gardes"||v==="bilan");
+  if(v==="calendrier"&&!CAL)chargerCal();
+  if(v==="ma-liste")chargerListe();
+  if(v==="bilan")chargerBilan();
+  if(v==="gardes"&&window.chargerGardes)window.chargerGardes();
+  stock.set("vue",v);
+}
+document.querySelectorAll("nav.vues a").forEach(a=>a.addEventListener("click",e=>{
+  e.preventDefault();const v=a.dataset.v;
+  if(v==="chercher")return montrerVue("chercher");
+  if(v===vueCour){window.scrollTo({top:0,behavior:"smooth"});return}
+  history.replaceState(null,"","#"+v);montrerVue(v);window.scrollTo({top:0});
+}));
+window.addEventListener("hashchange",()=>montrerVue(location.hash.slice(1),true));
+/* lot 6 : onglet « Plus » (téléphone) : Gardés et Bilan ; fermé par Échap, un appui ailleurs ou un choix */
+{const bp=$("#onglet-plus"),mp=$("#menu-plus");
+ const fermerPlus=focus=>{if(mp.hidden)return;mp.hidden=true;bp.setAttribute("aria-expanded","false");if(focus)bp.focus()};
+ bp.addEventListener("click",e=>{e.stopPropagation();const ouvrir=mp.hidden;mp.hidden=!ouvrir;bp.setAttribute("aria-expanded",String(ouvrir));if(ouvrir)mp.querySelector("a").focus()});
+ mp.addEventListener("click",e=>{const a=e.target.closest("a[data-mv]");if(!a)return;e.preventDefault();fermerPlus(false);const n=document.querySelector(`nav.vues a[data-v="${a.dataset.mv}"]`);if(n)n.click()});
+ document.addEventListener("click",e=>{if(!e.target.closest("#menu-plus"))fermerPlus(false)});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape")fermerPlus(true)});}
+
+/* ---------- profil ---------- */
+function appliquerProfil(){
+  document.body.classList.toggle("enfants",profil==="enfants");
+  document.querySelectorAll(".profils button").forEach(b=>b.setAttribute("aria-checked",String(b.dataset.p===profil)));
+  document.title=profil==="enfants"?"Mes demandes · Enfants":"Mes demandes";
+}
+/* REVUE-CODE I-2 puis décision du 19/12 : le profil Enfants est un filtre appliqué côté serveur (cookie signé) ; retour à Parent d'un appui */
+async function profilServeur(p,code){try{const r=await fetch("/w/profil",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Requested-With":"demandes"},body:JSON.stringify({profil:p,code:code||""})});return await r.json()}catch(e){return {ok:false,message:"Service injoignable"}}}
+document.querySelectorAll(".profils button").forEach(b=>b.addEventListener("click",async()=>{
+  const p=b.dataset.p;if(p===profil)return;
+  if(p==="parent"){const d=await profilServeur("parent");if(!d.ok){msg(d.message||"Échec");return}}   /* 19/12 (« pas de mdp ») : un appui, sans code */
+  else{const d=await profilServeur("enfants");if(!d.ok){msg(d.message||"Échec");return}}
+  profil=p;stock.set("profil",p);appliquerProfil();if((vueCour==="bilan"||vueCour==="gardes")&&p==="enfants"){history.replaceState(null,"","#accueil");montrerVue("accueil")}
+  VIT={pour_toi:[],bientot:[],dispo:[]};CAL=null;["pourtoi","dispo","bientot"].forEach(i=>$("#l-"+i).innerHTML=sq(6));
+  chargerVue();chargerVitrine();chargerReprendre();chargerListe();chargerSagas();if(vueCour==="calendrier")chargerCal();
+  if($("#q").value.trim().length>=3)$("#q").dispatchEvent(new Event("input"));
+}));
+
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){chargerVue();chargerReprendre()}});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
+["pourtoi","dispo","bientot","recents"].forEach(i=>$("#l-"+i).innerHTML=sq(6));
+appliquerProfil();
+/* profil de la page et filtre du serveur toujours alignés (même navigateur) */
+fetch("/w/profil",{credentials:"same-origin",cache:"no-store"}).then(r=>r.json()).then(d=>{
+  if(d.profil==="enfants"&&profil!=="enfants"){const bt=document.querySelector('.profils button[data-p="enfants"]');profil="parent";if(bt)bt.click()}
+  else if(d.profil!=="enfants"&&profil==="enfants")profilServeur("enfants");
+}).catch(()=>{});
+{if(!location.hash){const sv=stock.get("vue");if(sv&&sv!=="accueil"&&/^[a-z-]+$/.test(sv))history.replaceState(null,"","#"+sv)}
+const h=(location.hash||"").slice(1);if(!lienFiche(h))montrerVue(h||"accueil",true);else montrerVue("accueil")}
+/* filtres mémorisés : état visuel */
+document.querySelectorAll('.puce[data-f="type"]').forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.val===FILT.type)));
+document.querySelector('.puce[data-f="dispo"]').setAttribute("aria-pressed",String(FILT.dispo));
+$("#f-annee").value=FILT.annee;
+document.querySelectorAll(".puce[data-fc]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.fc===FCAL.mode)));
+chargerVue();chargerVitrine();chargerReprendre();chargerListe();chargerSagas();
+</script>
+<script src="/options.js?v=16"></script><script src="/mobile.js?v=10"></script><script src="/garder.js?v=4"></script><!-- rapatriement-20261219 : carte « Garder sur le disque » (garder_disque.py) --><!-- portails-20261219 : Regarder / Télécharger, épisodes, tailles, provenance A/H (options.py) -->
+<script src="/tv.js?v=9"></script><script src="/remote.js?v=4"></script><!-- registre-20261219 : Lire sur la TV, télécommande, aide et Quoi de neuf (tv.py) -->
+<script src="/tvlg.js?v=1"></script><!-- pwa-tvlg-20261222 : allumer / éteindre la TV LG (tvlg.py ; exécution par la station) -->
+<script src="/assistant.js?v=5"></script><!-- assistant-20261219 : Demande à l'assistant (assistant.py), micro, actions TV confirmées -->
+<script src="/notes.js?v=6"></script><!-- notes-20261222 : notes, statut gardé / supprimé, page Gardés (notes.py) -->
+<script src="/vus.js?v=6"></script><!-- pwa-vus-20261222 : état vu / non vu, Mes notes, « Annuler » (vus.py ; écritures sur la box par scripts/vus-appliquer.py) -->
+<script src="/collec.js?v=5"></script><script src="/retro.js?v=1"></script><!-- collections-20261219 : onglet Collections ; Bilan : rétrospective et santé des fichiers (collec.py, retro.py) -->
+<script src="/versions.js?v=1"></script><!-- pwa-versions-20261222 : « Choisir la version » (versions.py) -->
+<script src="/design.js?v=18"></script><!-- pwa-design-20261223b : v=15, puis 16 (lot F ; options 16, mobile 10, tv 9, vus 6) --><!-- design-20261222 : couche de design (jetons, navigation, accueil, fiche…) ; à charger en dernier -->
+</body>
+</html>

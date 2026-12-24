@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<settings version="2">
+    <setting id="simpleMode" default="true">1</setting>
+    <setting id="stopAfterClose" default="true">false</setting>
+    <setting id="selectOpensPlaybackControls" default="true">false</setting>
+    <setting id="seekWithArrows" default="true">false</setting>
+    <setting id="bingeMode" default="true">false</setting>
+    <setting id="autoPlayMode" default="true">0</setting>
+    <setting id="enablePlaylist">true</setting>
+    <setting id="includeWatched">true</setting>
+    <setting id="markWatchedEarly" default="true">true</setting>
+    <setting id="resumeNextEpisode" default="true">true</setting>
+    <setting id="pauseUntilNext" default="true">false</setting>
+    <setting id="playedInARow" default="true">3</setting>
+    <setting id="stillWatchingMinutes" default="true">0</setting>
+    <setting id="bedtimeEnabled">true</setting>
+    <setting id="bedtimeHour" default="true">23</setting>
+    <setting id="bedtimeMinute" default="true">0</setting>
+    <setting id="customAutoPlayTime" default="true">true</setting>
+    <setting id="autoPlaySeasonTime" default="true">30</setting>
+    <setting id="autoPlayTimeXS" default="true">15</setting>
+    <setting id="autoPlayTimeS">40</setting>
+    <setting id="autoPlayTimeM">60</setting>
+    <setting id="autoPlayTimeL">75</setting>
+    <setting id="autoPlayTimeXL">90</setting>
+    <setting id="autoPlayCreditsTime">15</setting>
+    <setting id="enableSkipSegments" default="true">true</setting>
+    <setting id="autoSkipIntro" default="true">false</setting>
+    <setting id="autoSkipRecap" default="true">false</setting>
+    <setting id="disableNextUp" default="true">false</setting>
+    <setting id="logLevel" default="true">0</setting>
+    <setting id="enableDemoMode" default="true">false</setting>
+</settings>

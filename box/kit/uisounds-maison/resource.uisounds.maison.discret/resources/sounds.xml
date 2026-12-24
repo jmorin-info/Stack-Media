@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Pack « maison » (synthèse, 19/12/2026) : navigation très douce, sélection, retour, menu contextuel, notification, erreur, démarrage. -->
+<sounds>
+  <actions>
+    <action><name>left</name><file>cursor.wav</file></action>
+    <action><name>right</name><file>cursor.wav</file></action>
+    <action><name>up</name><file>cursor.wav</file></action>
+    <action><name>down</name><file>cursor.wav</file></action>
+    <action><name>select</name><file>click.wav</file></action>
+    <action><name>parentdir</name><file>back.wav</file></action>
+    <action><name>previousmenu</name><file>back.wav</file></action>
+    <action><name>back</name><file>back.wav</file></action>
+    <action><name>error</name><file>error.wav</file></action>
+  </actions>
+  <windows>
+    <window><name>notification</name><activate>notify.wav</activate><deactivate>out.wav</deactivate></window>
+    <window><name>contextmenu</name><activate>menu-in.wav</activate><deactivate>menu-out.wav</deactivate></window>
+    <window><name>startup</name><activate>startup.wav</activate></window>
+  </windows>
+</sounds>

@@ -1,0 +1,10 @@
+[
+    {
+        "label": "Ma liste",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.suggestions/?action=maliste&reload=$INFO[Window(Home).Property(MaListe.Reload)]",
+        "target": "videos",
+        "guid": "guid-dtv-maliste-hub",
+        "widget_style": "Poster"
+    }
+]

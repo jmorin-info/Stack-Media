@@ -1,0 +1,42 @@
+/* 22/12/2026 (ux-20261222) : style « salle de cinéma » commun à la TV, à la page « Mes demandes » (8480) et à Ombi : vrai noir, accent laiton #D4A54A.
+   Avant : fond #121826, accent #ffc400 (sauvegarde sauvegardes/ux-20261222/). Retour : vider ce fichier. */
+html.dark, html.dark body, html.dark #page_wrapper { background-color: #000 !important; }
+html.dark .service-card { background-color: #0d0d0f !important; border: 1px solid #26262a; border-radius: 14px; transition: border-color .16s, transform .16s; }
+html.dark .service-card:hover { border-color: #D4A54A; transform: translateY(-2px); }
+html.dark .service-block { background-color: #161618 !important; }
+html.dark .service-name, html.dark h2 { font-weight: 400; letter-spacing: .02em; }
+
+/* 22/12/2026 (homepage-20261222) : page d'accueil « salle de cinéma » : typographie fine, titres de groupe laiton, cartes sobres, pastilles discrètes. */
+html.dark body { font-weight: 300; letter-spacing: .01em; color: #d9d6cf; }
+html.dark h1, html.dark #information-widgets { font-weight: 200; }
+html.dark .service-group-name, html.dark .services-group h2, html.dark h2.service-group-name {
+  color: #D4A54A !important; font-weight: 300; text-transform: uppercase; letter-spacing: .22em; font-size: .8rem;
+}
+html.dark .service-title-text, html.dark .service-name { font-weight: 300; color: #f1ede4; }
+html.dark .service-description { color: #8d8a83 !important; font-weight: 300; font-size: .72rem; line-height: 1.25; }
+html.dark .service-card { box-shadow: none; }
+html.dark .service-container, html.dark .widget-container, html.dark .information-widget-container { background: transparent !important; }
+html.dark .service-card .service-stats, html.dark .service-block { background-color: #121214 !important; border-radius: 8px; }
+html.dark .service-block .font-thin, html.dark .service-block .font-bold { color: #D4A54A; font-weight: 300; }
+html.dark .service-block .text-xs { color: #7c7a74; }
+html.dark input, html.dark #information-widgets .rounded-md { background-color: #0d0d0f !important; border-color: #26262a !important; }
+html.dark a { color: inherit; }
+html.dark ::selection { background: #D4A54A; color: #000; }
+html.dark footer { opacity: .35; }
+@media (max-width: 640px) {
+  html.dark .service-card { border-radius: 12px; }
+  html.dark .service-description { font-size: .7rem; }
+}
+
+/* 22/12/2026 (homepage-ntfy, 2e passe) : groupe « Demander » : le calendrier « À venir » occupe deux tiers de la largeur sur deux lignes,
+   Ombi et « Chercher et demander » empilés à gauche (au lieu de deux cartes étirées et vides). Téléphone : une colonne, inchangé. */
+@media (min-width: 1024px) {
+  ul.services-list:has(> li.service[data-name="À venir"]) { grid-template-columns: 1fr 2fr; }
+  ul.services-list > li.service[data-name="À venir"] { grid-column: 2; grid-row: 1 / span 2; }
+}
+/* Chiffres des tuiles : valeur en laiton, étiquette discrète ; sur téléphone, en-tête plus compact et recherche masquée. */
+html.dark .service-block { padding-top: .25rem; padding-bottom: .25rem; }
+@media (max-width: 640px) {
+  html.dark #information-widgets-right { display: none; }
+  html.dark .service-block .text-xs { font-size: .62rem; letter-spacing: .02em; }
+}

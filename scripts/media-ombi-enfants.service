@@ -1,0 +1,10 @@
+[Unit]
+Description=Médiathèque (Ombi) : refus automatique des demandes du compte enfants hors animation / familial
+Documentation=file:///srv/media-stack/plan/portails-20261218/ombi.md
+After=media-stack.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/ombi-enfants.py --appliquer
+Nice=10
+TimeoutStartSec=120

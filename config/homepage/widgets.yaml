@@ -1,0 +1,15 @@
+- resources:
+    cpu: true
+    memory: true
+    disk: /app/config
+    uptime: true
+- datetime:
+    text_size: xl
+    locale: fr
+    format:
+      dateStyle: full
+      timeStyle: short
+      hourCycle: h23
+- search:
+    provider: duckduckgo
+    target: _blank

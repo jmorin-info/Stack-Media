@@ -1,0 +1,82 @@
+[
+    {
+        "label": "Films",
+        "icon": "special://skin/extras/icons/film.png",
+        "path": "ActivateWindow(1181)",
+        "target": "",
+        "window": "1101",
+        "slot": "01",
+        "disabled": "",
+        "guid": "guid-cf054b44"
+    },
+    {
+        "label": "Séries",
+        "icon": "special://skin/extras/icons/tv.png",
+        "path": "ActivateWindow(1181)",
+        "target": "",
+        "window": "1102",
+        "slot": "02",
+        "disabled": "",
+        "guid": "guid-80cea0aa"
+    },
+    {
+        "label": "Ma liste",
+        "icon": "special://skin/extras/icons/bookmark.png",
+        "path": "",
+        "target": "",
+        "window": "1104",
+        "slot": "04",
+        "disabled": "",
+        "guid": "guid-216986a4"
+    },
+    {
+        "label": "Demandes",
+        "icon": "special://skin/extras/icons/clipboard-list.png",
+        "path": "ActivateWindow(1181)",
+        "target": "",
+        "window": "1103",
+        "slot": "03",
+        "disabled": "",
+        "guid": "guid-f66a51ef"
+    },
+    {
+        "label": "Prochaine diffusion",
+        "icon": "special://skin/extras/icons/calendar.png",
+        "path": "",
+        "target": "",
+        "window": "1106",
+        "slot": "06",
+        "disabled": "True",
+        "guid": "guid-a4102799"
+    },
+    {
+        "label": "TV en direct / PVR",
+        "icon": "special://skin/extras/icons/livetv.png",
+        "path": "",
+        "target": "",
+        "window": "1107",
+        "slot": "07",
+        "disabled": "True",
+        "guid": "guid-a7f76a2a"
+    },
+    {
+        "label": "Extensions",
+        "icon": "special://skin/extras/icons/addon.png",
+        "path": "",
+        "target": "",
+        "window": "1108",
+        "slot": "08",
+        "disabled": "True",
+        "guid": "guid-b2e3824e"
+    },
+    {
+        "label": "Custom",
+        "icon": "special://skin/extras/icons/shapes.png",
+        "path": "",
+        "target": "",
+        "window": "1109",
+        "slot": "09",
+        "disabled": "True",
+        "guid": "guid-c4d86c55"
+    }
+]

@@ -1,0 +1,29 @@
+[Unit]
+Description=Page « Mes demandes » : garde-fou « tout est touchable » et « retour » (Chromium et WebKit, écritures simulées ; ntfy seulement si défaut) (pwa-qualite-20261223)
+Documentation=file:///srv/media-stack/plan/GUIDE-EXPLOITATION.md
+After=media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+# navigateurs de Playwright lus dans /root (lecture seule) ; Chromium et WebKit écrivent leur profil dans le dossier d'état
+Environment=HOME=/var/lib/media-pwa-garde PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/pwa-garde-nuit.py --appliquer
+# 1 = défaut grave trouvé : déjà signalé par ntfy (fonction commune) ; l'unité n'est pas « en échec » pour autant
+SuccessExitStatus=1
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=3h
+StateDirectory=media-pwa-garde
+StateDirectoryMode=0755
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+InaccessiblePaths=/etc/autre-service /srv/autre-service-secrets /srv/autre-service-kb /srv/autre-service-app
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+LockPersonality=yes

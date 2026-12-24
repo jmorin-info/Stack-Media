@@ -1,0 +1,7 @@
+[Unit]
+Description=Archive compressee du journal systemd (journal en RAM) vers /var/log/si-journal-archive
+OnFailure=media-notifier-echec@%n.service
+[Service]
+Type=oneshot
+ExecStart=/srv/media-stack/scripts/journal-archive.sh
+LogLevelMax=notice

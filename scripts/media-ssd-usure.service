@@ -1,0 +1,6 @@
+[Unit]
+Description=Controle hebdomadaire de l'usure des NVMe (smartctl) avec alerte ntfy
+OnFailure=media-notifier-echec@%n.service
+[Service]
+Type=oneshot
+ExecStart=/srv/media-stack/scripts/ssd-usure.sh

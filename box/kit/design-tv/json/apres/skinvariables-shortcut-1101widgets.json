@@ -1,0 +1,157 @@
+[
+    {
+        "label": "Reprendre",
+        "path": "special://skin/extras/playlists/InProgressMovies.xsp",
+        "target": "videos",
+        "guid": "guid-faffc599",
+        "widget_style": "Landscape"
+    },
+    {
+        "label": "Arrivés récemment",
+        "path": "special://skin/extras/playlists/NewMovies.xsp",
+        "target": "videos",
+        "guid": "guid-08f8e3f2",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Populaires en France",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.suggestions/?action=enveloppe&chemin=plugin%3A%2F%2Fplugin.video.themoviedb.helper%2F%3Finfo%3Ddiscover%26tmdb_type%3Dmovie%26primary_release_date.gte%3Dt-150%26watch_region%3DFR%26with_watch_monetization_types%3Dflatrate%26sort_by%3Dpopularity.desc&chemin=plugin%3A%2F%2Fplugin.video.themoviedb.helper%2F%3Finfo%3Ddiscover%26tmdb_type%3Dtv%26first_air_date.gte%3Dt-365%26watch_region%3DFR%26with_watch_monetization_types%3Dflatrate%26sort_by%3Dpopularity.desc&limite=20",
+        "target": "videos",
+        "guid": "guid-top10f-01",
+        "widget_style": "Ranked"
+    },
+    {
+        "label": "Collections",
+        "icon": "",
+        "target": "videos",
+        "guid": "guid-collections-hub",
+        "widget_style": "Landscape",
+        "path": "plugin://plugin.video.mes.demandes/?action=collections"
+    },
+    {
+        "label": "Collection du jour",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=collection_du_jour",
+        "target": "videos",
+        "guid": "guid-collection-jour",
+        "widget_style": "Landscape"
+    },
+    {
+        "label": "Non vus",
+        "path": "special://skin/extras/playlists/UnwatchedMovies.xsp",
+        "target": "videos",
+        "guid": "guid-953b74b4",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Les mieux notés de la bibliothèque",
+        "path": "special://skin/extras/playlists/TopRatedMovies.xsp",
+        "target": "videos",
+        "guid": "guid-5587115a",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Tendances de la semaine",
+        "icon": "",
+        "path": "plugin://plugin.video.themoviedb.helper/?info=trending_week&tmdb_type=movie",
+        "target": "videos",
+        "guid": "guid-acc3e521",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Nouveautés streaming",
+        "icon": "",
+        "path": "plugin://plugin.video.themoviedb.helper/?info=discover&tmdb_type=movie&primary_release_date.gte=t-365&watch_region=FR&with_watch_monetization_types=flatrate&with_watch_providers=8%7C119%7C337%7C350%7C381%7C1899%7C531&sort_by=popularity.desc",
+        "target": "videos",
+        "guid": "guid-70bd492e",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "À venir au cinéma",
+        "icon": "",
+        "path": "plugin://plugin.video.themoviedb.helper/?info=upcoming&tmdb_type=movie",
+        "target": "videos",
+        "guid": "guid-948d9f27",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Vus récemment",
+        "path": "special://skin/extras/playlists/RecentMovies.xsp",
+        "target": "videos",
+        "guid": "guid-55ea8051",
+        "widget_style": "Landscape"
+    },
+    {
+        "label": "Plateformes",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.suggestions/?action=tuiles&hub=films",
+        "target": "videos",
+        "guid": "guid-tuiles-films-v2",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Action",
+        "icon": "",
+        "path": "special://profile/playlists/video/kit-films-action.xsp",
+        "target": "videos",
+        "guid": "guid-e345637d",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Science-fiction",
+        "icon": "",
+        "path": "special://profile/playlists/video/kit-films-science-fiction.xsp",
+        "target": "videos",
+        "guid": "guid-d30a5930",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Classiques (avant 1990)",
+        "icon": "",
+        "path": "special://profile/playlists/video/kit-films-classiques.xsp",
+        "target": "videos",
+        "guid": "guid-classiques-01",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Image et son d'exception",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=exception",
+        "target": "videos",
+        "guid": "guid-4kdv-01",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Films français",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=bib&chemin=special%3A%2F%2Fprofile%2Fplaylists%2Fvideo%2Fkit-films-francais.xsp",
+        "target": "videos",
+        "guid": "guid-francais-v2",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Animés",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=bib&chemin=special%3A%2F%2Fprofile%2Fplaylists%2Fvideo%2Fkit-series-animes.xsp",
+        "target": "videos",
+        "guid": "guid-animes-v2",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Dessins animés MULTi",
+        "icon": "",
+        "path": "plugin://plugin.video.mes.demandes/?action=bib&chemin=special%3A%2F%2Fprofile%2Fplaylists%2Fvideo%2Fkit-films-dessins-animes-multi.xsp",
+        "target": "videos",
+        "guid": "guid-80ac3ab2",
+        "widget_style": "Poster"
+    },
+    {
+        "label": "Sur disque USB",
+        "icon": "",
+        "path": "special://profile/playlists/video/usb-films.xsp",
+        "target": "videos",
+        "guid": "guid-c1e602d5",
+        "widget_style": "Poster"
+    }
+]

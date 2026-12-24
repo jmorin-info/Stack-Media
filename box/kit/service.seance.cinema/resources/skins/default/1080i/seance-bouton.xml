@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Bouton superposé « Passer au film ▶ » pendant la séance (agent box, 19/12/2026, demande de jmorin, façon « Passer l'intro » de Netflix).
+     Visible quelques secondes au début de chaque clip (propriété Visible = 1), puis fondu ; réapparaît au moindre appui (géré par le service).
+     Fenêtre transparente : la vidéo reste plein écran dessous. Lisible à 3 m : 40 px, fond sombre arrondi, contour clair au focus. -->
+<window>
+    <defaultcontrol always="true">10</defaultcontrol>
+    <zorder>1</zorder>
+    <controls>
+        <control type="group">
+            <visible>String.IsEqual(Window.Property(Visible),1)</visible>
+            <animation effect="fade" start="0" end="100" time="250">Visible</animation>
+            <animation effect="fade" start="100" end="0" time="600">Hidden</animation>
+            <right>90</right>
+            <bottom>110</bottom>
+            <width>620</width>
+            <height>170</height>
+            <control type="label" id="11">
+                <top>0</top>
+                <height>44</height>
+                <align>right</align>
+                <aligny>center</aligny>
+                <font>font_main</font>
+                <textcolor>DDFFFFFF</textcolor>
+                <shadowcolor>FF000000</shadowcolor>
+                <label>$INFO[Window.Property(Detail)]</label>
+            </control>
+            <control type="button" id="10">
+                <top>60</top>
+                <right>0</right>
+                <width>420</width>
+                <height>96</height>
+                <align>center</align>
+                <aligny>center</aligny>
+                <font>font_midi_bold</font>
+                <textcolor>FFFFFFFF</textcolor>
+                <focusedcolor>FF000000</focusedcolor>
+                <texturefocus colordiffuse="F2FFFFFF" border="40">common/box.png</texturefocus>
+                <texturenofocus colordiffuse="B3101010" border="40">common/box.png</texturenofocus>
+                <label>$INFO[Window.Property(Bouton)]</label>
+            </control>
+        </control>
+    </controls>
+</window>

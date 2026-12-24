@@ -1,0 +1,12 @@
+[Unit]
+Description=Écran de chargement Kodi : renouvellement des fonds tirés de la médiathèque (dossier local sur la box)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/kodi-fonds-demarrage.py --appliquer
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=900

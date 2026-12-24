@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="plugin.video.mes.suggestions" name="Suggestions et disponibilité" version="1.3.2" provider-name="jmorin">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="main.py">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.service" library="service.py"/>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="fr_FR">Rangées de suggestions (disponibles, bientôt, recommandés) et badges de disponibilité</summary>
+    <description lang="fr_FR">Sources de rangées pour l'accueil : « Disponibles maintenant » (sortis ET téléchargeables), « Bientôt disponibles », « Au cinéma », « Recommandé pour toi », « Pour toi » et « Sorties pour toi » (moteur de goûts, selon le profil Kodi). Affichage immédiat depuis un cache local. Chaque élément porte les propriétés DispoCode, DispoLabel, DispoDetail, DispoPct, DispoDate, DispoCouleur, DispoFond lues par le skin (badge sur l'affiche). Le service publie aussi les badges de tous les titres connus dans la fenêtre Home (Dispo.movie|tv.TMDB.Code, .Label, .Detail, .Pct, .Couleur, .Fond) pour les rangées TMDb Helper. Données calculées par le service media-demandes de la station ; le jeton et l'adresse sont ceux de l'add-on « Mes demandes ». Aucune dépendance externe.</description>
+    <platform>all</platform>
+    <license>GPL-3.0-or-later</license>
+    <assets><icon>icon.png</icon></assets>
+  </extension>
+</addon>

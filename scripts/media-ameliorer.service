@@ -1,0 +1,10 @@
+[Unit]
+Description=Chercher une meilleure qualite (Kodi / page Mes demandes) : traitement des tickets, suivi, notification
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/qualite/ameliorer.py --cycle
+Nice=10
+TimeoutStartSec=6h

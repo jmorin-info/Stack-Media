@@ -1,0 +1,26 @@
+[
+    {
+        "label": "Toutes les séries",
+        "path": "library://video/tvshows/titles.xml/",
+        "target": "videos",
+        "guid": "guid-e38e05d2"
+    },
+    {
+        "label": "Genres",
+        "path": "library://video/tvshows/genres.xml/",
+        "target": "videos",
+        "guid": "guid-985fed1f"
+    },
+    {
+        "label": "Années",
+        "path": "library://video/tvshows/years.xml/",
+        "target": "videos",
+        "guid": "guid-d90c4df3"
+    },
+    {
+        "label": "Acteurs",
+        "path": "library://video/tvshows/actors.xml/",
+        "target": "videos",
+        "guid": "guid-144dfcfe"
+    }
+]

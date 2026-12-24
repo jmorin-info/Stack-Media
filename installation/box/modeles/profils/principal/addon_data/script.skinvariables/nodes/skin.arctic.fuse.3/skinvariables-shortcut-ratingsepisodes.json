@@ -1,0 +1,65 @@
+[
+    {
+        "icon": "flags/monochrome/ratings/trakt.png",
+        "label": "Trakt",
+        "path": "Trakt_Rating",
+        "target": "",
+        "guid": "guid-a86fae3e"
+    },
+    {
+        "icon": "flags/monochrome/ratings/metacritic.png",
+        "label": "Metacritic",
+        "path": "MetaCritic_Rating",
+        "target": "",
+        "guid": "guid-7e2f3488"
+    },
+    {
+        "icon": "flags/monochrome/ratings/tmdb.png",
+        "label": "TMDb",
+        "path": "TMDb_Rating",
+        "target": "",
+        "guid": "guid-e2f45321"
+    },
+    {
+        "icon": "flags/monochrome/ratings/popcorn.png",
+        "label": "Rotten Tomatoes $LOCALIZE[31813]",
+        "path": "RottenTomatoes_UserMeter",
+        "target": "",
+        "guid": "guid-073d92cf"
+    },
+    {
+        "icon": "flags/monochrome/ratings/rtfresh.png",
+        "label": "Rotten Tomatoes $LOCALIZE[31030]",
+        "path": "RottenTomatoes_Rating",
+        "target": "",
+        "guid": "guid-3554ecb5"
+    },
+    {
+        "icon": "flags/monochrome/ratings/imdb.png",
+        "label": "IMDb",
+        "path": "IMDb_Rating",
+        "target": "",
+        "guid": "guid-3ba0beee"
+    },
+    {
+        "icon": "flags/monochrome/ratings/mdblist.png",
+        "label": "MDBList",
+        "path": "MDBList_Rating",
+        "target": "",
+        "guid": "guid-4528bae2"
+    },
+    {
+        "icon": "flags/monochrome/ratings/letterboxd.png",
+        "label": "Letterboxd",
+        "path": "Letterboxd_Rating",
+        "target": "",
+        "guid": "guid-b1f386af"
+    },
+    {
+        "icon": "flags/monochrome/ratings/mal.png",
+        "label": "MyAnimeList",
+        "path": "MyAnimeList_Rating",
+        "target": "",
+        "guid": "guid-20a0facd"
+    }
+]

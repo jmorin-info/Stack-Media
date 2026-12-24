@@ -1,0 +1,11 @@
+[Unit]
+Description=Episodes de series introuvables : nouvelle recherche et repli progressif (repli-series-20261222)
+Documentation=file:///srv/media-stack/plan/REPLI-SERIES-20261222.md
+After=media-stack.service local-fs.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/qualite/repli-series.py --appliquer
+Nice=10
+TimeoutStartSec=1h

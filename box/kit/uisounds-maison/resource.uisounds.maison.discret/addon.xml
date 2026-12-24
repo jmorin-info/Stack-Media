@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<addon id="resource.uisounds.maison.discret" version="1.0.0" name="Sons maison (discret)" provider-name="jmorin">
+  <requires>
+    <import addon="kodi.resource" version="1.0.0"/>
+  </requires>
+  <extension point="kodi.resource.uisounds"/>
+  <extension point="kodi.addon.metadata">
+    <summary lang="fr_FR">Sons d'interface doux et discrets (discret)</summary>
+    <summary lang="en_GB">Soft, discreet UI sounds (discret)</summary>
+    <description lang="fr_FR">Sons fabriqués par synthèse pour la box : navigation presque imperceptible, sélection, retour, menu, notification, erreur.</description>
+    <platform>all</platform>
+    <license>CC0-1.0</license>
+  </extension>
+</addon>

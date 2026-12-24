@@ -1,0 +1,12 @@
+[Unit]
+Description=Trailarr : ferme la fenetre nocturne (remise en pause)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/trailarr-fenetre.py --fermer
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=300

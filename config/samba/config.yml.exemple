@@ -1,0 +1,48 @@
+# Modèle de config/samba/config.yml (image crazymax/samba) : à copier en config.yml et à adapter.
+# Le vrai fichier n'est pas publié car il contient le mot de passe du compte de la box.
+# Partage en lecture seule, SMB3, limité au réseau local, pour Kodi.
+auth:
+  - user: kodi
+    group: media
+    uid: <uid du compte>
+    gid: <gid de l'utilisateur media>
+    password: <mot de passe, identique au fichier secrets/samba_kodi_password>
+global:
+  - "server min protocol = SMB3"
+  - "unix extensions = no"
+  - "allow insecure wide links = yes"
+  - "hosts allow = <réseau local>/24 127.0.0.1 ::1 <passerelle du pont br-media>"
+  - "hosts deny = ALL"
+  - "load printers = no"
+  - "disable netbios = yes"
+  - "smb ports = 445"
+  - "use sendfile = yes"
+  - "vfs objects ="
+  - "host msdfs = no"
+share:
+  # bibliothèque : les liens symboliques de Decypharr doivent être suivis jusqu'au montage du débrideur
+  - name: media
+    comment: Bibliotheque Radarr/Sonarr
+    path: /srv-media
+    browsable: yes
+    readonly: yes
+    guestok: no
+    validusers: kodi
+    veto: no
+    hidefiles: /.*/lost+found/
+    options:
+      - "follow symlinks = yes"
+      - "wide links = yes"
+      - "veto files = /.decypharr-symlinks/.cache-debrid/lost+found/"
+  # disque d'archives local, facultatif (Films/ et Séries/ seulement)
+  - name: trident
+    comment: Disque local (films et series)
+    path: /srv-trident
+    browsable: yes
+    readonly: yes
+    guestok: no
+    validusers: kodi
+    veto: no
+    options:
+      - "follow symlinks = yes"
+      - "wide links = yes"

@@ -1,0 +1,8 @@
+{
+    "name": "Streaming AllDebrid",
+    "plugin": "plugin.video.stream.alldebrid",
+    "priority": 1,
+    "is_resolvable": "true",
+    "play_movie": "plugin://plugin.video.stream.alldebrid/?action=play&type=movie&tmdb={tmdb}&title={title_url}&year={year}",
+    "play_episode": "plugin://plugin.video.stream.alldebrid/?action=play&type=episode&tmdb={tmdb}&season={season}&episode={episode}&title={showname_url}"
+}

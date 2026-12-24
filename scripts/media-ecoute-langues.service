@@ -1,0 +1,12 @@
+[Unit]
+Description=Écoute des pistes audio à l'étiquette de langue peu fiable : langue entendue pour Bazarr, la table des pistes et les remplacements (bazarr-etiquettes-20261223)
+Documentation=file:///srv/media-stack/plan/GUIDE-EXPLOITATION.md
+After=media-stack.service local-fs.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/ecoute-langues.py --appliquer --max-minutes 45
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=75min

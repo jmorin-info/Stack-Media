@@ -1,0 +1,12 @@
+[Unit]
+Description=Collections intelligentes de la page 8480 et de Kodi (Radarr, qualité réelle, état vu, Wikidata ; collections-20261219)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/collections-calcul.py --appliquer
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=20min

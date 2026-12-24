@@ -1,0 +1,18 @@
+[
+  {
+    "label": "Reprendre",
+    "icon": "",
+    "path": "special://profile/playlists/video/kit-enfants-episodes.xsp",
+    "target": "videos",
+    "guid": "guid-enf-0011",
+    "widget_style": "Landscape"
+  },
+  {
+    "label": "Séries",
+    "icon": "",
+    "path": "special://profile/playlists/video/kit-enfants-series.xsp",
+    "target": "videos",
+    "guid": "guid-enf-0004",
+    "widget_style": "Poster"
+  }
+]

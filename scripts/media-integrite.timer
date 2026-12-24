@@ -1,0 +1,10 @@
+[Unit]
+Description=Contrôle d'intégrité de la bibliothèque, chaque nuit à 01:15 (collections-20261219)
+
+[Timer]
+OnCalendar=*-*-* 01:15:00
+RandomizedDelaySec=300
+Persistent=false
+
+[Install]
+WantedBy=timers.target

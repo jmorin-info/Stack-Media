@@ -1,0 +1,13 @@
+[Unit]
+Description=Sauvegarde nocturne des configurations de la pile media
+Documentation=file:///srv/media-stack/plan/RAPPORT-DEPLOIEMENT.md
+# Le pool n'est volontairement PAS requis : sans pool, le script ecrit sur le NVMe seul (mode degrade). After= : s'il est monte au meme moment, on l'attend.
+After=srv-media-library.mount
+RequiresMountsFor=/srv/media-stack
+
+[Service]
+Type=oneshot
+ExecStart=/srv/media-stack/scripts/sauvegarder-configs.sh --appliquer
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=1800

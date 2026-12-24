@@ -1,0 +1,20 @@
+[Unit]
+Description=media : Seance de la semaine (bandes-annonces des sorties, scripts/seance-semaine.sh)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service network-online.target docker.service
+OnFailure=media-notifier-echec@%n.service
+StartLimitIntervalSec=1d
+StartLimitBurst=2
+
+[Service]
+Type=oneshot
+# SEANCE_PRIORITE_4K=1 (défaut, décision de jmorin le 19/12 : « en 4K VO, toujours la meilleure qualité ») : image et son avant la langue ; VOSTFR seulement à qualité égale
+# plafond 24 Go = les SEMAINES gardées (3 x 6 bandes-annonces 4K sans perte) ; le dossier seance/ entier a un budget de 40 Go (+ clips Dolby 7,6 Go + sources transitoires), alerte au-delà
+Environment=SEANCE_NB=6 SEANCE_PLAFOND_GO=24 SEANCE_TOTAL_GO=40 SEANCE_PRIORITE_4K=1 SEANCE_X265_PRESET=medium SEANCE_MAX_REENCODAGES=2
+ExecStart=/srv/media-stack/scripts/seance-semaine.sh --appliquer
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=4h
+# revue-pm I-6 : un échec (ou un dépassement) relance UNE fois après 30 min ; OnFailure prévient quand l'échec est définitif
+Restart=on-failure
+RestartSec=1800

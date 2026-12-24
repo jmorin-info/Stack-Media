@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- V2-07 (18/12/2026, P12) : touche rouge de la télécommande (CEC) = menu contextuel, partout sauf en lecture plein écran. -->
+<!-- Réparation 19/12 : le keymap système de Kodi 21 n'a pas de <red> en FullscreenVideo/FullscreenLiveTV ; sans les
+     sections ci-dessous, le <global> s'y appliquerait. On y remet la valeur par défaut du <global> système. -->
+<keymap>
+  <global>
+    <remote>
+      <red>ContextMenu</red>
+    </remote>
+  </global>
+  <FullscreenVideo>
+    <remote>
+      <red>ActivateWindow(TVChannels)</red>
+    </remote>
+  </FullscreenVideo>
+  <FullscreenLiveTV>
+    <remote>
+      <red>ActivateWindow(TVChannels)</red>
+    </remote>
+  </FullscreenLiveTV>
+</keymap>

@@ -1,0 +1,10 @@
+[Unit]
+Description=Synchronisation Bazarr par lots, chaque nuit a 03:35 (s'arrete d'elle-meme quand tout a ete tente)
+
+[Timer]
+OnCalendar=*-*-* 03:35:00
+RandomizedDelaySec=300
+Persistent=false
+
+[Install]
+WantedBy=timers.target

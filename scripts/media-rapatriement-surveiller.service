@@ -1,0 +1,13 @@
+[Unit]
+Description=Garder sur le disque : nouvelle version d'un titre gardé -> remise en file ; reprises (journal d'intention) ; étapes Kodi reportées
+Documentation=file:///srv/media-stack/plan/RAPATRIEMENT.md
+After=media-stack.service local-fs.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/rapatrier.py --surveiller --appliquer
+Nice=19
+IOSchedulingClass=idle
+# une reprise peut relire une copie (sha256, ~8 min pour 75 Go) et refaire une fiche Kodi
+TimeoutStartSec=2h

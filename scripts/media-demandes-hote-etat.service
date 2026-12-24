@@ -1,0 +1,16 @@
+[Unit]
+Description=Page « Mes demandes » : budget commun des indexeurs et interrupteur des heures calmes publiés pour le conteneur (pwa-qualite-20261223)
+Documentation=file:///srv/media-stack/plan/GUIDE-EXPLOITATION.md
+After=media-stack.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/demandes-hote-etat.py --appliquer
+Nice=10
+TimeoutStartSec=2min
+ProtectSystem=strict
+ReadWritePaths=/srv/media-stack/config/demandes/data
+PrivateTmp=true
+PrivateNetwork=true
+NoNewPrivileges=true
+ProtectHome=true

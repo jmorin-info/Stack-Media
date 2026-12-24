@@ -1,0 +1,12 @@
+[Unit]
+Description=Sauvegarde hebdomadaire de la box AM6B+ (dimanche 05:00) + rattrapage horaire si la box etait en veille
+
+[Timer]
+OnCalendar=Sun *-*-* 05:00:00
+# rattrapage : toutes les heures ; le script ne fait rien si une sauvegarde a moins de 6 jours
+OnCalendar=*-*-* *:20:00
+RandomizedDelaySec=120
+Persistent=true
+
+[Install]
+WantedBy=timers.target

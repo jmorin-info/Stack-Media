@@ -1,0 +1,16 @@
+# Recyclarr 9 : synchronisation planifiée (quotidienne, 05:00)
+server:
+  schedule:
+    cron: "0 5 * * *"
+
+# Formats personnalises locaux (14/12/2026, « meilleure qualite automatique ») : FEL, MEL, P7, P8, P5 (noms de release)
+resource_providers:
+  - name: qualite-dv-locaux
+    type: custom-formats
+    service: radarr
+    path: custom-formats
+  # qualite-preuve-20261223 : memes formats d'image et de source pour Sonarr (echelle lexicographique)
+  - name: qualite-dv-locaux-sonarr
+    type: custom-formats
+    service: sonarr
+    path: custom-formats-sonarr

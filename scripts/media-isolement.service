@@ -1,0 +1,17 @@
+[Unit]
+Description=Cloisonnement reseau de la pile media (table nftables dediee inet media_isolement)
+Documentation=file:///srv/media-stack/plan/SECURITE-PILE.md
+# Posee AVANT le demarrage des conteneurs media ; ne depend ni de Docker ni du VPN (match par nom d'interface)
+After=network-pre.target local-fs.target
+Before=media-stack.service network.target
+DefaultDependencies=no
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/srv/media-stack/scripts/media-isolement.sh --appliquer
+ExecStop=/srv/media-stack/scripts/media-isolement.sh --retour
+
+[Install]
+WantedBy=multi-user.target

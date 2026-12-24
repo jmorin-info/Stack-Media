@@ -1,0 +1,10 @@
+[Unit]
+Description=media-trailers : mise a jour de yt-dlp (dimanche 05:10)
+
+[Timer]
+OnCalendar=Sun *-*-* 05:10:00
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

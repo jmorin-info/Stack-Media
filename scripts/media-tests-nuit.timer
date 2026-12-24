@@ -1,0 +1,10 @@
+[Unit]
+Description=Tests de non-régression hors ligne de la pile média, chaque jour à 05:30 (avant le contrôle de 06:25)
+
+[Timer]
+OnCalendar=*-*-* 05:30:00
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

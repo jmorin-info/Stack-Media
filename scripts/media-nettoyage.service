@@ -1,0 +1,12 @@
+[Unit]
+Description=Nettoyage des anciennes sauvegardes « avant » de la pile media (> 30 jours)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/srv/media-stack/scripts/bilan-media.sh --nettoyer --appliquer
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=300

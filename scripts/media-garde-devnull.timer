@@ -1,0 +1,8 @@
+[Unit]
+Description=Garde de /dev/null toutes les minutes
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=1min
+AccuracySec=10s
+[Install]
+WantedBy=timers.target

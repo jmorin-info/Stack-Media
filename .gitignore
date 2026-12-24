@@ -1,0 +1,41 @@
+# Copie publique de la pile média : ce qui ne doit jamais être ajouté à ce dépôt
+/secrets/
+.env
+*.env
+*.key
+*.pem
+*.p12
+# données des applications (bases, caches, journaux) : seules les configurations écrites à la main sont suivies
+/cache/
+/sauvegardes/
+/plan/
+/config/*/data/
+/config/bazarr/
+/config/cleanuparr/
+/config/decypharr/
+/config/ntfy/
+/config/ombi/
+/config/prowlarr/
+/config/qualite/
+/config/radarr/
+/config/samba/*
+!/config/samba/config.yml.exemple
+/config/sonarr/
+/config/trailarr/
+/config/diun/
+/config/recyclarr/logs/
+/config/recyclarr/state/
+/config/recyclarr/resources/
+/config/homepage/logs/
+/outils/bin/
+/outils/venv-*/
+*.db
+*.db-*
+*.sqlite*
+*.log
+*.lock
+# verrou des add-ons de la box (versions et empreintes officielles) : indispensable au kit d'installation
+!/installation/box/manifeste/addons-tiers.lock
+*.tmp
+__pycache__/
+*.pyc

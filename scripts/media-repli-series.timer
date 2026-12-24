@@ -1,0 +1,10 @@
+[Unit]
+Description=Episodes de series introuvables : passage toutes les 2 heures (chaque saison/episode au plus une recherche par 12 h)
+
+[Timer]
+OnCalendar=*-*-* 00/2:47:00
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

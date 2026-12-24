@@ -1,0 +1,12 @@
+[Unit]
+Description=Recherche prioritaire des sous-titres FR des series en cours de visionnage (22/12/2026) : 30 episodes par passage, Bazarr local, box Kodi en lecture
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service local-fs.target network-online.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/bazarr-prioritaires.py --appliquer
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=2h

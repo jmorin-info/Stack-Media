@@ -1,0 +1,646 @@
+# Pile média personnelle (jmorin) — projet compose « media »
+# Exploitation : cd /srv/media-stack && docker compose -p media ps
+# Ports publiés UNIQUEMENT sur ${LAN_IP} et 127.0.0.1 (jamais 0.0.0.0 : pas d'exposition Tailscale/VPN)
+name: media
+
+x-commun: &commun
+  restart: unless-stopped
+  networks: [media-net]
+  security_opt: [ "no-new-privileges:true" ]   # durcissement 13/12 : aucun gain de privilèges (setuid) dans les conteneurs
+  pids_limit: 1024
+  cgroup_parent: ${MEDIA_CGROUP_PARENT:-media.slice}   # 22/12 (audit perf, proposition 1) : tranche systemd dédiée (scripts/media.slice, poids 20). Ne joue qu'à la recréation du conteneur : scripts/media-slice.sh --appliquer (nuit, sans lecture). Retour : --retour
+  cpu_shares: 128                              # 22/12 (audit perf) : poids CPU ~6 au lieu de 100 (les conteneurs vivent dans si-interactif.slice, poids 1000) ; ne joue qu'en cas de saturation
+  dns: [ 1.1.1.1, 1.0.0.1 ]                   # Cloudflare (public, depuis le 13/12/2026 ~10:30 ; avant : box 10.0.0.1 puis 1.1.1.1) : les noms demandés par la pile ne partent pas vers le DNS réseau pro (10.x.x.x)
+  dns_search: [ "." ]                          # pas de domaine de recherche reseau-pro.example
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-lsio-env: &lsio-env
+  PUID: ${PUID}
+  PGID: ${PGID}
+  TZ: ${TZ}
+  UMASK: "002"
+
+services:
+  # --- Client de téléchargement : émule qBittorrent, envoie tout à AllDebrid, monte le contenu (rclone) et crée des symlinks
+  decypharr:
+    <<: *commun
+    image: cy01/blackhole:v2.7.2@sha256:1fb75ea43e4f47b3f8c387178e880d79b1d73c7aab4ba6f7e1f4fa484711e450
+    container_name: media-decypharr
+    cap_drop: [ ALL ]                      # audit 22/12 (M-10) : SYS_ADMIN (montage rclone/fuse) + changement d'utilisateur de l'entrypoint
+    cap_add: [ SYS_ADMIN, CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER ]
+    cpu_shares: 512                            # 22/12 : chemin de lecture / pages utilisateur : poids ~20 (le reste de la pile : 128)
+    dns: [ 1.1.1.1, 1.0.0.1 ]   # Cloudflare, comme l'ancre commune (indispensable ici) : le DNS réseau pro (10.x.x.x, via VPN) bloque *.debrid.it (Fortiguard) => liens AllDebrid en 403
+    environment:
+      <<: *lsio-env
+    env_file: [ ./secrets/decypharr.env ]
+    volumes:
+      - ./config/decypharr:/app
+      - ./cache/decypharr:/cache
+      - type: bind                         # pool mergerfs : bibliothèque + symlinks (UN seul bind => renommages sans EXDEV)
+        source: ${LIBRARY_ROOT}
+        target: /data/library
+        bind: { propagation: rslave, create_host_path: false }
+      - type: bind                         # cache VFS rclone sur le pool ; absent si pool non monté => le conteneur ne démarre pas (protège le NVMe)
+        source: ${LIBRARY_ROOT}/.cache-debrid
+        target: /cache-vfs
+        bind: { create_host_path: false }
+      - ${DEBRID_MOUNT}:/mnt/debrid:rshared   # montage rclone AllDebrid, propagé aux autres conteneurs
+    devices: [ "/dev/fuse:/dev/fuse:rwm" ]
+    security_opt: [ "apparmor:unconfined" ]   # no-new-privileges INCOMPATIBLE (testé 13/12 : fusermount3 setuid => montage rclone en échec)
+    mem_limit: 4g
+    ports:
+      - "${LAN_IP}:8282:8282"
+      - "127.0.0.1:8282:8282"
+
+  prowlarr:
+    <<: *commun
+    image: lscr.io/linuxserver/prowlarr:3.1.0@sha256:425932f2e287921add8ce5378730de5120e4375f697006d948f1cd6abc209f67
+    container_name: media-prowlarr
+    cap_drop: [ ALL ]                      # audit 22/12 (M-10) : capacités minimales de l'image LinuxServer (s6 : chown, changement d'utilisateur)
+    cap_add: [ CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER ]
+    environment:
+      <<: *lsio-env
+      PROWLARR__AUTH__METHOD: Forms
+      PROWLARR__AUTH__REQUIRED: Enabled   # 13/12 : connexion exigée aussi depuis le LAN (utilisateur MEDIA_WEB_USER, secrets/apps.env)
+    env_file: [ ./secrets/prowlarr.env ]
+    volumes: [ ./config/prowlarr:/config ]
+    mem_limit: 1g
+    ports: [ "${LAN_IP}:9696:9696", "127.0.0.1:9696:9696" ]
+    healthcheck:                           # B2-07 / B3-17 (registre-20261219) : sonde de l'API (sans clé)
+      test: [ "CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:9696/ping || exit 1" ]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
+
+  byparr:
+    <<: *commun
+    image: ghcr.io/thephaseless/byparr:3.1.1@sha256:c66fa161187b8fa527bfad7eefa2647ea1c553f77df68cbffd6fe83366d1787b
+    container_name: media-byparr
+    cap_drop: [ ALL ]                      # audit 22/12 (M-10) : utilisateur 1000, aucune capacité requise
+    environment:
+      TZ: ${TZ}
+    mem_limit: 2g
+    # read_only NON compatible (testé 13/12 : le venv Python vit sous /home/byparr, sous-jacent au tmpfs => exec impossible)
+    ports: [ "127.0.0.1:8191:8191" ]
+    healthcheck:                           # 13/12/2026 : l'image n'sonde qu'une fois au demarrage puis toutes les 15 min -> « starting » pendant 15 min si l'appli met > 5 s a demarrer (up --wait expirait)
+      # 22/12 (audit perf) : /health lance Xvfb + Firefox a CHAQUE sonde (~73 Mo ecrits par minute sur le NVMe systeme, ~100 Go/j) ; /openapi.json repond sans navigateur
+      test: [ "CMD-SHELL", "curl -fsS http://127.0.0.1:8191/openapi.json >/dev/null || exit 1" ]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+      start_interval: 5s
+
+  radarr:
+    <<: *commun
+    image: lscr.io/linuxserver/radarr:7.0.3@sha256:aadd795db4c32fd8a94afce373491d37e8030a1c876b845b5eb37f18e79b9bda
+    container_name: media-radarr
+    cap_drop: [ ALL ]                      # audit 22/12 (M-10) : capacités minimales de l'image LinuxServer (s6 : chown, changement d'utilisateur)
+    cap_add: [ CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER ]
+    environment:
+      <<: *lsio-env
+      RADARR__AUTH__METHOD: Forms
+      RADARR__AUTH__REQUIRED: Enabled   # 13/12 : connexion exigée aussi depuis le LAN (utilisateur MEDIA_WEB_USER, secrets/apps.env)
+    env_file: [ ./secrets/radarr.env ]
+    volumes:
+      - ./config/radarr:/config
+      - type: bind                         # pool mergerfs : bibliothèque + symlinks (UN seul bind => renommages sans EXDEV)
+        source: ${LIBRARY_ROOT}
+        target: /data/library
+        bind: { propagation: rslave, create_host_path: false }
+      - type: bind                         # montage AllDebrid en LECTURE SEULE (les *arr ne font que lire/résoudre les symlinks)
+        source: ${DEBRID_MOUNT}
+        target: /mnt/debrid
+        read_only: true
+        bind: { propagation: rslave, create_host_path: false }
+      - type: bind                         # disque USB Trident (chantier 13/12) : lecture-écriture ; dossier vide immuable si le disque est absent
+        source: "/srv/media/trident/Films"
+        target: /data/trident/films
+        bind: { create_host_path: false }
+    mem_limit: 2g
+    ports: [ "${LAN_IP}:7878:7878", "127.0.0.1:7878:7878" ]
+    healthcheck:                           # B2-07 / B3-17 (registre-20261219) : sonde de l'API (sans clé)
+      test: [ "CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:7878/ping || exit 1" ]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
+    depends_on: [ decypharr ]
+
+  sonarr:
+    <<: *commun
+    image: lscr.io/linuxserver/sonarr:4.0.20@sha256:b1741c12b620ed9345bafd5b0266c28ac8c44b46a3ee8548ab0f15c501d54156
+    container_name: media-sonarr
+    cap_drop: [ ALL ]                      # audit 22/12 (M-10) : capacités minimales de l'image LinuxServer (s6 : chown, changement d'utilisateur)
+    cap_add: [ CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER ]
+    environment:
+      <<: *lsio-env
+      SONARR__AUTH__METHOD: Forms
+      SONARR__AUTH__REQUIRED: Enabled   # 13/12 : connexion exigée aussi depuis le LAN (utilisateur MEDIA_WEB_USER, secrets/apps.env)
+    env_file: [ ./secrets/sonarr.env ]
+    volumes:
+      - ./config/sonarr:/config
+      - type: bind                         # pool mergerfs : bibliothèque + symlinks (UN seul bind => renommages sans EXDEV)
+        source: ${LIBRARY_ROOT}
+        target: /data/library
+        bind: { propagation: rslave, create_host_path: false }
+      - type: bind                         # montage AllDebrid en LECTURE SEULE
+        source: ${DEBRID_MOUNT}
+        target: /mnt/debrid
+        read_only: true
+        bind: { propagation: rslave, create_host_path: false }
+      - type: bind                         # disque USB Trident (chantier 13/12) : lecture-écriture ; dossier vide immuable si le disque est absent
+        source: "/srv/media/trident/Séries"
+        target: /data/trident/series
+        bind: { create_host_path: false }
+    mem_limit: 3g   # B2-07 (registre-20261219) : 2 Gio trop juste (4 300 épisodes, analyses de fichiers)
+    ports: [ "${LAN_IP}:8989:8989", "127.0.0.1:8989:8989" ]
+    healthcheck:                           # B2-07 / B3-17 (registre-20261219) : sonde de l'API (sans clé)
+      test: [ "CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8989/ping || exit 1" ]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
+    depends_on: [ decypharr ]
+
+  # --- Bandes-annonces LOCALES (14/12 : phase 2 UI/UX). Télécharge les trailers dans les dossiers des films/séries du POOL
+  #     (lus nativement par Kodi : movie-trailer.mp4). Trident NON monté (disque plein, imports en cours). Démarré en PAUSE (voir GUIDE).
+  trailarr:
+    <<: *commun
+    image: nandyalu/trailarr:0.14.5@sha256:106230c29adf935a84bd36d7bd1840d470aab7376a5229a8308dbaa3d567146d
+    container_name: media-trailarr
+    cap_drop: [ ALL ]                      # audit 22/12 (M-10) : entrypoint (chown, changement d'utilisateur)
+    cap_add: [ CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER ]
+    environment:
+      PUID: ${PUID}
+      PGID: ${PGID}
+      TZ: ${TZ}
+      UMASK: "002"
+    env_file: [ ./secrets/trailarr.env ]
+    volumes:
+      - ./config/trailarr:/config
+      - type: bind
+        source: ${LIBRARY_ROOT}/movies
+        target: /data/library/movies
+        bind: { propagation: rslave, create_host_path: false }
+      - type: bind
+        source: ${LIBRARY_ROOT}/tv
+        target: /data/library/tv
+        bind: { propagation: rslave, create_host_path: false }
+      # 18/12/2026 (revue) : les fichiers du pool sont des liens vers /mnt/debrid ; sans ce montage, Trailarr journalisait
+      # « could not scan the folder … No such file or directory » (9 titres, 9 erreurs/h). Lecture seule, même modèle que les *arr.
+      - type: bind
+        source: ${DEBRID_MOUNT}
+        target: /mnt/debrid
+        read_only: true
+        bind: { propagation: rslave, create_host_path: false }
+      # Films du Trident : le disque n'est PAS monté. Ce dossier du POOL contient un dossier vide « fantôme » par film
+      # (créé par scripts/trailarr-fenetre.py) et reçoit movie-trailer.mp4 ; vu de Trailarr il porte le chemin
+      # de Radarr (/data/trident/films/<film>). Kodi lit ensuite la bande-annonce en smb://…/media/trailers-trident/<film>/ (balise trailer de la fiche).
+      - type: bind
+        source: ${LIBRARY_ROOT}/trailers-trident
+        target: /data/trident/films
+        bind: { propagation: rslave, create_host_path: false }
+    mem_limit: 2g                          # 22/12 (audit perf) : 1g -> 2g ; memory.max atteint 150 000 fois, Trailarr = 92 % de tous les retours de swap de la station (24 Go/j via zram)
+    ports: [ "${LAN_IP}:7889:7889", "127.0.0.1:7889:7889" ]
+    depends_on: [ radarr, sonarr ]
+
+  # --- Résolveur de bandes-annonces (14/12/2026) : titres HORS bibliothèque (rangées « Tendances » de TMDb Helper). Add-on Kodi
+  #     plugin.video.bandes.annonces -> GET /trailer?k=<jeton>&tmdb=&type= -> yt-dlp (client adapté) -> mp4 H.264 1080p max en cache 6 h -> 302.
+  #     Image LOCALE (config/trailers/build/Dockerfile : base alpine épinglée + yt-dlp épinglé), reconstruite chaque semaine par
+  #     scripts/trailers-maj.sh (minuteur media-trailers-maj.timer). Publié sur le LAN et 127.0.0.1 seulement ; jeton dans l'URL (secrets/trailers.env).
+  trailers:
+    <<: *commun
+    image: media-trailers:actuel
+    container_name: media-trailers
+    command: [ "python3", "-I", "/app/serveur.py" ]
+    user: "${PUID}:${PGID}"
+    env_file: [ ./secrets/trailers.env ]
+    environment:
+      TZ: ${TZ}
+      NTFY_URL: http://ntfy:8080
+    volumes:
+      - ./config/trailers/app:/app:ro
+      - ./config/trailers/data:/data
+      - ./cache/trailers:/cache
+    mem_limit: 768m
+    cap_drop: [ ALL ]
+    read_only: true
+    tmpfs: [ "/tmp:size=64m,mode=1777" ]
+    ports: [ "${LAN_IP}:8485:8080", "127.0.0.1:8485:8080" ]
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1" ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    depends_on: [ ntfy, radarr, sonarr ]
+
+  # --- Portail de demandes « Ombi » (13/12/2026) : PWA pour choisir films/séries depuis téléphone, PC, tablette, SANS serveur média
+  #     (Seerr exigeait Plex/Jellyfin/Emby ; Ombi accepte d'« ignorer » l'étape serveur média : utilisateurs locaux + Radarr + Sonarr).
+  #     Config : config/ombi (base SQLite). Relié à Radarr/Sonarr/ntfy par scripts/ombi-relier.py. LAN + loopback seulement.
+  ombi:
+    <<: *commun
+    image: lscr.io/linuxserver/ombi:4.53.10@sha256:b779b2a5593bc3a79f51aa5a25bcb7b88cc321cf3d6189167b6e47a915ae1ddc
+    container_name: media-ombi
+    cap_drop: [ ALL ]                      # audit 22/12 (M-10) : capacités minimales de l'image LinuxServer (s6 : chown, changement d'utilisateur)
+    cap_add: [ CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER ]
+    environment:
+      <<: *lsio-env
+    volumes:
+      - ./config/ombi:/config
+      - ./config/ombi-init:/custom-cont-init.d:ro   # script PWA : lien du manifeste dans index.html (absent d'Ombi 4.53.10)
+    mem_limit: 1g
+    ports: [ "${LAN_IP}:3579:3579", "127.0.0.1:3579:3579" ]
+    depends_on: [ radarr, sonarr ]
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:3579/ || exit 1" ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  bazarr:
+    <<: *commun
+    image: lscr.io/linuxserver/bazarr:1.6.2@sha256:0cefde35456b7091f6431186d125f70b979584f1761b88e06656384a8e53fada
+    container_name: media-bazarr
+    cap_drop: [ ALL ]                      # audit 22/12 (M-10) : capacités minimales de l'image LinuxServer (s6 : chown, changement d'utilisateur)
+    cap_add: [ CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER ]
+    environment:
+      <<: *lsio-env
+    volumes:
+      - ./config/bazarr:/config
+      - type: bind                         # pool mergerfs : bibliothèque + symlinks (UN seul bind => renommages sans EXDEV)
+        source: ${LIBRARY_ROOT}
+        target: /data/library
+        bind: { propagation: rslave, create_host_path: false }
+      - type: bind                         # montage AllDebrid en LECTURE SEULE
+        source: ${DEBRID_MOUNT}
+        target: /mnt/debrid
+        read_only: true
+        bind: { propagation: rslave, create_host_path: false }
+      - type: bind                         # disque USB Trident (chantier 13/12) : lecture-écriture ; dossier vide immuable si le disque est absent
+        source: "/srv/media/trident/Films"
+        target: /data/trident/films
+        bind: { create_host_path: false }
+      - type: bind                         # disque USB Trident (chantier 13/12) : lecture-écriture ; dossier vide immuable si le disque est absent
+        source: "/srv/media/trident/Séries"
+        target: /data/trident/series
+        bind: { create_host_path: false }
+    mem_limit: 1g
+    ports: [ "${LAN_IP}:6767:6767", "127.0.0.1:6767:6767" ]
+    healthcheck:                           # B2-07 / B3-17 (registre-20261219) : sonde de l'API (sans clé)
+      test: [ "CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:6767/ || exit 1" ]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
+
+  recyclarr:
+    <<: *commun
+    image: recyclarr/recyclarr:9.0.0@sha256:4973d11b18b5ef09fb226f4161eecb16434ff7e6b43c56d50fceb52fb22c66c7
+    container_name: media-recyclarr
+    user: "${PUID}:${PGID}"
+    environment:
+      TZ: ${TZ}
+    env_file: [ ./secrets/recyclarr.env ]
+    volumes: [ ./config/recyclarr:/config ]
+    mem_limit: 1g
+    cap_drop: [ ALL ]
+    read_only: true                        # écritures : /config (volume) et /tmp
+    tmpfs: [ "/tmp:size=128m,mode=1777" ]
+
+  cleanuparr:
+    <<: *commun
+    image: ghcr.io/cleanuparr/cleanuparr:2.11.3@sha256:cdfeff21366be8a1018b90af9e98467f555ace2b738a5a50961546bdf673c1f5
+    container_name: media-cleanuparr
+    cap_drop: [ ALL ]                      # audit 22/12 (M-10) : entrypoint (groupadd/useradd, chown, changement d'utilisateur)
+    cap_add: [ CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER ]
+    environment:
+      <<: *lsio-env
+    volumes: [ ./config/cleanuparr:/config ]
+    mem_limit: 1g
+    ports: [ "${LAN_IP}:11011:11011", "127.0.0.1:11011:11011" ]
+    healthcheck:                           # B2-07 / B3-17 (registre-20261219) : sonde de l'API (sans clé)
+      test: [ "CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:11011/ || exit 1" ]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
+
+  # --- Partage SMB lecture seule pour Kodi (CoreELEC) : les symlinks Decypharr sont résolus CÔTÉ SERVEUR
+  samba:
+    <<: *commun
+    image: crazymax/samba:4.23.8@sha256:b37f7af97c773eddb593537f64da6389e5ee6695bcecf44f3ba1a8a6bcf34125
+    container_name: media-samba
+    cap_drop: [ ALL ]                      # audit 22/12 (M-10) : s6 + smbd (changement d'utilisateur, port 445)
+    cap_add: [ CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER, NET_BIND_SERVICE ]
+    cpu_shares: 512                            # 22/12 : chemin de lecture / pages utilisateur : poids ~20 (le reste de la pile : 128)
+    environment:
+      TZ: ${TZ}
+      SAMBA_LOG_LEVEL: "0"
+    volumes:
+      - ./config/samba:/data
+      - type: bind
+        source: ${LIBRARY_ROOT}
+        target: /srv-media
+        read_only: true
+        bind: { propagation: rslave, create_host_path: false }
+      - type: bind                         # montage AllDebrid en LECTURE SEULE (partage déjà readonly)
+        source: ${DEBRID_MOUNT}
+        target: /mnt/debrid
+        read_only: true
+        bind: { propagation: rslave, create_host_path: false }
+      - type: bind                         # disque USB Trident (chantier 13/12) : LECTURE SEULE ; dossier vide immuable si le disque est absent
+        source: "/srv/media/trident/Films"
+        target: /srv-trident/films
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind                         # disque USB Trident (chantier 13/12) : LECTURE SEULE ; dossier vide immuable si le disque est absent
+        source: "/srv/media/trident/Séries"
+        target: /srv-trident/series
+        read_only: true
+        bind: { create_host_path: false }
+    mem_limit: 3g                          # V3-09 (19/12/2026, B3-30) : 1g -> 3g (cache de pages a sa limite)
+    secrets: [ samba_kodi_password ]
+    ports: [ "${LAN_IP}:445:445" ]
+    depends_on: [ decypharr ]
+
+  homepage:
+    <<: *commun
+    image: ghcr.io/gethomepage/homepage:v2.10.0@sha256:4bc3722255a9265326a963ec0897fd4281a3431f7506e0b4f72dd51187f2242f
+    container_name: media-homepage
+    cap_drop: [ ALL ]                      # audit 22/12 (M-10) : entrypoint (chown, changement d'utilisateur)
+    cap_add: [ CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER ]
+    environment:
+      PUID: ${PUID}
+      PGID: ${PGID}
+      TZ: ${TZ}
+      HOMEPAGE_ALLOWED_HOSTS: "${LAN_IP}:3010,127.0.0.1:3010,localhost:3010,station.exemple.ts.net:3010"
+    env_file: [ ./secrets/homepage.env ]
+    volumes: [ "./config/homepage:/app/config", "./config/homepage/icons:/app/public/icons:ro" ]
+    mem_limit: 512m
+    ports: [ "${LAN_IP}:3010:3000", "127.0.0.1:3010:3000" ]
+
+  # --- Notifications locales (ntfy) : accès refusé par défaut, utilisateur + jeton (secrets/apps.env). LAN + loopback seulement.
+  #     Les applis (Radarr, Sonarr, Prowlarr) joignent le serveur par http://ntfy:8080 (réseau media-net).
+  ntfy:
+    <<: *commun
+    image: binwiederhier/ntfy:v2.38.4@sha256:921f9adcb8687d2e72904519b572f7dafdcba51fc37984d0df5466c88ec15559
+    container_name: media-ntfy
+    command: [ "serve" ]
+    user: "${PUID}:${PGID}"
+    environment:
+      TZ: ${TZ}
+      NTFY_BASE_URL: "https://station.exemple.ts.net:2586"   # 22/12 : adresse Tailscale (doit être celle où l'iPhone s'abonne, pour le relais)
+      NTFY_UPSTREAM_BASE_URL: "https://ntfy.sh"   # 22/12, accord de jmorin : réveil de l'iPhone par APNs via ntfy.sh (empreinte + id seulement, pas le contenu)
+      NTFY_LISTEN_HTTP: ":8080"
+      NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
+      NTFY_CACHE_DURATION: 72h
+      NTFY_AUTH_FILE: /var/lib/ntfy/auth.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all
+      NTFY_ENABLE_LOGIN: "true"
+      NTFY_ENABLE_SIGNUP: "false"
+    volumes: [ ./config/ntfy:/var/lib/ntfy ]
+    mem_limit: 256m
+    cap_drop: [ ALL ]
+    read_only: true                        # système de fichiers racine en lecture seule (écritures : /var/lib/ntfy et /tmp)
+    tmpfs: [ "/tmp:size=16m,mode=1777" ]
+    ports: [ "${LAN_IP}:2586:8080", "127.0.0.1:2586:8080" ]
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/v1/health || exit 1" ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # --- Demandes (13/12 soir) : suivi « Mes demandes », notifications ntfy « Téléchargement lancé / Disponible » avec boutons Garder/Supprimer,
+  #     suppression protégée (pool AllDebrid seulement : JAMAIS le Trident ni un disque USB). Code : config/demandes/app/serveur.py (stdlib).
+  #     Publié sur le LAN et 127.0.0.1 seulement ; bibliothèque montée en LECTURE SEULE (sert à vérifier que les fichiers sont des liens AllDebrid).
+  demandes:
+    <<: *commun
+    image: python:3.13.11-alpine3.23@sha256:2f607129b1b915a949320bf0c4831a73d1c1b1be663c2b1d8c93aa35a5f44a95
+    container_name: media-demandes
+    cpu_shares: 512                            # 22/12 : chemin de lecture / pages utilisateur : poids ~20 (le reste de la pile : 128)
+    command: [ "python3", "-I", "/app/serveur.py" ]
+    user: "${PUID}:${PGID}"
+    env_file: [ ./secrets/demandes.env, ./secrets/dispo.env, ./secrets/mobile.env ]   # dispo.env (14/12/2026) : clés Prowlarr + AllDebrid du module « disponibilité » (dispo.py)
+    environment:
+      TZ: ${TZ}
+      PYTHONDONTWRITEBYTECODE: "1"
+      # 18/12/2026 (revue automatisations) : plafond du pré-calcul de nuit (dispo.py, défaut 220, atteint pour 530 titres suivis).
+      # 350 titres à 60 recherches/h (part « fond » de dispo.py, RECH_FOND) : la passe de 03:10 finit vers 09:00-10:00 (relevé Prowlarr du 19/12 ; REVUE-CODE M-11). Retour : retirer la ligne puis « docker compose -p media up -d --no-deps demandes ».
+      DISPO_NUIT_MAX: "350"
+      # 22/12/2026 : accès depuis Tailscale (tailscale serve https :8484 -> 127.0.0.1:8480), noms autorisés en plus de la liste blanche C-1.
+      DEMANDES_HOTES_SUPP: "station.exemple.ts.net:8484,station:8484,station.exemple.ts.net:8480,station:8480"
+    volumes:
+      - ./config/demandes/app:/app:ro
+      - ./config/demandes/data:/data
+      # pwa-qualite-20261223 : heures calmes des notifications (bibliothèque commune de la station, lecture seule, fichier seul)
+      - type: bind
+        source: ./scripts/nuit_calme.py
+        target: /opt/media-lib/nuit_calme.py
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${LIBRARY_ROOT}
+        target: /data/library
+        read_only: true
+        bind: { propagation: rslave, create_host_path: false }
+      # 19/12/2026 (portails-20261219) : Trident en LECTURE SEULE, pour la provenance A/H (lien AllDebrid ou fichier réel) ; jamais écrit.
+      - type: bind
+        source: "/srv/media/trident/Films"
+        target: /mnt/trident/films
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: "/srv/media/trident/Séries"
+        target: /mnt/trident/series
+        read_only: true
+        bind: { create_host_path: false }
+      # 22/12/2026 (pwa-20261222, lot 4 « Sur ce téléphone ») : le fichier ORIGINAL est servi (Range, lecture seule) à VLC/Infuse et au téléchargement :
+      # il faut donc le montage AllDebrid (cibles des liens de la bibliothèque), en LECTURE SEULE, et le dossier des versions mobiles (lecture seule).
+      # Jamais de chemin libre : seuls les identifiants Radarr/Sonarr donnent un fichier (config/demandes/app/mobile.py, liste blanche de racines).
+      - type: bind
+        source: ${DEBRID_MOUNT}
+        target: /mnt/debrid
+        read_only: true
+        bind: { propagation: rslave, create_host_path: false }
+      - { type: bind, source: /srv/media/mobile, target: /mobile, read_only: true, bind: { create_host_path: false } }
+      # 19/12/2026 (assistant-20261219) : socket UNIX du relais media-assistant (modèle de langage LOCAL de la station, Ollama) ;
+      # aucun port de l'hôte ouvert au réseau Docker, aucune règle de pare-feu. Lecture seule suffit pour se connecter à une socket.
+      - type: bind
+        source: /run/media-assistant
+        target: /run/assistant
+        read_only: true
+        bind: { create_host_path: true }
+      # 19/12/2026 (assistant-20261219) : HTTPS de la maison (tls.py, port 8443) : certificat serveur + certificat PUBLIC de l'autorité.
+      # La clé de l'autorité (secrets/tls/ca.key) n'est JAMAIS montée.
+      - { type: bind, source: ./secrets/tls/demandes.crt, target: /tls/demandes.crt, read_only: true }
+      - { type: bind, source: ./secrets/tls/demandes.key, target: /tls/demandes.key, read_only: true }
+      - { type: bind, source: ./secrets/tls/ca.crt, target: /tls/ca.crt, read_only: true }
+    mem_limit: 256m
+    cap_drop: [ ALL ]
+    read_only: true
+    tmpfs: [ "/tmp:size=16m,mode=1777" ]
+    # pwa-flux-20261223 : plus de port publié ici : 8480 / 8484 sont tenus par media-porte (service « porte » ci-dessous), qui relaie vers demandes:8080.
+    # Avant : ports: [ "${LAN_IP}:8480:8080", "127.0.0.1:8480:8080", "${LAN_IP}:8484:8443", "127.0.0.1:8484:8443" ]
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1" ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    depends_on: [ ntfy, radarr, sonarr ]
+
+  # --- pwa-flux-20261223 : point d'entrée STABLE de « Mes demandes » (8480 HTTP, 8484 HTTPS, nom Tailscale inchangé : tailscale serve -> 127.0.0.1:8480).
+  #     Relaie chaque requête vers demandes:8080 (adresse du client transmise SIGNÉE ; tous les contrôles restent dans media-demandes) et envoie
+  #     LUI-MÊME les fichiers (VLC / Infuse, téléchargements, versions mobiles) après accord signé de la page : redémarrer ou mettre à jour
+  #     media-demandes ne coupe plus aucune lecture ; pendant le redémarrage de la page, les requêtes attendent (45 s au plus) au lieu d'échouer.
+  #     Code : config/porte/app/porte.py (stdlib, ne change pas avec la page). Clé : secrets/porte.env (dérivée de DEMANDES_SECRET). Retour : plan/GUIDE-EXPLOITATION.md.
+  porte:
+    <<: *commun
+    image: python:3.13.11-alpine3.23@sha256:2f607129b1b915a949320bf0c4831a73d1c1b1be663c2b1d8c93aa35a5f44a95
+    container_name: media-porte
+    cpu_shares: 512                            # chemin de lecture : même poids que demandes et stream
+    command: [ "python3", "-I", "/app/porte.py" ]
+    user: "${PUID}:${PGID}"
+    env_file: [ ./secrets/porte.env ]
+    environment:
+      TZ: ${TZ}
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./config/porte/app:/app:ro
+      # mêmes chemins que dans media-demandes, TOUS en lecture seule : la page dit quel fichier servir (signé), la porte re-vérifie la liste blanche
+      - { type: bind, source: "${LIBRARY_ROOT}", target: /data/library, read_only: true, bind: { propagation: rslave, create_host_path: false } }
+      - { type: bind, source: "${DEBRID_MOUNT}", target: /mnt/debrid, read_only: true, bind: { propagation: rslave, create_host_path: false } }
+      - { type: bind, source: "/srv/media/trident/Films", target: /mnt/trident/films, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "/srv/media/trident/Séries", target: /mnt/trident/series, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: /srv/media/mobile, target: /mobile, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: ./secrets/tls/demandes.crt, target: /tls/demandes.crt, read_only: true }
+      - { type: bind, source: ./secrets/tls/demandes.key, target: /tls/demandes.key, read_only: true }
+    mem_limit: 192m
+    pids_limit: 256
+    cap_drop: [ ALL ]
+    read_only: true
+    tmpfs: [ "/tmp:size=8m,mode=1777" ]
+    stop_grace_period: 30s                     # SIGTERM : plus de nouvelle connexion, 20 s pour finir les transferts en cours
+    ports: [ "${LAN_IP}:8480:8080", "127.0.0.1:8480:8080", "${LAN_IP}:8484:8443", "127.0.0.1:8484:8443" ]   # repris de demandes (mêmes adresses)
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/__porte/sante || exit 1" ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # --- Lecture de secours en STREAMING (14/12/2026) : « si le disque est débranché, streaming depuis AllDebrid ».
+  #     /stream?tmdb=&type=movie|episode&s=&e= : Prowlarr (C411 puis TorrentLeech) -> classement langue/qualité -> releases DÉJÀ EN CACHE
+  #     AllDebrid (magnet sans trackers : pas de passkey) -> URL directe. AUCUNE écriture dans Radarr/Sonarr (lecture de métadonnées).
+  #     Jeton porteur obligatoire (secrets/stream.env). LAN + loopback seulement. Code : config/stream/app/serveur.py (stdlib).
+  stream:
+    <<: *commun
+    image: python:3.13.11-alpine3.23@sha256:2f607129b1b915a949320bf0c4831a73d1c1b1be663c2b1d8c93aa35a5f44a95
+    container_name: media-stream
+    cpu_shares: 512                            # 22/12 : chemin de lecture / pages utilisateur : poids ~20 (le reste de la pile : 128)
+    command: [ "python3", "-I", "/app/serveur.py" ]
+    user: "${PUID}:${PGID}"
+    env_file: [ ./secrets/stream.env ]
+    environment:
+      TZ: ${TZ}
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./config/stream/app:/app:ro
+      - ./config/stream/data:/data
+    mem_limit: 128m
+    cap_drop: [ ALL ]
+    read_only: true
+    tmpfs: [ "/tmp:size=16m,mode=1777" ]
+    ports: [ "${LAN_IP}:8481:8080", "127.0.0.1:8481:8080" ]
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1" ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    depends_on: [ radarr, sonarr, prowlarr ]
+
+  # --- « Regarder ici » sur le téléphone (22/12/2026, pwa-20261222 lot 4) : remux HLS fMP4 à la volée, CPU SEULEMENT (cpus 4 = quota 400 %, nice 10 ;
+  #     pas de /dev/dri, pas de VAAPI ni de ROCm). Un seul flux à la fois, arrêt après 120 s sans requête. Joignable seulement par media-demandes
+  #     (jeton MOBILE_TOKEN, aucun port publié). Sources en lecture seule. Code : scripts/mobile/mobile_flux.py. Retour : voir plan/GUIDE-EXPLOITATION.md.
+  mobile-flux:
+    <<: *commun
+    image: media-dovi:1
+    container_name: media-mobile-flux
+    entrypoint: [ "nice", "-n", "10" ]
+    command: [ "python3", "-I", "/app/mobile_flux.py" ]
+    user: "${PUID}:${PGID}"
+    env_file: [ ./secrets/mobile.env ]
+    environment:
+      TZ: ${TZ}
+      PYTHONDONTWRITEBYTECODE: "1"
+    cpus: 4
+    cpu_shares: 512
+    mem_limit: 1g
+    cap_drop: [ ALL ]
+    read_only: true
+    tmpfs: [ "/tmp:size=64m,mode=1777" ]
+    volumes:
+      - ./scripts/mobile:/app:ro
+      - /srv/media/mobile/hls:/work
+      - { type: bind, source: "${LIBRARY_ROOT}", target: /data/library, read_only: true, bind: { propagation: rslave, create_host_path: false } }
+      - { type: bind, source: "${DEBRID_MOUNT}", target: /mnt/debrid, read_only: true, bind: { propagation: rslave, create_host_path: false } }
+      - { type: bind, source: "/srv/media/trident/Films", target: /mnt/trident/films, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "/srv/media/trident/Séries", target: /mnt/trident/series, read_only: true, bind: { create_host_path: false } }
+    healthcheck:
+      test: [ "CMD-SHELL", "python3 -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=4)\" || exit 1" ]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+
+  # --- Alertes de NOUVELLES VERSIONS d'images (Diun) : notification ntfy (sujet media), AUCUNE mise à jour automatique.
+  #     Pas de socket Docker : Diun lit config/diun/conf/images.yml (généré depuis ce fichier par scripts/diun-preparer.py --appliquer).
+  #     Contrôle quotidien à 10:00 ; aucun port publié ; système de fichiers en lecture seule.
+  #     23/12/2026 (nuit-suites-20261223) : 06:00 -> 10:00 et plus de contrôle au démarrage (la recréation nocturne des conteneurs,
+  #     vers 03:30, déclenchait un contrôle et 4 annonces en pleine nuit) : annonces en journée seulement, hors heures calmes.
+  diun:
+    <<: *commun
+    image: crazymax/diun:4.34.0@sha256:f350e8e7cc0e3b33d500e2fc462ac9273d8954327f32e2501b34b6bef5a0de3e
+    container_name: media-diun
+    command: [ "serve" ]
+    user: "${PUID}:${PGID}"
+    environment:
+      TZ: ${TZ}
+      LOG_LEVEL: info
+      DIUN_WATCH_WORKERS: "3"
+      DIUN_WATCH_SCHEDULE: "0 10 * * *"
+      DIUN_WATCH_RUNONSTARTUP: "false"
+      DIUN_WATCH_JITTER: "60s"
+      DIUN_WATCH_FIRSTCHECKNOTIF: "false"
+      DIUN_DB_PATH: /data/diun.db
+      DIUN_PROVIDERS_FILE_FILENAME: /etc/diun/images.yml
+      # 22/12/2026 (homepage-ntfy, 2e passe) : notification en français, priorité « information » (2), sans changer ce qui est surveillé
+      DIUN_NOTIF_NTFY_PRIORITY: "2"
+      DIUN_NOTIF_NTFY_TAGS: "mise à jour"
+      DIUN_NOTIF_NTFY_TEMPLATETITLE: '{{ if (eq .Entry.Status "new") }}Nouvelle version : {{ .Entry.Image.Path }} {{ .Entry.Image.Tag }}{{ else }}Image republiée : {{ .Entry.Image.Path }} {{ .Entry.Image.Tag }}{{ end }}'
+      DIUN_NOTIF_NTFY_TEMPLATEBODY: '{{ if (eq .Entry.Status "new") }}Nouvelle étiquette {{ .Entry.Image.Tag }} publiée pour {{ .Entry.Image.Path }}. Rien ne change tout seul : compose.yaml reste épinglé, mise à jour à décider.{{ else }}L''étiquette {{ .Entry.Image.Tag }} de {{ .Entry.Image.Path }} a été republiée (nouvelle empreinte). Rien à faire : la pile reste sur l''empreinte épinglée.{{ end }}'
+    env_file: [ ./secrets/diun.env ]
+    volumes:
+      - ./config/diun/data:/data
+      - ./config/diun/conf:/etc/diun:ro
+    mem_limit: 128m
+    cap_drop: [ ALL ]
+    read_only: true
+    tmpfs: [ "/tmp:size=16m,mode=1777" ]
+    depends_on: [ ntfy ]
+
+secrets:
+  samba_kodi_password:
+    file: ./secrets/samba_kodi_password
+
+networks:
+  media-net:
+    name: media-net
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-media
+    ipam:
+      config:
+        - subnet: 172.31.90.0/24

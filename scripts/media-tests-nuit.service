@@ -1,0 +1,42 @@
+[Unit]
+Description=Tests de non-régression hors ligne de la pile média (faux serveurs locaux ; ntfy seulement si rouge ou retour au vert ; tuile Homepage)
+Documentation=file:///srv/media-stack/plan/GUIDE-EXPLOITATION.md
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+Nice=15
+IOSchedulingClass=idle
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/tests/tout-lancer.py --lancer
+TimeoutStartSec=2h
+# Code 3 = au moins une serie rouge : tout-lancer.py a deja envoye SA notification (pas de doublon par OnFailure) ;
+# tout autre echec (plantage du lanceur, delai global, bac a sable) passe par OnFailure.
+SuccessExitStatus=3
+# Bac a sable (style des drop-ins durcissement-20261222). Ecarts voulus : CAP_SYS_ADMIN/CAP_NET_ADMIN, @mount et RestrictNamespaces=net
+# (reseau prive « unshare -n » de chaque serie ; tmpfs et mergerfs du banc du rapatriement), PrivateDevices=no (/dev/fuse pour mergerfs).
+# La box (10.0.0.20 / 10.0.0.21) et tout le reseau hors boucle locale sont refuses. Retour : voir plan/GUIDE-EXPLOITATION.md (Tests de la nuit).
+NoNewPrivileges=yes
+ProtectSystem=strict
+StateDirectory=media-tests-nuit
+StateDirectoryMode=0755
+ReadWritePaths=/srv/media-stack/plan/tests
+ProtectHome=yes
+InaccessiblePaths=/etc/autre-service /srv/autre-service-secrets /srv/autre-service-kb /srv/autre-service-app /root
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=net
+RestrictRealtime=yes
+# RestrictSUIDSGID absent : son filtre renvoie ENOSYS a openat2, que GNU tar 1.35 utilise sans repli (faux hote Kodi : « stat impossible »).
+# NoNewPrivileges=yes empeche deja tout gain de privilege par un binaire setuid.
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+IPAddressAllow=localhost
+IPAddressDeny=any
+CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE CAP_SYS_ADMIN CAP_NET_ADMIN CAP_KILL
+SystemCallFilter=@system-service @mount
+SystemCallArchitectures=native

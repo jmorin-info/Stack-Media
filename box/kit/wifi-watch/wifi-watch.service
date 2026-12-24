@@ -1,0 +1,13 @@
+[Unit]
+Description=Reconnexion du Wi-Fi apres veille (connman en failure)
+After=connman.service
+Wants=connman.service
+
+[Service]
+Type=simple
+ExecStart=/bin/sh /storage/.config/wifi-watch.sh
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

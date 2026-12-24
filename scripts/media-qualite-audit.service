@@ -1,0 +1,12 @@
+[Unit]
+Description=Meilleure qualite automatique : audit hebdomadaire « meilleure version disponible » (plafond 30 remplacements/semaine)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service local-fs.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/qualite/qualite-audit.py --appliquer --max-recherches 400 --max-remplacements 30 --duree-max 11
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=14h

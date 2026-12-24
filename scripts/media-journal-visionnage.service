@@ -1,0 +1,12 @@
+[Unit]
+Description=Journal de visionnage : une lecture JSON-RPC au plus par minute, rien si la box est éteinte (collections-20261219)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/journal-visionnage.py --appliquer
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=50

@@ -1,0 +1,11 @@
+[Unit]
+Description=Pour toi : calcul nocturne des goûts et des suggestions (media-demandes, gouts.py ; aucune recherche d'indexeur)
+Documentation=file:///srv/media-stack/GUIDE.md file:///srv/media-stack/plan/portails-20261218/gouts.md
+After=media-stack.service docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker exec media-demandes python3 -I /app/gouts.py --calculer
+Nice=10
+TimeoutStartSec=1h

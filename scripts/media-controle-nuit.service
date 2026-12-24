@@ -1,0 +1,11 @@
+[Unit]
+Description=Contrôle de bout en bout de la pile média (lecture seule ; 1 ntfy si anomalie ; tuile Homepage)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service docker.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+Nice=10
+ExecStart=/srv/media-stack/scripts/controle-nuit.sh --appliquer
+TimeoutStartSec=15min

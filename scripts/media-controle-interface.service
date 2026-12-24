@@ -1,0 +1,12 @@
+[Unit]
+Description=Contrôle quotidien de l'interface de la box (patchs, erreurs kodi.log, crashlogs, temps de l'accueil) - lecture seule
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service docker.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/controle-interface.py
+SuccessExitStatus=3
+Nice=10
+TimeoutStartSec=20min

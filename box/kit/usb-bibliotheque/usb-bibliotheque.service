@@ -1,0 +1,13 @@
+[Unit]
+Description=Ajout automatique des disques USB (/var/media/<LABEL>) a la bibliotheque Kodi
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -u /storage/.config/usb-bibliotheque/usb-bibliotheque.py demon
+Restart=always
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

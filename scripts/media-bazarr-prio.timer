@@ -1,0 +1,11 @@
+[Unit]
+Description=Sous-titres FR prioritaires des series en cours, deux fois par jour (07:20 et 17:20)
+
+[Timer]
+OnCalendar=*-*-* 07:20:00
+OnCalendar=*-*-* 17:20:00
+RandomizedDelaySec=5min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

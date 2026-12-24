@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="script.infos.techniques" name="Infos techniques" version="1.0.1" provider-name="jmorin">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+  </requires>
+  <extension point="xbmc.python.script" library="default.py">
+    <provides>executable</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <reuselanguageinvoker>false</reuselanguageinvoker>
+    <summary lang="fr_FR">Panneau « Infos techniques » pendant la lecture (fichier, vidéo, audio, sous-titres, HDMI, lecture, box)</summary>
+    <description lang="fr_FR">Ouvert depuis l'OSD de lecture d'Arctic Fuse 3 (panneau Vidéo : ligne « Infos techniques ») ou par la touche jaune de la télécommande : un panneau lisible à 3 m, rafraîchi toutes les 2 s tant qu'il est ouvert (aucun processus, aucun coût fermé). Fichier : nom, taille, provenance A/H, chemin court. Vidéo : définition, codec, débit moyen, fréquence, HDR10 / HDR10+ / HLG / Dolby Vision (profil, couches BL/EL/RPU, FEL/MEL d'après la base qualité de la station). Audio : piste, langue, codec, canaux, Atmos / DTS:X, passthrough, ce qui part vers la barre. Sous-titres : piste, texte ou image. Sortie HDMI : mode, fréquence, espace couleur, profondeur, Dolby Vision actif. Lecture : images perdues, cache, débit réseau, Wi-Fi (signal, débit négocié). Box : température du SoC, charge, mémoire, versions CoreELEC et Kodi. Lecture seule : aucune écriture, aucun réglage modifié. La base qualité est lue par la route GET /api/qualite/fiche de media-demandes (jeton de l'add-on « Mes demandes »). Retour ferme le panneau.</description>
+    <platform>all</platform>
+    <license>GPL-3.0-or-later</license>
+    <assets><icon>icon.png</icon></assets>
+  </extension>
+</addon>

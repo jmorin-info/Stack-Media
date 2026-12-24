@@ -1,0 +1,150 @@
+# Kodi Media Center language file
+# Addon id: service.seance.cinema
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: fr_FR\n"
+
+msgctxt "#32000"
+msgid "Screening"
+msgstr "Séance"
+
+msgctxt "#32001"
+msgid "Weekly screening"
+msgstr "Séance de la semaine"
+
+msgctxt "#32002"
+msgid "Sound intro before the movie"
+msgstr "Intro son avant le film"
+
+msgctxt "#32010"
+msgid "Play the screening before the first movie of the week"
+msgstr "Passer la séance avant le premier film de la semaine"
+
+msgctxt "#32011"
+msgid "Number of trailers"
+msgstr "Nombre de bandes-annonces"
+
+msgctxt "#32012"
+msgid "Screening offered from"
+msgstr "Séance proposée à partir du"
+
+msgctxt "#32013"
+msgid "« Coming soon » card before the trailers"
+msgstr "Carton « Prochainement » avant les bandes-annonces"
+
+msgctxt "#32014"
+msgid "Replay the screening before the next movie"
+msgstr "Rejouer la séance avant le prochain film"
+
+msgctxt "#32015"
+msgid "Sound intro (Dolby / DTS / neutral) right before the movie"
+msgstr "Intro son (Dolby / DTS / neutre) juste avant le film"
+
+msgctxt "#32016"
+msgid "Sound intro"
+msgstr "Intro son"
+
+msgctxt "#32017"
+msgid "Intercept movie playback"
+msgstr "Intercepter le lancement des films"
+
+msgctxt "#32030"
+msgid "Monday"
+msgstr "lundi"
+
+msgctxt "#32031"
+msgid "Tuesday"
+msgstr "mardi"
+
+msgctxt "#32032"
+msgid "Wednesday"
+msgstr "mercredi"
+
+msgctxt "#32033"
+msgid "Thursday"
+msgstr "jeudi"
+
+msgctxt "#32034"
+msgid "Friday"
+msgstr "vendredi"
+
+msgctxt "#32035"
+msgid "Saturday"
+msgstr "samedi"
+
+msgctxt "#32036"
+msgid "Sunday"
+msgstr "dimanche"
+
+msgctxt "#32040"
+msgid "with the weekly screening"
+msgstr "avec la séance de la semaine"
+
+msgctxt "#32041"
+msgid "before every movie"
+msgstr "avant chaque film"
+
+msgctxt "#32050"
+msgid "Once a week, never for an episode, a resume or the Kids profile."
+msgstr "Une fois par semaine, jamais sur un épisode, une reprise ou le profil Enfants."
+
+msgctxt "#32051"
+msgid "The first trailers of the screening (ranked by taste)."
+msgstr "Les premières bandes-annonces de la séance (classées selon tes goûts)."
+
+msgctxt "#32052"
+msgid "The weekly screening is only offered from this day."
+msgstr "La séance de la semaine (composée le mercredi) n'est proposée qu'à partir de ce jour."
+
+msgctxt "#32053"
+msgid "Short opening card (station clips folder)."
+msgstr "Court carton d'ouverture (dossier clips de la station)."
+
+msgctxt "#32054"
+msgid "Clears « seen »: the screening will play before the next movie."
+msgstr "Efface « déjà vue » : la séance repassera avant le prochain film."
+
+msgctxt "#32055"
+msgid "Chosen from the movie: Dolby Vision + Atmos, Atmos, DTS:X, else neutral. Skippable with one press."
+msgstr "Choisie selon le film : Dolby Vision + Atmos, Atmos, DTS:X, sinon neutre. Passable d'un appui (Suivant, Stop, Retour)."
+
+msgctxt "#32056"
+msgid "With the weekly screening only (default), or before every library movie."
+msgstr "Avec la séance hebdomadaire seulement (défaut), ou avant chaque film de la bibliothèque."
+
+msgctxt "#32057"
+msgid "Off: the screening only starts from the home row or button."
+msgstr "Désactivé : la séance ne se lance plus que par la rangée ou le bouton de l'accueil."
+
+msgctxt "#32018"
+msgid "Local folder for intros and demos (box)"
+msgstr "Dossier local des intros et démos (box)"
+
+msgctxt "#32058"
+msgid "Copy made by scripts/seance-clips-box.sh (internal storage or USB disk): the intro works even with the station off. Otherwise Samba."
+msgstr "Copie posée par scripts/seance-clips-box.sh (stockage interne ou disque USB) : l'intro marche même station éteinte. Sinon Samba."
+
+msgctxt "#32019"
+msgid "« Your movie is about to start » card before the Dolby / DTS intro"
+msgstr "Carton « Votre film va commencer » avant l'intro Dolby / DTS"
+
+msgctxt "#32059"
+msgid "6-second house card (fade to black) right before the Dolby or DTS intro."
+msgstr "Carton maison de 6 s (fondu au noir) juste avant l'intro Dolby ou DTS."
+
+msgctxt "#32060"
+msgid "Séance avant"
+msgstr "Séance avant"
+
+msgctxt "#32061"
+msgid "Films seulement"
+msgstr "Films seulement"
+
+msgctxt "#32062"
+msgid "Films et séries"
+msgstr "Films et séries"
+
+msgctxt "#32064"
+msgid "Une fois par semaine, avant un film (ou un épisode lancé à la main depuis sa fiche, jamais une reprise ni l'enchaînement Up Next)"
+msgstr "Une fois par semaine, avant un film (ou un épisode lancé à la main depuis sa fiche, jamais une reprise ni l'enchaînement Up Next)"

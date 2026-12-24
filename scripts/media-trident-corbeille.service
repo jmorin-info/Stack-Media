@@ -1,0 +1,12 @@
+[Unit]
+Description=Corbeille des doublons Trident : avertissement ntfy puis purge à 30 jours
+Documentation=file:///srv/media-stack/GUIDE.md
+After=local-fs.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/trident/trident-corbeille.py --appliquer
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=3600
