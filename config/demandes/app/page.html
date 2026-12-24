@@ -529,7 +529,7 @@ nav.vues #tv-pastille{position:relative!important;right:auto!important;bottom:au
     <section><h2>Séries en cours<span class="n" id="c-encours-s"></span></h2><div id="b-encours"></div></section>
     <section><h2>Séries en pause<span class="n" id="c-pause"></span></h2><p class="sous">Commencées, mais sans lecture depuis longtemps. Rien n'est jamais fait tout seul.</p><div id="b-pause"></div></section>
     <section><h2>Vu, à supprimer ?<span class="n" id="c-menage"></span></h2>
-      <p class="sous">Titres terminés depuis un moment. Rien n'est supprimé sans ton appui ; la suppression passe par Radarr/Sonarr (corbeille 60 jours). <span class="prov A">A</span> = en streaming AllDebrid (libère un emplacement), <span class="prov H">H</span> = fichier sur disque.</p>
+      <p class="sous">Titres terminés depuis un moment. Rien n'est supprimé sans ton appui ; la suppression passe par Radarr/Sonarr (corbeille 30 jours). <span class="prov A">A</span> = en streaming AllDebrid (libère un emplacement), <span class="prov H">H</span> = fichier sur disque.</p>
       <div class="filtres" id="b-reglages" style="margin-top:0"></div>
       <div id="b-menage"></div></section>
     <p class="sante" id="b-sante"></p>
@@ -839,13 +839,13 @@ document.addEventListener("click",async e=>{
   if(a==="menage_selection"){
     const it=(MEN.items||[]).filter(x=>SEL.has(x.type+":"+x.tmdb));if(!it.length)return;
     const go=it.reduce((s,x)=>s+x.go,0).toFixed(1);
-    if(!await confirmerPage("Supprimer ces "+it.length+" titre(s) ("+go+" Go) ?\n\n"+it.map(x=>"• "+x.titre+(x.trident?" (disque de la maison, fichier réel)":"")).join("\n")+"\n\nRadarr/Sonarr les mettent dans leur corbeille 60 jours."))return;
+    if(!await confirmerPage("Supprimer ces "+it.length+" titre(s) ("+go+" Go) ?\n\n"+it.map(x=>"• "+x.titre+(x.trident?" (disque de la maison, fichier réel)":"")).join("\n")+"\n\nRadarr/Sonarr les mettent dans leur corbeille 30 jours."))return;
     b.disabled=true;let ok=0;
     for(const x of it){const d=await actionB({action:"menage_supprimer",type:x.type,tmdb:x.tmdb,confirme:true});if(d.ok){ok++;SEL.delete(x.type+":"+x.tmdb)}else msg(d.message||"Refusé.")}
-    msg(ok+" titre(s) supprimé(s). Corbeille Radarr/Sonarr 60 jours.");return chargerBilan();
+    msg(ok+" titre(s) supprimé(s). Corbeille Radarr/Sonarr 30 jours.");return chargerBilan();
   }
   const [type,tmdb]=(b.dataset.t||":").split(":");
-  if(a==="menage_supprimer"&&!await confirmerPage("Supprimer « "+b.dataset.nom+" » ("+b.dataset.go+" Go"+(b.dataset.prov==="A"?", streaming AllDebrid":", fichier sur disque")+") ?\nRadarr/Sonarr le mettent dans leur corbeille 60 jours ; la fiche disparaîtra de la télé."))return;
+  if(a==="menage_supprimer"&&!await confirmerPage("Supprimer « "+b.dataset.nom+" » ("+b.dataset.go+" Go"+(b.dataset.prov==="A"?", streaming AllDebrid":", fichier sur disque")+") ?\nRadarr/Sonarr le mettent dans leur corbeille 30 jours ; la fiche disparaîtra de la télé."))return;
   if(a==="pause_arreter"&&!(window.confirmerFeuille?await window.confirmerFeuille("Arrêter le suivi","Arrêter le suivi de « "+b.dataset.nom+" » ? Plus aucun nouvel épisode ne sera demandé. Rien n'est supprimé ; tu pourras reprendre le suivi.","Arrêter le suivi",true):confirm("Arrêter le suivi de « "+b.dataset.nom+" » ?")))return;   // pwa-design-20261223b : feuille de la page
   b.disabled=true;
   try{const d=await actionB({action:a,type,tmdb:+tmdb,confirme:a==="menage_supprimer"?true:undefined});msg(d.message||"Fait.");if(!d.ok)b.disabled=false;else chargerBilan()}
@@ -957,7 +957,7 @@ async function ficheTMDb(o){
   const genres=(f.genres||[]).slice(0,3).map(g=>g.charAt(0).toUpperCase()+g.slice(1)).join(", ");
   const meta=[typeTxt(f.type),f.annee,f.duree?(f.type==="tv"?hm(f.duree)+" / épisode":hm(f.duree)):null,f.saisons?f.saisons+" saison"+(f.saisons>1?"s":""):null,f.chaine,f.certif?(/^\d+$/.test(f.certif)?f.certif+" ans":f.certif):null].filter(Boolean).map(esc).join(" · ")+(f.note?(" · "+ic("star","l")+" "+(+f.note).toFixed(1)):"");
   const q=f.qualite||[];
-  const qual=`<div class="bloc"><h4>Qualité et langue</h4>
+  const qual=`<div class="bloc"${f.qualite_source==="mediatheque"?` data-hc-titre="${esc(f.titre||o.titre||"")}" data-hc-annee="${esc(f.annee||o.annee||"")}" data-hc-type="${esc(f.type||o.type||"")}" data-hc-tmdb="${esc(f.tmdb||o.tmdb||"")}"`:""}><h4>Qualité et langue</h4>
      ${q.length?`<div class="badges">${badgesTech(q)}</div><div class="detail">${f.qualite_source==="mediatheque"?"Version dans ta médiathèque":"Version disponible maintenant (vérifiée)"}${f.langue_dispo?" · "+esc(f.langue_dispo):""}</div>`:f.langue_dispo?`<div class="detail">Disponible : ${esc(f.langue_dispo)}</div>`:""}
      <div class="detail">Langue prévue : <strong>${esc(f.langue_prevue||"")}</strong></div>${f.vise&&f.qualite_source!=="mediatheque"?`<div class="detail">${esc(f.vise)}</div>`:""}</div>`;
   const jal=(so.jalons||[]).length||bo?`<div class="bloc"><h4>Sorties</h4>${(so.jalons||[]).length?`<ul class="jalons">${so.jalons.map(x=>`<li class="${x.passe?"passe":""}"><span class="d">${esc(x.date_txt)}</span><span>${esc(x.quoi)}${x.estime?" <small>(estimation)</small>":""}</span></li>`).join("")}</ul>`:""}
@@ -1029,7 +1029,7 @@ document.addEventListener("click",async e=>{
   const nom=o.titre+(o.annee?" ("+o.annee+")":"");
   /* pwa-design-20261223b : feuille de confirmation de la page (window.confirmerFeuille, design.js) au lieu de la boîte du navigateur ; mots de tous les jours */
   const cf=(t,x,bt,d)=>window.confirmerFeuille?window.confirmerFeuille(t,x,bt,d):Promise.resolve(confirm(x));
-  if(a==="supprimer"&&!await cf("Supprimer","« "+nom+" » sera retiré de la médiathèque et de la TV (corbeille 60 jours).","Supprimer",true))return;
+  if(a==="supprimer"&&!await cf("Supprimer","« "+nom+" » sera retiré de la médiathèque et de la TV (corbeille 30 jours).","Supprimer",true))return;
   if(a==="annuler"&&!await cf("Annuler la demande","Annuler la demande de « "+nom+" » ? Rien n'a été gardé.","Annuler la demande",true))return;
   if(a==="ameliorer"&&!await cf("Meilleure qualité","Chercher une meilleure qualité pour « "+nom+" » ? La version actuelle reste jusqu'à l'arrivée de la nouvelle.","Chercher"))return;
   if(a==="demander"&&!await cf("Demander","« "+nom+" » sera ajouté à la médiathèque de la maison.\nLangue prévue : "+(o.langue_prevue||"règles de la maison"),"Demander"))return;
@@ -1166,6 +1166,6 @@ chargerVue();chargerVitrine();chargerReprendre();chargerListe();chargerSagas();
 <script src="/vus.js?v=7"></script><!-- pwa-vus-20261222 : état vu / non vu, Mes notes, « Annuler » (vus.py ; écritures sur la box par scripts/vus-appliquer.py) -->
 <script src="/collec.js?v=5"></script><script src="/retro.js?v=2"></script><!-- collections-20261219 : onglet Collections ; Bilan : rétrospective et santé des fichiers (collec.py, retro.py) -->
 <script src="/versions.js?v=2"></script><!-- pwa-versions-20261222 : « Choisir la version » (versions.py) -->
-<script src="/recap.js?v=1"></script><script src="/affiche.js?v=3"></script><!-- pwa-suite-20261224 : À la une vivante (bande-annonce locale muette), logos (recap.py) --><!-- pwa-suite-20261224 : récap « Ton année » (recap.py) --><script src="/design.js?v=20"></script><!-- pwa-design-20261223b : v=15, puis 16 (lot F ; options 16, mobile 10, tv 9, vus 6) --><!-- design-20261222 : couche de design (jetons, navigation, accueil, fiche…) ; à charger en dernier -->
+<script src="/recap.js?v=1"></script><script src="/affiche.js?v=3"></script><!-- pwa-suite-20261224 : À la une vivante (bande-annonce locale muette), logos (recap.py) --><!-- pwa-suite-20261224 : récap « Ton année » (recap.py) --><script src="/design.js?v=20"></script><script src="/regarder.js?v=1"></script><script src="/arte.js?v=1"></script><!-- pwa-suite-20261224 : « Documentaires ARTE » (arte.py) --><!-- pwa-suite-20261224 : « Versions et qualité » (regarder.py) --><!-- pwa-design-20261223b : v=15, puis 16 (lot F ; options 16, mobile 10, tv 9, vus 6) --><!-- design-20261222 : couche de design (jetons, navigation, accueil, fiche…) ; à charger en dernier -->
 </body>
 </html>

@@ -23,9 +23,9 @@ DATA = "/srv/media-stack/config/demandes/data"
 LECTURES = {"/", "/index.html", "/manifest.webmanifest", "/sw.js", "/w/demandes", "/w/vitrine", "/w/vue", "/w/fiche", "/w/chercher", "/w/calendrier",
             "/w/sagas", "/w/bilan", "/w/menage", "/w/options", "/w/fichiers", "/w/collections", "/w/collection", "/w/retro", "/w/integrite",
             "/w/pour-toi", "/w/a-noter", "/w/note", "/w/gardes-supprimes", "/w/vus/notes", "/w/vus/masques", "/w/garder-local/etat",
-            "/w/profils", "/w/tv/profil", "/w/recap", "/w/medias/index", "/w/top-maison", "/w/mobile/info", "/w/mobile/saison", "/w/mobile/diagnostic", "/w/profil", "/w/seance.json", "/health"}
+            "/w/profils", "/w/tv/profil", "/w/recap", "/w/medias/index", "/w/top-maison", "/w/une", "/w/home-cinema", "/w/regarder/versions", "/w/arte", "/w/foyer/suivis", "/w/foyer/semaine", "/w/mobile/info", "/w/mobile/saison", "/w/mobile/diagnostic", "/w/profil", "/w/seance.json", "/health"}
 STATIQUE = re.compile(r"^/([a-z_]+\.js|apple-touch-icon[\w-]*\.png|icon-[\w-]+\.png|splash/[\dx]+\.png)$")
-MEDIAS = re.compile(r"^/w/(recap/ba/\d{1,9}\.mp4|medias/logo/(movie|tv)/\d{1,9}\.png)$")   # pwa-suite-20261224 : bandes-annonces et logos LOCAUX (lecture de fichiers)
+MEDIAS = re.compile(r"^/w/(recap/ba/\d{1,9}\.mp4|medias/logo/(movie|tv)/\d{1,9}\.png|arte/image/(\d{6}-\d{3}-[A-Z]|RC-\d{6})\.jpg)$")   # pwa-suite-20261224 : bandes-annonces et logos LOCAUX (lecture de fichiers)
 BLOQUES = re.compile(r"^/(w/mobile/(f|m|st|hls)/|w/flux/|w/mobile/hls)")
 
 

@@ -134,7 +134,7 @@ document.addEventListener("click",async ev=>{
   ev.preventDefault();
   const a=b.dataset.g,nom=CTX.titre||"ce titre";
   if(a==="retour"){
-    if(!await confirmerPage("La copie locale part dans la corbeille (60 jours) et le titre redevient un lien AllDebrid.\n\nRevenir au streaming pour « "+nom+" » ?"))return;
+    if(!await confirmerPage("La copie locale part dans la corbeille (30 jours) et le titre redevient un lien AllDebrid.\n\nRevenir au streaming pour « "+nom+" » ?"))return;
     await poster(CTX,"retour",b);
   }else if(a==="garder-ep"){
     const c=Object.assign({},CTX,{episode:+b.dataset.e});

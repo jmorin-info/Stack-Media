@@ -33,7 +33,7 @@ except ImportError:       # essais hors ligne sans foyer.py
 NIVEAUX = {"aime_pas": 1, "aime": 4, "adore": 5, "aucune": 0}
 LIBELLES = {1: "Je n'aime pas", 2: "Je n'aime pas", 3: "Moyen", 4: "J'aime", 5: "J'adore"}
 SOURCES = ("PWA", "TV", "Assistant", "Kodi")
-JOURS_CORBEILLE = 60                 # corbeille Radarr/Sonarr : 60 jours (biblio.py, GUIDE-USAGE)
+JOURS_CORBEILLE = 30                 # corbeille Radarr/Sonarr : 30 jours depuis le 24/12 (commit 3f90512) (biblio.py, GUIDE-USAGE)
 VERROU = threading.RLock()
 _MEMO = {}
 

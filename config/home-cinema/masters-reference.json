@@ -1,0 +1,9 @@
+{
+ "_lisezmoi": "audit-expert-integration-20261224, LOT 3 (réponse 4 de jmorin : oui). Liste tenue À LA MAIN, 30 titres au plus : remasterisations contestées. Affichage et verrou seulement (« Choisir la version »), JAMAIS une règle automatique. Exemples ci-dessous À VALIDER par jmorin (statut « a-valider ») ; une source publique par ligne.",
+ "max": 30,
+ "titres": [
+  {"titre": "Terminator 2 : Le Jugement dernier", "annee": 1991, "edition_contestee": "UHD 4K 2017 (réduction de bruit marquée, grain lissé)", "conseil": "proposer aussi l'ancienne édition Blu-ray", "source": "https://hometheaterforum.com/terminator-2-judgement-day-uhd-review/", "statut": "a-valider"},
+  {"titre": "True Lies", "annee": 1994, "edition_contestee": "UHD 4K 2024 (traitement par IA des visages et du grain)", "conseil": "proposer l'ancienne édition s'il y en a une", "source": "https://www.joblo.com/true-lies-gets-a-controversial-4k-upgrade/", "statut": "a-valider"},
+  {"titre": "Aliens", "annee": 1986, "edition_contestee": "UHD 4K 2024 (même traitement, avis partagés)", "conseil": "afficher l'avertissement, garder le choix", "source": "https://www.soundandvision.com/content/aliens-abyss-true-lies-4k-blu-ray-last", "statut": "a-valider"}
+ ]
+}

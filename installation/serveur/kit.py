@@ -1233,6 +1233,9 @@ PROPRES_STATION = {
     "media-qualite-retour-son.timer": "filet des remplacements de langue et de qualité, eux-mêmes propres à la station (corbeille du Trident)",
     "media-sante-animes.timer": "santé des fichiers, animés (sante-fichiers-20261224) : script non versionné, chantier en cours",
     "media-son-animation.timer": "son des films d'animation (son-animation-20261224) : remplacements de nuit, pas encore essayé ailleurs",
+    "media-box-sonde.timer": "sonde de retour de la pause d'absence de la box (box-absence-20261224) : compare la clé SSH de la box à config/kodi-ssh/known_hosts, que le kit de la box ne remplit pas (il garde la sienne) ; ailleurs elle garderait la pause et alerterait. La pause elle-même (drop-ins ExecCondition) suit les unités posées et se lève à la main (scripts/box-absence.py --retour)",
+    "media-qualite-a-choisir.timer": "versions « à choisir » (audit-expert-integration-20261224) : bâtie sur le relevé des versions réelles et l'audit qualité, eux-mêmes propres à la station",
+    "media-qualite-a-choisir-decisions.path": "décisions « à choisir » de la page (audit-expert-integration-20261224) : va avec media-qualite-a-choisir",
     "media-versions-reelles.timer": "relevé des versions chez les indexeurs (versions-reelles-20261224) : budget d'indexeurs de la station, pas encore essayé ailleurs",
 }
 UNITE_CONTROLE = """[Unit]

@@ -490,6 +490,8 @@ def occupation(disque, duree=3.0):
 def kodi_urls():
     if KODI_URLS:
         return KODI_URLS
+    if os.path.exists(PILE + "/config/BOX-ABSENTE"):   # box-absence-20261224 : pause d'absence, aucune requête (= box injoignable)
+        return []
     return ["http://%s:8080/jsonrpc" % h for h in (sec("COREELEC_HOST"), sec("COREELEC_HOST_SECOURS")) if h]
 
 

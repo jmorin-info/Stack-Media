@@ -89,6 +89,8 @@ def arr(app, chemin, params=None, delai=120):
 def kodi(methode, params=None, delai=8):
     auth = "Basic " + base64.b64encode(("%s:%s" % (APPS.get("KODI_WEB_USER", ""), APPS.get("KODI_WEB_PASSWORD", ""))).encode()).decode()
     err = None
+    if os.path.exists("/srv/media-stack/config/BOX-ABSENTE"):   # box-absence-20261224 : pause d'absence, aucune requête
+        raise RuntimeError("box en pause d'absence : rien envoyé")
     for h in [MEDIA.get("COREELEC_HOST", "10.0.0.20"), "10.0.0.21"]:
         try:
             corps = json.dumps({"jsonrpc": "2.0", "id": 1, "method": methode, "params": params or {}}).encode()

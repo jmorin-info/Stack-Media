@@ -390,7 +390,13 @@ def bloc(E):
         e = E[cle]
         t.append(f"    - {nom}:\n        icon: /icons/etat/{icone}-{e['etat']}.svg\n" + (f"        href: {lien}\n" if lien else "")
                  + f"        description: {q(MOTS[e['etat']] + ' · ' + e['desc'])}\n" + widget(*champs))
-    t.append("""    - Box du salon:
+    if os.path.exists("/srv/media-stack/config/BOX-ABSENTE"):   # box-absence-20261224 : pause d'absence, plus de ping vers la box
+        t.append(f"""    - Box du salon:
+        icon: /icons/tv-minimal-play.svg
+        description: "En pause d'absence depuis le {time.strftime('%d/%m', time.localtime(os.path.getmtime('/srv/media-stack/config/BOX-ABSENTE')))} : rien ne lui est envoyé"
+""")
+    else:
+        t.append("""    - Box du salon:
         icon: /icons/tv-minimal-play.svg
         href: http://10.0.0.20:8080
         description: "Pastille : la box répond au ping (Wi-Fi 5 GHz)"

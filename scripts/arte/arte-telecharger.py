@@ -392,7 +392,7 @@ def place(regl, besoin=0):
     utilise = A.taille_dossier(A.BIBLIO) if os.path.isdir(A.BIBLIO) else 0
     plafond = float(regl['plafond_go'] if regl.get('plafond_go') is not None else 150) * 1e9
     libre = A.libre_octets(os.path.dirname(A.BIBLIO)) or 0
-    marge = float(regl['marge_libre_go'] if regl.get('marge_libre_go') is not None else 300) * 1e9
+    marge = A.marge_go(regl) * 1e9                          # échelle commune du WD (seuils_espace, classe « qualite »)
     if utilise + besoin > plafond:
         return 'plafond du dossier atteint (%.1f Go utilisés + %.1f Go prévus > %d Go)' % (utilise / 1e9, besoin / 1e9, plafond / 1e9), utilise, libre
     if libre - besoin < marge:

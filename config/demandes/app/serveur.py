@@ -36,6 +36,10 @@ try:      # collections-20261219 : collections intelligentes (collec.py) ; rétr
 except Exception as _e:    # module absent ou cassé : la page fonctionne sans ces onglets
     collec = retro = None
 import versions   # pwa-versions-20261222 : « Choisir la version » (versions.py) : /w/versions*, /api/versions*, /versions.js
+import homecinema   # pwa-suite-20261224 : données home cinéma en lecture seule (/w/home-cinema)
+import une     # pwa-suite-20261224 : « À la une » multiple et automatique (/w/une, /api/une)
+import arte   # pwa-suite-20261224 : « Documentaires ARTE » (/w/arte*, lecture des fichiers de la station, demandes déposées)
+import regarder   # pwa-suite-20261224 : « Regarder » et « Versions et qualité » d'un film (/w/regarder/versions, lecture seule)
 import recap   # pwa-suite-20261224 : récap « Ton année » (/w/recap, /w/recap/ba/<tmdb>.mp4 : bandes-annonces locales par plages, /recap.js)
 import foyer   # pwa-suite-20261224 : profils du foyer (titulaire, second adulte, Enfants…) et profil actif de la TV : /w/profils, /w/tv/profil, /api/tv/profil
 import portail   # page « Mes demandes » v2 (18/12/2026) : routes /w/vue, /w/vitrine, /w/fiche, /w/chercher, /w/bande-annonce, /w/ba/*
@@ -137,6 +141,8 @@ STATIQUES["/mobile.js"] = ("mobile.js", "text/javascript")   # lot 4 pwa-2026122
 STATIQUES["/design.js"] = ("design.js", "text/javascript")
 STATIQUES["/profils.js"] = ("profils.js", "text/javascript")
 STATIQUES["/affiche.js"] = ("affiche.js", "text/javascript")
+STATIQUES["/regarder.js"] = ("regarder.js", "text/javascript")   # pwa-suite-20261224 : « Versions et qualité »
+STATIQUES["/arte.js"] = ("arte.js", "text/javascript")   # pwa-suite-20261224 : « Documentaires ARTE »
 STATIQUES["/paquet.js"] = ("paquet.js", "text/javascript")   # revue fluidité (1) : servi depuis la mémoire (_versions)   # pwa-suite-20261224 : affichage « cinéma »   # pwa-suite-20261224 : profils du foyer côté page   # design-20261222 : couche de design de la page
 
 
@@ -327,6 +333,8 @@ def affiche(t, large=False):
 
 # ---------------------------------------------------------------- Kodi
 def kodi(methode, params=None):
+    if os.path.exists(os.environ.get("BOX_ABSENTE", "/data/box-absente.json")):   # pwa-suite-20261224 : pause d'absence de la box (socle)
+        raise Erreur("Kodi injoignable (box en pause d'absence)")
     auth = "Basic " + base64.b64encode(("%s:%s" % (KODI_USER, KODI_PASS)).encode()).decode()
     derniere = None
     for h in KODI_HOTES:
@@ -1587,6 +1595,14 @@ class H(BaseHTTPRequestHandler):
                 return
             if recap.route(self, "GET", chemin):   # pwa-suite-20261224 : récap
                 return
+            if une.route(self, "GET", chemin):   # pwa-suite-20261224 : « À la une » multiple (/w/une, /api/une)
+                return
+            if homecinema.route(self, "GET", chemin):   # pwa-suite-20261224 : « Ma chaîne home cinéma », ligne « Son »
+                return
+            if regarder.route(self, "GET", chemin):   # pwa-suite-20261224 : feuille « Versions et qualité »
+                return
+            if arte.route(self, "GET", chemin):   # pwa-suite-20261224 : « Documentaires ARTE »
+                return
             if chemin in STATIQUES:     # manifeste, service worker, icônes : publics (rien de sensible)
                 f, ct = STATIQUES[chemin]
                 if chemin == "/paquet.js":
@@ -1705,6 +1721,8 @@ class H(BaseHTTPRequestHandler):
             if self.path == "/w/profil":   # REVUE-CODE I-2
                 return self.route_profil()
             if foyer.route(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224
+                return
+            if arte.route(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224 : demandes ARTE déposées
                 return
             oublier_titres()   # pwa-suite-20261224 : une action ou un webhook peut changer la liste « En cours »
             m = re.fullmatch(r"/a/(garder|supprimer)/([A-Za-z0-9_.\-]+)", self.path)

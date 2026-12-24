@@ -692,7 +692,7 @@ def prendre(cle, vid, garder=True, confirme_disque=False, profil="parent", sourc
         go = sum(a["taille"] for a in reels)
         return {"ok": False, "confirmer_disque": True,
                 "message": "La version actuelle est un fichier réel sur le disque (%s). Quand la nouvelle sera arrivée et vérifiée, l'ancienne partira "
-                           "dans la corbeille de la médiathèque (gardée 60 jours, récupérable). Confirmer ?" % V.taille_txt(go)}
+                           "dans la corbeille de la médiathèque (gardée 30 jours, récupérable). Confirmer ?" % V.taille_txt(go)}
     t = deposer({"action": "prendre", "cle": cle, "genre": genre, "tmdb": tmdb, "s": s, "e": e, "arr_id": c["arr_id"], "titre": c["nom"],
                  "episode_ids": c["episode_ids"], "release": p["nom"], "guid": p["guid"], "indexerId": p["indexerId"], "hash": p["hash"],
                  "taille": p["taille"], "kind": p["kind"], "indexeur": v.get("indexeur") or "", "attendu": {"res": p["res"], "langues": p["langues"]}, "titre_court": v["titre_court"],

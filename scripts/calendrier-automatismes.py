@@ -31,6 +31,7 @@ JOURS_SD = {"Mon": 0, "Tue": 1, "Wed": 2, "Thu": 3, "Fri": 4, "Sat": 5, "Sun": 6
 RESSOURCES = {
     "remplacements-langue": "indexeurs debrideur verrou-qualite trident",
     "son-animation": "indexeurs debrideur verrou-qualite trident",                 # son-animation-20261224 : même mécanique que remplacements-langue
+    "qualite-a-choisir": "debrideur",                                               # audit-expert-integration-20261224 : mesures des versions à choisir, tickets de prise
     "qualite-retour-son": "trident",                                                # audit-expert-integration-20261224 : remet l'ancienne version (son perdu) depuis la corbeille
     "versions-reelles": "indexeurs debrideur",                                        # versions-reelles-20261224 : relevé en lecture seule (recherches + cache)
     "repli-series": "indexeurs verrou-qualite", "repli-demandes": "indexeurs verrou-qualite", "ameliorer": "indexeurs verrou-qualite",

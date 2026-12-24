@@ -173,6 +173,17 @@ def restart_autorise(e):
     return time.time() - e.get('dernier_redemarrage', 0) >= DELAI_RESTART_S
 
 
+REPRISE = os.environ.get('BOX_ABSENCE_REPRISE', '/var/lib/media-box-absence/reprise')
+
+
+def reprise_recente():
+    """box-absence-20261224 : la box est revenue d'une pause d'absence il y a moins de 30 min -> jamais de cycle HDMI ni de redémarrage de Kodi."""
+    try:
+        return time.time() - int(open(REPRISE).read().strip() or 0) < DELAI_RESTART_S
+    except (OSError, ValueError):
+        return False
+
+
 def cycle(f=None):
     """f : dictionnaire de fonctions de remplacement (essai). Renvoie la décision (texte)."""
     f = f or {}
@@ -220,7 +231,10 @@ def traiter(e, f):
     try:
         (f.get('preuves', preuves))()
         ntfy('Écran noir de la box', 'Écran noir confirmé sur l\'Accueil : réaffichage, puis rechargement du skin, puis redémarrage de Kodi si besoin.', 4)
+        retour = (f.get('reprise_recente', reprise_recente))()
         for nom, libelle in (('reaffichage', 'réaffichage léger (blank/avmute)'), ('phycycle', 'cycle du PHY HDMI'), ('reloadskin', 'ReloadSkin')):
+            if retour and nom == 'phycycle':
+                log('étape sautée : cycle du PHY HDMI (box revenue d\'absence il y a moins de 30 min)'); continue
             log('étape : ' + libelle); action(nom); e['dernier_' + nom] = time.time()
             dormir(8)
             ok, raison = cond()
@@ -230,6 +244,8 @@ def traiter(e, f):
             if c in ('image', 'tv-eteinte'):
                 ntfy('Écran noir résolu', 'Résolu par : %s.' % libelle, 3)
                 return fin(e, 'ECRAN NOIR résolu par %s' % nom.upper())
+        if retour:
+            return fin(e, 'ECRAN NOIR : redémarrage refusé (box revenue d\'absence il y a moins de 30 min)')
         if not restart_autorise(e):
             ntfy('Écran noir : pas de nouveau redémarrage', 'Encore noir mais Kodi a déjà été redémarré par le chien de garde il y a moins de 30 min.', 4)
             return fin(e, 'ECRAN NOIR : redémarrage refusé (déjà un il y a %d min)' % ((time.time() - e['dernier_redemarrage']) // 60))
@@ -260,6 +276,8 @@ def preuves():
 
 
 def action_box(nom):
+    if nom in ('phycycle', 'restart') and reprise_recente():   # box-absence-20261224 : défense en profondeur
+        log('action %s refusée : box revenue d\'absence il y a moins de 30 min' % nom); return
     if nom == 'reaffichage':
         # relevé du 22/12 : fb0/blank = 0 et avmute = -1 (« inactif ») en fonctionnement normal ; ces écritures sont donc sans effet si tout va bien
         ssh('echo 0 > /sys/class/graphics/fb0/blank; echo 0 > /sys/class/amhdmitx/amhdmitx0/avmute', timeout=30)
@@ -278,13 +296,13 @@ def essai():
     ETAT = tempfile.mktemp(); SIMULER = False
     global ntfy
     envoyes = []; ntfy = lambda t, x, p=4: envoyes.append(t)
-    def jeu(conds, caps, repos=True, ancien_restart=None):
+    def jeu(conds, caps, repos=True, ancien_restart=None, retour=False):
         journal = []; conds = iter(conds); caps = iter(caps)
         if os.path.exists(ETAT): os.remove(ETAT)
         if ancien_restart: etat_ecrire({'dernier_redemarrage': ancien_restart})
         envoyes.clear()
         f = {'preuves': lambda: None, 'conditions': lambda: next(conds), 'capture': lambda: next(caps), 'dormir': lambda s: None, 'repos': lambda: repos,
-             'action': journal.append, 'verrou_pris': lambda: True, 'verrou_rendu': lambda: None}
+             'action': journal.append, 'verrou_pris': lambda: True, 'verrou_rendu': lambda: None, 'reprise_recente': lambda: retour}
         return cycle(f), journal
     OK = (True, 'ok'); C = ('image', '')
     N = ('noir', '')
@@ -301,6 +319,7 @@ def essai():
     d, j = jeu([OK, OK, OK, OK, OK], [N, N, N, N, N]);                                     verif('encore noir : réaffichage, reloadskin, restart', j == ['reaffichage', 'phycycle', 'reloadskin', 'restart'])
     d, j = jeu([OK, OK, OK, OK, OK], [N, N, N, N, N], ancien_restart=time.time() - 600);   verif('redémarrage il y a 10 min : refusé', j == ['reaffichage', 'phycycle', 'reloadskin'] and 'refusé' in d)
     d, j = jeu([OK, OK, OK, OK, OK], [N, N, N, N, N], ancien_restart=time.time() - 2000);  verif('redémarrage il y a 33 min : autorisé', j == ['reaffichage', 'phycycle', 'reloadskin', 'restart'])
+    d, j = jeu([OK, OK, OK, OK], [N, N, N, N], retour=True);                     verif('box revenue d\'absence < 30 min : ni cycle HDMI ni redémarrage', j == ['reaffichage', 'reloadskin'] and 'absence' in d)
     d, j = jeu([OK, OK, (False, 'lecture en cours')], [N, N]);               verif('lecture lancée après le réaffichage : pas de suite', j == ['reaffichage'])
     d, j = jeu([OK, OK, OK], [N, N, ('tv-eteinte', '')]);                           verif('TV éteinte pendant l\'action : considéré résolu', j == ['reaffichage'])
     d, j = jeu([OK, OK, OK], [N, N, C], repos=False);                               verif('écran pas au repos (télécommande) : agit quand même', j == ['reaffichage'])

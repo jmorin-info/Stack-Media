@@ -369,6 +369,19 @@ class FauxQ:
         FAUX['notes'].append((a, k))
 
 
+def test_marge_wd():
+    # seuils-espace (cf5c4d8) : ARTE est « facultatif », marge = seuils_espace.pool_arret_go("qualite") sauf réglage explicite
+    sys.path.insert(0, os.path.dirname(ARTE))
+    import seuils_espace
+    ok(A.REGLAGES_DEFAUT['marge_libre_go'] is None, 'marge du WD : pas de valeur propre à ARTE par défaut')
+    ok(A.marge_go({'marge_libre_go': None}) == float(seuils_espace.pool_arret_go('qualite')), 'marge du WD lue sur l\'échelle commune (%s Go)'
+       % A.marge_go({}))
+    ok(A.marge_go({'marge_libre_go': 0}) == 0, 'réglage explicite gardé (essais)')
+    libre = (A.libre_octets(os.path.dirname(A.BIBLIO)) or 0) / 1e9
+    r, _, _ = T.place({'plafond_go': 10 ** 6, 'marge_libre_go': libre + 1})
+    ok(r and 'place du disque' in r, 'sous la marge : la file attend (%s)' % r)
+
+
 def test_mixte():
     fq = FauxQ()
     I._q = lambda: fq
@@ -599,7 +612,7 @@ def test_retour():
 if __name__ == '__main__':
     try:
         preparer_pile()
-        for t in (test_pures, test_gardes, test_catalogue, test_formats, test_demandes, test_telechargement, test_mixte, test_auto,
+        for t in (test_pures, test_gardes, test_catalogue, test_formats, test_demandes, test_telechargement, test_marge_wd, test_mixte, test_auto,
                   test_retour):
             try:
                 t()

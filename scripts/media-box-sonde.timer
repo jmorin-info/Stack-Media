@@ -1,0 +1,11 @@
+# box-absence-20261224 : sonde de retour chaque minute (lecture Samba et bouton de la page : rien envoyé à la box ; clé d'hôte au plus toutes les 10 min).
+[Unit]
+Description=Box : sonde de retour de la pause d'absence, chaque minute
+
+[Timer]
+OnBootSec=7min
+OnUnitActiveSec=1min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

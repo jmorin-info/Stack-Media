@@ -234,6 +234,13 @@ dialog.d-feuille,dialog.vu-feuille{padding:0;width:100%;max-width:560px;max-heig
 }
 /* accueil : À la une */
 #d-une{position:relative;margin:0 -16px 8px;min-height:0}
+#d-une .d-une-img img{animation:uneIn .6s ease}@keyframes uneIn{from{opacity:.25}to{opacity:1}}
+#d-une .d-une-annonce{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0}
+#d-une .d-une-fl{display:none;position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:48px;height:48px;min-width:48px;padding:0;border-radius:50%;
+  border:0;background:rgba(0,0,0,.45);color:#F2EEE6;align-items:center;justify-content:center;opacity:0;transition:opacity .2s}
+#d-une .d-une-fl svg{width:24px;height:24px}#d-une .d-une-g{left:12px}#d-une .d-une-g svg{transform:scaleX(-1)}#d-une .d-une-d{right:12px}
+@media(min-width:900px){#d-une .d-une-fl{display:inline-flex}#d-une:hover .d-une-fl,#d-une .d-une-fl:focus-visible{opacity:1}}
+@media(prefers-reduced-motion:reduce){#d-une .d-une-img img{animation:none}}
 #d-une[hidden]{display:none}
 #d-une .d-une-img{position:relative;aspect-ratio:16/10;max-height:62vh;width:100%;overflow:hidden;background:var(--s1)}
 #d-une img{width:100%;height:100%;object-fit:cover;display:block}
@@ -539,32 +546,78 @@ const va=$("#vue-accueil");if(va)va.insertBefore(une,va.firstChild);
 /* pwa-qualite-20261223 : « original » (3840 px, ~500 Ko) seulement si l'écran en affiche plus de 1 470 points ; sinon w1280 (~70 Ko) */
 const grand=u=>/image\.tmdb\.org\/t\/p\/w\d+\//.test(u||"")?u.replace(/\/t\/p\/w\d+\//,matchMedia("(min-width:900px)").matches&&Math.min(innerWidth,1600)*(devicePixelRatio||1)>1472?"/t/p/original/":"/t/p/w1280/"):u;
 let uneCle="";
-/* revue design 24/12 (idée 1) : « À la une » tourne sur 5 titres (9 s), pastilles pour choisir ; pas de rotation avec « réduire les animations »,
-   page cachée, fiche ou récap ouvert, ni pendant que la bande-annonce joue */
-let uneI=0,uneMin=null;
-document.addEventListener("click",e=>{const b=e.target.closest("[data-une-i]");if(b){uneI=+b.dataset.uneI;rendreUne()}});
+/* pwa-suite-20261224 (demande de jmorin : « plusieurs propositions à la une, plus dynamique ») : 5 à 7 propositions calculées par la station
+   (/w/une : reprise, nouvel épisode, demande arrivée, nouveauté, Ma liste, goûts, saison, séance, à l'affiche), stables pendant un créneau de
+   4 h, chacune avec sa raison et UN bouton doré selon l'état. Défilement lent (9 s) qui s'arrête au toucher, au survol, pendant la saisie,
+   page cachée, fiche ou récap ouvert, bande-annonce en cours, « réduire les animations », ou si Réglages › À la une › Fixe.
+   Glissement au doigt, flèches (PC et clavier), points. Repli : l'ancienne une (arrivées récentes) tant que /w/une n'a pas répondu. */
+let uneI=0,uneMin=null,UNE_SRV=null,unePause=0,uneT=0;
+const uneAuto=()=>{try{return localStorage.getItem("une-auto")!=="0"}catch(e){return true}};
+const uneCopie=()=>"une-copie:"+(typeof stock!=="undefined"&&stock.get?(stock.get("qui")||""):"")+":"+profil;
+try{const c=JSON.parse(localStorage.getItem(uneCopie())||"null");if(c&&Date.now()/1000-c.calcule<4*3600)UNE_SRV=c.items}catch(e){}
+function chargerUne(){
+  if(Date.now()-uneT<10*60*1000&&UNE_SRV)return;uneT=Date.now();
+  fetch("/w/une?profil="+encodeURIComponent(profil),{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(d=>{
+    if(!d||!d.ok||!Array.isArray(d.items))return;
+    const avant=JSON.stringify(UNE_SRV||[]),apres=JSON.stringify(d.items);
+    try{localStorage.setItem(uneCopie(),JSON.stringify({calcule:d.calcule,items:d.items}))}catch(e){}
+    if(avant===apres)return;UNE_SRV=d.items;uneI=0;uneCle="";rendreUne()}).catch(()=>{});
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)chargerUne()});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-une-i]");if(b){uneI=+b.dataset.uneI;unePause=Date.now();rendreUne(true)}
+  const f=e.target.closest("[data-une-dir]");if(f){uneI+=+f.dataset.uneDir;unePause=Date.now();rendreUne(true)}});
+une.addEventListener("pointerenter",e=>{if(e.pointerType==="mouse")une.dataset.survol="1"});
+une.addEventListener("pointerleave",()=>{delete une.dataset.survol});
+une.addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){if(e.target.closest("input,textarea"))return;uneI+=e.key==="ArrowRight"?1:-1;unePause=Date.now();rendreUne(true);e.preventDefault()}});
+{let x0=null,y0=0;une.addEventListener("pointerdown",e=>{unePause=Date.now();if(e.pointerType!=="mouse"){x0=e.clientX;y0=e.clientY}},{passive:true});
+ une.addEventListener("pointerup",e=>{if(x0==null)return;const dx=e.clientX-x0,dy=e.clientY-y0;x0=null;if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5){uneI+=dx<0?1:-1;rendreUne(true)}},{passive:true});
+ une.addEventListener("pointercancel",()=>{x0=null},{passive:true})}
+function uneArretee(){
+  return document.hidden||une.hidden||!uneAuto()||matchMedia("(prefers-reduced-motion: reduce)").matches||Date.now()-unePause<20000||une.dataset.survol||
+    document.querySelector("dialog[open], #recap:not([hidden])")||une.querySelector(".af-video")||une.contains(document.activeElement)||
+    (document.activeElement&&document.activeElement.matches&&document.activeElement.matches("input,textarea,select"));
+}
 function uneSuivante(){
   clearTimeout(uneMin);
-  uneMin=setTimeout(()=>{if(document.hidden||une.hidden||document.querySelector("dialog[open], #recap:not([hidden])")||une.querySelector(".af-video")||une.contains(document.activeElement))return uneSuivante();uneI++;rendreUne()},9000);
+  uneMin=setTimeout(()=>{if(uneArretee())return uneSuivante();uneI++;rendreUne()},9000);
 }
-function rendreUne(){
+function uneListe(){
+  if(UNE_SRV&&UNE_SRV.length)return UNE_SRV;
   let L=[];try{L=(VUE&&VUE.demandes||[]).filter(d=>d.section==="recents"&&/^https?:\/\//.test(d.fanart||""))}catch(e){}
-  L=[...L.filter(d=>(d.badges||[]).includes("4K")),...L.filter(d=>!(d.badges||[]).includes("4K"))].slice(0,5);
-  const o=L.length?L[uneI%L.length]:null;
-  if(!o){if(VUE&&VUE.demandes)une.hidden=true;return}
-  if(L.length>1&&!matchMedia("(prefers-reduced-motion: reduce)").matches)uneSuivante();
-  const k=typeof garder==="function"?garder(o):"";
-  const cle=o.type+o.tmdb+(matchMedia("(min-width:700px)").matches?"pc":"");   /* pwa-design-20261223b : image large dès l'iPad portrait */if(cle===uneCle&&!une.hidden)return;uneCle=cle;
+  return [...L.filter(d=>(d.badges||[]).includes("4K")),...L.filter(d=>!(d.badges||[]).includes("4K"))].slice(0,5)
+    .map(d=>Object.assign({},d,{raison:"Arrivé "+(d.demande_le?"le "+d.demande_le:"récemment"),bouton:d.type==="movie"?{libelle:"Lire sur la TV",action:"tv"}:{libelle:"Détails",action:"fiche"}}));
+}
+function rendreUne(manuel){
+  chargerUne();
+  const L=uneListe();
+  if(!L.length){if((VUE&&VUE.demandes)||UNE_SRV)une.hidden=true;return}
+  uneI=((uneI%L.length)+L.length)%L.length;const o=L[uneI];
+  if(L.length>1)uneSuivante();
+  const k=typeof garder==="function"?garder(Object.assign({},o,{_m:"une"})):"";
+  const pc=matchMedia("(min-width:700px)").matches;
+  const cle=o.type+o.tmdb+(pc?"pc":"")+L.length;   /* pwa-design-20261223b : image large dès l'iPad portrait */if(cle===uneCle&&!une.hidden)return;uneCle=cle;
   const tech=(o.badges||[]).filter(b=>/4K|Dolby Vision|HDR|Atmos/.test(b)).map(b=>b==="Dolby Vision"?"DV":b).slice(0,3).join(" · ");
-  const pc=matchMedia("(min-width:700px)").matches,src=pc||!/^https?:\/\//.test(o.poster||"")?grand(o.fanart):o.poster.replace(/\/t\/p\/w\d+\//,"/t/p/w780/");
-  une.innerHTML=`<div class="d-une-img"><img src="${esc(src)}" alt="" decoding="async" fetchpriority="high"></div>
-   <div class="d-une-txt">${pc&&/^https?:\/\//.test(o.poster||"")?`<img class="d-une-aff" src="${esc(o.poster)}" alt="">`:""}<div class="d-une-sur">À la une · arrivé ${o.demande_le?"le "+esc(o.demande_le):"récemment"}</div><h2>${esc(o.titre)}</h2>
-   <p class="d-une-m">${o.type==="tv"?"Série":"Film"}${o.annee?" · "+(+o.annee):""}${tech?" · "+esc(tech):""}</p>
-   <div class="d-une-bt">${o.type==="movie"?`<button type="button" class="prim" id="d-une-tv">${ico("tv")} Lire sur la TV</button>`:""}<button type="button" data-a="fiche" data-k="${k}">${ico("info")} Détails</button></div>
-   ${L.length>1?`<div class="d-une-pts" role="group" aria-label="Autres titres à la une">${L.map((x,i)=>`<button type="button" class="d-une-pt${x===o?" on":""}" data-une-i="${i}" aria-label="${esc(x.titre)}"${x===o?' aria-current="true"':""}></button>`).join("")}</div>`:""}</div>`;
+  const fond=urlOk(o.fanart),aff=urlOk(o.poster);
+  const src=pc?(fond?grand(fond):aff):(aff?aff.replace(/\/t\/p\/w\d+\//,"/t/p/w780/"):grand(fond));
+  const bt=o.bouton||{libelle:"Détails",action:"fiche"};
+  const ico_={tv:"tv",demander:"plus",fiche:"info"}[bt.action]||"info";
+  const prim=bt.action==="tv"?`<button type="button" class="prim" id="d-une-tv">${ico("tv")} ${esc(bt.libelle)}</button>`:
+    bt.action==="demander"?`<button type="button" class="prim" data-a="demander" data-k="${k}">${ico(ico_)} ${esc(bt.libelle)}</button>`:
+    `<button type="button" class="prim" data-a="fiche" data-k="${k}">${ico("info")} ${esc(bt.libelle)}</button>`;
+  const det=bt.action==="fiche"?"":`<button type="button" data-a="fiche" data-k="${k}">${ico("info")} Détails</button>`;
+  une.setAttribute("aria-roledescription","carrousel");
+  une.innerHTML=`<div class="d-une-img"><img src="${esc(src)}" alt="" decoding="async" fetchpriority="high"${pc?' sizes="100vw"':""}></div>
+   <div class="d-une-txt" role="group" aria-roledescription="proposition" aria-label="${uneI+1} sur ${L.length} : ${esc(o.titre)}">${pc&&aff&&fond?`<img class="d-une-aff" src="${esc(aff)}" alt="">`:""}<div class="d-une-sur">${esc(o.raison||"À la une")}</div><h2>${esc(o.titre)}</h2>
+   <p class="d-une-m">${o.type==="tv"?"Série":"Film"}${o.annee?" · "+(+o.annee||esc(o.annee)):""}${tech?" · "+esc(tech):""}</p>
+   <div class="d-une-bt">${prim}${det}</div>
+   ${L.length>1?`<div class="d-une-pts" role="group" aria-label="Choisir une proposition">${L.map((x,i)=>`<button type="button" class="d-une-pt${i===uneI?" on":""}" data-une-i="${i}" aria-label="${i+1} : ${esc(x.titre)}"${i===uneI?' aria-current="true"':""}></button>`).join("")}</div>`:""}</div>
+   ${L.length>1?`<button type="button" class="d-une-fl d-une-g" data-une-dir="-1" aria-label="Proposition précédente">${ico("chevron-right")}</button><button type="button" class="d-une-fl d-une-d" data-une-dir="1" aria-label="Proposition suivante">${ico("chevron-right")}</button>`:""}
+   <p class="d-une-annonce" aria-live="${manuel?"polite":"off"}">${esc(o.titre)}</p>`;
   une.hidden=false;
-  const img=une.querySelector("img");img.onerror=()=>{const r=pc?o.fanart:o.poster;if(img.src!==r)img.src=r};
-  const b=une.querySelector("#d-une-tv");if(b)b.addEventListener("click",()=>{if(window.lireTV)window.lireTV(o,null,null,b)});
+  const img=une.querySelector(".d-une-img img");img.onerror=()=>{const r=pc?(aff||fond):(fond||aff);if(r&&img.src!==r)img.src=r};
+  const b=une.querySelector("#d-une-tv");if(b)b.addEventListener("click",()=>{if(window.lireTV)window.lireTV(o,bt.s??null,bt.e??null,b)});
+  /* image suivante préchargée (pas de flash au changement) */
+  const n=L[(uneI+1)%L.length];if(n&&n!==o){const u=pc?(urlOk(n.fanart)?grand(n.fanart):urlOk(n.poster)):(urlOk(n.poster)?n.poster.replace(/\/t\/p\/w\d+\//,"/t/p/w780/"):grand(urlOk(n.fanart)));if(u){const p=new Image();p.decoding="async";p.src=u}}
 }
 
 /* ---------- En cours : une ligne par demande ; détail (étapes, explication, actions) en feuille ---------- */
@@ -715,7 +768,7 @@ function ficheReplis(){
   const g=txt.querySelector(".bloc.gerer");if(g&&!g.closest(".d-repli")){
     const a=g.querySelector(".actions"),L=document.createElement("div");L.className="d-liste d-gerer";
     const ordre=[...a.children].sort((x,y)=>(x.dataset.a==="supprimer")-(y.dataset.a==="supprimer"));
-    ordre.forEach(x=>{if(x.tagName==="BUTTON"){x.classList.add("d-ligne");if(x.dataset.a==="supprimer"){x.classList.add("d-destr");x.innerHTML=ico("trash-2")+'<span class="d-lib">Supprimer de la médiathèque<small>Confirmation demandée ; corbeille 60 jours</small></span>'}
+    ordre.forEach(x=>{if(x.tagName==="BUTTON"){x.classList.add("d-ligne");if(x.dataset.a==="supprimer"){x.classList.add("d-destr");x.innerHTML=ico("trash-2")+'<span class="d-lib">Supprimer de la médiathèque<small>Confirmation demandée ; corbeille 30 jours</small></span>'}
       else if(x.dataset.a==="garder")x.innerHTML=ico("archive-x")+'<span class="d-lib">Protéger du ménage<small>Ne sera jamais proposé à la suppression</small></span>';
       else if(x.dataset.a==="ameliorer")x.innerHTML=ico("circle-arrow-up")+'<span class="d-lib">Chercher une meilleure qualité</span>';
       else if(x.dataset.a==="relancer")x.innerHTML=ico("rotate-cw")+'<span class="d-lib">Chercher les épisodes manquants</span>';
@@ -1043,11 +1096,15 @@ function ouvrirReglages(){
   c.innerHTML=`<h3 class="d-groupe">Apparence</h3>
     <div class="d-seg" role="radiogroup" aria-label="Apparence">${THEMES.map(x=>`<button type="button" role="radio" data-theme-v="${x.v}" aria-checked="${x.v===v}">${ico(x.i)}${x.l}</button>`).join("")}</div>
     <p class="d-note">Automatique suit le réglage clair ou sombre de l'appareil. Le choix est gardé sur cet appareil seulement.</p>
+    <h3 class="d-groupe">À la une</h3>
+    <div class="d-seg" role="radiogroup" aria-label="Défilement de « À la une »">${[["1","Défile tout seul"],["0","Fixe"]].map(([x,l])=>`<button type="button" role="radio" data-une-auto="${x}" aria-checked="${(uneAuto()?"1":"0")===x}">${l}</button>`).join("")}</div>
+    <p class="d-note">« Fixe » : les propositions ne changent qu'au doigt, avec les flèches ou les points.</p>
     <h3 class="d-groupe">Profil</h3>
     <div class="d-liste"><button type="button" class="d-ligne" data-d-reg="profil">${ico("user-round")}<span class="d-lib">Changer de profil<small>Qui regarde ?</small></span></button>${document.body.classList.contains("enfants")?"":`<button type="button" class="d-ligne d-chev" data-d-reg="profils">${ico("sliders-horizontal")}<span class="d-lib">Profils<small>Créer, renommer, couleur, profil enfant ; la TV</small></span></button>`}</div>
     <h3 class="d-groupe">Aide</h3>
     <div class="d-liste"><button type="button" class="d-ligne" data-d-reg="aide">${ico("circle-help")}<span class="d-lib">Comment faire…<small>Les tâches courantes pas à pas</small></span></button></div>`;
-  c.onclick=e=>{const b=e.target.closest("[data-theme-v]");if(b){window.designTheme.choisir(b.dataset.themeV);c.querySelectorAll("[data-theme-v]").forEach(x=>x.setAttribute("aria-checked",String(x===b)));return}
+  c.onclick=e=>{const u=e.target.closest("[data-une-auto]");if(u){try{localStorage.setItem("une-auto",u.dataset.uneAuto)}catch(x){}c.querySelectorAll("[data-une-auto]").forEach(x=>x.setAttribute("aria-checked",String(x===u)));if(u.dataset.uneAuto==="1")uneSuivante();else clearTimeout(uneMin);return}
+    const b=e.target.closest("[data-theme-v]");if(b){window.designTheme.choisir(b.dataset.themeV);c.querySelectorAll("[data-theme-v]").forEach(x=>x.setAttribute("aria-checked",String(x===b)));return}
     const r=e.target.closest("[data-d-reg]");if(!r)return;f.close();
     setTimeout(()=>{if(r.dataset.dReg==="profil"){const a=$("#d-avatar");if(a)a.click()}else if(r.dataset.dReg==="profils"){if(window.profilsGerer)window.profilsGerer()}else{const a=$("#b-aide");if(a)a.click()}},60)};
   if(!f.open)f.showModal();

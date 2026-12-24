@@ -127,5 +127,6 @@ Q.REGLES_V2_FICHIER = tmp + '/casse.json'; os.remove(tmp + '/regles-etat.json')
 verif('fichier illisible : protections actives', Q.regle_v2('c1_son_controle_apres') == 'actif' and os.path.exists(tmp + '/regles-etat.json'))
 Q.REGLES_V2_FICHIER, Q.REGLES_V2_ETAT = anc_f, anc_e
 
+open(tmp + '/src.json', 'w').write('{}'); verif('copie pour la page : atomique, 644', Q.copier_pour_page(tmp + '/src.json', 'c.json', tmp + '/page') and oct(os.stat(tmp + '/page/c.json').st_mode & 0o777) == '0o644')
 print(f'audit-expert : {ok} vérifications, {ko} échec(s)')
 sys.exit(1 if ko else 0)

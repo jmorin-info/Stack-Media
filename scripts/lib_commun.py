@@ -907,6 +907,14 @@ class KodiInjoignable(OSError, KodiErreur):
     """Aucune adresse n'a répondu (délai, refus de connexion, réponse illisible). Est aussi une OSError : les anciens `except OSError` restent valables."""
 
 
+BOX_ABSENTE = "/srv/media-stack/config/BOX-ABSENTE"   # box-absence-20261224 : interrupteur unique de la pause d'absence (scripts/box-absence.py)
+
+
+def box_absente():
+    """True si la box est en pause d'absence : rien ne doit lui être envoyé (ni JSON-RPC, ni SSH, ni ping). BOX_ABSENCE_INTERRUPTEUR : essais."""
+    return os.path.exists(os.environ.get("BOX_ABSENCE_INTERRUPTEUR") or BOX_ABSENTE)
+
+
 def kodi_hotes():
     """Adresses à essayer, dans l'ordre. KODI_RPC_HOTE (essais contre un faux Kodi) = cette adresse seule, sans repli."""
     force = os.environ.get("KODI_RPC_HOTE")
@@ -941,6 +949,8 @@ def kodi_rpc(methode, params=None, timeout=15, autorise_systeme=False, hote=None
     except ValueError:
         pause = 0.0
     hotes = [hote if ":" in hote else "%s:%d" % (hote, KODI_PORT)] if hote else kodi_hotes()
+    if box_absente() and not os.environ.get("KODI_RPC_HOTE") and not all(h.startswith("127.") for h in hotes):
+        raise KodiInjoignable("Kodi injoignable pour %s (box en pause d'absence : rien envoyé)" % methode)
     echecs = []
     for h in hotes:
         if pause > 0:

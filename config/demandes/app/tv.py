@@ -18,7 +18,7 @@ Routes web (identifiants web ; POST : mêmes contrôles anti-CSRF que /w/action)
   GET  /w/quota                        V1-06 : indexeurs dont la recherche automatique est en pause (data/quota.json, scripts/hors-cache.py)
 Lien de notification (jeton signé, 24 h, usage unique, sans identifiants) : GET /a/tv/<jeton> -> page de confirmation ; POST -> lecture.
 """
-import base64, html, json, os, re, secrets, socket, threading, time, urllib.error, urllib.parse, urllib.request
+import base64, html, json, os, re, secrets, socket, sys, threading, time, urllib.error, urllib.parse, urllib.request
 
 E = os.environ
 CTX = {}
@@ -49,6 +49,38 @@ class Injoignable(Exception):
     pass
 
 
+# pwa-suite-20261224 (décision de jmorin du 24/12) : « pause d'absence » de la box. Le socle pose le témoin /data/box-absente.json
+# (interrupteur config/BOX-ABSENTE) : plus rien ne part vers la box (ni ordre ni lecture d'état). La page dit « Box en pause pendant ton
+# absence » et propose « Je suis rentré : réveiller la box », qui DÉPOSE une demande (/data/box-reveil.json) ; la station l'exécute.
+BOX_ABSENTE = os.environ.get("BOX_ABSENTE", "/data/box-absente.json")
+BOX_REVEIL = os.environ.get("BOX_REVEIL", "/data/box-reveil.json")   # forme du socle (commit c822979)
+MSG_ABSENTE = "Box en pause pendant ton absence. La lecture sur la box reprendra à ton retour."
+
+
+def absente():
+    return os.path.exists(BOX_ABSENTE)
+
+
+def reveil_demande():
+    try:
+        with open(BOX_REVEIL, encoding="utf-8") as f:
+            return json.load(f).get("quand")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def demander_reveil(qui=""):
+    if not absente():
+        return {"ok": True, "message": "La box n'est pas en pause : rien à réveiller."}
+    d = {"demande": "reveil", "quand": int(time.time()), "profil": qui or ""}
+    tmp = BOX_REVEIL + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f)
+    os.replace(tmp, BOX_REVEIL)
+    log("box : réveil demandé par la page")
+    return {"ok": True, "message": "C'est noté : la station réveille la box dans les prochaines minutes.", "reveil_demande": d["quand"]}
+
+
 LECTURE_SEULE = ("Player.GetActivePlayers", "Player.GetItem", "Player.GetProperties", "Profiles.GetCurrentProfile",
                  "VideoLibrary.GetMovies", "VideoLibrary.GetTVShows", "VideoLibrary.GetEpisodes", "JSONRPC.Ping")
 
@@ -56,6 +88,8 @@ LECTURE_SEULE = ("Player.GetActivePlayers", "Player.GetItem", "Player.GetPropert
 def rpc(methode, params=None, delai=4):
     """REVUE-CODE M-1 : un ordre (Player.Open, Stop, Seek…) n'est renvoyé à l'adresse suivante que sur un refus de connexion,
     jamais après un délai dépassé (les deux adresses peuvent être la même box : l'ordre serait exécuté deux fois)."""
+    if absente():
+        raise Injoignable()
     auth = "Basic " + base64.b64encode(("%s:%s" % (KUSER, KPASS)).encode()).decode()
     for h in HOTES:
         try:
@@ -120,6 +154,8 @@ def etat():
 
 
 def _etat():
+    if absente():
+        return {"joignable": False, "absente": True, "message": MSG_ABSENTE, "reveil_demande": reveil_demande()}
     try:
         pid, typ = lecteur()
     except Injoignable:
@@ -365,7 +401,7 @@ def route(h, meth, chemin):
     if m:
         page_jeton(h, m.group(1), meth == "POST")
         return True
-    if chemin not in ("/w/tv/etat", "/w/tv", "/w/nouveautes", "/w/quota"):
+    if chemin not in ("/w/tv/etat", "/w/tv", "/w/nouveautes", "/w/quota", "/w/box/reveil"):
         return False
     if not h.exiger_web():
         return True
@@ -376,6 +412,20 @@ def route(h, meth, chemin):
             h.envoyer(200, nouveautes())
         elif meth == "GET" and chemin == "/w/quota":
             h.envoyer(200, quota())
+        elif meth == "POST" and chemin == "/w/box/reveil":
+            if not csrf_ok(h):
+                h.envoyer(403, {"ok": False, "message": "requête refusée"})
+            else:
+                f_ = sys.modules.get("foyer")
+                qui = ""
+                try:
+                    qui = f_.qui() if f_ else ""
+                except Exception:
+                    pass
+                _ETAT["v"] = None
+                h.envoyer(200, demander_reveil(qui))
+        elif meth == "POST" and chemin == "/w/tv" and absente():
+            h.envoyer(200, {"ok": False, "absente": True, "message": MSG_ABSENTE})
         elif meth == "POST" and chemin == "/w/tv":
             if not csrf_ok(h):
                 h.envoyer(403, {"ok": False, "message": "requête refusée"})

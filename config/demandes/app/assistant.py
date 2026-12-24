@@ -994,7 +994,7 @@ def commande_statut(r, profil):
         if not sup:
             return err
         jour = time.strftime("%d/%m", time.localtime(sup["quand"]))
-        return {"message": "« %s » a été supprimé le %s (retiré à la main ; les fichiers restent 60 jours dans la corbeille). Tu peux le remettre." % (sup["titre"], jour),
+        return {"message": "« %s » a été supprimé le %s (retiré à la main ; les fichiers restent 30 jours dans la corbeille). Tu peux le remettre." % (sup["titre"], jour),
                 "remettre": {"type": sup["type"], "tmdb": sup["tmdb"], "titre": sup["titre"]}}
     txt, st = NO.phrase_statut(c, profil)
     out = {"message": txt, "items": [carte(c, profil, st["detail"] or None)]}

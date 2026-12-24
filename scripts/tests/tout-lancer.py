@@ -30,6 +30,7 @@ sys.path.insert(0, PILE + "/scripts")
 # Commandes relatives à TESTS ; {travail} = dossier de travail neuf et vide propre à la série.
 SERIES = [
     ("lib_commun", [PY, "-I", TESTS + "/test_lib_commun.py"], 120, True, "nuit"),
+    ("box-absence", [PY, "-I", TESTS + "/box-absence-test.py"], 300, True, "nuit"),   # box-absence-20261224 : pause d'absence de la box (condition, aucune requête, sonde, files gardées)
     ("tmdbh-fr", [PY, "-I", TESTS + "/tmdbh-fr-test.py"], 60, True, "nuit"),
     ("lpm-logique", [PY, "-I", TESTS + "/lpm-logique/test_lpm.py"], 60, True, "nuit"),
     ("notes", [PY, "-I", TESTS + "/notes-tests.py"], 300, True, "nuit"),
@@ -40,7 +41,7 @@ SERIES = [
     ("tv-lg", [PILE + "/outils/venv-tv-lg/bin/python", "-I", TESTS + "/tv-lg-tests.py"], 180, True, "nuit"),   # tv-lg-20261222 : faux téléviseur webOS, faux Kodi
     ("tvlg-pwa", [PY, "-I", TESTS + "/tvlg-pwa-tests.py"], 120, True, "nuit"),   # pwa-tvlg-20261222 : module tvlg.py de la page, faux hôte
     ("assistant-notes", [PY, "-I", TESTS + "/assistant-notes-tests.py", "--sans-modele"], 300, True, "nuit"),
-    ("kodi-faux-hote", ["/bin/bash", TESTS + "/kodi-faux-hote/lancer-tests.sh"], 900, True, "nuit"),
+    ("kodi-faux-hote", ["/bin/bash", TESTS + "/kodi-faux-hote/lancer-sans-droits.sh"], 900, True, "nuit"),   # box-absence-20261224 (B) : compte media-faux-hote sans droits, copie en lecture seule, sans réseau
     ("repli-series", [PY, "-I", TESTS + "/repli-series-test.py"], 120, True, "nuit"),   # repli-series-20261222 : faux Sonarr HTTP + fausse base Prowlarr
     ("remplacements-langue", [PY, "-I", TESTS + "/remplacements-langue-test.py"], 120, True, "nuit"),   # remplacements-langue-20261222 : faux Radarr, fausses sondes, retour dans un dossier temporaire
     ("ecoute-langues", [PY, "-I", TESTS + "/ecoute-langues-test.py"], 120, True, "nuit"),   # bazarr-etiquettes-20261223 : langue entendue (état, choix des fichiers, profils Bazarr, table des pistes), fausses sondes, dossier temporaire
@@ -71,6 +72,7 @@ SERIES = [
     ("versions-reelles", [PY, "-I", TESTS + "/versions-reelles-test.py"], 120, True, "nuit"),   # versions-reelles-20261224 : relevé des versions réelles, hors ligne (lecture seule, budget, groupes IMAX)
     ("audit-expert", [PY, "-I", TESTS + "/audit-expert-test.py"], 120, True, "nuit"),   # audit-expert-integration-20261224 : garde du son, contrôle après arrivée et retour automatique (simulés), piste d'origine
     ("listes-regles", [PY, "-I", PILE + "/scripts/qualite/preuve/controle-listes-regles.py", "--verifier"], 300, False, "nuit"),   # audit-expert-integration-20261224 (constat 6) : une règle v2 active ne change le rang d'aucun film possédé hors de la liste rendue dans plan/ (Radarr GET seulement)
+    ("a-choisir", [PY, "-I", TESTS + "/a-choisir-test.py"], 60, True, "nuit"),   # audit-expert-integration-20261224 : décisions de la page (prendre -> ticket aux heures creuses, garder -> plus reproposée, clé inconnue -> ignorée)
     ("sous-titres-ia", [PY, "-I", TESTS + "/sous-titres-ia-test.py"], 120, True, "nuit"),   # sous-titres-ia-20261224 : non-écrasement, manifeste, retour exact, mise en forme, filtres, génériques fabriqués (aucun modèle, aucune vidéo)
     ("sante-fichiers", [PY, "-I", TESTS + "/sante-fichiers-test.py"], 60, True, "nuit"),   # sante-fichiers-20261224 : règles du contrôle « Santé des fichiers » (niveaux à traiter / information, replis de langue, version longue, bonus courts, « ... » dans un titre, profils Bazarr vides, recontrôle des sous-titres) sur des sorties ffprobe fabriquées
     ("kit-suite", [PY, "-I", PILE + "/installation/serveur/tests/test-kit-suite.py"], 120, True, "nuit"),   # kit-suite-20261224 : kit d'installation (profils du foyer aux noms génériques, sujets ntfy par profil, fiche de la chaîne home cinéma, chaque unité media-* posée par le kit ou rangée « propre à la station »)

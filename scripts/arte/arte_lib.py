@@ -31,7 +31,8 @@ THEMES_LIBELLES = {'histoire': 'Histoire', 'sciences': 'Sciences', 'nature': 'Na
 REGLAGES_DEFAUT = {
     '_aide': "Réglages de la rubrique Documentaires ARTE (arte-20261224). Modifiable à la main ; relu à chaque passage. Voir plan/ARTE-20261224.md.",
     'plafond_go': 150,                  # place maximale du dossier documentaires-arte
-    'marge_libre_go': 300,              # le pool garde toujours au moins cette place libre (même seuil que le rapatriement)
+    'marge_libre_go': None,             # None = échelle commune du WD : seuils_espace.pool_arret_go("qualite") (ARTE est « facultatif »,
+                                        # 800 Go au 24/12, config/seuils-espace.json) ; un nombre ici force une autre marge (essais)
     'debit_max': '2M',                  # limite de débit de yt-dlp (octets/s ; 2M = 16 Mb/s)
     'plages': ['00:30-07:30', '13:00-16:30'],   # heures creuses où la file avance
     'codec_prefere': 'hevc',            # hevc (ARTE le classe devant : SCORE 5.2 contre 5.1, même débit) ou avc
@@ -544,6 +545,18 @@ def taille_dossier(chemin):
             except OSError:
                 pass
     return tot
+
+
+def marge_go(regl):
+    """Place libre minimale du WD (Go) : réglage explicite, sinon l'arrêt « facultatif » de l'échelle commune ; 800 si illisible."""
+    if regl.get('marge_libre_go') is not None:
+        return float(regl['marge_libre_go'])
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # scripts/ (seuils_espace.py)
+        import seuils_espace
+        return float(seuils_espace.pool_arret_go('qualite'))
+    except Exception:
+        return 800.0
 
 
 def libre_octets(chemin):

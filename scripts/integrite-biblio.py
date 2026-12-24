@@ -298,6 +298,56 @@ def regle_titre(t):
     return "vo", vo
 
 
+# (24/12, sante-fichiers) sous-titres TEXTE intégrés sans étiquette de langue : langue reconnue par le contenu (court échantillon de la
+# piste, mots les plus fréquents de chaque langue, hors ligne). Pistes image (PGS, VobSub, DVB) : non lues, restent « inconnue ».
+ST_TEXTE = {"subrip", "srt", "ass", "ssa", "mov_text", "webvtt", "text"}
+MOTS = {
+    "eng": set("the you to and is it that of what i a in this me my we be have don't i'm it's your are not was for he with on do know can".split()),
+    "fre": set("le la les de des et est je tu vous il que qui pas ne un une ce c'est on mais pour avec dans du au j'ai suis n'est moi toi".split()),
+    "spa": set("el la los las de que y es no en un una por con para lo se qué estoy tú yo pero muy".split()),
+    "ger": set("der die das und ist ich du nicht ein eine zu es was wir sie mit auf den dem ja mir".split()),
+}
+
+
+def langue_texte(txt):
+    """Langue d'un extrait de sous-titres (texte brut ou SRT/ASS) -> code 3 lettres ou None si trop court ou indécis."""
+    txt = re.sub(r"\{[^}]*\}|<[^>]+>|\\N", " ", txt or "")
+    txt = re.sub(r"^\d+$|^\d\d:\d\d:\d\d[,.]\d+ --> .*$|^Dialogue:[^,]*(,[^,]*){8},", " ", txt, flags=re.M)
+    mots = re.findall(r"[a-zà-ÿ']+", txt.lower().replace("\u2019", "'"))
+    if len(mots) < 30:
+        return None
+    score = {l: sum(1 for m in mots if m in s) for l, s in MOTS.items()}
+    l1, l2 = sorted(score, key=score.get, reverse=True)[:2]
+    if score[l1] < 0.12 * len(mots) or score[l1] < 2 * max(score[l2], 1):
+        return None
+    return l1
+
+
+ECHANTILLON_ST = r'''F="$1"; I="$2"
+ffmpeg -nostdin -v error -ss 60 -i "$F" -t 420 -map 0:$I -c:s srt -f srt - 2>/dev/null | head -c 20000
+'''
+
+
+def deviner_st(chemin_arr, probe):
+    """Ajoute « _langue_devinee » aux pistes de sous-titres texte sans étiquette (court échantillon lu dans le même conteneur sans réseau)."""
+    for s in probe.get("streams") or []:
+        if s.get("codec_type") != "subtitle" or langue(s) not in ("und", "") or str(s.get("codec_name") or "").lower() not in ST_TEXTE:
+            continue
+        cmd = ["timeout", "120", "docker", "run", "--rm", "--network", "none", "--user", "%s:%s" % (PUID, PGID), "--cap-drop", "ALL",
+               "--security-opt", "no-new-privileges", "--read-only", "--tmpfs", "/tmp:size=16m", "--memory", "256m", "--cpus", "1",
+               "--cpu-shares", "64", "--blkio-weight", "10", "--pids-limit", "64",
+               "-v", "/srv/media/library:/data/library:ro,rslave", "-v", "/srv/media/debrid:/mnt/debrid:ro,rslave",
+               "-v", "/srv/media/trident/Films:/data/trident/films:ro", "-v", "/srv/media/trident/Séries:/data/trident/series:ro",
+               "--entrypoint", "sh", IMAGE, "-c", ECHANTILLON_ST, "sh", chemin_arr, str(s.get("index"))]
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=140, errors="replace")
+            l = langue_texte(p.stdout)
+        except subprocess.TimeoutExpired:
+            l = None
+        if l:
+            s["_langue_devinee"] = l
+
+
 def sous_titres_externes(hote):
     d, base = os.path.dirname(hote), os.path.splitext(os.path.basename(hote))[0]
     out = []
@@ -306,7 +356,8 @@ def sous_titres_externes(hote):
             if n.startswith(base) and n != os.path.basename(hote) and re.search(r"\.(srt|ass|ssa|sub|sup|vtt)$", n, re.I):
                 parts = n[len(base):].lower().split(".")
                 out.append({"nom": n, "fr": bool(set(parts) & FR or any(p.startswith("fr") for p in parts if len(p) <= 6)),
-                            "en": bool(set(parts) & EN), "force": "forced" in parts or "force" in parts})
+                            "en": bool(set(parts) & EN), "force": "forced" in parts or "force" in parts,
+                            "genere": "ia" in parts})          # (24/12) <vidéo>.ia.fr.srt : sous-titres générés (sous-titres-ia-20261224)
     except OSError:
         pass
     return out
@@ -376,6 +427,8 @@ def controler(x, debit):
     fmt = probe.get("format") or {}
     br = float(fmt.get("bit_rate") or 0) if str(fmt.get("bit_rate") or "").replace(".", "").isdigit() else 0
     debit.compter(int(br / 8 * 6) if br else 8 * 1024 * 1024)
+    if x["type"] != "hors":
+        deviner_st(x["chemin"], probe)
     return analyser(x, probe, fin_txt, taille, hote)
 
 
@@ -452,10 +505,14 @@ def analyser(x, probe, fin_txt, taille, hote, entendues=None):
         audio.append(l)
     soust = [s for s in st if s.get("codec_type") == "subtitle"]
     plein = lambda s: not (s.get("disposition") or {}).get("forced") and "forc" not in str((s.get("tags") or {}).get("title") or "").lower()
-    st_fr = any(langue(s) in FR and plein(s) for s in soust)
-    st_en = any(langue(s) == "eng" and plein(s) for s in soust)
+    lst = lambda s: s.get("_langue_devinee") if langue(s) in ("und", "") and s.get("_langue_devinee") else langue(s)
+    st_fr = any(lst(s) in FR and plein(s) for s in soust)
+    st_en = any(lst(s) == "eng" and plein(s) for s in soust)
+    st_devinees = sorted({s["_langue_devinee"] for s in soust if s.get("_langue_devinee") and langue(s) in ("und", "")})
     ext = sous_titres_externes(hote)
-    st_fr = st_fr or any(e["fr"] and not e["force"] for e in ext)
+    st_fr_vrai = st_fr or any(e["fr"] and not e["force"] and not e.get("genere") for e in ext)
+    st_fr_genere = not st_fr_vrai and any(e["fr"] and not e["force"] and e.get("genere") for e in ext)
+    st_fr = st_fr_vrai or st_fr_genere
     st_en = st_en or any(e.get("en") and not e["force"] for e in ext)
     connues = [a for a in audio if a not in ("und", "")]
     sans_langue = len(connues) < len(audio)
@@ -537,7 +594,12 @@ def analyser(x, probe, fin_txt, taille, hote, entendues=None):
                 pb.append({"cat": "desynchro", "fichier_st": e["nom"], **({} if st_utile else {"niveau": "info", "gravite": 3}),
                            "texte": "%s : s'arrête à %d %% de la vidéo (sous-titre d'un seul CD ou d'une autre version)" % (e["nom"][-40:], 100 * r),
                            "proposition": "Bazarr : rechercher un autre sous-titre (la synchronisation ne comble pas la partie manquante)"})
-    info = {"duree": round(duree), "audio": audio, "st_fr": st_fr, "st_en": st_en, "regle": regle, "langue_connue": bool(connues)}
+    if st_fr_genere and connues and regle in ("vo", "anime") and (not vf or (vo and vo != "fre" and vo in connues)):
+        pb.append({"cat": "sous-titres", "niveau": "info", "gravite": 3, "genere": True,
+                   "texte": "français généré : seuls des sous-titres produits par reconnaissance de la parole (.ia.fr.srt), pas de vrai sous-titre français",
+                   "proposition": "Bazarr continue de chercher un vrai sous-titre français"})
+    info = {"duree": round(duree), "audio": audio, "st_fr": st_fr, "st_en": st_en, "regle": regle, "langue_connue": bool(connues),
+            "st_fr_genere": st_fr_genere, "st_devinees": st_devinees}
     return pb, info
 
 
@@ -789,7 +851,7 @@ def passe(simuler=False, n_max=None, filtre=None, cles_requalif=None):
         n += 1
         if simuler:
             log("%-50s %4.1f s  %s%s" % (x["titre"][:50], time.time() - t0, "OK" if not pb else "; ".join("%s%s : %s" % ("" if p.get("niveau", "a-traiter") == "a-traiter" else "(info) ", CAT[p["cat"]][0], p["texte"]) for p in pb),
-                                         "" if not isinstance(info, dict) else "  [%s, audio %s, ST FR %s]" % (info["regle"], ",".join(info["audio"]) or "-", "oui" if info["st_fr"] else "non")))
+                                         "" if not isinstance(info, dict) else "  [%s, audio %s, ST FR %s]" % (info["regle"], ",".join(info["audio"]) or "-", ("généré" if info.get("st_fr_genere") else "oui") if info["st_fr"] else "non")))
             continue
         etat["res"][x["cle"]] = {"t": int(time.time()), "date": time.strftime("%Y-%m-%d"), "taille": x["taille"], "chemin": x["chemin"], "titre": x["titre"],
                                  "type": x["type"], "tmdb": x["tmdb"], "fichier": os.path.basename(x["chemin"] or "")[-90:], "pb": pb}
@@ -841,7 +903,7 @@ SAUV_REQ = "/var/lib/autre-service/sauvegardes/sante-fichiers-20261224/requalifi
 def requalifier(a):
     """(sante-fichiers-20261224) Recontrôle de jour, avec les règles du jour, des seuls fichiers SIGNALÉS (mêmes lectures que la nuit).
     --requalifier --simuler [--n N] : N fichiers signalés (10), affiche l'ancien et le nouveau verdict, n'écrit rien ;
-    --requalifier --appliquer        : tous les fichiers signalés (--cat C : ceux de la catégorie C) ; copie d'avant de l'état et du rapport ;
+    --requalifier --appliquer        : tous les fichiers signalés (--cat C : ceux de la catégorie C ; --niveau a-traiter|info) ; copie d'avant de l'état et du rapport ;
     --requalifier --retour           : remet l'état et le rapport de la dernière copie d'avant."""
     if "--retour" in a:
         copies = sorted(os.listdir(SAUV_REQ)) if os.path.isdir(SAUV_REQ) else []
@@ -856,7 +918,9 @@ def requalifier(a):
         return 0
     etat = lire_json(ETAT, {})
     cat = a[a.index("--cat") + 1] if "--cat" in a else None      # --cat sous-titres : seulement les fichiers signalés dans cette catégorie
-    cles = [k for k, r in (etat.get("res") or {}).items() if r.get("pb") and (not cat or any(p.get("cat") == cat for p in r["pb"]))]
+    niv = a[a.index("--niveau") + 1] if "--niveau" in a else None  # --niveau a-traiter : seulement les signalements de ce niveau
+    cles = [k for k, r in (etat.get("res") or {}).items() if r.get("pb") and any((not cat or p.get("cat") == cat) and (not niv or p.get("niveau", "a-traiter") == niv)
+                                                                               for p in r["pb"])]
     if "--appliquer" in a:
         d = os.path.join(SAUV_REQ, time.strftime("%Y%m%d-%H%M%S"))
         os.makedirs(d, exist_ok=True)

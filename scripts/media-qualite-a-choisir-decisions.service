@@ -1,0 +1,9 @@
+[Unit]
+Description=Versions « à choisir » : décisions déposées par la page (garder / prendre), lues tout de suite ; les prises attendent les heures creuses
+After=media-stack.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/qualite/a-choisir.py --decisions
+Nice=10
+TimeoutStartSec=5min

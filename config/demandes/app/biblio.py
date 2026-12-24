@@ -8,7 +8,7 @@ existante media-kodi-biblio (ligne « Delete » dans data/biblio-file.jsonl, fic
 
 Suppression (« Vu, à supprimer ? ») : uniquement sur appui explicite, titre par titre (ou sélection + confirmation), revalidée côté serveur :
   - le titre doit figurer dans la proposition du moment (vu, terminé depuis N jours, non gardé) ;
-  - Radarr/Sonarr DELETE avec deleteFiles=true : les fichiers vont dans la CORBEILLE de l'Arr (60 jours, /data/library/.corbeille/*),
+  - Radarr/Sonarr DELETE avec deleteFiles=true : les fichiers vont dans la CORBEILLE de l'Arr (30 jours, /data/library/.corbeille/*),
     jamais de suppression directe de fichier ici ;
   - chemins admis : pool WD (/data/library/movies|tv) ; Trident (/data/trident/films|series) seulement si le réglage « trident » est activé ;
     jamais « Dossier privé 1 », « Photos », disque USB, chemin avec « .. ».
@@ -338,10 +338,10 @@ def supprimer(genre, tmdb):
             return False, "Chemin non admis : rien n'a été supprimé."
         if (t.get("path") or "").startswith("/data/trident/"):   # REVUE-CODE M-4 (registre-20261219)
             return False, ("« %s » est sur le disque Trident : sa corbeille Radarr/Sonarr est sur un autre disque (copie complète puis effacement "
-                           "définitif à 60 jours). Rien n'a été supprimé ; à faire à la main si tu le veux vraiment." % prop["titre"])
+                           "définitif à 30 jours). Rien n'a été supprimé ; à faire à la main si tu le veux vraiment." % prop["titre"])
         _supprimer(genre, t, "web-menage")
     CTX["portail"]._MEMO.pop("menage", None)
-    return True, "« %s » supprimé de %s (fichiers dans la corbeille 60 jours). La fiche Kodi sera retirée à la prochaine minute calme." % (
+    return True, "« %s » supprimé de %s (fichiers dans la corbeille 30 jours). La fiche Kodi sera retirée à la prochaine minute calme." % (
         prop["titre"], "Radarr" if genre == "movie" else "Sonarr")
 
 

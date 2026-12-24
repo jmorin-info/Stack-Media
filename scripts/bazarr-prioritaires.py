@@ -52,6 +52,8 @@ def a_fr(ep):
 
 # ---------------------------------------------------------------- series en cours
 def hotes_kodi():
+    if lc.box_absente():          # box-absence-20261224 : pause d'absence, aucune requête (= box injoignable)
+        return []
     h = lc.kodi_hote(); sec = lc.env("COREELEC_HOST_SECOURS", fichiers=("media.env",))
     return [h] + ([sec + ":8080"] if sec and not h.startswith(sec) else [])
 

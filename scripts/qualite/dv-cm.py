@@ -687,6 +687,8 @@ def ecrire_inventaire(inv, chemin=None):
         'Dolby Vision, HDR10, HLG et 4K. Champs : voir plan/DV-CM-20261224.md § 6. « phrase » et « court » se montrent tels quels ; '
         '« signalements » = points à regarder (affichage seulement).'))
     _ecrire(fiche, FICHE)
+    if FICHE == os.path.join(Q.DONNEES, 'fiche-image.json'):       # copie lue par la page (conteneur media-demandes : data/ seulement)
+        Q.copier_pour_page(FICHE, 'fiche-image.json')
     dv = {k: v for k, v in tous.items() if v.get('profil') != 'aucun'}
     inv2 = dict(commun, titres=dv)
     _ecrire_dv(inv2, chemin)

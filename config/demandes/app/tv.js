@@ -93,6 +93,8 @@ const D=document.getElementById("tv"),C=document.getElementById("tv-corps"),past
 let tvT=null,ETAT=null;
 function rendreTV(d){
   ETAT=d;pastille.classList.toggle("lit",!!(d&&d.lecture));
+  absence(d);
+  if(d&&d.absente){C.innerHTML=`<p class="tv-etat">${esc(d.message)}</p>${boutonReveil(d)}`;return}
   if(!d||!d.joignable){C.innerHTML=`<p class="tv-etat">${esc((d&&d.message)||"La box ne répond pas.")}</p>`;return}
   const L=d.lecture;
   if(!L){C.innerHTML=`<p class="tv-etat">Rien en lecture sur la télé${d.profil_kodi?` (profil Kodi : ${esc(d.profil_kodi)})`:""}.</p><p class="detail">Ouvre une fiche et appuie sur « Lire sur la TV ».</p>`;return}
@@ -125,9 +127,37 @@ D.addEventListener("change",async ev=>{
   const s=ev.target.closest("[data-tvs]");if(!s)return;
   const d=await tvPost({action:s.dataset.tvs,index:s.value});if(!d.ok)msg(d.message||"Commande refusée");if(d.etat)rendreTV(d.etat);
 });
+/* pwa-suite-20261224 : « pause d'absence » de la box (témoin du socle). La page le dit une fois (carte « À ton retour » de l'accueil, panneau TV),
+   les boutons « Lire sur la TV » sont grisés et disent pourquoi au toucher ; « Je suis rentré : réveiller la box » dépose une demande que la
+   station exécute (POST /w/box/reveil). Tout le reste de la page est inchangé ; la notification du téléphone part toujours. */
+let ABS=null;
+function boutonReveil(d){
+  const h=d&&d.reveil_demande?new Date(d.reveil_demande*1000).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):"";
+  return h?`<p class="detail">Réveil demandé à ${h} : la station s'en occupe.</p>`
+    :`<button type="button" class="prim" data-box-reveil style="min-height:44px">${ic("house","g")} Je suis rentré : réveiller la box</button>`;
+}
+function absence(d){
+  const a=!!(d&&d.absente);ABS=a?d:null;document.body.classList.toggle("box-absente",a);
+  let c=document.getElementById("box-retour");
+  if(!a){if(c)c.remove();return}
+  if(!c){c=document.createElement("section");c.id="box-retour";c.className="opt";c.setAttribute("aria-label","À ton retour");
+    const ac=document.getElementById("vue-accueil");
+    (ac||document.querySelector("main")||document.body).prepend(c)}
+  c.innerHTML=`<h4>${ic("house","l")} À ton retour</h4><p class="n">${esc(d.message)}</p>${boutonReveil(d)}`;
+}
+document.addEventListener("click",async ev=>{
+  const r=ev.target.closest("[data-box-reveil]");
+  if(r){r.disabled=true;const d=await fetch("/w/box/reveil",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Requested-With":"demandes"},body:"{}"})
+      .then(x=>x.json()).catch(()=>({ok:false,message:"La station ne répond pas : réessaie dans un moment."}));
+    msg(d.message||"C'est noté.");r.disabled=false;if(ABS){ABS.reveil_demande=d.reveil_demande||ABS.reveil_demande;absence(ABS);if(D.open)rendreTV(ABS)}return}
+  if(!ABS)return;
+  const b=ev.target.closest('.tv-bt, #d-une-tv, #d-principal .d-pr-bt, [data-tv-ep], [data-a="tvb"]');
+  if(b&&(b.matches(".tv-bt, #d-une-tv, [data-tv-ep], [data-a=tvb]")||/sur la TV/i.test(b.textContent))){ev.preventDefault();ev.stopImmediatePropagation();msg("Box en pause pendant ton absence : la lecture sur la box reprendra à ton retour.")}
+},true);
+document.head.insertAdjacentHTML("beforeend",`<style>body.box-absente .tv-bt,body.box-absente #d-une-tv,body.box-absente #d-principal .d-pr-bt:has(use[href="#i-tv"]){opacity:.45}#box-retour{margin:12px 16px}</style>`);
 /* état discret de la pastille (box qui lit), toutes les 60 s seulement quand la page est visible */
-async function sonde(){if(document.visibilityState==="visible"&&!D.open){try{const d=await j("/w/tv/etat");pastille.classList.toggle("lit",!!(d&&d.lecture))}catch(e){}}setTimeout(sonde,60000)}
-setTimeout(sonde,3000);
+async function sonde(){if(document.visibilityState==="visible"&&!D.open){try{const d=await j("/w/tv/etat");pastille.classList.toggle("lit",!!(d&&d.lecture));absence(d)}catch(e){}}setTimeout(sonde,60000)}
+setTimeout(sonde,1500);
 
 /* ---------- aide : premiers pas et quoi de neuf ---------- */
 const PAS=[

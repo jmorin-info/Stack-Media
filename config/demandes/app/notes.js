@@ -213,7 +213,7 @@ async function chargerGardes(){
   document.getElementById("g-regle").textContent=d.regle||"";
   const bloc=(t,sous,items,mode,vide)=>`<section><h2>${t}<span class="n"> ${items.length||""}</span></h2><p class="sous">${sous}</p><div class="nt-liste">${items.length?items.map(x=>ligne(x,mode)).join(""):`<p class="vide">${vide}</p>`}</div></section>`;
   document.getElementById("g-corps").innerHTML=
-    bloc("Supprimés récemment","Retirés à la main depuis la télé, la page ou le téléphone. Les fichiers restent 60 jours en corbeille. « Le remettre » redemande le titre.",d.supprimes||[],"supprime","Rien n'a été supprimé récemment.")
+    bloc("Supprimés récemment","Retirés à la main depuis la télé, la page ou le téléphone. Les fichiers restent 30 jours en corbeille. « Le remettre » redemande le titre.",d.supprimes||[],"supprime","Rien n'a été supprimé récemment.")
    +bloc("Gardés sur le disque","Copiés à l'identique sur le disque de la station, ou protégés du ménage. Le disque de la maison n'est jamais vidé automatiquement.",d.gardes||[],"garde","Aucun titre gardé récemment : ouvre une fiche, carte « Garder sur le disque ».")
    +bloc("Tes dernières notes","Elles nourrissent « Pour toi » et l'assistant ; « Je n'aime pas » retire le titre des suggestions (jamais supprimé).",d.notes||[],"note","Aucune note pour l'instant : note un titre depuis sa fiche ou la rangée « À noter ».");
 }

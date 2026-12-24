@@ -1,0 +1,5 @@
+{
+ "_lisezmoi": "audit-expert-integration-20261224, LOT 3 (préparé). Lu par qualite_lib.dv_sans_gain (règle c3_dv_selon_master) : un hybride Dolby Vision ne remplace d'office un remux HDR10 du disque que si son groupe est ici (« groupes ») ou si la release exacte a été vérifiée (« verifies », nom complet), ET si le master du fichier possédé le justifie. Vide = aucun hybride pris d'office (« à choisir »). Un groupe n'entre ici qu'après un contrôle A-8 correct (dv-cm.py, lecture entière) sur ce matériel.",
+ "groupes": [],
+ "verifies": []
+}

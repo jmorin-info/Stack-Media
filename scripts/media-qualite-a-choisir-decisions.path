@@ -1,0 +1,9 @@
+[Unit]
+Description=Décision « à choisir » déposée par la page (audit-expert-integration-20261224)
+
+[Path]
+DirectoryNotEmpty=/srv/media-stack/config/demandes/data/qualite/decisions
+Unit=media-qualite-a-choisir-decisions.service
+
+[Install]
+WantedBy=multi-user.target

@@ -154,6 +154,33 @@ r0["t"] = int(time.time()) - 5
 verifier("nouveau .fr.srt après le contrôle : recontrôle", I.st_change(r0))
 verifier("fichier sans problème de sous-titres : pas concerné", not I.st_change(dict(r0, pb=[{"cat": "audio", "texte": "x"}])))
 
+# 7 bis. sous-titres intégrés sans étiquette (langue reconnue par le contenu) et sous-titres français générés (.ia.fr.srt)
+EN_T = "1\n00:01:00,000 --> 00:01:02,000\n" + "What are you doing here? I don't know what you want, but this is not the way. " * 4
+FR_T = "Dialogue: 0,0:01:00.00,0:01:02.00,Default,,0,0,0,,{\\i1}Qu'est-ce que tu fais là ? Je ne sais pas ce que vous voulez, mais c'est pas la bonne voie.{\\i0}\n" * 4
+verifier("texte anglais reconnu", I.langue_texte(EN_T) == "eng")
+verifier("texte français (ASS) reconnu", I.langue_texte(FR_T) == "fre")
+verifier("texte trop court : indécis", I.langue_texte("Naruto ! Sasuke !") is None)
+verifier("texte mêlé à parts égales : indécis", I.langue_texte(EN_T[:200] + FR_T[:300]) in (None, "eng", "fre"))
+xa = x_(type_="episode", lang="Japanese", genres=("Animation",), serie_type="anime", runtime=23, nom="Anime.mkv")
+pr = probe(1400, audio=("jpn",), soust=(None,))
+pr["streams"][-1]["tags"] = {}
+pb_und = analyse(xa, pr, fichier("Anime.mkv"))
+pr["streams"][-1]["_langue_devinee"] = "eng"
+pb_dev, inf_dev = I.analyser(xa, pr, "", 2 * 10 ** 9, fichier("Anime.mkv"), entendues={})
+verifier("animé, ST sans étiquette non reconnus : à traiter", "sous-titres" in cats(pb_und, "a-traiter"))
+verifier("animé, ST sans étiquette reconnus anglais : repli admis (information)",
+         "sous-titres" not in cats(pb_dev, "a-traiter") and any("anglais présents" in p["texte"] for p in pb_dev) and inf_dev["st_devinees"] == ["eng"])
+h_ia = fichier("Anime.mkv")
+open(h_ia[:-4] + ".ia.fr.srt", "w").close()
+pb_ia, inf_ia = I.analyser(xa, probe(1400, audio=("jpn",)), "", 2 * 10 ** 9, h_ia, entendues={})
+verifier("ST français généré : information « français généré », pas « français »",
+         inf_ia["st_fr_genere"] and any(p.get("genere") and "français généré" in p["texte"] for p in pb_ia) and "sous-titres" not in cats(pb_ia, "a-traiter"))
+h_vrai = fichier("Anime.mkv")
+open(h_vrai[:-4] + ".ia.fr.srt", "w").close()
+open(h_vrai[:-4] + ".fr.srt", "w").close()
+pb_v, inf_v = I.analyser(xa, probe(1400, audio=("jpn",)), "", 2 * 10 ** 9, h_vrai, entendues={})
+verifier("vrai ST français à côté du généré : français, sans mention « généré »", not inf_v["st_fr_genere"] and not any(p.get("genere") for p in pb_v))
+
 # 8. animes-vo.py (épisodes d'animés en doublage anglais seul) : logique pure, sans Sonarr ni débrideur
 sp2 = importlib.util.spec_from_file_location("avo", "/srv/media-stack/scripts/sante-fichiers/animes-vo.py")
 AV = importlib.util.module_from_spec(sp2)

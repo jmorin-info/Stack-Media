@@ -20,7 +20,7 @@
 // Service worker (pwa-20261222) : réseau d'abord pour la page ; scripts et icônes servis depuis le cache puis rafraîchis ;
 // affiches TMDb gardées (200 au plus) pour une ouverture instantanée et hors ligne. Aucune donnée (API /w/*, /api/*, /a/*) n'est jamais mise en cache ici
 // (la page garde elle-même le dernier état lisible dans localStorage, pour le mode « hors ligne »).
-const CACHE = "demandes-v31", IMG = "demandes-img-v1", MAX_IMG = 200;
+const CACHE = "demandes-v35", IMG = "demandes-img-v1", MAX_IMG = 200;
 const COQUE = ["/", "/manifest.webmanifest", "/icon-192.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(COQUE)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE && n !== IMG).map(n => caches.delete(n)))).then(() => self.clients.claim())));

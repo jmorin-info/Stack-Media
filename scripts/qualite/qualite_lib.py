@@ -193,6 +193,24 @@ def vers_conteneur(chemin):
     """Chemin vu par Radarr (/data/...) : identique dans le conteneur de sonde (memes montages)."""
     return chemin
 
+# Demande de l'agent de la page (24/12) : le conteneur media-demandes ne voit que config/demandes/{app,data,library} -> copie des sorties utiles
+# sous config/demandes/data/qualite/ (dossier ignoré par git, donc hors de l'export public), 644, écriture atomique.
+COPIE_PAGE = RACINE + '/config/demandes/data/qualite'
+
+def copier_pour_page(source, nom, dossier=None):
+    """Copie atomique de `source` vers <dossier>/<nom> (644). Jamais d'exception : False si la copie échoue."""
+    d = dossier or COPIE_PAGE
+    try:
+        os.makedirs(d, exist_ok=True)
+        tmp = os.path.join(d, '.' + nom + '.tmp')
+        with open(source, 'rb') as a, open(tmp, 'wb') as b:
+            b.write(a.read())
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, os.path.join(d, nom))
+        return True
+    except OSError:
+        return False
+
 # ---------------------------------------------------------------- home-cinema-v2-20261224 : interrupteurs de la vague 2 (plan 09, § 3)
 # Une règle par interrupteur : 'coupe' (rien), 'mesure' (le résultat est calculé et rangé dans des champs À PART : audio_servi,
 # faux_remux, hdr_douteux, edition... ; tier, audio, étiquettes et choix INCHANGÉS), 'actif' (la règle change le classement).
@@ -998,7 +1016,7 @@ def candidats(film, etat, releases):
         if regle_v2('c2_edition_ordre') == 'actif':        # audit-expert-integration-20261224 (E2) : ne peut que retirer (« à choisir »)
             passage = passage_edition_v2(ed_avant, ed, r['quality']['quality']['name'], 'web' in (etat.get('qualite') or '').lower())
             if passage == 'a-choisir':
-                DERNIERS_A_CHOISIR.append({'titre': r['title'], 'motif': f'édition {ed_avant} -> {ed}'})
+                DERNIERS_A_CHOISIR.append({'titre': r['title'], 'motif': f'édition {ed_avant} -> {ed}', 'rel': r})
         m6 = regle_v2('b6_editions')
         if regle_v2('b6_garde_edition') == 'actif' and passage != 'meme' and not (passage == 'montee' and m6 == 'actif'):
             continue
@@ -1216,6 +1234,24 @@ def controle_son_apres(r, e):
     if promis and reel is not None and reel < promis and perte_son(promis, reel):
         pb.append(f'son promis non obtenu (nom : rang {promis}, fichier : rang {reel})')
     return ' ; '.join(pb) or None
+
+A_CHOISIR_VUS = DONNEES + '/a-choisir/vus.jsonl'
+
+def noter_a_choisir(film, rel, motif):
+    """Version « à choisir » vue pendant un passage (ameliorer, file-remux, audit du vendredi) : notée pour a-choisir.py, qui la lira chez le
+    débrideur et la proposera à jmorin dans la page. Sans hash : pas notée (rien ne pourrait être vérifié). Jamais d'exception."""
+    if not (rel or {}).get('infoHash'):
+        return
+    try:
+        os.makedirs(os.path.dirname(A_CHOISIR_VUS), exist_ok=True)
+        with open(A_CHOISIR_VUS, 'a') as f:
+            f.write(json.dumps({'quand': horodatage(), 'film_id': film['id'], 'tmdb': film.get('tmdbId'), 'titre': rel.get('title'),
+                                'hash': rel['infoHash'].lower(), 'guid': rel.get('guid'), 'indexer_id': rel.get('indexerId'),
+                                'indexeur': (rel.get('indexer') or '').replace(' (Prowlarr)', ''), 'qualite': rel['quality']['quality']['name'],
+                                'res': rel['quality']['quality'].get('resolution') or 0, 'taille': rel.get('size') or 0, 'motif': motif},
+                               ensure_ascii=False) + '\n')
+    except (OSError, KeyError, TypeError):
+        pass
 
 def meilleur_que(c, etat):
     """Strictement meilleur que le fichier actuel : tier superieur, ou meme tier et audio superieur d'au moins 2 crans ;

@@ -1,0 +1,11 @@
+[Unit]
+Description=Versions « à choisir » : 04:05 (prises demandées, heures creuses) et 16:20 (liste du jour)
+
+[Timer]
+OnCalendar=*-*-* 04:05:00
+OnCalendar=*-*-* 16:20:00
+RandomizedDelaySec=2min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

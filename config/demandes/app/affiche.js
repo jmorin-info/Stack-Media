@@ -211,3 +211,54 @@ async function fiche(){
 new MutationObserver(()=>{une();fiche();surveiller()}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","open","data-vue"]});
 document.addEventListener("DOMContentLoaded",()=>{une();setTimeout(topMaison,1200)});
 })();
+
+/* ---------- pwa-suite-20261224 : home cinéma (données du chantier home-cinema-v1-20261224, lecture seule) ----------
+   Fiche (titre de la médiathèque) : lignes « Image » et « Son » dans « Qualité et langue », en français simple.
+   Réglages : carte « Ma chaîne home cinéma » (TV, lecteur, barre, formats décodés, titres en DTS sans perte). Rien si les données manquent. */
+(function(){
+  let HC=null;const hc=()=>HC||(HC=fetch("/w/home-cinema",{credentials:"same-origin"}).then(r=>r.ok?r.json():{ok:false}).catch(()=>({ok:false})));
+  const nrm=t=>String(t||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  const e_=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const st=document.createElement("style");st.textContent=`.hc-l{font-size:14px;color:var(--t1);margin:8px 0 0;line-height:1.45}.hc-l b{font-weight:600;color:var(--t2);margin-right:6px}.hc-ph{display:block;font-size:13px;color:var(--t2)}.hc-al{font-size:13px;color:#E0913A;margin:4px 0 0}html[data-theme="clair"] .hc-al{color:#9A5B12}
+  .hc-carte{background:var(--s1);border-radius:var(--r);margin:4px 16px 12px;padding:12px 16px;font-size:14px;line-height:1.5}.hc-carte p{margin:0 0 6px}.hc-carte ul{margin:4px 0 0;padding-left:18px;color:var(--t2)}
+  .hc-carte .hc-n{color:var(--t2);font-size:13px}`;document.head.appendChild(st);
+  function image(b){
+    const B=b.join(" ");
+    if(/Dolby Vision/.test(B))return "Dolby Vision"+(/4K/.test(B)?" · 4K":"")+" : affiché en Dolby Vision par la TV";
+    if(/HDR10\+/.test(B))return "HDR10+"+(/4K/.test(B)?" · 4K":"")+" : affiché en HDR10 sur la TV (elle ne lit pas le HDR10+, rien à faire)";
+    if(/HDR/.test(B))return "HDR10"+(/4K/.test(B)?" · 4K":"")+" : affiché tel quel par la TV";
+    if(/4K/.test(B))return "4K, image standard (SDR)";
+    return "";
+  }
+  async function fiche(){
+    const bloc=document.querySelector("#f-corps .bloc[data-hc-titre]");if(!bloc||bloc.querySelector(".hc-l"))return;
+    const b=[...bloc.querySelectorAll(".badges .bd")].map(x=>(x.getAttribute("title")||x.textContent).trim());
+    let im=image(b);const d=await hc();if(!bloc.isConnected||bloc.querySelector(".hc-l"))return;
+    /* fiche image par fichier (dv-cm-20261224) : « court » tel quel, la phrase en infobulle, les signalements « à regarder » en petit */
+    const fi=bloc.dataset.hcType==="movie"&&d&&d.images&&d.images[bloc.dataset.hcTmdb];let imT="",al=[];
+    if(fi){im=fi.court+(/^HDR10\+/.test(fi.court)?" : affiché en HDR10 sur la TV":"");imT=fi.phrase||"";al=fi.alertes||[]}
+    let son="";
+    if(d&&d.ok&&bloc.dataset.hcType==="movie"){const c=(d.films||{})[nrm(bloc.dataset.hcTitre+" ("+bloc.dataset.hcAnnee+")")];if(c&&d.sons&&d.sons[c])son=d.sons[c]}
+    if(!son&&/Atmos/.test(b.join(" ")))son="Dolby Atmos : transmis tel quel par la TV, décodé par la barre de son";
+    const h=bloc.querySelector(":scope>h4");if(!h||(!im&&!son))return;
+    h.insertAdjacentHTML("afterend",(im?`<p class="hc-l"${imT?` title="${e_(imT)}"`:""}><b>Image</b>${e_(im)}${imT?`<span class="hc-ph">${e_(imT)}</span>`:""}</p>`:"")+al.map(x=>`<p class="hc-al">${e_(x)}</p>`).join("")+(son?`<p class="hc-l"><b>Son</b>${e_(son)}</p>`:""));
+  }
+  const fc=document.querySelector("#f-corps");if(fc)new MutationObserver(()=>{clearTimeout(fiche.t);fiche.t=setTimeout(fiche,200)}).observe(fc,{childList:true,subtree:true});
+  async function carte(f){
+    if(document.body.classList.contains("enfants"))return;
+    const c=f.querySelector(".d-feuille-c")||f;if(c.querySelector(".hc-carte"))return;
+    const d=await hc();if(!d||!d.ok||c.querySelector(".hc-carte"))return;
+    const ch=d.chaine||{},court=t=>String(t||"").split(/[,(]/)[0].trim();
+    const dec=(d.formats||[]).filter(x=>x.decode).map(x=>x.nom.replace(/\s*\(.*\)/,"")),av=(d.formats||[]).filter(x=>!x.decode).map(x=>x.phrase);
+    const ds=d.dts||{};
+    const html=`<h3 class="d-groupe">Ma chaîne home cinéma</h3><div class="hc-carte">
+      <p>TV : ${e_(court(ch.tv))}<br>Lecteur : ${e_(court(ch.lecteur))}<br>Barre de son : ${e_(court(ch.barre))}</p>
+      <p>La barre décode : ${e_(dec.join(", "))}.</p>${av.length?`<p class="hc-n">${av.map(e_).join("<br>")}</p>`:""}
+      ${ds.sans_perte?`<p>${+ds.sans_perte} films sont en DTS sans perte (son de qualité studio)${ds.series&&ds.series.length?", et "+ds.series.length+" série"+(ds.series.length>1?"s":""):""}.</p>`:""}
+      <p class="hc-n">Relevé chaque matin${d.maj?", profil de la chaîne du "+e_(String(d.maj).split("-").reverse().join("/")):""}. « À vérifier » : pas encore vu sur l'afficheur de la barre pendant une lecture.</p></div>`;
+    const aide=[...c.querySelectorAll("h3.d-groupe")].find(h=>/Aide/.test(h.textContent));
+    if(aide)aide.insertAdjacentHTML("beforebegin",html);else c.insertAdjacentHTML("beforeend",html);
+  }
+  new MutationObserver(()=>{const f=document.querySelector("dialog.d-reglages[open]");if(f)carte(f)}).observe(document.body,{subtree:true,attributes:true,attributeFilter:["open"]});
+})();
+

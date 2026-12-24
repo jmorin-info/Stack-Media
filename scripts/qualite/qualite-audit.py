@@ -140,6 +140,9 @@ def phase_enquete(radarr, db, films, args):
             # (a) strictement meilleure en qualite, langues conformes (comportement d'origine)
             for c in cands:
                 if not Q.meilleur_que(c, etat):
+                    v_ = Q.verdict_remplacement(c, etat)
+                    if v_[0] == 'a-choisir':
+                        Q.noter_a_choisir(film, c['rel'], v_[1])   # proposée à jmorin dans la page (a-choisir.py), jamais prise ici
                     continue                 # audit-expert-integration-20261224 : un « à choisir » (son perdu...) n'arrête plus l'examen
                 h = c['rel']['infoHash']
                 if deja_tente(db, film['id'], h):

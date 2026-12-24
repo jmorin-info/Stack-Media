@@ -124,7 +124,7 @@ def analyser(film, r):
             'qualite': q['name'], 'res': q.get('resolution') or 0, 'tier': tier, 'dv': dv, 'son': Q.rang_audio_release(r['title']),
             'langues': sorted(langs) + (['?'] if inconnu else []), 'francais': 'fre' in langs, 'pref_langue': Q.preference_langue(film, r),
             'edition': ed, 'imax': ed.startswith('imax'), 'longue': ed.split(':')[0] in ('longue', 'imax+longue'),
-            'hash': (r.get('infoHash') or '').lower(), 'sources': r.get('seeders'), 'age_j': r.get('ageDays') if 'ageDays' in r else r.get('age'),
+            'hash': (r.get('infoHash') or '').lower(), 'guid': r.get('guid'), 'indexer_id': r.get('indexerId'), 'sources': r.get('seeders'), 'age_j': r.get('ageDays') if 'ageDays' in r else r.get('age'),
             'score': r.get('customFormatScore', 0), 'utilisable': utilisable, 'rejet_radarr': (r.get('rejections') or [])[:3]}
 
 
@@ -378,6 +378,8 @@ def constat(recalcul=False):
             prenable(b), ('oui : ' + libelle(imd or im)) if im else 'non'))
     ecrire(PAGE, {'genere': Q.horodatage(), 'forme': 'tmdb -> {releve, meilleure{texte, indexeurs, prenable, tier, imax}, meilleure_fr, imax, mieux_que_possede, mieux_ou}',
                   'films': page})
+    if PAGE == Q.DONNEES + '/versions-reelles/page.json':          # copie lue par la page (conteneur media-demandes : data/ seulement)
+        Q.copier_pour_page(PAGE, 'versions-reelles.json')
     tot_cout = sum(v.get('cout') or 0 for v in index.values())
     lib = lambda l: ['- %s : %s' % (t, libelle(x) if x else '—') for t, x in sorted(l)] or ['- aucun']
     md = ['# Versions réellement présentes chez les indexeurs (%s)' % Q.horodatage(), '',

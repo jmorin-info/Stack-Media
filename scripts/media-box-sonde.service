@@ -1,0 +1,40 @@
+# box-absence-20261224 (accord de jmorin du 24/12/2026) : sonde de retour de la box pendant une pause d'absence.
+# Voies de levée : bouton de la page (config/demandes/data/box-reveil.json), lecture soutenue d'une vidéo par la box vue sur Samba
+# (smbstatus et /proc/<pid>/io du conteneur media-samba : rien envoyé à la box), départ puis retour par la clé d'hôte.
+# Hors pause : rien, sauf la reconstitution du journal de visionnage une fois après une reprise. En pause : ssh-keyscan sur les deux adresses de la box (échange de clés seulement,
+# AUCUN identifiant, aucune authentification), clé présentée comparée à config/kodi-ssh/known_hosts ; clé connue = pause levée.
+[Unit]
+Description=Box : sonde de retour de la pause d'absence (cle d'hote connue, aucun identifiant envoye)
+After=network-online.target media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/box-absence.py --sonde
+Nice=19
+TimeoutStartSec=120
+Environment=DOCKER_CONFIG=/tmp/docker
+LogLevelMax=notice
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/media-stack/config /var/lib/media-box-absence
+ProtectHome=yes
+InaccessiblePaths=/etc/autre-service /srv/autre-service-secrets /srv/autre-service-kb /srv/autre-service-app /root
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressAllow=10.0.0.20 10.0.0.21
+IPAddressDeny=any
+CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE
+SystemCallFilter=@system-service
+SystemCallArchitectures=native

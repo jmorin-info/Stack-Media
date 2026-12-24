@@ -513,6 +513,11 @@ echo rss_ko=$(sed -n "s/^VmRSS:[[:space:]]*\\([0-9]*\\).*/\\1/p" /proc/$(pidof k
 check_box() {
   local ko cpl up234=0 up158=0 ip="" reseau="" rpc="" ok_kodi=0 duree_h depuis txt_k
   ko=$ETAT/box.ko_depuis; cpl=$ETAT/box.cpl_depuis
+  if [[ -e ${BOX_ABSENCE_INTERRUPTEUR:-$PILE/config/BOX-ABSENTE} ]]; then   # box-absence-20261224 : pause d'absence, ni ping ni JSON-RPC ni SSH
+    [[ $MODE == --simuler ]] || rm -f "$ko" "$cpl"
+    ligne "Box en pause d'absence depuis $(( (NOW - $(date -r "${BOX_ABSENCE_INTERRUPTEUR:-$PILE/config/BOX-ABSENTE}" +%s)) / 86400 )) jour(s) (le $(date -r "${BOX_ABSENCE_INTERRUPTEUR:-$PILE/config/BOX-ABSENTE}" '+%d/%m')) ; elle se réveillera à la première lecture (ou bouton « Je suis rentré » de la page)"
+    return 0
+  fi
   ping -c1 -W2 "$BOX" >/dev/null 2>&1 && up234=1 || true
   [[ -n $BOX_CPL ]] && ping -c1 -W2 "$BOX_CPL" >/dev/null 2>&1 && up158=1 || true
   if (( up234 )); then ip=$BOX; reseau=wifi; elif (( up158 )); then ip=$BOX_CPL; reseau=cpl; fi
@@ -555,6 +560,7 @@ check_sauvegarde_box() {
   t=$(getv "$f" derniere_reussite); taille=$(getv "$f" taille_octets); [[ $t =~ ^[0-9]+$ ]] || t=0
   age_h=$(( (NOW-t)/3600 ))
   ligne "Sauvegarde de la box : derniere reussie il y a $age_h h ($(date -d "@$t" '+%d/%m %H:%M')), $(h "${taille:-0}")"
+  [[ -e ${BOX_ABSENCE_INTERRUPTEUR:-$PILE/config/BOX-ABSENTE} ]] && return 0   # box-absence-20261224 : pas d'alerte d'âge pendant la pause d'absence
   (( age_h > SEUIL_SAUV_BOX_H )) && alerte "Derniere sauvegarde de la box il y a $age_h h (> $SEUIL_SAUV_BOX_H h ; la box etait peut-etre en veille a chaque essai horaire)" || true
   systemctl is-failed --quiet media-box-sauvegarde.service && prob "media-box-sauvegarde.service en echec" || true
   return 0

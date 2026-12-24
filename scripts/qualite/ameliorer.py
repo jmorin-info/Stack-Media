@@ -118,6 +118,8 @@ def toast_kodi(titre, message):
         r = urllib.request.Request(f'http://{h}:8080/jsonrpc', data=json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': m, 'params': p or {}}).encode(),
                                    headers={'Content-Type': 'application/json', 'Authorization': auth})
         return json.load(urllib.request.urlopen(r, timeout=8)).get('result')
+    if os.path.exists(Q.RACINE + '/config/BOX-ABSENTE'):   # box-absence-20261224 : box en pause d'absence, aucun toast (ntfy inchangé)
+        return False
     for h in ('10.0.0.20', '10.0.0.21'):
         try:
             if rpc(h, 'Player.GetActivePlayers'): return False
@@ -230,6 +232,10 @@ def traiter_film(radarr, sonarr, db, t, simuler):
             c = sans_langue[0]; qq = c['rel']['quality']['quality']
             return 'aucune', f"Une version meilleure existe ({lib_q(qq['name'], qq.get('resolution'), c['dv'])}) mais elle n'a pas toutes les pistes de langue actuelles : fichier conservé."
         ach = [(c, v[1]) for c in cands for v in [Q.verdict_remplacement(c, etat)] if v[0] == 'a-choisir']   # audit-expert-integration-20261224
+        for c_, m_ in ach[:5]:
+            Q.noter_a_choisir(film, c_['rel'], m_)                     # proposée à jmorin dans la page (a-choisir.py), jamais prise ici
+        for x in list(Q.DERNIERS_A_CHOISIR)[:5]:
+            Q.noter_a_choisir(film, x.get('rel'), x['motif'])
         if ach:
             c, motif = ach[0]; qq = c['rel']['quality']['quality']
             return 'aucune', f"Une version est à choisir ({lib_q(qq['name'], qq.get('resolution'), c['dv'])}) : {motif} ; rien n'est pris automatiquement."
