@@ -929,6 +929,33 @@ def noter_pool(pool, source):
                 c.execute("INSERT INTO suivi VALUES (?,?,?)", (cle, int(time.time()), source))
 
 
+# pwa-suite-20261224 : passe de nuit plus sobre (≈ 350 vérifications et ≈ 600 recherches C411 par nuit, plan/OPTIMISATION-20261223.md § 4),
+# sans changer ce que voit jmorin sur une fiche : une fiche ouverte revérifie toujours un résultat de plus de 24 h (TTL_OK / TTL_KO,
+# inchangés). Seule la PRÉ-vérification de nuit (pastilles des rangées) est espacée là où la disponibilité ne bouge presque plus :
+#   - titre sorti depuis plus de NUIT_RECENT_J jours : « disponible » revu tous les NUIT_OK_VIEUX_J jours, « pas disponible » tous les NUIT_KO_VIEUX_J ;
+#   - titre récent : « disponible » revu tous les NUIT_OK_RECENT_J jours ; « pas disponible » (ce qui peut arriver d'un jour à l'autre) chaque nuit ;
+#   - jamais vérifié : cette nuit. Titres déjà chez toi ou demandés : plus vérifiés du tout (la fiche le dit sans indexeur).
+NUIT_RECENT_J = int(E.get("DISPO_NUIT_RECENT_J", "120"))
+NUIT_OK_VIEUX_J = int(E.get("DISPO_NUIT_OK_VIEUX_J", "14"))
+NUIT_KO_VIEUX_J = int(E.get("DISPO_NUIT_KO_VIEUX_J", "7"))
+NUIT_OK_RECENT_J = int(E.get("DISPO_NUIT_OK_RECENT_J", "2"))
+
+
+def delai_nuit(m, v):
+    """-> secondes après lesquelles la passe de nuit revérifie ce titre (une heure de marge : la passe dure jusqu'à 6 h)."""
+    ttl = (TTL_OK if v["ok"] else TTL_KO) - 3600
+    d = None
+    for k in ("vid_monde", "cin_fr", "cin_monde", "sortie"):
+        d = jour(m.get(k))
+        if d:
+            break
+    if d and (aujourdhui() - d).days > NUIT_RECENT_J:
+        jours = NUIT_OK_VIEUX_J if v["ok"] else NUIT_KO_VIEUX_J
+    else:
+        jours = NUIT_OK_RECENT_J if v["ok"] else 0
+    return max(ttl, jours * 86400 - 3600)
+
+
 def nuit(force_max=None):
     t0 = time.time()
     pool, cle_reco = recalculer_listes()
@@ -953,11 +980,15 @@ def nuit(force_max=None):
             continue
         if doit_chercher(genre, m):
             v = lire_verif(cle)
-            ttl = TTL_OK if (v and v["ok"]) else TTL_KO
-            if v and time.time() - v["maj"] < ttl - 3600:
+            if v and time.time() - v["maj"] < delai_nuit(m, v):   # pwa-suite-20261224 : délai selon l'âge du titre (voir delai_nuit)
                 continue
             if n_verif >= maxi:
                 continue
+            try:
+                if local(genre, tmdb):   # pwa-suite-20261224 : déjà chez toi ou demandé : la fiche le dit sans indexeur
+                    continue
+            except Exception:
+                pass
             n_verif += 1
             evs.append(demander(genre, tmdb, 9))
     for ev in evs:

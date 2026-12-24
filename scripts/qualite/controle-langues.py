@@ -344,7 +344,7 @@ def mode_file(items, appliquer):
         d['films'].append({'id': x['id'], 'titre': x['titre'].rsplit(' (', 1)[0], 'motif': 'langue', 'ajoute': Q.horodatage(), 'etat': 'attente',
                            'message': 'controle-langues : %s' % x['verdict'], 'dernier_examen': 0, 'prio': x['_prio']})
     F.ecrire(d)
-    print('file ecrite :', len(d['films']), 'films (le passage de 03:10 garde ses plafonds : 3 par semaine, 5 par 7 j au total)')
+    print('file ecrite :', len(d['films']), 'films (passage de 03:10 : 3 remplacements par nuit au plus (config/qualite/rythme.json), sous le plafond commun de la nuit config/plafond-nuit.json : 8 films, 3 saisons, 400 Go)')
 
 
 def series_suivies():

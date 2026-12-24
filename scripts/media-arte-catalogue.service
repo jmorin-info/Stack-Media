@@ -1,0 +1,15 @@
+[Unit]
+Description=Documentaires ARTE : relevé quotidien du catalogue public d'arte.tv et propositions par profil (arte-20261224)
+Documentation=file:///srv/media-stack/plan/ARTE-20261224.md
+After=network-online.target
+Wants=network-online.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/arte/arte-catalogue.py --appliquer
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=10
+MemoryHigh=256M
+TimeoutStartSec=20min

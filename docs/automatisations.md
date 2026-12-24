@@ -55,6 +55,7 @@ Horaires de l'installation d'origine. « Toutes les N min » correspond à `OnUn
 
 | Minuterie | Quand | Script | Rôle |
 |---|---|---|---|
+| `media-home-cinema` | chaque jour 07:05 | `scripts/home-cinema-releve.py` | relevé de la chaîne de lecture (exposition au DTS, Dolby Vision perdu à la lecture), en lecture seule ; fiche `config/home-cinema/chaine-decodage.json` (voir [le guide](../installation/GUIDE-HOME-CINEMA.md)) |
 | `media-journal-visionnage` | toutes les minutes | `scripts/journal-visionnage.py` | journal de visionnage : une lecture JSON-RPC au plus par minute, rien si la box est éteinte |
 | `media-notes-synchro` | toutes les 15 min | `scripts/notes-synchro.py` | synchronise les notes de la page avec le champ `userrating` de Kodi |
 | `media-vus` (+ `.path`) | dès qu'une action est déposée, nouvel essai chaque minute | `scripts/vus-appliquer.py` | applique sur la box les actions vu / non vu / reprendre du début faites dans la page, box libre seulement (voir [pwa.md](pwa.md#vu--non-vu-et-notes)) |
@@ -80,7 +81,7 @@ Horaires de l'installation d'origine. « Toutes les N min » correspond à `OnUn
 | Minuterie | Quand | Script | Rôle |
 |---|---|---|---|
 | `media-controle-nuit` | chaque jour 06:25 | `scripts/controle-nuit.sh` | contrôle de bout en bout en lecture seule ; une seule notification s'il y a une anomalie, tuile sur Homepage |
-| `media-bilan-matin` | chaque jour 07:30 | `scripts/bilan-matin.py` | bilan du matin : une notification sans son qui résume les 24 dernières heures (arrivées, remplacements, santé, ce qui est à trancher) |
+| `media-bilan-matin` | chaque jour 07:30 | `scripts/bilan-matin.py` | bilan du matin : une notification sans son qui résume les 24 dernières heures (arrivées, remplacements, santé, ce qui est à trancher) ; un bilan par profil (sujets `media-<profil>`, « Ta semaine » le dimanche) quand `scripts/bilan-profils.py --appliquer` a été lancé |
 | `media-arr-ntfy-nuit` | toutes les 30 min | `scripts/arr-ntfy-nuit.py` | heures calmes de Sonarr et Radarr : leurs messages vont au bilan de 23:00 à 07:30 |
 | `media-disques-releve` | chaque jour 06:55 | `scripts/disques-veille.py` | relevé de l'espace libre des disques et tendance (jours avant le seuil) |
 | `media-pwa-garde` | chaque jour 05:45 | `scripts/pwa-garde-nuit.py` | contrôle de la page dans deux navigateurs (tout est touchable, le retour marche), écritures simulées ; notification seulement en cas de défaut |
@@ -91,7 +92,7 @@ Horaires de l'installation d'origine. « Toutes les N min » correspond à `OnUn
 | `media-pour-toi` | chaque jour 02:40 | `config/demandes/app/gouts.py` (par `docker exec` dans `media-demandes`) | calcule les goûts et les suggestions « Pour toi », sans recherche d'indexeur |
 | `media-pour-toi-digest` | vendredi 18:30 | `config/demandes/app/gouts.py` | notification hebdomadaire des sorties susceptibles de plaire |
 | `media-homepage-etat` | toutes les 10 min | `scripts/homepage-etat.py` | met à jour les tuiles d'état de Homepage |
-| `media-integrite` | chaque jour 01:15 | `scripts/integrite-biblio.py` | contrôle d'intégrité des fichiers, faible priorité, en pause pendant une lecture |
+| `media-integrite` | chaque jour 01:15 | `scripts/integrite-biblio.py` | contrôle d'intégrité des fichiers, faible priorité, en pause pendant une lecture ; résultats dans la page, Bilan > « Santé des fichiers » (rien n'est supprimé ni remplacé tout seul) |
 | `media-sauvegarde` | chaque jour 04:30 | `scripts/sauvegarder-configs.sh` | archive chiffrée des configurations, copiée sur un second disque |
 | `media-config-restauration` | chaque jour 04:50 | `scripts/config-restauration-test.py` | test de restauration à blanc de la dernière archive (en mémoire, rien n'est restauré) |
 | `media-tests-nuit` | chaque jour 05:30 | `scripts/tests/tout-lancer.py` | tests de non-régression hors ligne, en bac à sable, avec de faux serveurs locaux |

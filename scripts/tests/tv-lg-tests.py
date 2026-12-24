@@ -172,7 +172,7 @@ def remettre(power="Active", app="com.webos.app.hdmi4"):
     tv.power, tv.app, tv.cle_ok, tv.accepter, tv.wol_actif = power, app, "CLE-ESSAI", False, True
     KODI.update(joueur=None, idle=True, repond=True)
     json.dump({"ip": "127.0.0.1", "client_key": "CLE-ESSAI"}, open(CLE, "w"))
-    for f in ("eteinte-volontaire.json", "programme.json", "veille.json"):
+    for f in ("eteinte-volontaire.json", "programme.json", "veille.json", "allumage.json", "extinction.json"):
         T.drapeau_ecrire(f, None)
     for f in ("reglages.json",):
         try:
@@ -355,6 +355,46 @@ if hasattr(EN, "tv_eteinte_volontairement"):
     verifier("drapeau de plus de 12 h : ignoré", not EN.tv_eteinte_volontairement())
 else:
     verifier("kodi-ecran-noir.py : garde tv_eteinte_volontairement présente", False)
+
+print("== nettoyage des pixels (A-16, home-cinema-v1-20261224)")
+H = 3600
+remettre(); T.drapeau_ecrire("allumage.json", {"debut": int(time.time()) - 5 * H, "vu": int(time.time())})
+c, msg, _ = T.eteindre()
+x = T.drapeau_lire("extinction.json") or {}
+verifier("extinction après 5 h : durée notée", c == 0 and x.get("duree_s", 0) >= 5 * H - 5 and T.drapeau_lire("allumage.json") is None, (c, x))
+verifier("fenêtre de 90 min ouverte", T.nettoyage_pixels()[0] and T.nettoyage_pixels()[1] in (90, 91), T.nettoyage_pixels())
+time.sleep(0.5); tv.couper_reseau(); n0 = tv.wol_recus; tv.appels.clear()
+c, msg, m = T.allumer(automatique=True); time.sleep(0.5)
+verifier("allumage automatique refusé (code 5), aucun paquet envoyé", c == 5 and tv.wol_recus == n0 and "nettoyage" in msg, (c, msg, tv.wol_recus - n0))
+verifier("ligne de commande --automatique -> 5", T.main(["allumer", "--automatique"]) == 5)
+c, msg, m = T.allumer(attendre=15)
+verifier("demande explicite : allumée, message d'avertissement", c == 0 and "nettoyage des pixels" in msg and m.get("nettoyage_pixels") and tv.wol_recus > n0, (c, msg, m))
+remettre(); tv.couper_reseau(); T.drapeau_ecrire("extinction.json", {"debut": int(time.time()) - 6 * H, "fin": int(time.time()) - 91 * 60, "duree_s": 5 * H})
+c, msg, _ = T.allumer(automatique=True)
+verifier("après 90 min : allumage automatique permis", c == 0 and "attention" not in msg, (c, msg))
+remettre(); tv.couper_reseau(); T.drapeau_ecrire("extinction.json", {"debut": int(time.time()) - 4 * H, "fin": int(time.time()) - 60, "duree_s": 3 * H})
+c, msg, _ = T.allumer(automatique=True)
+verifier("après 3 h d'allumage seulement : permis", c == 0, (c, msg))
+remettre(); T.drapeau_ecrire("allumage.json", {"debut": int(time.time()) - int(4.5 * H), "vu": int(time.time()) - 600}); tv.couper_reseau()
+e = T.etat(); x = T.drapeau_lire("extinction.json") or {}
+verifier("TV vue éteinte (veille de la minuterie) après 4 h 30 : extinction notée", e["etat"] == "injoignable" and x.get("duree_s", 0) >= 4.5 * H - 5, x)
+verifier("... et la fenêtre est ouverte", T.nettoyage_pixels()[0])
+remettre(); T.drapeau_ecrire("allumage.json", {"debut": int(time.time()) - 5 * H, "vu": int(time.time())}); tv.power = "Active Standby"
+T.etat()
+verifier("TV vue en veille réseau : extinction notée", (T.drapeau_lire("extinction.json") or {}).get("duree_s", 0) >= 5 * H - 5)
+remettre(); T.drapeau_ecrire("extinction.json", {"debut": int(time.time()) - 5 * H, "fin": int(time.time()) - 10, "duree_s": 5 * H})
+T.etat()
+verifier("« Active » juste après l'extinction : pas un allumage", T.drapeau_lire("extinction.json") is not None and T.drapeau_lire("allumage.json") is None)
+T.drapeau_ecrire("extinction.json", {"debut": int(time.time()) - 5 * H, "fin": int(time.time()) - 300, "duree_s": 5 * H})
+T.etat()
+verifier("rallumée ensuite : fenêtre close, nouvel allumage suivi", T.drapeau_lire("extinction.json") is None and T.drapeau_lire("allumage.json") is not None)
+remettre(); T.drapeau_ecrire("allumage.json", {"debut": int(time.time()) - 5 * H, "vu": int(time.time())}); tv.appels.clear()
+verifier("essai complet refusé si allumée depuis 4 h (aucune extinction)", T.essai_complet() == 5 and not any(u == "system/turnOff" for u, _ in tv.appels))
+remettre(); tv.couper_reseau(); T.drapeau_ecrire("extinction.json", {"debut": int(time.time()) - 5 * H, "fin": int(time.time()) - 60, "duree_s": 5 * H})
+ticket(f"{int(time.time())}010-abcd.json", {"cmd": "allumer", "id": "x9", "t": int(time.time()), "attendre": True}); T.demandes()
+a = json.load(open(TMP + "/donnees/etat.json"))["action"]
+verifier("page : allumer pendant la fenêtre -> fait, avec le message", a["id"] == "x9" and a["ok"] and "nettoyage des pixels" in a["message"], a)
+verifier("aucune bulle ni CEC envoyée à la TV pendant ces essais", not any(u.startswith("system.notifications") for u, _ in tv.appels))
 
 print(f"\n{len(OK)} vertes, {len(KO)} rouges", flush=True)
 import shutil  # noqa: E402

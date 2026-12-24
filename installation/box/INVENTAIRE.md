@@ -68,7 +68,7 @@ Les add-ons fournis avec CoreELEC (scrapers TMDb, `inputstream.adaptive`, `scrip
 
 ### 2.2 Correctifs maison des tiers (rejoués sur le serveur, jamais sur la box)
 
-- **Arctic Fuse 3** : 37 étapes (`manifeste/chaine-skin.txt`), plus un contrôle que tous les XML sont bien formés. Elles couvrent les rangées « Mes demandes » et la disponibilité, la traduction française complète, la provenance, la bande-annonce en plein écran, la séance, les logos, les polices CJK, le focus, l'OSD, la classification en français, la pastille, la vague du 22/12, le design v3 (fond, ligne d'info, Spotlight, fiche, OSD, veille) et les 9 correctifs du design TV.
+- **Arctic Fuse 3** : 38 étapes (`manifeste/chaine-skin.txt`), plus un contrôle que tous les XML sont bien formés. La 38e (`qui-regarde-entete`, prénom de « Qui regarde ? » avant l'heure dans l'en-tête) n'est jouée qu'avec l'option `QUI_REGARDE=oui` (défaut) de `box.env`. Elles couvrent les rangées « Mes demandes » et la disponibilité, la traduction française complète, la provenance, la bande-annonce en plein écran, la séance, les logos, les polices CJK, le focus, l'OSD, la classification en français, la pastille, la vague du 22/12, le design v3 (fond, ligne d'info, Spotlight, fiche, OSD, veille) et les 9 correctifs du design TV.
   - Toutes sont jouées hors ligne sur le zip officiel 3.7.5 ; résultat : tout « présent », XML bien formés.
   - Non posés, comme sur la référence : `v3-zoom` et `v3-osdalign`.
 - **TMDb Helper** : TMDBH-FR (dates et libellés en français).
@@ -88,6 +88,7 @@ Les add-ons fournis avec CoreELEC (scrapers TMDb, `inputstream.adaptive`, `scrip
 | service.reperes.saut | 1.3.0 | lit le service de « Mes demandes » |
 | service.seance.cinema | 1.2.1 | réglages de la référence (4 bandes-annonces, mardi) |
 | resource.uisounds.maison.discret / .present | 1.0.0 | sons d'interface (« discret » actif) |
+| service.qui.regarde | 1.0.0 | « Qui regarde ? » : choix du profil du foyer (route `/api/tv/profil` du serveur, adresse de « Mes demandes », aucun jeton). Touche F7 (`userdata/keymaps/zz-qui-regarde.xml`) et entrée en tête du menu d'alimentation (home et Enfants). Ne change jamais de profil Kodi. Option `QUI_REGARDE` de `box.env` (défaut `oui`) : à `non`, ni l'add-on, ni la touche, ni l'entrée de menu, ni le patch d'en-tête ne sont posés |
 
 ### 2.4 Exclus
 

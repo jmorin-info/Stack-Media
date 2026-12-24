@@ -1,0 +1,30 @@
+# Kodi Media Center language file
+# Addon id: service.qui.regarde
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en_GB\n"
+
+msgctxt "#32000"
+msgid "Who is watching?"
+msgstr ""
+
+msgctxt "#32001"
+msgid "Ask on wake-up"
+msgstr ""
+
+msgctxt "#32002"
+msgid "Only when nobody has chosen for a long time (station rule), never during playback"
+msgstr ""
+
+msgctxt "#32003"
+msgid "Close by itself after (seconds)"
+msgstr ""
+
+msgctxt "#32004"
+msgid "Station address (empty = Mes demandes)"
+msgstr ""
+
+msgctxt "#32005"
+msgid "Example: http://server:8480"
+msgstr ""

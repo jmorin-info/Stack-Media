@@ -41,6 +41,15 @@ def _lire(p, defaut):
         return defaut
 
 
+# pwa-suite-20261224 : séances d'essai (« ZZ Essai enchaînement (test Claude) », fichiers d'essai de la box sous /var/media) hors du Bilan :
+# elles étaient masquées à l'affichage mais comptées dans les totaux (heures, plus longue soirée, séries les plus regardées).
+ESSAI = re.compile(r"^\s*ZZ\b|\(test\b|\[essai\]", re.I)
+
+
+def essai(x):
+    return any(ESSAI.search(str(x.get(k) or "")) for k in ("serie", "titre"))
+
+
 def journal():
     out = []
     try:
@@ -55,7 +64,7 @@ def journal():
                         x = json.loads(l)
                     except ValueError:
                         continue
-                    if isinstance(x, dict) and x.get("debut") and "enfant" not in str(x.get("profil") or "").lower():
+                    if isinstance(x, dict) and x.get("debut") and "enfant" not in str(x.get("profil") or "").lower() and not essai(x):
                         out.append(x)
         except OSError:
             pass
@@ -86,6 +95,12 @@ def evenements():
     r = _lire(RELEVE, {})
     series_k = {s.get("id"): s for s in r.get("series") or []}
     J = journal()
+    f_ = sys.modules.get("foyer")       # pwa-suite-20261224 : chaque séance de la TV va au profil actif de la TV à son début (avant tout choix : Parent)
+    if f_:
+        try:
+            J = f_.attribuer_journal(J)
+        except Exception as e:
+            CTX["log"]("retro (profils) : %s" % type(e).__name__)
     debut_mesure = min((x["debut"] for x in J), default=None)
     ev, deja = [], set()
     for x in J:
@@ -95,6 +110,7 @@ def evenements():
         e = {"src": "mesure", "date": d, "debut": x["debut"], "fin": x.get("fin") or x["debut"], "min": (x.get("vu_s") or 0) / 60,
              "type": "movie" if x.get("type") == "movie" else "episode" if x.get("type") == "episode" else "autre", "termine": bool(x.get("termine")),
              "k4": str(q.get("res") or "").lower() in ("4k", "2160", "2160p"), "dv": "dolby" in str(q.get("hdr") or ""), "atmos": None}
+        e["qui"] = x.get("qui") or "parent"
         if e["type"] == "movie":
             e["tmdb"] = x.get("tmdb")
             e["titre"] = (rad.get(x.get("tmdb")) or {}).get("title") or x.get("titre")
@@ -117,7 +133,7 @@ def evenements():
         if ("movie", tm, d.isoformat()) in deja:
             continue
         q = f.get("q") or {}
-        ev.append({"src": "reconstitue", "date": d, "debut": None, "min": f.get("min") or 0, "type": "movie", "tmdb": tm,
+        ev.append({"src": "reconstitue", "qui": f_.proprietaire_defaut("movie", tm) if f_ else "parent", "date": d, "debut": None, "min": f.get("min") or 0, "type": "movie", "tmdb": tm,
                    "titre": (rad.get(tm) or {}).get("title") or f.get("titre"), "termine": True, "k4": q.get("k4"), "dv": q.get("dv"), "atmos": q.get("atmos")})
     for x in r.get("episodes") or []:
         d = jour(x.get("der"))
@@ -129,7 +145,7 @@ def evenements():
         if ("ep", nom, x.get("se"), x.get("ep"), d.isoformat()) in deja:
             continue
         q = x.get("q") or {}
-        ev.append({"src": "reconstitue", "date": d, "debut": None, "min": x.get("min") or 0, "type": "episode", "serie_tmdb": tm, "serie": nom,
+        ev.append({"src": "reconstitue", "qui": f_.proprietaire_defaut("tv", tm) if f_ else "parent", "date": d, "debut": None, "min": x.get("min") or 0, "type": "episode", "serie_tmdb": tm, "serie": nom,
                    "se": (x.get("se"), x.get("ep")), "termine": True, "k4": q.get("k4"), "dv": q.get("dv"), "atmos": q.get("atmos")})
     return ev, debut_mesure, rad, son, r
 
@@ -152,17 +168,19 @@ def poster(t):
         return ""
 
 
-def calcul(cle):
+def calcul(cle, qui=None):
+    """qui : profil de données (Bilan du profil) ; None : vue « Foyer » (tout le monde). Le relevé Kodi (reconstitué) est à Parent."""
     ev, debut_mesure, rad, son, r = evenements()
-    P = [e for e in ev if e["date"].strftime("%Y-%m" if len(cle) == 7 else "%Y") == cle]
+    P = [e for e in ev if e["date"].strftime("%Y-%m" if len(cle) == 7 else "%Y") == cle and (qui is None or e.get("qui", "parent") == qui)]
     total = sum(e["min"] for e in P)
     mes = sum(e["min"] for e in P if e["src"] == "mesure")
     films, series, real, act, genres, sag = {}, {}, {}, {}, {}, {}
     cr = _lire(CREDITS, {})
     for e in P:
         if e["type"] == "movie" and e.get("tmdb"):
-            f = films.setdefault(e["tmdb"], {"tmdb": e["tmdb"], "titre": e.get("titre"), "fois": 0, "min": 0})
+            f = films.setdefault(e["tmdb"], {"tmdb": e["tmdb"], "titre": e.get("titre"), "fois": 0, "min": 0, "mf": 0})
             f["fois"] += 1 if (e["termine"] or e["src"] == "reconstitue") else 0
+            f["mf"] += 1 if (e["termine"] and e["src"] == "mesure") else 0      # pwa-suite-20261224 : lectures complètes MESURÉES (film revu)
             f["min"] += e["min"]
             t = rad.get(e["tmdb"]) or {}
             c = cr.get(str(e["tmdb"])) or {}
@@ -220,7 +238,12 @@ def calcul(cle):
     aujourd = datetime.date.today()
     fin_p = lambda d: d and d.strftime("%Y-%m" if len(cle) == 7 else "%Y") == cle
     term, aband = [], []
+    f_ = sys.modules.get("foyer")
     for s in r.get("series") or []:
+        if qui is not None:   # pwa-suite-20261224 : relevé Kodi à Parent, sauf titre attribué à un autre profil par une règle
+            tm_ = int(s["tmdb"]) if str(s.get("tmdb") or "").isdigit() else None
+            if (f_.proprietaire_defaut("tv", tm_) if f_ else "parent") != qui:
+                continue
         d = jour(s.get("der"))
         if not fin_p(d):
             continue
@@ -249,24 +272,62 @@ def calcul(cle):
             "genres": [{"nom": g, "pct": round(100 * m / tg)} for g, m in sorted(gfr.items(), key=lambda kv: -kv[1])[:6]],
             "parts": {"k4": part("k4"), "dv": part("dv"), "atmos": part("atmos")},
             "sagas": sorted(sag.values(), key=lambda s: -len(s["titres"]))[:6], "series_terminees": term[:10], "series_abandonnees": aband[:10],
+            "revus": [{"tmdb": f["tmdb"], "titre": f["titre"], "fois": f["mf"], "poster": poster(rad.get(f["tmdb"]))}
+                      for f in sorted(films.values(), key=lambda f: -f["mf"]) if f["mf"] >= 2][:3],
             "soiree": soiree, "mesure_depuis": time.strftime("%d/%m/%Y à %H:%M", time.localtime(debut_mesure)) if debut_mesure else None,
             "releve": r.get("maj")}
 
 
-def retro(profil, cle=None):
+def perso(qui, c):
+    """pwa-suite-20261224 : ce qui est propre au profil dans le Bilan : ses notes et ses demandes (période c)."""
+    out = {"notes": {"adore": 0, "aime": 0, "naime": 0}, "demandes": 0}
+    N, f_ = sys.modules.get("notes"), sys.modules.get("foyer")
+    ids = [p["id"] for p in f_.liste()] if (f_ and qui is None) else [qui or "parent"]
+    for pid in ids:
+        try:
+            for n in (N.toutes(pid) if N else {}).values():
+                e = int(n.get("etoiles") or 0)
+                k = "adore" if e >= 5 else "aime" if e >= 4 else "naime" if 0 < e <= 2 else None
+                if k:
+                    out["notes"][k] += 1
+        except Exception:
+            pass
+    if f_:
+        try:
+            with open(f_.chemin("demandes-par.jsonl"), encoding="utf-8") as fh:
+                for l in fh:
+                    try:
+                        x = json.loads(l)
+                    except ValueError:
+                        continue
+                    if (qui is None or x.get("profil") == qui) and time.strftime("%Y-%m" if len(c) == 7 else "%Y", time.localtime(x.get("t") or 0)) == c:
+                        out["demandes"] += 1
+        except OSError:
+            pass
+    return out
+
+
+def retro(profil, cle=None, qui="?"):
     if profil == "enfants":
         return {"absent": True}
+    f_ = sys.modules.get("foyer")
+    if qui == "?":
+        qui = f_.donnees(profil) if f_ else None
     def f():
         ev = evenements()[0]
-        pers = periodes(ev)
+        pers = periodes([e for e in ev if qui is None or e.get("qui", "parent") == qui])
         c = cle if cle and re.fullmatch(r"\d{4}(-\d{2})?", cle) else datetime.date.today().strftime("%Y-%m")
-        d = calcul(c)
+        d = calcul(c, qui)
         d["periodes"] = pers
+        d["vue"] = "foyer" if qui is None else "profil"
+        d["qui"] = qui
+        d["qui_nom"] = ((f_.trouver(qui) or {}).get("nom") if (f_ and qui) else None) or ("Foyer" if qui is None else qui)
+        d["perso"] = perso(qui, c)
         d["methode"] = ("Mesuré : séances notées par la station chaque minute pendant la lecture (heure, temps réellement vu, reprises, "
                         "revisionnages). Reconstitué : dernière lecture de chaque titre d'après Kodi (date sans heure, une reprise ou un "
                         "revisionnage ne compte qu'une fois, durée = durée du titre).")
         return d
-    k = "retro:%s" % (cle or "")
+    k = "retro:%s:%s" % (cle or "", qui or "*foyer")
     with _V:
         c = _MEMO.get(k)
         if c and time.time() - c[0] < 120:
@@ -306,7 +367,7 @@ def route(h, methode, chemin):
         h.envoyer(400, {"erreur": "période invalide (AAAA ou AAAA-MM, mois 01 à 12)"})
         return True
     try:
-        h.envoyer(200, retro(profil, q.get("periode")) if chemin == "/w/retro" else integrite(profil))
+        h.envoyer(200, retro(profil, q.get("periode"), None if q.get("vue") == "foyer" else "?") if chemin == "/w/retro" else integrite(profil))   # pwa-suite-20261224 : vue=foyer
     except Exception as e:
         CTX["log"]("retro : %s" % type(e).__name__)
         h.envoyer(502, {"erreur": "rétrospective indisponible pour l'instant"})

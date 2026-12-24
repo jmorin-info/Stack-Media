@@ -20,7 +20,7 @@ Sécurité des fichiers (ordre strict) :
      audio RÉELLES (la langue annoncée par le nom ne suffit pas ; une piste sans étiquette est écoutée 30 s par le service vocal local, comme
      l'audit) ; refus si une langue voulue manque ;
   2. prise, puis import : l'ancienne version n'est retirée qu'à l'import de la nouvelle, par Radarr / Sonarr eux-mêmes, dans leur corbeille
-     (/srv/media/library/.corbeille, 60 jours) ;
+     (/srv/media/library/.corbeille, 30 jours) ;
   3. APRÈS import : lien valide (cible présente sous /srv/media/debrid), ffprobe du fichier importé (mêmes contrôles), ancien fichier bien
      présent dans la corbeille ; en cas d'échec : retour automatique (nouvelle version à la corbeille, ancienne remise) ;
   4. deux échecs de vérification de suite = arrêt automatique (plus aucune nuit tant que --reprendre n'a pas été lancé).
@@ -994,6 +994,10 @@ def prendre(radarr, sonarr, db, p, ex, mes_prises):
     ok, raison = prises_ok(radarr, sonarr, r['indexer'], mes_prises)
     if not ok:
         return None, 'quota de prises : ' + raison
+    titre_pn = '' if genre == 'movie' else p.get('titre', '')
+    okc, raisonc = Q.plafond_autoriser('remplacements-langue', 'film' if genre == 'movie' else 'saison', r.get('size', 0), titre=titre_pn)   # socle-suite-20261224 (constat 6) : plafond commun de la nuit
+    if not okc:
+        return None, raisonc
     t = {'genre': genre, 'arr_id': arr_id, 'guid': r['guid'], 'indexerId': r['indexerId'], 'hash': ex['hash'], 'release': r['title'],
          's': int(p['cle'].split(':')[2]) if genre == 'tv' else None, 'episode_ids': ex.get('episodes')}
     if genre == 'movie':
@@ -1010,6 +1014,7 @@ def prendre(radarr, sonarr, db, p, ex, mes_prises):
         return False, msg + ' : ancienne version intacte'
     mes_prises.append((time.time(), r['indexer'].split(' ')[0]))
     L('    prise envoyée : %s (%s)' % (r['title'][:90], r['indexer'].split(' ')[0]))
+    Q.plafond_noter('remplacements-langue', 'film' if genre == 'movie' else 'saison', r.get('size', 0), titre_pn or p.get('titre', ''))   # socle-suite-20261224 (constat 6) : plafond commun de la nuit
     return True, msg
 
 

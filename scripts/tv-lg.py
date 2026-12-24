@@ -7,7 +7,10 @@ Lancer avec le venv de la TV :  PY=/srv/media-stack/outils/venv-tv-lg/bin/python
   etat [--json] [--reglages-veille]   état : allumée / écran coupé / veille / éteinte ou injoignable ; entrée active ; appairage
   eteindre [--forcer] [--attendre]    éteint (ssap://system/turnOff). Refuse si une lecture est en cours sur la box (pause comprise)
                                       ou si la box ne répond pas, sauf --forcer. --attendre : mesure le délai jusqu'à l'extinction
-  allumer [--attendre S]              Wake-on-LAN (paquet magique vers la MAC de la TV) ; écran coupé : le rallume. --attendre : mesure
+  allumer [--attendre S] [--automatique]   Wake-on-LAN (paquet magique vers la MAC de la TV) ; écran coupé : le rallume. --attendre : mesure
+                                      Nettoyage des pixels (A-16, home-cinema-v1-20261224) : dans les 90 min qui suivent une extinction
+                                      après au moins 4 h d'allumage, un allumage AUTOMATIQUE est refusé (code 5) ; une demande explicite
+                                      (ligne de commande, page) allume quand même et le message prévient
   volume plus|moins|N  ·  muet oui|non  ·  hdmi (entrée HDMI 4, celle de la box)  ·  notifier "texte" (bulle à l'écran)
   appairer [--attente S]              demande d'autorisation à l'écran (jmorin accepte à la télécommande) ; sans effet si déjà appairée
   essai-complet                       éteindre puis allumer, avec mesures (TV allumée, box libre, KODI-VERROU libre)
@@ -45,6 +48,10 @@ UID_PWA, GID_PWA = int(E.get("TV_LG_UID", "985")), int(E.get("TV_LG_GID", "966")
 ETATS_ALLUMEE = ("Active", "Screen Saver")
 ETATS_VEILLE = ("Active Standby", "Suspend", "Power Off", "Request Active Standby", "Request Suspend", "Request Power Off")
 CMDS_PWA = ("etat", "eteindre", "allumer", "programmer", "annuler-programme")
+# A-16 (home-cinema-v1-20261224) : nettoyage des pixels de l'OLED, lancé par la TV en veille après environ 4 h d'usage (chapitre 04).
+# La pile suit l'allumage (première fois vue allumée, dernière fois vue allumée) et l'extinction, dans ETAT_HOTE (allumage.json, extinction.json).
+NETTOYAGE_SEUIL_S = int(E.get("TV_LG_NETTOYAGE_SEUIL_S", 4 * 3600))
+NETTOYAGE_FENETRE_S = int(E.get("TV_LG_NETTOYAGE_FENETRE_S", 90 * 60))
 
 
 class Garde(Exception):
@@ -186,6 +193,7 @@ def etat(reglages=False):
     e = {"t": int(time.time()), "ip": ip_tv(), "appairee": bool(R.lire_cle()), "eteinte_volontairement": bool(drapeau_lire("eteinte-volontaire.json"))}
     if not joignable():
         e["etat"] = "injoignable"
+        suivre_allumage("injoignable")
         return e
     try:
         d = lancer(lambda tv: _lire_etat(tv, reglages), 15)
@@ -199,11 +207,53 @@ def etat(reglages=False):
     p = d.get("power")
     e["etat"] = ("allumee" if p in ETATS_ALLUMEE or p is None else "ecran_coupe" if p == "Screen Off" else "veille" if p in ETATS_VEILLE else "allumee")
     e["sur_la_box"] = d.get("entree") == APP_BOX
+    suivre_allumage(e["etat"])
     d0 = drapeau_lire("eteinte-volontaire.json") or {}
     if e["etat"] == "allumee" and time.time() - float(d0.get("t") or 0) > 90:     # 90 s : la TV répond encore juste après l'extinction
         drapeau_ecrire("eteinte-volontaire.json", None)
         e["eteinte_volontairement"] = False
     return e
+
+
+def suivre_allumage(etat_tv, t=None):
+    """A-16 : allumée (ou écran coupé) -> allumage.json {debut, vu} ; vue éteinte ou en veille après un allumage suivi -> extinction.json
+    {debut, fin, duree_s} (fin = première fois vue éteinte, borne prudente). Ne lève jamais ; aucune requête vers la TV."""
+    t = int(t or time.time())
+    try:
+        a = drapeau_lire("allumage.json")
+        if etat_tv in ("allumee", "ecran_coupe"):
+            x = drapeau_lire("extinction.json") or {}
+            if x and t - int(x.get("fin") or 0) < 120:      # la TV répond encore « Active » juste après l'extinction : ce n'est pas un allumage
+                return
+            if x:
+                drapeau_ecrire("extinction.json", None)     # rallumée : plus de nettoyage en cours
+            drapeau_ecrire("allumage.json", {"debut": (a or {}).get("debut") or t, "vu": t})
+        elif etat_tv in ("veille", "injoignable") and a:
+            noter_extinction(t, a)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def noter_extinction(t, a=None):
+    a = a if a is not None else drapeau_lire("allumage.json")
+    if not a:
+        return
+    debut = int(a.get("debut") or t)
+    drapeau_ecrire("extinction.json", {"debut": debut, "fin": int(t), "duree_s": max(0, int(t) - debut)})
+    drapeau_ecrire("allumage.json", None)
+
+
+def nettoyage_pixels(maintenant=None):
+    """(True, minutes restantes, durée d'allumage en h) si la TV a été éteinte il y a moins de 90 min après au moins 4 h d'allumage."""
+    x = drapeau_lire("extinction.json") or {}
+    maintenant = maintenant or time.time()
+    try:
+        reste = float(x.get("fin") or 0) + NETTOYAGE_FENETRE_S - maintenant
+        if float(x.get("duree_s") or 0) >= NETTOYAGE_SEUIL_S and 0 < reste <= NETTOYAGE_FENETRE_S:
+            return True, int(reste // 60) + 1, round(float(x["duree_s"]) / 3600, 1)
+    except (TypeError, ValueError):
+        pass
+    return False, 0, 0
 
 
 def code_etat(e):
@@ -255,6 +305,7 @@ def eteindre(forcer=False, attendre=False, origine="station"):
     except Exception as x:  # noqa: BLE001
         return 1, f"échec de l'extinction : {type(x).__name__}", {}
     drapeau_ecrire("eteinte-volontaire.json", {"t": int(t0), "origine": origine})
+    noter_extinction(int(t0))                 # A-16 : durée d'allumage connue -> fenêtre du nettoyage des pixels
     m = {"commande_s": round(time.time() - t0, 1)}
     if attendre:
         fin = t0 + 60
@@ -292,9 +343,19 @@ def envoyer_wol(mac=MAC):
     return envoyes
 
 
-def allumer(attendre=0):
+def allumer(attendre=0, automatique=False):
+    """automatique=True : allumage décidé par la pile elle-même (jamais pendant le nettoyage des pixels) ; False : demande explicite."""
     t0 = time.time()
     m = {}
+    nettoyage, reste_min, duree_h = nettoyage_pixels(t0)
+    avertissement = ""
+    if nettoyage:
+        if automatique:
+            return 5, (f"nettoyage des pixels probablement en cours (TV éteinte après {duree_h} h d'allumage) : pas d'allumage "
+                       f"automatique avant {reste_min} min"), {"nettoyage_pixels": True}
+        m["nettoyage_pixels"] = True
+        avertissement = (f" ; attention : la TV a été éteinte après {duree_h} h d'allumage, son nettoyage des pixels est peut-être en cours "
+                         f"(encore {reste_min} min) et l'allumage l'interrompt")
     if joignable():
         e = etat()
         if e["etat"] == "allumee":
@@ -304,7 +365,7 @@ def allumer(attendre=0):
             try:
                 lancer(lambda tv: tv.req("com.webos.service.tvpower/power/turnOnScreen"), 10)
                 drapeau_ecrire("eteinte-volontaire.json", None)
-                return 0, "écran rallumé", m
+                return 0, "écran rallumé", m          # écran coupé : la TV n'est pas en veille, aucun nettoyage en cours
             except Exception:  # noqa: BLE001
                 pass
     n = envoyer_wol()
@@ -313,7 +374,7 @@ def allumer(attendre=0):
     if not n:
         return 1, "paquet Wake-on-LAN non envoyé (réseau)", m
     if not attendre:
-        return 0, "demande d'allumage envoyée (Wake-on-LAN)", m
+        return 0, "demande d'allumage envoyée (Wake-on-LAN)" + avertissement, m
     fin = t0 + attendre
     relance = t0 + 5
     while time.time() < fin:
@@ -322,7 +383,7 @@ def allumer(attendre=0):
             e = etat()
             if e["etat"] == "allumee":
                 m["allumee_s"] = round(time.time() - t0, 1); m["entree"] = e.get("entree")
-                return 0, "TV allumée", m
+                return 0, "TV allumée" + avertissement, m
         if time.time() > relance:
             envoyer_wol(); relance = time.time() + 5
         time.sleep(1)
@@ -590,6 +651,9 @@ def essai_complet():
     res["avant"] = {k: e.get(k) for k in ("etat", "entree", "power", "appairee")}
     if e["etat"] != "allumee" or not e.get("appairee"):
         journal(f"la TV doit être allumée et appairée (etat={e['etat']}, appairée={e.get('appairee')})"); return code_etat(e) or 1
+    a = drapeau_lire("allumage.json") or {}
+    if time.time() - float(a.get("debut") or time.time()) >= NETTOYAGE_SEUIL_S:      # A-16 : l'essai rallume 10 s après l'extinction
+        journal("TV allumée depuis au moins 4 h : l'extinction lancerait le nettoyage des pixels, que l'essai interromprait ; essai refusé"); return 5
     c, msg, m = eteindre(attendre=True, origine="essai")
     res["eteindre"] = {"code": c, "message": msg, **m}
     journal(f"éteindre : {msg} {m}")
@@ -655,6 +719,7 @@ def main(argv=None):
     s = sp.add_parser("etat"); s.add_argument("--json", action="store_true"); s.add_argument("--reglages-veille", action="store_true")
     s = sp.add_parser("eteindre"); s.add_argument("--forcer", action="store_true"); s.add_argument("--attendre", action="store_true")
     s = sp.add_parser("allumer"); s.add_argument("--attendre", type=int, default=0)
+    s.add_argument("--automatique", action="store_true")      # A-16 : appel d'un automatisme (refusé pendant le nettoyage des pixels)
     s = sp.add_parser("volume"); s.add_argument("valeur")
     s = sp.add_parser("muet"); s.add_argument("valeur", choices=("oui", "non"))
     sp.add_parser("hdmi")
@@ -681,7 +746,7 @@ def main(argv=None):
     if c == "eteindre":
         k, msg, m = eteindre(a.forcer, a.attendre); journal(msg + (f" {m}" if m else "")); return k
     if c == "allumer":
-        k, msg, m = allumer(a.attendre); journal(msg + (f" {m}" if m else "")); return k
+        k, msg, m = allumer(a.attendre, automatique=a.automatique); journal(msg + (f" {m}" if m else "")); return k
     if c == "volume":
         if a.valeur not in ("plus", "moins") and not a.valeur.isdigit():
             journal("volume : plus, moins ou un nombre de 0 à 100"); return 2

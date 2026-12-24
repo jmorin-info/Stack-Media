@@ -1,8 +1,10 @@
 [Unit]
-Description=Heures calmes de Sonarr et Radarr : bascule du sujet ntfy à 23:00 et 07:30 (passage toutes les 30 min pour rattraper une bascule manquée)
+Description=Heures calmes de Sonarr et Radarr : bascule du sujet ntfy à 23:00 et 07:30 (passages à 07:00, 07:30, 23:00, 23:30 ; Persistent rattrape un passage manqué)
 
 [Timer]
-OnCalendar=*-*-* *:00,30:00
+# socle-20261224 (constat 14) : 4 passages par jour au lieu de 48 (le sujet ne change qu'à 23:00 et 07:30 ; une seule expression, lue par
+# bilan-matin-tests.py). Retour : OnCalendar=*-*-* *:00,30:00 (copie sous /var/lib/autre-service/sauvegardes/socle-20261224/avant/unites/)
+OnCalendar=*-*-* 07,23:00,30:00
 AccuracySec=1s
 Persistent=true
 

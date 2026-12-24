@@ -34,6 +34,12 @@ MOUNTINFO = os.environ.get("DISQUES_MOUNTINFO", "/proc/self/mountinfo")
 DROPIN = "40-disques-20261223.conf"
 UNITES_DIR = os.environ.get("DISQUES_UNITES", "/etc/systemd/system")
 SEUIL_LIBRE_GO = 300          # F6 de l'audit : le rapatriement s'arrête à 300 Go de marge
+try:                          # socle-20261224 (constat 5) : même seuil que les arrêts, lu dans config/seuils-espace.json
+    sys.path.insert(0, os.path.join(PILE, "scripts"))
+    import seuils_espace
+    SEUIL_LIBRE_GO = int(seuils_espace.trident_arret_go())
+except Exception:
+    pass
 INTERVALLE_S = 300            # réévaluation de fond du mode --veiller
 ANTI_REPETITION_S = 1800      # au plus une alerte d'incident par disque toutes les 30 min (disque qui clignote)
 SONDE_S = 15                  # délai maximal de la lecture témoin (un montage mort ne doit pas bloquer la garde)
@@ -289,7 +295,7 @@ def unites_gardees(cle):
             t = open(f, encoding="utf-8").read()
         except OSError:
             continue
-        if re.search(r"--garde\s+%s\b" % cle, t) or (cle == "trident" and "ConditionPathIsMountPoint=/srv/media/trident" in t):
+        if re.search(r"--garde(?:\s+[a-z]+)*?\s+%s\b" % cle, t) or (cle == "trident" and "ConditionPathIsMountPoint=/srv/media/trident" in t):
             res.append(os.path.basename(os.path.dirname(f))[:-2])
     return res
 
@@ -559,8 +565,19 @@ def veiller():
 def main(a):
     appliquer = "--appliquer" in a
     if "--garde" in a:
+        # socle-20261224 (constat 14) : « --garde trident pool » = un seul lancement pour les deux disques (avant : deux ExecCondition) ;
+        # chaque disque est contrôlé dans l'ordre, le premier refus fait sauter la tâche (même code et même message qu'avant)
         i = a.index("--garde")
-        return garde(a[i + 1] if i + 1 < len(a) else "")
+        cles = []
+        for x in a[i + 1:]:
+            if x.startswith("--"):
+                break
+            cles.append(x)
+        for c in cles or [""]:
+            r = garde(c)
+            if r:
+                return r
+        return 0
     if "--etat" in a:
         print(json.dumps({"etat": lire_json(ETAT, {}), "quarantaines": sorted(os.path.basename(f)[12:] for f in glob.glob(ETAT_DIR + "/quarantaine-*")),
                           "unites_gardees": {c: unites_gardees(c) for c in DISQUES}}, ensure_ascii=False, indent=1))

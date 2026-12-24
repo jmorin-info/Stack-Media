@@ -13,7 +13,8 @@ Ce n'est **pas** une installation neuve : pour une maison neuve, voir [LISEZMOI.
 | Élément | Emporté ? | Comment |
 |---|---|---|
 | Bases et réglages des applications (Radarr, Sonarr, Prowlarr, Bazarr, Ombi, ntfy, page « Mes demandes »…) | oui | archive de la nuit (`config/`, bases copiées à chaud par `.backup`) |
-| Données de la page (Ma liste, vus, notes, demandes, repères de génériques) | oui | archive (`config/demandes/data`, `config/reperes`) |
+| Données de la page (Ma liste, vus, notes, demandes, repères de génériques, profils du foyer) | oui | archive (`config/demandes/data`, `config/reperes`) |
+| Bilan par profil (`config/bilan-profils.json`) et fiche de la chaîne home cinéma (`config/home-cinema/`) | oui | archive (`config/`) ; rien à refaire |
 | Secrets internes (clés des applications, jetons, certificat de la maison, mots de passe Samba et ntfy) | oui | archive (`secrets/`), sauf la clé des sauvegardes elle-même, à apporter à part |
 | Scripts, `compose.yaml`, `.env`, documents | oui | archive |
 | Unités systemd (`media-*`, `prive-*`, `hors-site-*`) et leur état d'activation | oui | archive (fichiers) + MANIFESTE (état) ; `migrer.sh` les réactive une par une |

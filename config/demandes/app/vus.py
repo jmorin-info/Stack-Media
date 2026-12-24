@@ -375,11 +375,68 @@ def _qs(h):
 
 
 def _profil(h, c=None):
-    """Profil Enfants si le serveur l'impose (cookie signé, identifiant enfants) OU si la page le demande."""
+    """Profil Enfants si le serveur l'impose (cookie signé, identifiant enfants) OU si la page le demande.
+    pwa-suite-20261224 : puis profil de données (titulaire, second adulte…) d'après l'en-tête X-Profil (foyer.py)."""
+    f = mod("foyer")
     if h.profil_impose() == "enfants":
-        return "enfants"
+        return f.donnees("enfants") if f else "enfants"
     p = (c or {}).get("profil") if c is not None else (_qs(h).get("profil") or [""])[0]
-    return "enfants" if p == "enfants" else "parent"
+    p = "enfants" if p == "enfants" else "parent"
+    return f.donnees(p) if f else p
+
+
+def _enf(profil):
+    f = mod("foyer")
+    return profil == "enfants" or bool(f and f.enfant(profil))
+
+
+def etat_profil(profil, genre, tmdb):
+    """pwa-suite-20261224 : état vu d'un profil autre que Parent. La box n'a qu'un profil Kodi (celui de Parent, avec tout l'historique) :
+    pour les autres, vu / en cours = séances de la TV qui leur sont attribuées (profil actif de la TV) + leurs marques faites dans la page.
+    La structure (épisodes de la bibliothèque de la télé) vient de Kodi, les compteurs sont refaits."""
+    out = etat(genre, tmdb)
+    f = mod("foyer")
+    if not f:
+        return out
+    r = f.regle_pour(genre, tmdb)   # pwa-suite-20261224 : titre attribué à un autre profil par une règle (ex. une série passée à un autre adulte)
+    proprio = f.proprietaire_defaut(genre, tmdb) if r else "parent"
+    if profil == "parent" and proprio == "parent":
+        return out
+    V = f.vus_profil(profil)
+    if profil == proprio:   # l'état « vu » de Kodi (profil Kodi unique) revient au propriétaire du titre ; ses séances et marques par-dessus
+        base = {}
+        if genre == "movie" and "film" in out:
+            base["movie:%d" % tmdb] = out["film"].get("etat")
+        for s_, v_ in (out.get("saisons") or {}).items():
+            for e_, x_ in v_["episodes"].items():
+                base["tv:%d:%d:%d" % (tmdb, int(s_), int(e_))] = ("encours", x_.get("pct", 0)) if x_.get("etat") == "encours" else x_.get("etat")
+        V = dict({k: v for k, v in base.items() if v in ("vu",) or isinstance(v, tuple)}, **V)
+    def item(k, ancien):
+        v = V.get(k)
+        x = {k_: ancien[k_] for k_ in ("titre", "attente") if k_ in ancien}
+        if v == "vu":
+            x.update(etat="vu", pct=100)
+        elif isinstance(v, (tuple, list)):
+            x.update(etat="encours", pct=v[1])
+        else:
+            x.update(etat="nonvu", pct=0)
+        return x
+    out["profil"] = profil
+    if genre == "movie" and "film" in out:
+        out["film"] = item("movie:%d" % tmdb, out["film"])
+    if out.get("saisons"):
+        tous = []
+        for s, v in out["saisons"].items():
+            eps = {e: item("tv:%d:%d:%d" % (tmdb, int(s), int(e)), x) for e, x in v["episodes"].items()}
+            out["saisons"][s] = {"vus": sum(1 for x in eps.values() if x["etat"] == "vu"), "total": len(eps), "episodes": eps}
+            tous += [(int(s), int(e), x) for e, x in eps.items() if int(s) > 0]
+        tous.sort(key=lambda t: (t[0], t[1]))
+        enc = [t for t in tous if t[2]["etat"] == "encours"]
+        der = max((i for i, t in enumerate(tous) if t[2]["etat"] == "vu"), default=-1)
+        nxt = enc[-1:] or [t for t in tous[der + 1:] if t[2]["etat"] != "vu"][:1]
+        pro = {"s": nxt[0][0], "e": nxt[0][1], "titre": nxt[0][2].get("titre", ""), "pct": nxt[0][2].get("pct", 0), "entame": nxt[0][2]["etat"] == "encours"} if nxt and (der >= 0 or enc) else None
+        out["serie"] = {"vus": sum(1 for t in tous if t[2]["etat"] == "vu"), "total": len(tous), "prochain": pro}
+    return out
 
 
 def _num(v):
@@ -413,14 +470,14 @@ def route(h, meth, chemin):
                     sug = []
                 h.envoyer(200, {"ok": True, "items": masques(profil), "suggestions": sug})
             elif chemin == "/w/vus/etat":
-                if profil == "enfants":
+                if _enf(profil):
                     h.envoyer(403, REFUS_ENFANTS)
                     return True
                 g, t = (q.get("type") or [""])[0], _num((q.get("tmdb") or [""])[0])
                 if g not in ("movie", "tv") or not t:
                     h.envoyer(400, {"ok": False, "message": "requête invalide"})
                     return True
-                h.envoyer(200, etat(g, t))
+                h.envoyer(200, etat_profil(profil, g, t))      # pwa-suite-20261224 : état du profil
             else:
                 h.envoyer(405, {"erreur": "méthode"})
             return True
@@ -445,8 +502,21 @@ def route(h, meth, chemin):
             lib = "Reprendre" if c["ou"] == "reprendre" else "tes suggestions"
             h.envoyer(200, {"ok": True, "message": ("Remis dans %s." if c.get("retirer") else "Retiré de %s (rien n'est supprimé).") % lib})
             return True
-        if profil == "enfants":
+        if _enf(profil):
             h.envoyer(403, REFUS_ENFANTS)
+            return True
+        if profil != "parent" and chemin == "/w/vus/marquer":
+            # pwa-suite-20261224 : un autre profil que Parent marque pour lui seul, dans data/profils (rien n'est envoyé à la box)
+            g, t, por, act = c.get("type"), _num(c.get("tmdb")), c.get("portee"), c.get("action")
+            if g not in ("movie", "tv") or not t or por not in PORTEES or act not in ("vu", "nonvu"):
+                h.envoyer(400, {"ok": False, "message": "requête invalide"})
+                return True
+            eps = []
+            if g == "tv" and por in ("saison", "serie"):
+                e0 = etat(g, t)
+                eps = [(int(s), int(e)) for s, v in (e0.get("saisons") or {}).items() for e in v["episodes"] if int(s) > 0]
+            mod("foyer").marquer(profil, g, t, por, act, _num(c.get("saison")), _num(c.get("episode")), eps)
+            h.envoyer(200, {"ok": True, "attente": False, "message": "Marqué %s pour ce profil." % ("vu" if act == "vu" else "non vu")})
             return True
         if chemin == "/w/vus/annuler":
             i = _num(c.get("id"))

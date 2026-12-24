@@ -1,0 +1,15 @@
+[Unit]
+Description=Documentaires ARTE : file de téléchargement (heures creuses, gardes lecture / transfert / disque, débit limité, reprise ; arte-20261224)
+Documentation=file:///srv/media-stack/plan/ARTE-20261224.md
+After=network-online.target docker.service media-stack.service
+Wants=network-online.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/arte/arte-telecharger.py --appliquer --max 6
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=10
+MemoryHigh=512M
+TimeoutStartSec=7h30min

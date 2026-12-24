@@ -106,7 +106,8 @@ def log(niv, msg):
     global nb_avert, nb_echec
     if niv == "AVERT": nb_avert += 1
     if niv == "ECHEC": nb_echec += 1
-    print("%s %-5s %s" % (time.strftime("%H:%M:%S"), niv, msg), flush=True)
+    # socle-20261224 (constat 2) : échecs et avertissements sur la sortie d'erreur, seule gardée au journal (60-journal-erreurs-socle-20261224.conf)
+    print("%s %-5s %s" % (time.strftime("%H:%M:%S"), niv, msg), flush=True, file=sys.stderr if niv in ("ECHEC", "AVERT") else sys.stdout)
 
 
 def nettoyer(*_):

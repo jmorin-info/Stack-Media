@@ -6,14 +6,18 @@ par le controle d'integrite, a remplacer par une MEILLEURE version conforme, par
 regles de langue, release en cache AllDebrid, ancien fichier en corbeille Radarr). Differences, volontaires :
   - la release doit etre un REMUX avec piste SANS PERTE (TrueHD, DTS-HD MA, DTS:X) quand la file l'exige (motif « sans-perte ») ;
     pas de cut « Extended / Unrated / Director's » si le fichier actuel n'en est pas un (la duree changerait) ;
-  - UN film par passage, jamais plus de PART_PROPRE remplacements de la file par 7 jours glisssants, et jamais au-dela du plafond de
-    l'audit hebdomadaire (lu dans media-qualite-audit.service.d : 5/7 j), compte dans la meme table `remplacements` ;
+  - qualite-decisions-20261224 (decision D1 de jmorin, 24/12) : jusqu'a 3 remplacements par NUIT (qualite_lib.rythme() : par_nuit),
+    partages avec l'audit du vendredi (meme table `remplacements`, nuit de 12:00 a 12:00), et jamais au-dela du plafond de 7 jours
+    glissants de l'audit (lu dans media-qualite-audit.service.d : 21/7 j) ; garde d'espace : rien si le Trident a moins de 300 Go libres
+    (qualite_lib.garde_espace_trident, seuil reglable dans config/qualite/rythme.json ; ligne dans le bilan du matin, pas de notification) ;
+    et toujours sous le plafond commun de la nuit (config/plafond-nuit.json : 8 films, 3 saisons, 400 Go, toutes files confondues) ;
+    avant le 24/12 : UN film par passage, 3 par 7 jours pour la file ;
   - budget des indexeurs de FOND : <= 150 req/h par indexeur (qualite_lib.budget_requetes(fond=True)) ; 1 recherche toutes les 25 s ;
     grabs/h <= 7 par indexeur ; rien pendant l'audit hebdomadaire ; verrou commun avec ameliorer.py.
-Aucune suppression : l'ancien fichier va dans la corbeille Radarr (60 jours) ; retour d'un remplacement : qualite-audit.py --retour N.
+Aucune suppression : l'ancien fichier va dans la corbeille Radarr (30 jours) ; retour d'un remplacement : qualite-audit.py --retour N.
 
 usage : python3 -I file-remux.py --etat
-        python3 -I file-remux.py --ajouter ID[,ID...] [--motif sans-perte|integrite-audio|integrite-duree|tronque|langue|langue-inconnue|qualite] [--prio N]
+        python3 -I file-remux.py --ajouter ID[,ID...] [--motif sans-perte|integrite-audio|integrite-duree|tronque|allegee|langue|langue-inconnue|qualite] [--prio N]
             (22/12/2026 : prio 1 langue P1 et fichiers defectueux, 3 langue inconnue P3, 4 gain de qualite P4 ; « tronque » accepte une version de meme niveau ;
              un passage examine jusqu'a MAX_EXAMENS films, s'arrete au premier remplacement envoye, plafonds inchanges)
         python3 -I file-remux.py --simuler [--n N | --ids ID,ID]   examine N films en attente (defaut 2) ou ceux indiques, n'ecrit rien
@@ -26,10 +30,12 @@ import qualite_lib as Q
 import ameliorer as A
 
 FILE = Q.DONNEES + '/file-remux.json'
-PART_PROPRE = 3                      # remplacements de la file par 7 jours glissants (le reste du plafond appartient a l'audit)
-MAX_EXAMENS = 6                      # examens (1 recherche chacun, 25 s d'ecart) par passage tant qu'aucun remplacement n'est envoye
+PART_PROPRE = 21                     # qualite-decisions-20261224 : 3 par nuit x 7 (avant : 3 par 7 jours) ; la vraie borne est le plafond de nuit
+MAX_EXAMENS = 12                     # examens (1 recherche chacun, 25 s d'ecart) par passage (avant : 6 ; jusqu'a 3 envois par nuit desormais)
 RETENTE_J = 7                        # « aucune meilleure version » : nouvel examen apres 7 jours
 CUT = re.compile(r'\b(extended|unrated|director.?s|final cut|imax|theatrical)\b', re.I)
+# qualite-decisions-20261224 : « jamais de version allegee » aussi par le nom (en plus du format Radarr « Version allegee » de PROSCRITS)
+ALLEGEE = re.compile(r'(?i)(\bhd[ ._-]?light\b|\b4k[ ._-]?light\b|\bmhd\b|\bmini[ ._-]?hd\b|\bhdlite\b)')
 SANS_PERTE_MIN = 3                   # rang audio : DTS-HD MA 3, TrueHD 4, DTS:X 5, TrueHD Atmos 6
 
 def L(m): Q.log(m, Q.DONNEES + '/file-remux.log')
@@ -72,6 +78,7 @@ def filtre_candidats(exiger_sans_perte, actuel_cut, gain_lang=False):
         out = []
         for c in original(film, etat, releases):
             t = c['rel']['title']
+            if ALLEGEE.search(t): continue
             if CUT.search(t) and not (actuel_cut or CUT.search(etat.get('chemin', ''))): continue
             if exiger_sans_perte and (c['audio'] < SANS_PERTE_MIN or 'remux' not in c['rel']['quality']['quality']['name'].lower()
                                       and not re.search(r'remux', t, re.I)): continue
@@ -82,11 +89,14 @@ def filtre_candidats(exiger_sans_perte, actuel_cut, gain_lang=False):
 
 def examiner(radarr, sonarr, db, e, simuler):
     t = A.nouveau_ticket('movie', e['id'])
+    t['origine'] = 'file-remux'           # socle-suite-20261224 (constat 6) : plafond commun de la nuit : corrections de défauts avant les montées
+    t['classe'] = 'defaut' if e.get('motif') in ('tronque', 'allegee', 'integrite-audio', 'langue', 'pire') else 'qualite'   # audit-expert-integration-20261224 : « pire » (SD, MP3 stéréo) servi avant les montées
     film = radarr('GET', f"/movie/{e['id']}")
     exiger = e['motif'] == 'sans-perte'
     original, original_mq = Q.candidats, Q.meilleur_que
     Q.candidats = filtre_candidats(exiger, bool(CUT.search(((film.get('movieFile') or {}).get('relativePath')) or '')), e['motif'] in ('integrite-audio', 'langue'))
-    if e['motif'] == 'tronque':            # fichier tronque / illisible : une version de MEME niveau (ou mieux) est acceptee, jamais une moins bonne
+    # qualite-decisions-20261224 : « allegee » (version allegee possedee, decision D8) : une version COMPLETE de meme niveau (ou mieux) suffit
+    if e['motif'] in ('tronque', 'allegee'):   # fichier tronque / illisible : une version de MEME niveau (ou mieux) est acceptee, jamais une moins bonne
         Q.meilleur_que = lambda c, etat: c['tier'] >= etat['tier']
     try: etat, msg = A.traiter_film(radarr, sonarr, db, t, simuler)
     finally: Q.candidats, Q.meilleur_que = original, original_mq
@@ -95,6 +105,8 @@ def examiner(radarr, sonarr, db, e, simuler):
 def etat_cmd():
     d = charger(); db = A.init_db()
     print(f"plafond audit {plafond_audit()}/7 j : {remplacements_7j(db)} en cours de fenetre ; part de la file {PART_PROPRE} : {remplacements_7j(db, True)} ; prochaine place : {prochaine_place(db) or 'maintenant'}")
+    ok, libre, seuil = Q.garde_espace_remplacement('file-remux --etat', ecrire=False)
+    print(f"cette nuit : {Q.remplacements_nuit(db)}/{Q.rythme()['par_nuit']} remplacements ; disque des corbeilles (pool) {libre:.0f} Go libres (seuil {seuil}) : {'ok' if ok else 'GARDE D ESPACE : aucun remplacement'}")
     for e in d['films']: print(f"{e['id']:>5} {e.get('titre','?')[:38]:<38} {e['motif']:<15} {e['etat']:<9} {e.get('message','')[:100]}")
 
 def ajouter(ids, motif, prio=5):
@@ -116,6 +128,9 @@ def passage(simuler, n, ids=None):
         pl = plafond_audit(); utilises = remplacements_7j(db)
         if utilises >= pl: L(f'plafond audit atteint ({utilises}/{pl}) : prochaine place {prochaine_place(db)}'); print('plafond atteint'); return
         if remplacements_7j(db, True) >= PART_PROPRE: L('part de la file atteinte'); print('part atteinte'); return
+        if Q.remplacements_nuit(db) >= Q.rythme()['par_nuit']: L(f"plafond de la nuit atteint ({Q.remplacements_nuit(db)}/{Q.rythme()['par_nuit']})"); print('plafond de la nuit atteint'); return
+        ok, libre, seuil = Q.garde_espace_remplacement('file-remux', classe='defaut')   # début de passage : seuil le plus bas des classes de la file
+        if not ok: L(f'garde d espace : disque des corbeilles (pool) {libre:.0f} Go libres < {seuil} Go : aucun remplacement'); print('garde d espace'); return
         g = Q.grabs_derniere_heure(radarr)
         if max(g.values() or [0]) > 7 or len(radarr('GET', '/queue?pageSize=200')['records']) > 3: L('grabs/h ou file Radarr trop charges : report'); return
         if A.tickets_actifs(): L('un ticket « meilleure qualite » est actif : report'); return
@@ -125,11 +140,22 @@ def passage(simuler, n, ids=None):
     att = [e for e in d['films'] if e['etat'] == 'attente' or (e['etat'] == 'aucune' and maintenant - e.get('dernier_examen', 0) > RETENTE_J * 86400)]
     if ids: att = [e for e in d['films'] if e['id'] in ids]
     att.sort(key=lambda e: (e.get('prio', 5), e.get('dernier_examen', 0)))     # prio 1 = langue (P1) / fichier defectueux, 3 = langue inconnue (P3), 4 = gain de qualite (P4)
-    examines = 0
+    examines, envoyes = 0, 0
     for e in att[:(n if simuler else MAX_EXAMENS)]:
         if not simuler and examines:
             ok, det = Q.budget_requetes(8, fond=True)       # budget de fond verifie avant CHAQUE examen supplementaire
             if not ok: L(f'budget de fond depasse ({det}) : arret du passage'); break
+            # qualite-decisions-20261224 : apres un envoi, toutes les gardes sont relues avant l'examen suivant
+            if Q.remplacements_nuit(db) >= Q.rythme()['par_nuit'] or remplacements_7j(db) >= plafond_audit() or remplacements_7j(db, True) >= PART_PROPRE:
+                L('plafond de la nuit (ou des 7 jours) atteint : fin du passage'); break
+            ok, libre, seuil = Q.garde_espace_remplacement('file-remux', classe='defaut' if e.get('motif') in ('tronque', 'allegee', 'integrite-audio', 'langue') else 'qualite')
+            if not ok: L(f'garde d espace : disque des corbeilles (pool) {libre:.0f} Go libres < {seuil} Go : fin du passage'); break
+            g = Q.grabs_derniere_heure(radarr)
+            if max(g.values() or [0]) > 7 or len(radarr('GET', '/queue?pageSize=200')['records']) > 3: L('grabs/h ou file Radarr trop charges : fin du passage'); break
+            if A.tickets_actifs() and not envoyes: L('un ticket « meilleure qualite » est actif : fin du passage'); break
+        if not simuler:                                                                   # socle-suite-20261224 (constat 6) : plafond commun de la nuit
+            okc, rc = Q.plafond_autoriser('file-remux', 'film', 0, 'defaut' if e.get('motif') in ('tronque', 'allegee', 'integrite-audio', 'langue') else 'qualite')
+            if not okc: L(rc + ' : fin du passage'); break
         examines += 1
         t, etat, msg = examiner(radarr, sonarr, db, e, simuler)
         print(f"{e['id']} {e.get('titre')} : {etat} : {msg}")
@@ -146,7 +172,8 @@ def passage(simuler, n, ids=None):
         elif etat in ('refuse',): e['etat'] = 'abandon'
         # quota / echec : reste en attente
         ecrire(d)
-        if etat in ('envoye', 'quota'): break          # un remplacement par passage ; limite des indexeurs : on s'arrete
+        if etat == 'envoye': envoyes += 1               # qualite-decisions-20261224 : on continue jusqu'au plafond de la nuit (gardes relues)
+        if etat == 'quota': break                       # limite des indexeurs : on s'arrete
 
 def retour():
     subprocess.run(['systemctl', 'disable', '--now', 'media-remux-file.timer'])

@@ -536,10 +536,16 @@ def envoyer(son, rad, r, simuler):
     if not ok:
         log('  quota de prises atteint sur %s (%s/h) : nouvel essai au prochain passage' % (r['indexer'].split(' ')[0], g), not simuler)
         return None
+    titre_pn = '%s S%02d' % (r.get('seriesTitle') or '', int(r.get('seasonNumber') or 0))
+    okc, rc = Q.plafond_autoriser('repli-series', 'saison', r.get('size', 0), titre=titre_pn)   # socle-suite-20261224 (constat 6) : plafond commun de la nuit
+    if not okc:
+        log('  %s : nouvel essai au prochain passage' % rc, not simuler)
+        return None
     if simuler:
         return True
     try:
         son('POST', '/release', r)
+        Q.plafond_noter('repli-series', 'saison', r.get('size', 0), titre_pn)
         return True
     except urllib.error.HTTPError as ex:
         if LIMITE_PROWLARR(ex):

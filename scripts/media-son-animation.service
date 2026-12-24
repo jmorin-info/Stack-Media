@@ -1,0 +1,12 @@
+[Unit]
+Description=Son des films d'animation : 2 films par nuit au plus, VF sans perte mesurée chez le débrideur avant la prise et après l'import (son-animation-20261224)
+Documentation=file:///srv/media-stack/plan/son-animation-20261224/SIMULATION.md
+After=media-stack.service local-fs.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/qualite/son-animation.py --appliquer --nuit
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=50min

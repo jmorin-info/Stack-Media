@@ -57,7 +57,91 @@ def controle_langues(db, film, simuler):
     except Exception as ex:     # le controle de langue ne doit jamais bloquer le traitement DV
         L(f"film {film.get('id')} : controle de langue en echec ({type(ex).__name__})")
 
-def traiter_film(radarr, db, film_id, simuler):
+# dv-cm-20261224 (dossier home cinéma, vague 1) : A-9 « son appauvri » et A-10 « profil 7 sans couche lisible ». ALERTES SEULEMENT :
+# aucune règle de choix, aucun remplacement. Notifications par la politique existante (titre « Meilleure version : … » -> bilan du matin,
+# rien de sonnant). État et liste pour la page : config/qualite/signalements-import.json.
+SIGNALEMENTS = Q.DONNEES + '/signalements-import.json'
+_DVCM = None
+
+def dvcm():
+    global _DVCM
+    if _DVCM is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('dvcm', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dv-cm.py'))
+        _DVCM = importlib.util.module_from_spec(spec); spec.loader.exec_module(_DVCM)
+    return _DVCM
+
+def lire_signalements():
+    try:
+        d = json.load(open(SIGNALEMENTS))
+    except (OSError, ValueError):
+        d = {}
+    for k in ('son_appauvri', 'son_a_controler', 'p7_sans_couche'):
+        d.setdefault(k, {})
+    return d
+
+def ecrire_signalements(d):
+    d['genere'] = Q.horodatage()
+    with open(SIGNALEMENTS + '.tmp', 'w') as h:
+        json.dump(d, h, ensure_ascii=False, indent=1, sort_keys=True)
+    os.replace(SIGNALEMENTS + '.tmp', SIGNALEMENTS)
+
+def controle_p7(film, e, d, simuler):
+    """A-10 : un fichier importé en profil 7 dont la couche (FEL / MEL) n'est pas lisible : on distingue « aucune couche / RPU illisible »
+    de « couche non identifiée » par une lecture partielle (dv-cm.py), puis alerte une fois par fichier."""
+    f = film['movieFile']; cle = str(f['id'])
+    if e.get('dv') != '7-?' or cle in d['p7_sans_couche']:
+        return False
+    try:
+        m = dvcm().mesurer({'chemin': f['path'], 'nom_origine': f.get('sceneName') or ''})
+    except Exception as ex:
+        m = {'erreur': type(ex).__name__, 'couche': None}
+    if m.get('couche'):
+        L(f"film {film['id']} {film['title']} : profil 7 relu {m['couche']} (la première lecture ne l'avait pas identifié)")
+        return False
+    nature = 'aucune couche ou RPU illisible' if m.get('erreur') else 'couche non identifiée (ni FEL ni MEL)'
+    L(f"film {film['id']} {film['title']} : PROFIL 7 SANS COUCHE LISIBLE ({nature})")
+    if simuler:
+        return False
+    d['p7_sans_couche'][cle] = {'film_id': film['id'], 'titre': film['title'], 'annee': film.get('year'), 'nature': nature, 'date': Q.horodatage()}
+    Q.ntfy('Meilleure version : profil 7 sans couche lisible', f"{film['title']} ({film.get('year')}) : fichier Dolby Vision profil 7, {nature}. "
+           "Risque d'écran vert ou noir sur la box : à essayer avant de compter dessus.", 3, 'warning', categorie='probleme', **Q.options_titre(film))
+    return True
+
+def controle_son(d, simuler, table=None):
+    """A-9 : pour chaque film importé en attente, lit la table des pistes (recalculée chaque nuit à 05:50) ; piste servie avec perte alors
+    qu'une piste sans perte existe dans une autre langue acceptée -> alerte une fois. Attente au plus 3 jours."""
+    if not d['son_a_controler']:
+        return False
+    M = dvcm()
+    try:
+        table = table if table is not None else json.load(open(M.PISTES))
+    except (OSError, ValueError):
+        return False
+    change = False
+    limite = (Q.maintenant() - datetime.timedelta(days=3)).strftime('%Y-%m-%d %H:%M:%S')
+    for cle, x in list(d['son_a_controler'].items()):
+        v = M.entree_pistes(x['chemin'], table)
+        if v is None:
+            if x['depuis'] < limite:
+                L(f"film {x['film_id']} {x['titre']} : absent de la table des pistes après 3 jours, contrôle du son abandonné")
+                if not simuler: del d['son_a_controler'][cle]; change = True
+            continue
+        r = M.son_appauvri(v)
+        if not simuler:
+            del d['son_a_controler'][cle]; change = True
+        if not r:
+            continue
+        texte = ' ; '.join(f"{y['profil']} : {y['servie']} servie, {y['meilleure']} disponible" for y in r)
+        L(f"film {x['film_id']} {x['titre']} : SON APPAUVRI ({texte})")
+        if simuler:
+            continue
+        d['son_appauvri'][cle] = dict(x, detail=r, date=Q.horodatage())
+        Q.ntfy('Meilleure version : son appauvri', f"{x['titre']} : {texte}. La piste servie est avec perte alors qu'une piste sans perte existe "
+               "dans une autre langue acceptée (signalement seulement).", 3, 'loud_sound', categorie='probleme', **Q.options_film_id(x['film_id']))
+    return change
+
+def traiter_film(radarr, db, film_id, simuler, sig=None):
     try:
         film = radarr('GET', f'/movie/{film_id}')
     except Exception:
@@ -66,6 +150,14 @@ def traiter_film(radarr, db, film_id, simuler):
         return
     e = Q.etat_film(db, film)
     controle_langues(db, film, simuler)
+    if sig is not None:
+        try:
+            f = film['movieFile']
+            if str(f['id']) not in sig['son_a_controler'] and str(f['id']) not in sig['son_appauvri'] and not simuler:
+                sig['son_a_controler'][str(f['id'])] = {'film_id': film['id'], 'titre': film['title'], 'chemin': f['path'], 'depuis': Q.horodatage()}
+            controle_p7(film, e, sig, simuler)
+        except Exception as ex:       # les signalements ne doivent jamais bloquer le traitement DV
+            L(f"film {film_id} : signalements en echec ({type(ex).__name__})")
     if 'DV' in (e.get('dr_radarr') or '') and e['dv'] != '?':
         voulues = Q.etiquettes_voulues(e)
         L(f"film {film_id} {film['title']} : DV reel {e['dv']} (nom : {e['annonce']}) etiquettes {sorted(voulues)}")
@@ -91,6 +183,13 @@ def traiter_film(radarr, db, film_id, simuler):
         if m_gl:
             manquantes = {l for l in m_gl.group(1).split('/') if l} - e['langues']
             if manquantes: pb.append('gain de langue non obtenu : ' + ','.join(sorted(manquantes)) + ' absent(s)')
+        # audit-expert-integration-20261224 (E1) : le son promis et le son d'avant, tant que l'ancien fichier est en corbeille (30 jours)
+        retour_son = False
+        if Q.regle_v2('c1_son_controle_apres') != 'coupe':
+            ps = Q.controle_son_apres(r, e)
+            if ps:
+                pb.append(ps)
+                retour_son = Q.regle_v2('c1_son_controle_apres') == 'actif'
         note = f"attendu {r['attendu_dv']}, reel {e['dv']}"
         if r['attendu_dv'] in ('7-FEL', '7-MEL') and e['dv'] != r['attendu_dv']:
             note += ' (nom trompeur : etiquette posee)'
@@ -100,8 +199,31 @@ def traiter_film(radarr, db, film_id, simuler):
             db.execute('UPDATE remplacements SET statut=?, nouveau_fichier_id=?, nouveau_dv=?, detail=?, fin=? WHERE id=?',
                        (statut, e['fichier_id'], e['dv'], (note + ' ' + '; '.join(pb)).strip(), Q.horodatage(), r['id']))
             db.commit()
+            if retour_son:
+                demander_retour_son(r, film, e, '; '.join(pb))
             if pb:
-                Q.ntfy('Remplacement à vérifier', f"{film['title']} ({film['year']}) : {'; '.join(pb)}. Ancien fichier : corbeille Radarr (14 jours). Retour : python3 -I scripts/qualite/qualite-audit.py --retour {r['id']}", 4, 'warning', categorie='probleme', **Q.options_titre(film))
+                Q.ntfy('Remplacement à vérifier', f"{film['title']} ({film['year']}) : {'; '.join(pb)}. Ancien fichier : corbeille Radarr (30 jours). Retour : python3 -I scripts/qualite/qualite-audit.py --retour {r['id']}", 4, 'warning', categorie='probleme', **Q.options_titre(film))
+
+RETOURS_SON = Q.DONNEES + '/retours-son/demandes.json'
+
+def demander_retour_son(r, film, e, motif):
+    """audit-expert-integration-20261224 : le retour (fichiers de la médiathèque) n'est pas fait ici (unité sans droit d'écriture sur la
+    médiathèque) : demande notée, exécutée par retour-son.py --appliquer (minuterie media-qualite-retour-son, même mécanisme que remplacements-langue)."""
+    try:
+        os.makedirs(os.path.dirname(RETOURS_SON), exist_ok=True)
+        try:
+            d = json.load(open(RETOURS_SON))
+        except (OSError, ValueError):
+            d = {'demandes': []}
+        if any(x['remplacement'] == r['id'] for x in d['demandes']):
+            return
+        d['demandes'].append({'remplacement': r['id'], 'film_id': film['id'], 'titre': film['title'], 'nouveau_fichier_id': e['fichier_id'],
+                              'nouveau_chemin': e['chemin'], 'motif': motif, 'demande': Q.horodatage(), 'statut': 'a-faire'})
+        tmp = RETOURS_SON + '.tmp'
+        json.dump(d, open(tmp, 'w'), ensure_ascii=False, indent=1); os.replace(tmp, RETOURS_SON)
+        L(f"remplacement #{r['id']} {film['title']} : retour automatique demandé ({motif})")
+    except OSError as ex:
+        L(f"remplacement #{r['id']} : demande de retour non écrite ({type(ex).__name__})")
 
 def expirer(radarr, db, simuler):
     lim = (Q.maintenant() - datetime.timedelta(hours=36)).strftime('%Y-%m-%d %H:%M:%S')
@@ -130,8 +252,16 @@ def main():
     # remplacements en attente : on les regarde aussi sans ticket (au cas ou le ticket aurait manque)
     for r in db.execute("SELECT DISTINCT film_id FROM remplacements WHERE statut='grabbed'").fetchall():
         if r[0] not in films: films.append(r[0])
+    sig = lire_signalements()
+    avant = json.dumps(sig, sort_keys=True)
     for fid in films:
-        traiter_film(radarr, db, fid, simuler)
+        traiter_film(radarr, db, fid, simuler, sig)
+    try:
+        controle_son(sig, simuler)
+    except Exception as ex:
+        L(f"controle du son en echec ({type(ex).__name__})")
+    if not simuler and json.dumps(sig, sort_keys=True) != avant:
+        ecrire_signalements(sig)
     expirer(radarr, db, simuler)
     if not simuler:
         for t in tickets: os.remove(t)

@@ -47,7 +47,7 @@ async function lireTV(o,s,e,b){
   const corps={action:"lire",type:o.type,tmdb:o.tmdb,profil,titre:o.titre||o.title||"",annee:o.annee||o.year||""};
   if(o.type==="tv"){corps.s=s;corps.e=e}
   let d=await tvPost(corps);
-  if(d.confirmer){if(confirm(d.message)){corps.confirmer=1;d=await tvPost(corps)}else{if(b)b.disabled=false;return}}
+  if(d.confirmer){if(await confirmerPage(d.message)){corps.confirmer=1;d=await tvPost(corps)}else{if(b)b.disabled=false;return}}
   msg(d.message||(d.ok?"Lancé sur la télé.":"Pas lancé."));
   if(b)b.disabled=false;
   if(d.ok){setTimeout(()=>{(window.ouvrirRC||ouvrirTV)()},1200)}
@@ -117,7 +117,7 @@ D.addEventListener("close",()=>clearTimeout(tvT));
 D.addEventListener("click",async ev=>{
   if(ev.target===D||ev.target.closest("[data-fermer]")){D.close();return}
   const b=ev.target.closest("[data-tv]");if(!b)return;
-  if(b.dataset.tv==="stop"&&!confirm("Arrêter la lecture sur la télé ?"))return;
+  if(b.dataset.tv==="stop"&&!await confirmerPage("Arrêter la lecture sur la télé ?"))return;
   b.disabled=true;const d=await tvPost({action:b.dataset.tv});b.disabled=false;
   if(!d.ok)msg(d.message||"Commande refusée");if(d.etat)rendreTV(d.etat);else majTV();
 });

@@ -36,6 +36,8 @@ try:      # collections-20261219 : collections intelligentes (collec.py) ; rétr
 except Exception as _e:    # module absent ou cassé : la page fonctionne sans ces onglets
     collec = retro = None
 import versions   # pwa-versions-20261222 : « Choisir la version » (versions.py) : /w/versions*, /api/versions*, /versions.js
+import recap   # pwa-suite-20261224 : récap « Ton année » (/w/recap, /w/recap/ba/<tmdb>.mp4 : bandes-annonces locales par plages, /recap.js)
+import foyer   # pwa-suite-20261224 : profils du foyer (titulaire, second adulte, Enfants…) et profil actif de la TV : /w/profils, /w/tv/profil, /api/tv/profil
 import portail   # page « Mes demandes » v2 (18/12/2026) : routes /w/vue, /w/vitrine, /w/fiche, /w/chercher, /w/bande-annonce, /w/ba/*
 # pwa-qualite-20261223 : heures calmes des notifications (23:00 -> 07:30) : scripts/nuit_calme.py de la station, monté en lecture seule dans
 # /opt/media-lib (compose.yaml) ; interrupteur recopié par scripts/demandes-hote-etat.py en /data/nuit-calme.off. Module absent : rien ne change.
@@ -132,7 +134,10 @@ VERROU = threading.Lock()
 
 STATIQUES["/assistant.js"] = ("assistant.js", "text/javascript")   # assistant-20261219
 STATIQUES["/mobile.js"] = ("mobile.js", "text/javascript")   # lot 4 pwa-20261222 : bloc « Sur ce téléphone »
-STATIQUES["/design.js"] = ("design.js", "text/javascript")   # design-20261222 : couche de design de la page
+STATIQUES["/design.js"] = ("design.js", "text/javascript")
+STATIQUES["/profils.js"] = ("profils.js", "text/javascript")
+STATIQUES["/affiche.js"] = ("affiche.js", "text/javascript")
+STATIQUES["/paquet.js"] = ("paquet.js", "text/javascript")   # revue fluidité (1) : servi depuis la mémoire (_versions)   # pwa-suite-20261224 : affichage « cinéma »   # pwa-suite-20261224 : profils du foyer côté page   # design-20261222 : couche de design de la page
 
 
 # revue-pm-20261219 C-1 : liste blanche de l'en-tête Host (anti DNS rebinding). Sans identifiant depuis le réseau de la maison (décision de jmorin),
@@ -399,7 +404,7 @@ _RAFALES = {}
 _RAFALE_VERROU = threading.Lock()
 
 
-def ntfy_regroupe(sorte, genre, id_, nom, ligne, genre_tags, poster="", actions=None, clic=""):
+def ntfy_regroupe(sorte, genre, id_, nom, ligne, genre_tags, poster="", actions=None, clic="", tmdb=None):
     """sorte : « Téléchargement lancé » | « Disponible ». ligne : détail d'un événement (épisodes, qualité)."""
     maintenant = time.time()
     with _RAFALE_VERROU:
@@ -407,7 +412,8 @@ def ntfy_regroupe(sorte, genre, id_, nom, ligne, genre_tags, poster="", actions=
             del _RAFALES[k]
         g = _RAFALES.get((sorte, genre, id_))
         if g is None:
-            g = _RAFALES[(sorte, genre, id_)] = {"suite": "dem-%s-%s" % (secrets.token_hex(4), int(maintenant)), "lignes": []}
+            # bilan-profils-20261224 § 7.7 : le TMDb dans l'identifiant de suite (sequence_id, invisible à l'écran, lu par le bilan)
+            g = _RAFALES[(sorte, genre, id_)] = {"suite": "dem-%s%s-%s-%s" % ("m" if genre == "movie" else "t", int(tmdb) if str(tmdb or "").isdigit() else 0, secrets.token_hex(4), int(maintenant)), "lignes": []}
         g["t"] = maintenant
         if ligne and ligne not in g["lignes"]:
             g["lignes"].append(ligne)
@@ -423,10 +429,15 @@ def ntfy_regroupe(sorte, genre, id_, nom, ligne, genre_tags, poster="", actions=
     try:
         # pwa-design-20261223b (politique notifs-20261223) : « Version choisie » ne sonne plus (journal du bilan) ; « Disponible » sonne le jour,
         # va au bilan la nuit. nuit_calme.py ancien (sans sujet_page) : comportement d'avant.
-        sujet = (nuit_calme.sujet_page(sorte) if hasattr(nuit_calme, "sujet_page") else nuit_calme.sujet(urgent=False)) if nuit_calme else None
+        # bilan-profils-20261224 § 7.1 : « Disponible » sur le sujet de celui qui a demandé, s'il est déclaré abonné ; sinon sujet commun (inchangé)
+        if nuit_calme and hasattr(nuit_calme, "sujet_demande"):
+            sujet = nuit_calme.sujet_demande(sorte, genre, tmdb)
+        else:
+            sujet = (nuit_calme.sujet_page(sorte) if hasattr(nuit_calme, "sujet_page") else nuit_calme.sujet(urgent=False)) if nuit_calme else None
     except Exception:
         sujet = None
-    ntfy(sorte, message, genre_tags, poster, actions, clic=clic, suite=suite + ("-nuit" if sujet else ""), topic=sujet)
+    nuit = bool(sujet) and nuit_calme is not None and sujet == getattr(nuit_calme, "SUJET_NUIT", None)
+    ntfy(sorte, message, genre_tags, poster, actions, clic=clic, suite=suite + ("-nuit" if nuit else ""), topic=sujet)
 
 
 def ntfy_gouts(titre, message, genre_tags, poster="", actions=None, priorite=3, clic="", suite="", topic=None):
@@ -795,6 +806,36 @@ def simulation():
     return sortie
 
 
+# pwa-suite-20261224 : listes complètes Radarr / Sonarr (5,7 Mo pour Radarr) gardées 60 s pour « En cours » (avant : relues toutes les 2 s,
+# ≈ 1,4 Go/h demandés à Radarr pendant que la page est ouverte, plan/OPTIMISATION-20261223.md § 4). La file et les commandes (petites) restent
+# relues à chaque calcul (progression, vitesse) ; tout POST reçu (action de la page, webhook Radarr / Sonarr : ajout, import) vide ce cache.
+TTL_TITRES = 60
+_TITRES = {}
+
+
+_TITRES_L = {"movie": threading.Lock(), "tv": threading.Lock()}
+
+
+def titres_demandes(genre):
+    """Liste Radarr/Sonarr gardée 60 s, UN SEUL appel à la fois par genre (revue fluidité 24/12 : dispo.py passe aussi par ici ;
+    avant, deux caches et des appels simultanés : ~1,5 Go/h lus sur Radarr)."""
+    c = _TITRES.get(genre)
+    if c and time.time() - c[0] < TTL_TITRES:
+        return c[1]
+    with _TITRES_L.get(genre) or threading.Lock():
+        c = _TITRES.get(genre)
+        if c and time.time() - c[0] < TTL_TITRES:
+            return c[1]
+        v = liste_titres(genre)
+        _TITRES[genre] = (time.time(), v)
+        return v
+
+
+def oublier_titres():
+    _TITRES.clear()
+    _CACHE["t"] = 0
+
+
 def demandes():
     maintenant = time.time()
     if maintenant - _CACHE["t"] < 2:
@@ -803,7 +844,7 @@ def demandes():
     gard = gardes()
     for genre in ("movie", "tv"):
         try:
-            titres = liste_titres(genre)
+            titres = titres_demandes(genre)
             queue = file_attente(genre)
             commandes = arr(genre, "command") or []
         except Erreur as e:
@@ -1020,7 +1061,7 @@ def sur_webhook(genre, d):
             det = ", ".join("S%02dE%02d" % (e.get("seasonNumber", 0), e.get("episodeNumber", 0)) for e in eps[:4]) + (" …" if len(eps) > 4 else "")
         ligne = ("%s%s" % (det, " (%s)" % q if q else "")).strip()   # design-20261222 : regroupé par titre (une notification mise à jour)
         ntfy_regroupe("Version choisie", genre, t["id"], nom, ligne,   # pwa-design-20261223b : ex-« Téléchargement lancé » ; « Télécharger » = sur ce téléphone seulement (glossaire), mot de la frise de suivi
-                      ["inbox_tray"], poster, clic=PUBLIC_ARR(genre))
+                      ["inbox_tray"], poster, clic=PUBLIC_ARR(genre), tmdb=complet.get("tmdbId"))
         return "grab notifié"
     if (genre == "movie" and ev == "Download") or (genre == "tv" and ev == "ImportComplete"):
         if d.get("isUpgrade"):
@@ -1031,7 +1072,7 @@ def sur_webhook(genre, d):
             det = ", ".join("S%02dE%02d" % (e.get("seasonNumber", 0), e.get("episodeNumber", 0)) for e in eps[:4]) + (" …" if len(eps) > 4 else "")
         ok, _ = protection(genre, complet)
         acts = (actions_disponible(genre, complet) if ok else []) + action_tv(genre, complet, d.get("episodes") if genre == "tv" else None)   # registre-20261219
-        ntfy_regroupe("Disponible", genre, t["id"], nom, det, ["white_check_mark"], poster, acts or None, clic=PUBLIC_ARR(genre))   # design-20261222 : regroupé
+        ntfy_regroupe("Disponible", genre, t["id"], nom, det, ["white_check_mark"], poster, acts or None, clic=PUBLIC_ARR(genre), tmdb=complet.get("tmdbId"))   # design-20261222 : regroupé
         kodi_toast("Disponible", nom, poster)
         return "import notifié" + ("" if ok else " (sans boutons : hors pool AllDebrid)")
     return "ignoré"
@@ -1187,6 +1228,93 @@ def porte_client(h):
 # pwa-flux-20261223:fin
 
 
+# pwa-suite-20261224 (revue fluidité) : versions calculées et non tenues à la main
+def empreinte(b):
+    return hashlib.sha1(b).hexdigest()[:10]
+
+
+_VERS = {"cle": None, "page": b"", "sw": b""}
+_VERS_L = threading.Lock()
+
+
+def _versions():
+    """page.html : chaque src="/x.js?v=…" reçoit l'empreinte du fichier ; sw.js : CACHE = "<nom>-<empreinte de la page versionnée>".
+    Recalculé quand un fichier change (date et taille), sinon gardé."""
+    noms = ["page.html", "sw.js"] + sorted(set(re.findall(r'src="/([a-z_]+\.js)\?v=', open(os.path.join(APP, "page.html"), encoding="utf-8").read())))
+    cle = []
+    for n in noms:
+        try:
+            st = os.stat(os.path.join(APP, n)); cle.append((n, st.st_mtime_ns, st.st_size))
+        except OSError:
+            cle.append((n, 0, 0))
+    cle = tuple(cle)
+    with _VERS_L:
+        if _VERS["cle"] == cle:
+            return _VERS
+        page = open(os.path.join(APP, "page.html"), encoding="utf-8").read()
+
+        def rv(m):
+            try:
+                return 'src="/%s?v=%s"' % (m.group(1), empreinte(open(os.path.join(APP, m.group(1)), "rb").read()))
+            except OSError:
+                return m.group(0)
+        page = re.sub(r'src="/([a-z_]+\.js)\?v=[^"]*"', rv, page)
+        paquet = b""
+        if E.get("DEMANDES_PAQUET", "1") == "1":
+            # revue fluidité (1) : les scripts qui se suivent en fin de page (options.js … design.js) servis en UN fichier, même ordre
+            ms = list(re.finditer(r'<script src="/([a-z_]+\.js)\?v=[^"]*"></script>', page))
+            ms = [m for m in ms if m.group(1) != "profils.js"]
+            if len(ms) > 1:
+                entre = page[ms[0].start():ms[-1].end()]
+                reste = re.sub(r'<script src="/[a-z_]+\.js\?v=[^"]*"></script>|<!--.*?-->|\s+', "", entre, flags=re.S)
+                if not reste:
+                    morceaux = []
+                    for m in ms:
+                        try:
+                            morceaux.append(open(os.path.join(APP, m.group(1)), "rb").read())
+                        except OSError:
+                            morceaux = []
+                            break
+                    if morceaux:
+                        paquet = b"\n;\n".join(morceaux)
+                        page = page[:ms[0].start()] + '<script src="/paquet.js?v=%s"></script><!-- %s -->' % (empreinte(paquet), " ".join(m.group(1) for m in ms)) + page[ms[-1].end():]
+        page = page.encode()
+        sw = open(os.path.join(APP, "sw.js"), encoding="utf-8").read()
+        sw = re.sub(r'const CACHE = "([a-z0-9-]+)"', lambda m: 'const CACHE = "%s-%s"' % (m.group(1), empreinte(page)), sw, count=1).encode()
+        _VERS.update(cle=cle, page=page, sw=sw, paquet=paquet)
+        return _VERS
+
+
+def paquet_scripts():
+    return _versions().get("paquet") or b""
+
+
+_STAT = {}
+
+
+def lire_statique(f):
+    """revue fluidité (14) : contenu d'un fichier statique gardé tant que sa date ne change pas (même objet : gzip et empreinte mémorisés)."""
+    ch = os.path.join(APP, f)
+    st = os.stat(ch)
+    c = _STAT.get(ch)
+    if c and c[0] == (st.st_mtime_ns, st.st_size):
+        return c[1]
+    b = open(ch, "rb").read()
+    _STAT[ch] = ((st.st_mtime_ns, st.st_size), b)
+    return b
+
+
+_ZIP = {}
+
+
+def page_versionnee():
+    return _versions()["page"]
+
+
+def sw_versionne():
+    return _versions()["sw"]
+
+
 class H(BaseHTTPRequestHandler):
     server_version = "media-demandes"
     protocol_version = "HTTP/1.1"
@@ -1218,15 +1346,27 @@ class H(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *a):
         seg = self.path.split("/")
-        log("%s /%s %s" % (self.command, "/".join(seg[1:3]) if seg[1:2] == ["a"] else (seg[1] if len(seg) > 1 else ""), a[1] if len(a) > 1 else ""))
+        # pwa-suite-20261224 : les écritures gardent leurs deux premiers segments (« POST /w/profil ») : la garde des essais sait alors les attribuer
+        deux = seg[1:2] == ["a"] or (self.command != "GET" and seg[1:2] == ["w"])
+        # pwa-suite-20261224 : une écriture sans l'en-tête des essais (X-Essai-Navigateur) vient d'un autre client (jmorin) : marquée « autre-client »
+        qui = "" if self.command in ("GET", "HEAD") else (" essai" if self.headers.get("X-Essai-Navigateur") == "1" else " autre-client")
+        log("%s /%s %s%s" % (self.command, "/".join(seg[1:3]).split("?")[0] if deux else (seg[1] if len(seg) > 1 else ""), a[1] if len(a) > 1 else "", qui))
 
     def envoyer(self, code, corps, type_="application/json", cache=None):
+        if cache is None and code == 200 and type_ == "text/javascript" and self.command == "GET" and isinstance(corps, bytes):
+            v = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("v", [""])[0]
+            if v and v == empreinte(corps):   # pwa-suite-20261224 : URL à empreinte = contenu figé : cache long et immuable
+                cache = "public, max-age=31536000, immutable"
         """pwa-20261222 : gzip (texte > 1 Ko), ETag + 304 pour la page, les scripts, le manifeste et les images ; les données (JSON) restent no-store."""
         b = corps if isinstance(corps, bytes) else (json.dumps(corps, ensure_ascii=False).encode() if type_ == "application/json" else corps.encode())
         statique = code == 200 and self.command == "GET" and type_ in ("text/html", "text/javascript", "application/manifest+json", "image/png")
         if cache is None:
             cache = ("public, max-age=604800" if type_ == "image/png" else "no-cache") if statique else "no-store"
-        etag = '"%s"' % hashlib.sha1(b).hexdigest()[:20] if statique else None
+        mz = _ZIP.get(id(b)) if statique else None
+        if mz and mz[0] is b:      # revue fluidité (14) : empreinte et gzip déjà calculés pour ce contenu
+            etag, gz = mz[1], mz[2]
+        else:
+            etag, gz = ('"%s"' % hashlib.sha1(b).hexdigest()[:20] if statique else None), None
         if etag and self.headers.get("If-None-Match") == etag:
             self.send_response(304)
             self.send_header("ETag", etag)
@@ -1237,7 +1377,10 @@ class H(BaseHTTPRequestHandler):
         zip_ok = len(b) > 1024 and type_ in ("text/html", "text/javascript", "application/json", "application/manifest+json", "application/x-ndjson") \
             and "gzip" in (self.headers.get("Accept-Encoding") or "")
         if zip_ok:
-            b = gzip.compress(b, 6, mtime=0)
+            brut = b
+            b = gz if gz is not None else gzip.compress(b, 6, mtime=0)
+            if statique and gz is None and len(_ZIP) < 128:
+                _ZIP[id(brut)] = (brut, etag, b)
         try:
             self._envoyer_octets(code, b, type_, cache, etag, zip_ok)
         except OSError:      # pwa-bugs-20261222 : client parti avant la réponse (onglet fermé, lecteur, sonde) : rien à envoyer, pas de trace
@@ -1279,8 +1422,9 @@ class H(BaseHTTPRequestHandler):
             if not isinstance(c, dict):     # pwa-bugs-20261222 : null, [], "x" : toutes les routes attendent un objet
                 raise CorpsInvalide("objet attendu")
             self._corps = c
-        if not brut and isinstance(c, dict) and self.path.startswith("/w/"):
-            self.autorise_web()
+        if not brut and isinstance(c, dict) and self.path.startswith(("/w/", "/api/")):   # pwa-suite-20261224 : /api/* aussi
+            if self.path.startswith("/w/"):
+                self.autorise_web()
             if self.profil_impose() == "enfants":     # REVUE-CODE I-2 : le profil déclaré par la page est ignoré
                 c = dict(c, profil="enfants")
         return c
@@ -1342,7 +1486,7 @@ class H(BaseHTTPRequestHandler):
 
     def profil_impose(self):
         """REVUE-CODE I-2 : « enfants » si le navigateur est verrouillé en profil Enfants (cookie signé) ou connecté avec l'identifiant enfants."""
-        if getattr(self, "_enf_login", False):
+        if getattr(self, "_enf_login", False) or foyer.api_enfant():   # pwa-suite-20261224 : /api/* d'un profil enfant (TV ou X-Profil)
             return "enfants"
         for morceau in (self.headers.get("Cookie") or "").split(";"):
             k, _, v = morceau.strip().partition("=")
@@ -1359,6 +1503,8 @@ class H(BaseHTTPRequestHandler):
         if self.headers.get("X-Requested-With") != "demandes" or "json" not in self.headers.get("Content-Type", "") or not self.origine_ok():   # audit-securite 22/12/2026 : Origin sur liste blanche aussi ici
             return self.envoyer(403, {"ok": False, "message": "requête refusée"})
         c = self.corps_json(brut=True) or {}
+        if foyer.connu(str(c.get("profil") or "")):   # pwa-suite-20261224 : un identifiant de profil du foyer donne son filtre (enfant -> Enfants)
+            c["profil"] = foyer.filtre(c["profil"])
         if c.get("profil") == "enfants":
             return self.envoyer_cookie({"ok": True, "profil": "enfants"}, "dprofil=%s; Path=/; Max-Age=34560000; HttpOnly; SameSite=Lax" % cookie_enfants())
         if c.get("profil") != "parent":
@@ -1385,9 +1531,10 @@ class H(BaseHTTPRequestHandler):
 
     def imposer_get(self):
         """REVUE-CODE I-2 : en profil Enfants imposé, toute requête GET /w/* est réécrite avec profil=enfants."""
-        if not self.path.startswith("/w/") or self.path.startswith("/w/profil"):
+        if not self.path.startswith(("/w/", "/api/")) or self.path.startswith("/w/profil"):   # pwa-suite-20261224 : /api/* aussi (profil enfant de la TV)
             return
-        self.autorise_web()
+        if self.path.startswith("/w/"):
+            self.autorise_web()
         if self.profil_impose() != "enfants":
             return
         u = urllib.parse.urlsplit(self.path)
@@ -1397,10 +1544,10 @@ class H(BaseHTTPRequestHandler):
     def exiger_web(self):
         if self.autorise_web():
             return True
-        b = b"Authentification requise"
+        b = json.dumps({"ok": False, "erreur": "authentification requise"}, ensure_ascii=False).encode()   # pwa-suite-20261224 : JSON comme les autres erreurs
         self.send_response(401)
         self.send_header("WWW-Authenticate", 'Basic realm="Mes demandes", charset="UTF-8"')
-        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(b)))
         self.send_header("Connection", "close")
         self.end_headers()
@@ -1426,6 +1573,7 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         dispo._ESSAI.oui = self.headers.get("X-Essai-Navigateur") == "1"   # pwa-qualite-20261223 : essai : aucune recherche d'indexeur lancée
+        foyer.COURANT.api_enfant = False; foyer.debut_requete(self, self.profil_impose())   # pwa-suite-20261224 : profil de données (en-tête X-Profil ; /api/* de la box : profil de la TV)
         try:
             if self.refuser_hote():
                 return
@@ -1435,9 +1583,17 @@ class H(BaseHTTPRequestHandler):
                 return self.route_profil()
             self.imposer_get()
             chemin = self.path.split("?")[0]
+            if foyer.route(self, "GET", chemin):   # pwa-suite-20261224 : /w/profils, /w/tv/profil, /api/tv/profil
+                return
+            if recap.route(self, "GET", chemin):   # pwa-suite-20261224 : récap
+                return
             if chemin in STATIQUES:     # manifeste, service worker, icônes : publics (rien de sensible)
                 f, ct = STATIQUES[chemin]
-                return self.envoyer(200, open(os.path.join(APP, f), "rb").read(), ct)
+                if chemin == "/paquet.js":
+                    return self.envoyer(200, paquet_scripts(), ct)
+                if chemin == "/sw.js":   # pwa-suite-20261224 : nom du cache dérivé de l'empreinte de la page et de ses scripts
+                    return self.envoyer(200, sw_versionne(), ct)
+                return self.envoyer(200, lire_statique(f), ct)
             if re.fullmatch(r"/apple-touch-icon(-\d{2,3}x\d{2,3})?(-precomposed)?\.png", chemin):   # pwa-bugs-20261222 : iOS sonde ces noms (404 avant)
                 return self.envoyer(200, open(os.path.join(APP, "apple-touch-icon.png"), "rb").read(), "image/png")
             mi = re.fullmatch(r"/(icon-maskable-512|splash/\d{3,4}x\d{3,4})\.png", chemin)    # pwa-20261222 : icône masquable, écrans de lancement iOS
@@ -1446,7 +1602,7 @@ class H(BaseHTTPRequestHandler):
             if chemin in ("/", "/index.html"):
                 if not self.exiger_web():
                     return
-                return self.envoyer(200, open(os.path.join(APP, "page.html"), "rb").read(), "text/html")
+                return self.envoyer(200, page_versionnee(), "text/html")   # pwa-suite-20261224 : ?v= = empreinte de chaque script
             if chemin == "/w/demandes":
                 if not self.exiger_web():
                     return
@@ -1522,6 +1678,7 @@ class H(BaseHTTPRequestHandler):
     def do_HEAD(self):
         """Lot 4 : VLC / Infuse / iOS sondent parfois le fichier par HEAD avant de lire (seules les routes du fichier répondent)."""
         dispo._ESSAI.oui = self.headers.get("X-Essai-Navigateur") == "1"   # pwa-qualite-20261223 : essai : aucune recherche d'indexeur lancée
+        foyer.COURANT.api_enfant = False; foyer.debut_requete(self, self.profil_impose())   # pwa-suite-20261224 : profil de données (en-tête X-Profil ; /api/* de la box : profil de la TV)
         try:
             if self.refuser_hote():
                 return
@@ -1529,6 +1686,8 @@ class H(BaseHTTPRequestHandler):
             if re.fullmatch(r"/w/mobile/(f|m|st)/.+", chemin) and mobile.route(self, "HEAD", chemin):   # pwa-vlc-20261222 : st = sous-titres
                 return
             if chemin.startswith("/w/flux/") and options.route(self, "GET", chemin):   # pwa-vlc-20261222 : HEAD du lien de streaming (avant : 405)
+                return
+            if chemin.startswith("/w/recap/ba/") and recap.route(self, "HEAD", chemin):   # pwa-suite-20261224
                 return
             return self.envoyer(405, {"erreur": "méthode non permise"})
         except Exception as e:
@@ -1539,11 +1698,15 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         dispo._ESSAI.oui = self.headers.get("X-Essai-Navigateur") == "1"   # pwa-qualite-20261223 : essai : aucune recherche d'indexeur lancée
+        foyer.COURANT.api_enfant = False; foyer.debut_requete(self, self.profil_impose())   # pwa-suite-20261224 : profil de données (en-tête X-Profil ; /api/* de la box : profil de la TV)
         try:
             if self.refuser_hote():
                 return
             if self.path == "/w/profil":   # REVUE-CODE I-2
                 return self.route_profil()
+            if foyer.route(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224
+                return
+            oublier_titres()   # pwa-suite-20261224 : une action ou un webhook peut changer la liste « En cours »
             m = re.fullmatch(r"/a/(garder|supprimer)/([A-Za-z0-9_.\-]+)", self.path)
             if m:
                 return self.bouton(m.group(1), m.group(2))
@@ -1591,6 +1754,8 @@ class H(BaseHTTPRequestHandler):
                 c = self.corps_json()
                 r = options.action(c)        # « telecharger » (film, saison, épisode) : options.py
                 r = r if r is not None else portail.action(c)        # Demander / Me prévenir, garde-fous profil Enfants et anti-répétition de « Relancer »
+                if isinstance(r, dict) and r.get("ok") and c.get("action") in ("demander", "prevenir") and str(c.get("tmdb", "")).isdigit():
+                    foyer.noter_demande(c.get("type"), int(c["tmdb"]), foyer.donnees(c.get("profil")), c.get("titre") or "", c.get("action"))   # pwa-suite-20261224 : « demandé par » ; « Me prévenir » noté par profil
                 return self.envoyer(200, r) if r is not None else self.action_web(c)
             if self.path in ("/api/dispo/lot", "/api/dispo/suivre", "/api/dispo/nuit"):
                 if not self.autorise_api():
@@ -1735,7 +1900,12 @@ class H(BaseHTTPRequestHandler):
 def main():
     os.makedirs(os.path.dirname(DB), exist_ok=True)
     db().close()
-    dispo.init({"log": log, "arr": arr, "Erreur": Erreur, "affiche": affiche, "etat_titre": etat_titre, "liste_titres": liste_titres,
+    try:
+        if foyer.initialiser():   # pwa-suite-20261224 : registre des profils (idempotent ; Parent garde toutes les données d'avant)
+            log("profils du foyer : registre créé (profils du socle)")
+    except OSError as e:
+        log("profils du foyer : %s" % type(e).__name__)
+    dispo.init({"log": log, "arr": arr, "Erreur": Erreur, "affiche": affiche, "etat_titre": etat_titre, "liste_titres": titres_demandes,
                 "file_attente": file_attente, "kodi": kodi})
     gouts.init({"log": log, "arr": arr, "kodi": kodi, "ntfy": ntfy_gouts, "fabriquer": fabriquer, "verifier": verifier, "consommer": consommer})
     portail.init({"log": log, "arr": arr, "Erreur": Erreur, "dispo": dispo, "demandes": demandes, "profils": profils, "journaliser": journaliser,

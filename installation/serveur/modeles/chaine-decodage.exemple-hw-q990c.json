@@ -1,0 +1,132 @@
+{
+ "lisez_moi": "Profil de décodage de la chaîne son de la maison (posé par le kit d'installation, à compléter à la main). LU POUR L'AFFICHAGE SEULEMENT : aucun script ne s'en sert pour choisir une version, une piste ou un fichier. Valeurs : true = prouvé, false = prouvé absent, \"a_verifier\" = pas encore observé. Une valeur ne passe à true qu'avec une source datée (notice, fiche du fabricant, ou ce que montre l'afficheur de la barre pendant une lecture). Contrôle : python3 -I scripts/home-cinema-releve.py --verifier-profil. Guide : installation/GUIDE-HOME-CINEMA.md EXEMPLE : barre Samsung HW-Q990C, box Ugoos AM6B+, téléviseur à préciser (sources : installation/box/AUDIO-VIDEO-HW-Q990C.md).",
+ "version": 1,
+ "maj": null,
+ "chaine": {
+  "lecteur": "Ugoos AM6B+ (CoreELEC), son en bitstream (passthrough)",
+  "tv": "",
+  "barre": "Samsung HW-Q990C (eARC)"
+ },
+ "sources": {
+  "fiche-samsung-dolby": {
+   "quoi": "Fiche Samsung AU HW-Q990C/XY : Dolby Atmos, TrueHD, Dolby Digital Plus, MAT décodés",
+   "date": "2023-02-27",
+   "etiquette": "OFFICIEL",
+   "ref": "installation/box/AUDIO-VIDEO-HW-Q990C.md § 1"
+  },
+  "fiche-samsung-dts": {
+   "quoi": "Fiche Samsung HW-Q990C/ZA : DTS:X, DTS-HD MA, DTS-HD HRA, DTS 5.1 décodés",
+   "date": "2023-02-10",
+   "etiquette": "OFFICIEL",
+   "ref": "installation/box/AUDIO-VIDEO-HW-Q990C.md § 1"
+  },
+  "tv-inconnue": {
+   "quoi": "Le téléviseur n'est pas encore connu : ce qu'il relaie en eARC (surtout le DTS-HD / DTS:X) est à vérifier",
+   "date": null,
+   "etiquette": "à faire",
+   "ref": "installation/box/AUDIO-VIDEO-HW-Q990C.md § 5"
+  },
+  "afficheur": {
+   "quoi": "Ce que l'afficheur de la barre montre pendant la lecture (DOLBY ATMOS, DTS:X…)",
+   "date": null,
+   "etiquette": "à faire",
+   "ref": "installation/GUIDE-HOME-CINEMA.md"
+  }
+ },
+ "formats": {
+  "truehd_atmos": {
+   "nom": "Dolby TrueHD Atmos (MAT)",
+   "tv_relaie": "a_verifier",
+   "barre_decode": true,
+   "preuves": [
+    "fiche-samsung-dolby",
+    "tv-inconnue"
+   ],
+   "vu_afficheur": "a_verifier"
+  },
+  "truehd": {
+   "nom": "Dolby TrueHD",
+   "tv_relaie": "a_verifier",
+   "barre_decode": true,
+   "preuves": [
+    "fiche-samsung-dolby",
+    "tv-inconnue"
+   ],
+   "vu_afficheur": "a_verifier"
+  },
+  "ddp_joc": {
+   "nom": "Dolby Digital Plus Atmos (JOC)",
+   "tv_relaie": "a_verifier",
+   "barre_decode": true,
+   "preuves": [
+    "fiche-samsung-dolby",
+    "tv-inconnue"
+   ],
+   "vu_afficheur": "a_verifier"
+  },
+  "ddp": {
+   "nom": "Dolby Digital / Dolby Digital Plus",
+   "tv_relaie": "a_verifier",
+   "barre_decode": true,
+   "preuves": [
+    "fiche-samsung-dolby",
+    "tv-inconnue"
+   ],
+   "vu_afficheur": "a_verifier"
+  },
+  "dtsx": {
+   "nom": "DTS:X",
+   "tv_relaie": "a_verifier",
+   "barre_decode": true,
+   "preuves": [
+    "fiche-samsung-dts",
+    "tv-inconnue"
+   ],
+   "vu_afficheur": "a_verifier",
+   "note": "La barre le décode ; beaucoup de téléviseurs ne le relaient PAS par l'eARC. À vérifier avec le téléviseur (afficheur de la barre)."
+  },
+  "dtshd_ma": {
+   "nom": "DTS-HD Master Audio",
+   "tv_relaie": "a_verifier",
+   "barre_decode": true,
+   "preuves": [
+    "fiche-samsung-dts",
+    "tv-inconnue"
+   ],
+   "vu_afficheur": "a_verifier",
+   "note": "La barre le décode ; beaucoup de téléviseurs ne le relaient PAS par l'eARC. À vérifier avec le téléviseur (afficheur de la barre)."
+  },
+  "dtshd_hra": {
+   "nom": "DTS-HD High Resolution",
+   "tv_relaie": "a_verifier",
+   "barre_decode": true,
+   "preuves": [
+    "fiche-samsung-dts",
+    "tv-inconnue"
+   ],
+   "vu_afficheur": "a_verifier",
+   "note": "La barre le décode ; beaucoup de téléviseurs ne le relaient PAS par l'eARC. À vérifier avec le téléviseur (afficheur de la barre)."
+  },
+  "dts": {
+   "nom": "DTS (cœur 5.1, avec perte)",
+   "tv_relaie": "a_verifier",
+   "barre_decode": true,
+   "preuves": [
+    "fiche-samsung-dts",
+    "tv-inconnue"
+   ],
+   "vu_afficheur": "a_verifier"
+  },
+  "lpcm8": {
+   "nom": "LPCM 8 canaux",
+   "tv_relaie": "a_verifier",
+   "barre_decode": "a_verifier",
+   "preuves": [
+    "fiche-samsung-dolby",
+    "tv-inconnue"
+   ],
+   "vu_afficheur": "a_verifier",
+   "note": "Les fiches disent « Multi channel » sans nombre de canaux ni fréquences : à vérifier."
+  }
+ }
+}

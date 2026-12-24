@@ -819,6 +819,43 @@ def sc_series_trident(base):
         B.fin()
 
 
+def sc_serie_trident_liee(base):
+    print("\n== Série du Trident devenue un LIEN de dossier vers le pool (déplacement WD du 24/12, socle-20261224) ==")
+    B = Banc(base + "/serie-trident-liee")
+    try:
+        lien, cible, sha_src = B.episode(92, 9201, 9301, 1, 1, 4, 21, tv_racine="trident/Séries", nom_serie="Serie Liee")
+        ser = B.r + "/trident/Séries/Serie Liee"
+        reel = B.r + "/pool/trident-series/Serie Liee"
+        os.makedirs(os.path.dirname(reel), exist_ok=True)
+        os.rename(ser, reel)
+        os.symlink(reel, ser)                       # sur la station, la cible est /data/library/trident-series/<série> (lien hôte /data/library)
+        reel_f = reel + lien[len(ser):]
+        sortie = B.lancer("--ajouter", "episode:9201")
+        ok("lien de dossier : la simulation vise le pool (cas trident-serie, destination sur le pool)", "SIMULATION" in sortie and "trident-serie" in sortie
+           and "/pool/trident-series/Serie Liee/" in sortie, sortie[-800:])
+        libre = os.statvfs(B.r + "/pool").f_bavail * os.statvfs(B.r + "/pool").f_frsize
+        sortie = B.lancer("--ajouter", "episode:9201", "--appliquer", env={"RAPATRIER_MARGE_TRIDENT_GO": "%.3f" % (libre / 1e9 + 1)})
+        ok("lien de dossier : la marge du Trident ne bloque pas (on écrit sur le pool)", len(B.tickets("file")) == 1 and "Trident" not in sortie.split("place insuffisante")[-1][:40]
+           if "place insuffisante" in sortie else len(B.tickets("file")) == 1, sortie[-600:])
+        sortie = B.lancer("--traiter", "--appliquer")
+        ok("lien de dossier : rapatriement terminé, vrai fichier vu par le chemin du Trident", os.path.isfile(lien) and not os.path.islink(lien)
+           and sha(lien) == sha_src and os.path.isfile(reel_f) and not os.path.islink(reel_f), sortie[-1200:])
+        ok("lien de dossier : le dossier de série reste un lien, rien d'écrit sous trident/ hors du lien", os.path.islink(ser)
+           and not os.path.exists(B.r + "/trident/.corbeille") and not B.parts(B.r + "/trident") and not B.parts(B.r + "/pool"))
+        ok("lien de dossier : Sonarr inchangé (chemin de série)", B.E.series[92]["path"] == "/data/trident/series/Serie Liee")
+        reg = B.registre().get("episode:9201") or {}
+        ok("lien de dossier : registre (cas trident-serie, chemin = chemin du Trident)", reg.get("cas") == "trident-serie" and reg.get("chemin") == lien, reg)
+        sortie = B.lancer("--retour", "episode:9201", "--appliquer")
+        corb = B.r + "/pool/.corbeille/sonarr/Serie Liee/Season 01/" + os.path.basename(lien)
+        ok("lien de dossier : retour = lien AllDebrid remis, copie dans la corbeille du POOL (même disque que le fichier)", os.path.islink(lien)
+           and os.readlink(lien) == cible and os.path.isfile(corb) and sha(corb) == sha_src and not os.path.exists(B.r + "/trident/.corbeille"), sortie[-800:])
+        B.lancer("--ajouter", "serie:92", "--appliquer", env={"RAPATRIER_MARGE_TRIDENT_GO": "%.3f" % (libre / 1e9 + 1)})
+        ok("lien de dossier : série entière comptée sur la place du pool, pas refusée par la marge du Trident",
+           [t["cle"] for t in B.tickets("file")] == ["episode:9201"], [t["cle"] for t in B.tickets("file")])
+    finally:
+        B.fin()
+
+
 def sc_serie_et_app(base):
     print("\n== Série entière (éclatée en épisodes) et demande déposée par la page 8480 ==")
     B = Banc(base + "/serie")
@@ -2154,7 +2191,7 @@ def sc_p2(base):
 
 
 SCENARIOS = {"trident-refus": sc_trident_refus, "pool": sc_pool_episode, "coupure": sc_coupure, "place": sc_place, "lecture": sc_lecture, "source": sc_source_change,
-             "ffprobe": sc_ffprobe, "occupe": sc_disque_occupe, "trident": sc_trident, "serie-trident": sc_series_trident,
+             "ffprobe": sc_ffprobe, "occupe": sc_disque_occupe, "trident": sc_trident, "serie-trident": sc_series_trident, "serie-trident-liee": sc_serie_trident_liee,
              "serie": sc_serie_et_app, "branches": sc_deux_branches,
              "coupures-pool": sc_coupures_pool, "a1": sc_a1, "coupures-trident": sc_coupures_trident, "a2-a3-a4": sc_a2_a3_a4,
              "orphelin-bascule": sc_orphelin_bascule, "coupures-retour": sc_coupures_retour, "a5-a6": sc_a5_a6, "a7": sc_a7, "a8": sc_a8,

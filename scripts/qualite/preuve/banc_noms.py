@@ -44,6 +44,26 @@ GROUPES = [
         (f'Dune.Part.Two.2024.2160p.BluRay.HDR.x265.DTS-HD.MA.5.1-{G}', 34e9),
         (f'Dune.Part.Two.2024.2160p.BluRay.HDR.x265.DTS-HD.MA.5.1-{G}', 14e9),
     ]),
+    # ---------------------------------------------------------------- C2. home-cinema-v2-20261224, B-5 : deux remux du même disque ont la même
+    # vidéo ; la taille ne dit que le nombre de pistes audio : elle ne départage JAMAIS deux remux (ordre écrit : le plus petit d'abord, égalité
+    # attendue). Entre deux encodes, le plus gros débit passe devant (cas C).
+    dict(id='C2-B5-remux-taille-egale', service='radarr', titre='Dune Part Two 2024', type='vo', profils=[7], noms=[
+        (f'Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.HDR.HEVC.TrueHD.Atmos.7.1-{G}', 58e9),
+        (f'Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.HDR.HEVC.TrueHD.Atmos.7.1-{G}', 71e9),
+        (f'Dune.Part.Two.2024.2160p.BluRay.HDR.x265.TrueHD.Atmos.7.1-{G}', 40e9),
+        (f'Dune.Part.Two.2024.2160p.BluRay.HDR.x265.TrueHD.Atmos.7.1-{G}', 22e9),
+    ]),
+    # ---------------------------------------------------------------- C3. B-7 endormie (interrupteur coupé) : l'ordre du son reste celui de jmorin ;
+    # HDR10+ = HDR10 (non-régression).
+    dict(id='C3-B7-son-et-hdr10plus', service='radarr', titre='Dune Part Two 2024', type='vo', profils=[7], noms=[
+        f'Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.HDR10Plus.HEVC.TrueHD.Atmos.7.1-{G}',
+        f'Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.HDR.HEVC.DTS-X.7.1-{G}',
+        f'Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.HDR10.HEVC.TrueHD.7.1-{G}',
+        f'Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.HDR10Plus.HEVC.DTS-HD.MA.7.1-{G}',
+        f'Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.HDR.HEVC.DTS-HD.MA.5.1-{G}',
+        f'Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.HDR.HEVC.DDP.5.1.Atmos-{G}',
+        f'Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.HDR.HEVC.DTS.5.1-{G}',
+    ]),
     # ---------------------------------------------------------------- D. langues à qualité égale (film VO)
     dict(id='D-langue-qualite-egale', service='radarr', titre='Dune Part Two 2024', type='vo', profils=[7, 9], noms=[
         f'Dune.Part.Two.2024.MULTi.VFF.2160p.UHD.BluRay.REMUX.DV.HDR.HEVC.TrueHD.Atmos.7.1-{G}',

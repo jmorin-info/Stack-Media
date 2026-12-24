@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- « Qui regarde ? » (service.qui.regarde, profils-box-20261224). Direction de design TV (plan/design-tv-20261222) : vrai noir,
+     surfaces #1A1A1D, texte #F2EEE6 / #B3ADA2 / #96918A, le laiton #D4A54A suit le focus (ligne pleine laiton, texte #15100A),
+     corps >= 28 px (24 px pour le seul repère « Profil enfant » et le pied), aucun émoji. Polices d'Arctic Fuse 3 (font_head_bold 38,
+     font_midi_bold 32, font_main 28, font_mini 24). Géométrie par défaut : 8 profils ; fenetre.py ajuste panneau, liste et pied au
+     nombre de profils et centre le tout. Textures blanches teintées par colordiffuse (dossier media de l'add-on). -->
+<window type="dialog">
+    <defaultcontrol always="true">100</defaultcontrol>
+    <animation effect="fade" time="180">WindowOpen</animation>
+    <animation effect="fade" time="140">WindowClose</animation>
+    <controls>
+        <control type="image" id="200">
+            <left>0</left><top>0</top><width>1920</width><height>1080</height>
+            <texture colordiffuse="D9000000">qr-blanc.png</texture>
+        </control>
+        <control type="image" id="201">
+            <left>600</left><top>40</top><width>720</width><height>1000</height>
+            <texture colordiffuse="FF1A1A1D" border="24">qr-panneau.png</texture>
+        </control>
+        <control type="label" id="202">
+            <left>648</left><top>80</top><width>624</width><height>48</height>
+            <font>font_head_bold</font><textcolor>FFF2EEE6</textcolor><aligny>center</aligny>
+            <label>Qui regarde ?</label>
+        </control>
+        <control type="label" id="203">
+            <left>648</left><top>138</top><width>624</width><height>40</height>
+            <font>font_main</font><textcolor>FFB3ADA2</textcolor><aligny>center</aligny>
+            <label>$INFO[Window.Property(qr.sous_titre)]</label>
+        </control>
+        <control type="list" id="100">
+            <left>648</left><top>204</top><width>624</width><height>768</height>
+            <orientation>vertical</orientation>
+            <scrolltime tween="quadratic">160</scrolltime>
+            <onleft>100</onleft><onright>100</onright>
+            <itemlayout height="96" width="624">
+                <control type="image">
+                    <left>12</left><top>16</top><width>64</width><height>64</height>
+                    <texture colordiffuse="$INFO[ListItem.Property(teinte)]">qr-rond.png</texture>
+                </control>
+                <control type="label">
+                    <left>12</left><top>16</top><width>64</width><height>64</height>
+                    <font>font_midi_bold</font><textcolor>$INFO[ListItem.Property(texte_initiale)]</textcolor>
+                    <align>center</align><aligny>center</aligny>
+                    <label>$INFO[ListItem.Property(initiale)]</label>
+                </control>
+                <control type="label">
+                    <left>100</left><top>0</top><width>440</width><height>96</height>
+                    <font>font_midi</font><textcolor>FFF2EEE6</textcolor><aligny>center</aligny>
+                    <label>$INFO[ListItem.Label]</label>
+                    <visible>String.IsEmpty(ListItem.Property(enfant))</visible>
+                </control>
+                <control type="label">
+                    <left>100</left><top>12</top><width>440</width><height>42</height>
+                    <font>font_midi</font><textcolor>FFF2EEE6</textcolor><aligny>center</aligny>
+                    <label>$INFO[ListItem.Label]</label>
+                    <visible>!String.IsEmpty(ListItem.Property(enfant))</visible>
+                </control>
+                <control type="label">
+                    <left>100</left><top>54</top><width>440</width><height>30</height>
+                    <font>font_mini</font><textcolor>FF96918A</textcolor><aligny>center</aligny>
+                    <label>Profil enfant</label>
+                    <visible>!String.IsEmpty(ListItem.Property(enfant))</visible>
+                </control>
+                <control type="image">
+                    <left>556</left><top>30</top><width>36</width><height>36</height>
+                    <texture colordiffuse="FFF2EEE6">qr-coche.png</texture>
+                    <visible>String.IsEqual(ListItem.Property(actif),1)</visible>
+                </control>
+            </itemlayout>
+            <focusedlayout height="96" width="624">
+                <control type="image">
+                    <left>0</left><top>4</top><width>624</width><height>88</height>
+                    <texture colordiffuse="FFD4A54A" border="16">qr-ligne.png</texture>
+                    <visible>Control.HasFocus(100)</visible>
+                </control>
+                <control type="image">
+                    <left>8</left><top>12</top><width>72</width><height>72</height>
+                    <texture colordiffuse="FF15100A">qr-rond.png</texture>
+                    <visible>Control.HasFocus(100)</visible>
+                </control>
+                <control type="image">
+                    <left>12</left><top>16</top><width>64</width><height>64</height>
+                    <texture colordiffuse="$INFO[ListItem.Property(teinte)]">qr-rond.png</texture>
+                </control>
+                <control type="label">
+                    <left>12</left><top>16</top><width>64</width><height>64</height>
+                    <font>font_midi_bold</font><textcolor>$INFO[ListItem.Property(texte_initiale)]</textcolor>
+                    <align>center</align><aligny>center</aligny>
+                    <label>$INFO[ListItem.Property(initiale)]</label>
+                </control>
+                <control type="label">
+                    <left>100</left><top>0</top><width>440</width><height>96</height>
+                    <font>font_midi_bold</font><textcolor>FF15100A</textcolor><aligny>center</aligny>
+                    <label>$INFO[ListItem.Label]</label>
+                    <visible>String.IsEmpty(ListItem.Property(enfant))</visible>
+                </control>
+                <control type="label">
+                    <left>100</left><top>12</top><width>440</width><height>42</height>
+                    <font>font_midi_bold</font><textcolor>FF15100A</textcolor><aligny>center</aligny>
+                    <label>$INFO[ListItem.Label]</label>
+                    <visible>!String.IsEmpty(ListItem.Property(enfant))</visible>
+                </control>
+                <control type="label">
+                    <left>100</left><top>54</top><width>440</width><height>30</height>
+                    <font>font_mini</font><textcolor>FF15100A</textcolor><aligny>center</aligny>
+                    <label>Profil enfant</label>
+                    <visible>!String.IsEmpty(ListItem.Property(enfant))</visible>
+                </control>
+                <control type="image">
+                    <left>556</left><top>30</top><width>36</width><height>36</height>
+                    <texture colordiffuse="FF15100A">qr-coche.png</texture>
+                    <visible>String.IsEqual(ListItem.Property(actif),1)</visible>
+                </control>
+            </focusedlayout>
+        </control>
+        <control type="label" id="204">
+            <left>648</left><top>996</top><width>624</width><height>34</height>
+            <font>font_mini</font><textcolor>FF96918A</textcolor><aligny>center</aligny>
+            <label>$INFO[Window.Property(qr.pied)]</label>
+        </control>
+    </controls>
+</window>

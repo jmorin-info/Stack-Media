@@ -86,8 +86,14 @@ STATION = E("KIT_STATION_IP", "10.0.0.10")
 APP_DIR = E("RAPATRIER_APP", PILE + "/config/demandes/data/rapatriement")   # créé par la session principale (route /api/garder-local)
 MEDIA_UID, MEDIA_GID = int(E("RAPATRIER_UID", "985")), int(E("RAPATRIER_GID", "966"))
 DEBIT_MO = float(E("RAPATRIER_DEBIT_MO", "80"))
-MARGE = int(float(E("RAPATRIER_MARGE_GO", "200")) * 1e9)
-MARGE_TRIDENT = int(float(E("RAPATRIER_MARGE_TRIDENT_GO", "300")) * 1e9)   # place libre gardée sur le Trident (séries rapatriées en place)
+try:                                                                    # socle-20261224 (constat 5) : seuils partagés
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
+    import seuils_espace
+    _SEUILS = seuils_espace.lire()
+except Exception:
+    _SEUILS = {"trident": {"arret_go": 300}, "pool": {"marge_go": 200}}
+MARGE = int(float(E("RAPATRIER_MARGE_GO", str(_SEUILS["pool"]["marge_go"]))) * 1e9)
+MARGE_TRIDENT = int(float(E("RAPATRIER_MARGE_TRIDENT_GO", str(_SEUILS["trident"]["arret_go"]))) * 1e9)   # place libre gardée sur le Trident (séries rapatriées en place)
 MINFREE_DEFAUT = 100 * 1024 ** 3
 INTERVALLE_LECTURE = float(E("RAPATRIER_INTERVALLE_LECTURE", "30"))
 PAUSE_MAX = float(E("RAPATRIER_PAUSE_MAX_H", "6")) * 3600
@@ -415,6 +421,30 @@ def libre(chemin):
 
 def rel_pool(h):
     return h[len(POOL) + 1:] if h.startswith(POOL + "/") else None
+
+
+def trident_vers_pool(h):
+    """socle-20261224 (constat 4) : fichier d'une série du Trident dont un dossier parent est un LIEN vers le pool (déplacement vers le WD du 24/12 :
+    /srv/media/trident/Séries/<série> -> /data/library/trident-series/<série>). -> chemin réel du fichier SUR LE POOL, ou None s'il est
+    vraiment sur le Trident. La cible peut être écrite avec le chemin des conteneurs (/data/library/…) ou celui de l'hôte."""
+    if not (h or "").startswith(TRIDENT_SERIES + "/"):
+        return None
+    parts = h[len(TRIDENT_SERIES) + 1:].split("/")
+    cur = TRIDENT_SERIES
+    for i, part in enumerate(parts[:-1]):
+        cur = os.path.join(cur, part)
+        if os.path.islink(cur):
+            c = os.readlink(cur)
+            c = hote(c) or c
+            p = os.path.join(c, *parts[i + 1:])
+            return p if rel_pool(p) else None
+    return None
+
+
+def branche_de(rel):
+    """Branche du pool qui porte déjà `rel` (la première) ; None si aucune."""
+    avec = [b for b in branches() if os.path.lexists(os.path.join(b, rel))]
+    return avec[0] if avec else None
 
 
 def seuil_branche():
@@ -1379,6 +1409,14 @@ def preparer(item):
     if h.startswith(TRIDENT_SERIES + "/"):
         # série du Trident : remplacement en place (même chemin Sonarr et Kodi), le Trident joue le rôle d'une branche unique
         plan.update(cas="trident-serie", rel=h[len(TRIDENT_RACINE) + 1:], branche_lien=TRIDENT_RACINE)
+        reel = trident_vers_pool(h)
+        if reel:
+            # socle-20261224 : dossier de série devenu un lien vers le pool : on copie et on vérifie la place SUR LE POOL (là où le fichier
+            # sera écrit), sur la branche qui porte le lien ; chemins Sonarr et Kodi inchangés (chemin = lien du Trident)
+            b = branche_de(rel_pool(reel))
+            if not b:
+                raise Refus("lien introuvable sur les branches du pool (%s)" % reel)
+            plan.update(rel=rel_pool(reel), branche_lien=b, sur_pool=True)
     elif h.startswith(POOL + "/"):
         rel = rel_pool(h)
         avec = [b for b in br if os.path.lexists(os.path.join(b, rel))]
@@ -1412,7 +1450,12 @@ def preparer(item):
     seuil = seuil_branche()
     def assez(b):
         return libre(b) - taille >= seuil
-    if plan["cas"] == "trident-serie":
+    if plan["cas"] == "trident-serie" and plan.get("sur_pool"):
+        if not assez(plan["branche_lien"]):
+            raise Refus("place insuffisante sur le pool (série du Trident déplacée vers le WD) : %s à copier, %s libres sur la branche %s (seuil minfreespace + marge = %s)"
+                        % (go(taille), go(libre(plan["branche_lien"])), plan["branche_lien"], go(seuil)))
+        plan["branche"] = plan["branche_lien"]
+    elif plan["cas"] == "trident-serie":
         if libre(TRIDENT_RACINE) - taille < MARGE_TRIDENT:
             raise Refus("place insuffisante sur le Trident : %s à copier, %s libres (marge gardée : %s)"
                         % (go(taille), go(libre(TRIDENT_RACINE)), go(MARGE_TRIDENT)))
@@ -2026,6 +2069,12 @@ def retour_entree(entree, forcer_lien=False):
         if not local.startswith(TRIDENT_SERIES + "/") or not os.path.lexists(local):
             raise Refus("copie locale introuvable sur le Trident (%s)" % local)
         branche, local_b = TRIDENT_RACINE, local          # corbeille sur le Trident : même disque, lien physique possible
+        reel = trident_vers_pool(local)
+        if reel:                                          # socle-20261224 : série déplacée vers le pool : corbeille sur la branche du pool
+            branche = branche_de(rel_pool(reel))
+            if not branche:
+                raise Refus("copie locale introuvable sur les branches du pool (%s)" % reel)
+            local_b = os.path.join(branche, rel_pool(reel))
     else:
         br = [b for b in branches() if os.path.lexists(os.path.join(b, rel_pool(local)))]
         if not br:
@@ -2045,7 +2094,7 @@ def retour_entree(entree, forcer_lien=False):
                 pass
             dst = corbeille(service, branche, sous_dossier_corbeille_chemin(entree["type"], local), os.path.basename(local))
             os.link(local_b, dst)                    # la copie existe désormais aussi dans la corbeille (même branche)
-            os.utime(dst, None)                      # date du jour : purge de la corbeille dans 60 jours comme les autres
+            os.utime(dst, None)                      # date du jour : purge de la corbeille dans 30 jours comme les autres
             os.replace(tmp, local_b)                 # atomique : le chemin passe du fichier au lien, jamais vide
             fsync_dossier(os.path.dirname(local_b))
             coupure("retour_lien_remis")
@@ -2313,6 +2362,8 @@ def ajouter(spec, saison=None, origine="commande", raison=""):
     s, eps = episodes_serie(ident, saison)
     groupe = "serie:%d%s" % (ident, ":%d" % saison if saison is not None else "")
     trident = (s.get("path") or "").startswith("/data/trident/series/")   # remplacement en place sur le Trident (cas trident-serie)
+    if trident and trident_vers_pool(os.path.join(hote(s["path"]) or "", "x")):
+        trident = False                  # socle-20261224 : dossier de série devenu un lien vers le pool : place comptée sur le pool
     a_faire, total, deja = [], 0, 0
     for e, f in eps:
         h = hote((f or {}).get("path") or "")

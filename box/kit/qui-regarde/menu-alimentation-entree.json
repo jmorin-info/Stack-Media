@@ -1,0 +1,7 @@
+{
+    "icon": "special://skin/extras/icons/address-card.png",
+    "label": "Qui regarde ?",
+    "path": "RunScript(service.qui.regarde)",
+    "target": "",
+    "guid": "guid-qui-regarde"
+}

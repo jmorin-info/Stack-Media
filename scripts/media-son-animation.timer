@@ -1,0 +1,10 @@
+[Unit]
+Description=Son des films d'animation : chaque nuit à 03:20 (prises jusqu'à 03:50, fin au plus tard 04:00, avant series-montee 04:05 ; après remux-file 03:10)
+
+[Timer]
+OnCalendar=*-*-* 03:20:00
+RandomizedDelaySec=2min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

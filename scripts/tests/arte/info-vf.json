@@ -1,0 +1,175 @@
+{
+"id": "131575-000-A",
+"duration": 12,
+"formats": [
+{
+"format_id": "VF-STF-audio_0-allemand",
+"vcodec": "none",
+"acodec": null,
+"height": null,
+"width": null,
+"tbr": null,
+"fps": null,
+"language": "de",
+"url": "https://arte-cmafhls.akamaized.net/am/cmaf/131000/131500/131575-000-A/2026100213799BA409A05C5857DA63F81E8676C1C0/medias/131575-000-A_aud_VOA-ALL_1_43593909_8015027_20261002132757.m3u8"
+},
+{
+"format_id": "VF-STF-audio_0-allemand__confort_audio_",
+"vcodec": "none",
+"acodec": null,
+"height": null,
+"width": null,
+"tbr": null,
+"fps": null,
+"language": "de",
+"url": "https://arte-cmafhls.akamaized.net/am/cmaf/131000/131500/131575-000-A/2026100213799BA409A05C5857DA63F81E8676C1C0/medias/131575-000-A_aud_VOA-ALL_1_43593909_8015027_20261002132757_CA.m3u8"
+},
+{
+"format_id": "VF-STF-audio_0-français__audiodescription_",
+"vcodec": "none",
+"acodec": null,
+"height": null,
+"width": null,
+"tbr": null,
+"fps": null,
+"language": "fr",
+"url": "https://arte-cmafhls.akamaized.net/am/cmaf/131000/131500/131575-000-A/2026100213799BA409A05C5857DA63F81E8676C1C0/medias/131575-000-A_aud_VFAUD-AUF_6_43593909_8096353_20261002132757.m3u8"
+},
+{
+"format_id": "VF-STF-audio_0-français__confort_audio_",
+"vcodec": "none",
+"acodec": null,
+"height": null,
+"width": null,
+"tbr": null,
+"fps": null,
+"language": "fr",
+"url": "https://arte-cmafhls.akamaized.net/am/cmaf/131000/131500/131575-000-A/2026100213799BA409A05C5857DA63F81E8676C1C0/medias/131575-000-A_aud_VF-FRA_5_43593909_8074988_20261002132757_CA.m3u8"
+},
+{
+"format_id": "VF-STF-audio_0-multilingue",
+"vcodec": "none",
+"acodec": null,
+"height": null,
+"width": null,
+"tbr": null,
+"fps": null,
+"language": "mul",
+"url": "https://arte-cmafhls.akamaized.net/am/cmaf/131000/131500/131575-000-A/2026100213799BA409A05C5857DA63F81E8676C1C0/medias/131575-000-A_aud_VOEU-ALL_4_43593909_8015154_20261002132757.m3u8"
+},
+{
+"format_id": "VF-STF-audio_0-français",
+"vcodec": "none",
+"acodec": null,
+"height": null,
+"width": null,
+"tbr": null,
+"fps": null,
+"language": "fr",
+"url": "https://arte-cmafhls.akamaized.net/am/cmaf/131000/131500/131575-000-A/2026100213799BA409A05C5857DA63F81E8676C1C0/medias/131575-000-A_aud_VF-FRA_5_43593909_8074988_20261002132757.m3u8"
+},
+{
+"format_id": "VF-STF-875",
+"vcodec": "avc1.4D001E",
+"acodec": "none",
+"height": 432,
+"width": 768,
+"tbr": 875.824,
+"fps": 25.0,
+"language": null,
+"url": "https://arte-cmafhls.akamaized.net/am/cmaf/131000/131500/131575-000-A/2026100213799BA409A05C5857DA63F81E8676C1C0/medias/131575-000-A_v432_crf_h264.m3u8"
+},
+{
+"format_id": "VF-STF-648",
+"vcodec": "hev1.1.6.L90.B0",
+"acodec": "none",
+"height": 432,
+"width": 768,
+"tbr": 648.952,
+"fps": 25.0,
+"language": null,
+"url": "https://arte-cmafhls.akamaized.net/am/cmaf/131000/131500/131575-000-A/2026100213799BA409A05C5857DA63F81E8676C1C0/medias/131575-000-A_v432_crf_h265.m3u8"
+},
+{
+"format_id": "VF-STF-1519",
+"vcodec": "avc1.64001F",
+"acodec": "none",
+"height": 720,
+"width": 1280,
+"tbr": 1519.52,
+"fps": 25.0,
+"language": null,
+"url": "https://arte-cmafhls.akamaized.net/am/cmaf/131000/131500/131575-000-A/2026100213799BA409A05C5857DA63F81E8676C1C0/medias/131575-000-A_v720_crf_h264.m3u8"
+},
+{
+"format_id": "VF-STF-1092",
+"vcodec": "hev1.1.6.L93.B0",
+"acodec": "none",
+"height": 720,
+"width": 1280,
+"tbr": 1092.848,
+"fps": 25.0,
+"language": null,
+"url": "https://arte-cmafhls.akamaized.net/am/cmaf/131000/131500/131575-000-A/2026100213799BA409A05C5857DA63F81E8676C1C0/medias/131575-000-A_v720_crf_h265.m3u8"
+},
+{
+"format_id": "VF-STF-2561",
+"vcodec": "avc1.640028",
+"acodec": "none",
+"height": 1080,
+"width": 1920,
+"tbr": 2561.96,
+"fps": 25.0,
+"language": null,
+"url": "https://arte-cmafhls.akamaized.net/am/cmaf/131000/131500/131575-000-A/2026100213799BA409A05C5857DA63F81E8676C1C0/medias/131575-000-A_v1080_crf_h264.m3u8"
+},
+{
+"format_id": "VF-STF-1998",
+"vcodec": "hev1.1.6.L120.B0",
+"acodec": "none",
+"height": 1080,
+"width": 1920,
+"tbr": 1998.888,
+"fps": 25.0,
+"language": null,
+"url": "https://arte-cmafhls.akamaized.net/am/cmaf/131000/131500/131575-000-A/2026100213799BA409A05C5857DA63F81E8676C1C0/medias/131575-000-A_v1080_crf_h265.m3u8"
+}
+],
+"subtitles": {
+"fr-forced": [
+{
+"ext": "vtt"
+}
+],
+"fr-acc": [
+{
+"ext": "vtt"
+}
+],
+"de-acc": [
+{
+"ext": "vtt"
+}
+],
+"en": [
+{
+"ext": "vtt"
+}
+],
+"es": [
+{
+"ext": "vtt"
+}
+],
+"pl": [
+{
+"ext": "vtt"
+}
+],
+"it": [
+{
+"ext": "vtt"
+}
+]
+}
+}

@@ -155,7 +155,8 @@ def substitutions():
 
 CHEMINS_UNITES = re.compile(r"^((?:InaccessiblePaths|ReadWritePaths|ReadOnlyPaths|ExecPaths|NoExecPaths)=)(.*)$", re.M)
 # Fichiers où les numéros 985 / 966 sont ceux de l'utilisateur media (substitués seulement si la maison a d'autres numéros)
-FICHIERS_UID = {"scripts/diun-preparer.py", "scripts/restauration-essai-complet.sh", "config/trailers/build/Dockerfile"}
+FICHIERS_UID = {"scripts/diun-preparer.py", "scripts/restauration-essai-complet.sh", "config/trailers/build/Dockerfile",
+                "scripts/home-cinema-releve.py"}   # kit-suite-20261224 : relevés home cinéma (fichiers de la page, propriétaire media)
 # Listes propres à la bibliothèque d'origine (identifiants Sonarr de séries précises) : vidées chez une autre maison
 LISTES_ORIGINE = {"scripts/bazarr-profil-audio.py": [r"^ST_INCRUSTES = \{.*?\}$", r"^ANIMES_VF = \{.*?\}$"]}
 
@@ -188,9 +189,144 @@ def remplacer_une_passe(table, texte):
     return tout.sub(un, texte)
 
 
+# ---------------------------------------------------------------- profils du foyer (kit-suite-20261224)
+# La page « Mes demandes » crée son registre de profils (config/demandes/data/profils/profils.json) au premier démarrage, à partir de
+# la liste SOCLE de config/demandes/app/foyer.py : ce sont les profils de la maison d'origine. Le kit la remplace, à la pose, par les
+# prénoms choisis à l'installation (FOYER_ADULTES de maison.env) + « Enfants ». Le PREMIER adulte garde l'identifiant technique du
+# profil principal de la copie publique (le filtre « catalogue entier » des routes, protégé contre la suppression) : seul son nom change.
+COULEURS_FOYER = {"laiton": "#D4A54A", "prune": "#6E4A6B", "sauge": "#4F7A5A", "cuivre": "#9A5B3C", "ardoise": "#4A5A6E", "bleu": "#2B4A7A"}
+
+FOYER_DEFAUT = "Parent"
+
+
+def adultes_foyer():
+    """Prénoms des adultes (FOYER_ADULTES), dans l'ordre ; défaut : un seul profil « Parent »."""
+    noms = [n.strip() for n in (P.get("foyer_adultes") or "").split(",") if n.strip()]
+    return noms or [FOYER_DEFAUT]
+
+
+def slug_profil(nom, pris):
+    """Même règle que foyer.slug() de la page : minuscules sans accents, tirets, 20 caractères, unique."""
+    import unicodedata
+    s = unicodedata.normalize("NFD", nom).encode("ascii", "ignore").decode().lower()
+    s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:20] or "profil"
+    if not s[0].isalpha():
+        s = "p-" + s
+    base, n = s, 2
+    while s in pris:
+        s = "%s-%d" % (base, n); n += 1
+    return s
+
+
+def profils_foyer(id_principal):
+    """[{id, nom, couleur, enfant}] : adultes de FOYER_ADULTES (le premier sous l'identifiant principal), puis « Enfants »."""
+    teintes = [c for c in COULEURS_FOYER if c != "bleu"]
+    out, pris = [], {id_principal, "enfants"}
+    for i, nom in enumerate(adultes_foyer()):
+        pid = id_principal if i == 0 else slug_profil(nom, pris)
+        pris.add(pid)
+        out.append({"id": pid, "nom": nom, "couleur": teintes[i % len(teintes)], "enfant": False})
+    out.append({"id": "enfants", "nom": "Enfants", "couleur": "bleu", "enfant": True})
+    return out
+
+
+def _foyer_py(texte):
+    m = re.search(r"^SOCLE = \[.*?\]\n(?=PROTEGES)", texte, re.M | re.S)
+    if not m or len(re.findall(r"^SOCLE = \[", texte, re.M)) != 1:
+        raise RuntimeError("adaptation de config/demandes/app/foyer.py : liste SOCLE introuvable : le dépôt a changé, mettre à jour kit.py")
+    principal = re.search(r'"id": "([a-z][a-z0-9-]*)"', m.group(0)).group(1)
+    lignes = ['{"id": "%s", "nom": %s, "couleur": "%s", "enfant": %s}' % (p["id"], json.dumps(p["nom"], ensure_ascii=False), p["couleur"], p["enfant"])
+              for p in profils_foyer(principal)]
+    socle = "SOCLE = [" + ",\n         ".join(lignes) + "]   # profils de CETTE maison (kit d'installation, FOYER_ADULTES)\n"
+    return texte[:m.start()] + socle + texte[m.end():]
+
+
+def _profils_js(texte):
+    m = re.search(r"const DEF=\[.*?\];", texte, re.S)
+    if not m or texte.count("const DEF=[") != 1:
+        raise RuntimeError("adaptation de config/demandes/app/profils.js : liste DEF introuvable : le dépôt a changé, mettre à jour kit.py")
+    principal = re.search(r'id:"([a-z][a-z0-9-]*)"', m.group(0)).group(1)
+    js = ",".join('{id:"%s",nom:%s,teinte:"%s",couleur:"%s",enfant:%s,supprimable:%s}' % (
+        p["id"], json.dumps(p["nom"], ensure_ascii=False), COULEURS_FOYER[p["couleur"]], p["couleur"], str(p["enfant"]).lower(),
+        "false" if p["id"] == principal else "true") for p in profils_foyer(principal))
+    return texte[:m.start()] + "const DEF=[" + js + "];" + texte[m.end():]
+
+
+# Profil de décodage de la chaîne son (config/home-cinema/chaine-decodage.json) : celui du dépôt décrit le matériel de la maison
+# d'origine. Le kit pose à sa place un modèle neutre (installation/serveur/modeles/), rempli avec CHAINE_LECTEUR / CHAINE_TV /
+# CHAINE_BARRE de maison.env, ou l'exemple d'une barre connue. Fichier de la MAISON : posé une fois, jamais remplacé ensuite.
+CHAINE = "config/home-cinema/chaine-decodage.json"
+EXEMPLES_BARRE = {re.compile(r"q990c", re.I): "chaine-decodage.exemple-hw-q990c.json"}
+
+
+def chaine_maison():
+    """Texte JSON du profil de décodage de cette maison (modèle neutre ou exemple d'une barre connue, complété par maison.env)."""
+    # modèles : à côté du kit lancé, sinon dans la copie de référence du dépôt (mettre-a-jour.sh lance la copie du kit, sans modeles/)
+    modeles = next((d for d in (os.path.join(P.get("kit") or "", "modeles"), os.path.join(os.path.dirname(os.path.abspath(__file__)), "modeles"),
+                                os.path.join(P.get("etat", "/var/lib/media-kit"), "source", "installation", "serveur", "modeles"))
+                    if os.path.isfile(os.path.join(d, "chaine-decodage.modele.json"))), None)
+    if not modeles:
+        raise RuntimeError("modèles du profil de décodage introuvables (installation/serveur/modeles/) : kit incomplet")
+    barre = (P.get("chaine_barre") or "").strip()
+    nom = next((f for motif, f in EXEMPLES_BARRE.items() if motif.search(barre)), "chaine-decodage.modele.json")
+    d = json.load(open(os.path.join(modeles, nom), encoding="utf-8"))
+    for cle in ("lecteur", "tv", "barre"):
+        v = (P.get("chaine_" + cle) or "").strip()
+        if v:
+            d["chaine"][cle] = v
+    d["maj"] = time.strftime("%Y-%m-%d")
+    return json.dumps(d, ensure_ascii=False, indent=1) + "\n"
+
+
+def completer_chaine(texte):
+    """Profil déjà posé : ne remplit que les cases VIDES de « chaine » (lecteur, tv, barre) avec maison.env ; si le profil n'a encore
+    aucune information (toutes les preuves « a-remplir ») et qu'une barre connue vient d'être déclarée, prend son exemple. Ce que la
+    maison a écrit n'est jamais touché. Renvoie le nouveau texte, ou None si rien ne change (ou fichier illisible : laissé tel quel)."""
+    try:
+        d = json.loads(texte)
+        ch = d["chaine"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    vierge = all(f.get("preuves") == ["a-remplir"] for f in (d.get("formats") or {}).values()) and not any(ch.get(k) for k in ("lecteur", "tv", "barre"))
+    if vierge and any(m.search(P.get("chaine_barre") or "") for m in EXEMPLES_BARRE):
+        return chaine_maison()
+    change = False
+    for cle in ("lecteur", "tv", "barre"):
+        v = (P.get("chaine_" + cle) or "").strip()
+        if v and not ch.get(cle):
+            ch[cle] = v; change = True
+    if not change:
+        return None
+    d["maj"] = time.strftime("%Y-%m-%d")
+    return json.dumps(d, ensure_ascii=False, indent=1) + "\n"
+
+
+# Réglages propres à une maison installée par le kit, appliqués à la pose (motif cherché exactement une fois)
+def _bilan_profils(texte):
+    for motif, rempl in ((r'^SAUVEGARDE = "[^"\n]*"', 'SAUVEGARDE = "%s/sauvegardes/bilan-profils"   # kit d\'installation' % P.get("etat", "/var/lib/media-kit")),
+                         (r'^COMPTE_SCRIPTS = "[^"\n]*"', 'COMPTE_SCRIPTS = "media"   # kit d\'installation : compte ntfy des scripts (NTFY_USER)')):
+        texte, n = re.subn(motif, rempl, texte, count=1, flags=re.M)
+        if n != 1:
+            raise RuntimeError("adaptation de scripts/bilan-profils.py : %s introuvable : le dépôt a changé, mettre à jour kit.py" % motif[:30])
+    return texte
+
+
+def _reattribuer(texte):
+    texte, n = re.subn(r'(A\.add_argument\("--sauvegardes", default=)"[^"\n]*"', r'\1"%s/sauvegardes/profils"' % P.get("etat", "/var/lib/media-kit"), texte, count=1)
+    if n != 1:
+        raise RuntimeError("adaptation de scripts/profils-reattribuer.py : --sauvegardes introuvable : le dépôt a changé, mettre à jour kit.py")
+    return texte
+
+
+ADAPTATIONS_MAISON = {"config/demandes/app/foyer.py": _foyer_py, "config/demandes/app/profils.js": _profils_js,
+                      "scripts/bilan-profils.py": _bilan_profils, "scripts/profils-reattribuer.py": _reattribuer}
+
+
 def adapter(rel, texte):
     if rel.startswith("scripts/tests/"):
         return texte   # bancs d'essai : valeurs factices volontaires (non installés par le kit)
+    if rel in ADAPTATIONS_MAISON:
+        texte = ADAPTATIONS_MAISON[rel](texte)
     texte = remplacer_une_passe(substitutions(), texte)
     if rel.startswith("scripts/") and re.search(r"\.(service|timer|path|conf|slice)$", rel):
         # chemins propres à l'installation d'origine (station IA, dossiers datés) : « - » = ignoré s'il n'existe pas
@@ -221,7 +357,15 @@ def cmd_poser(src, liste):
             continue
         brut = open(a, "rb").read()
         sortie, etiquette = brut, "copie"
-        if b"\0" not in brut[:8192]:
+        if rel == CHAINE:   # kit-suite-20261224 : fichier de la maison, posé une fois (modèle neutre), jamais remplacé ensuite
+            if os.path.isfile(b):   # seulement complété : cases vides de « chaine » renseignées depuis dans maison.env
+                t = completer_chaine(open(b, encoding="utf-8").read())
+                if t is not None:
+                    open(b + ".kit-nouveau", "w", encoding="utf-8").write(t); os.replace(b + ".kit-nouveau", b); nb_ecrit += 1; ecrits.append(rel)
+                journal.append("%s maison" % rel); continue
+            brut, etiquette = chaine_maison().encode("utf-8"), "modele"
+            sortie = brut
+        elif b"\0" not in brut[:8192]:
             try:
                 t = brut.decode("utf-8")
                 t2 = adapter(rel, t)
@@ -584,8 +728,10 @@ def cmd_ntfy():
         if r.returncode != 0:
             raise SystemExit("ntfy : création du compte %s impossible : %s" % (u, (r.stderr or r.stdout)[-200:]))
     # droits : applications en écriture sur le sujet et le sujet de nuit (scripts/nuit_calme.py : « media-nuit »), téléphone en lecture
+    # kit-suite-20261224 : plus un sujet par adulte du foyer (« media-<profil> » : son bilan du matin, ses « nouvel épisode »)
+    sujets = {sujet, "media-nuit", sujet + "-nuit"} | set(sujets_profils())
     for u, droit in ((a["NTFY_USER"], "rw"), (a["NTFY_TEL_USER"], "ro")):
-        for s in sorted({sujet, "media-nuit", sujet + "-nuit"}):
+        for s in sorted(sujets):
             ntfy_cli("access", u, s, droit)
     jeton = a.get("NTFY_TOKEN", "")
     jetons = ntfy_cli("token", "list", a["NTFY_USER"])
@@ -595,7 +741,29 @@ def cmd_ntfy():
         if not m:
             raise SystemExit("ntfy : jeton non créé")
         poser_cle("apps.env", "NTFY_TOKEN", m.group(0))
-    ok("ntfy : comptes « %s » (écriture) et « %s » (lecture) sur le sujet « %s » ; jeton d'envoi enregistré dans apps.env" % (a["NTFY_USER"], a["NTFY_TEL_USER"], sujet))
+    ok("ntfy : comptes « %s » (écriture) et « %s » (lecture) sur le sujet « %s » et les sujets du foyer (%s) ; jeton d'envoi enregistré dans apps.env"
+       % (a["NTFY_USER"], a["NTFY_TEL_USER"], sujet, ", ".join(sujets_profils())))
+
+
+def id_principal_source():
+    """Identifiant du profil principal dans la copie posée (foyer.py, ligne PROTEGES) ; « parent » à défaut (copie publique)."""
+    try:
+        m = re.search(r'^PROTEGES = \("([a-z][a-z0-9-]*)"', open(PILE + "/config/demandes/app/foyer.py", encoding="utf-8").read(), re.M)
+        return m.group(1) if m else "parent"
+    except OSError:
+        return "parent"
+
+
+def sujets_profils():
+    """Sujets ntfy des adultes du foyer : media-<identifiant> (même règle que scripts/bilan-profils.py) : profils de FOYER_ADULTES, plus
+    ceux ajoutés ensuite dans la page (registre config/demandes/data/profils/profils.json, lu s'il existe)."""
+    ids = [p["id"] for p in profils_foyer(id_principal_source()) if not p["enfant"]]
+    try:
+        reg = json.load(open(PILE + "/config/demandes/data/profils/profils.json", encoding="utf-8"))
+        ids += [p["id"] for p in reg.get("profils") or [] if p.get("id") and not p.get("enfant") and p["id"] not in ids and p["id"] != "enfants"]
+    except (OSError, ValueError, AttributeError):
+        pass
+    return ["media-" + i for i in ids if re.match(r"^[a-z][a-z0-9-]{1,33}$", i)]
 
 
 # ---------------------------------------------------------------------------------------------------------------- deriver
@@ -960,11 +1128,32 @@ def cmd_applications():
         if r.returncode != 0:
             raise SystemExit("%s : échec : %s" % (script, (r.stdout + r.stderr)[-500:]))
     ok("webhooks Radarr/Sonarr -> page « Mes demandes » ; notifications ntfy des applications (avec message d'essai)")
+    profils_bilan()
     if "ombi" in actifs:
         r = sh("python3", "-I", "scripts/ombi-relier.py", "--appliquer", cwd=PILE, verifier=False, delai=600)
         (ok if r.returncode == 0 else afaire)("Ombi : %s" % ("assistant passé, relié à Radarr/Sonarr/ntfy" if r.returncode == 0 else "réglage automatique en échec, à faire dans http://%s:3579" % P["serveur_ip"]))
     # les conteneurs qui lisent des fichiers modifiés après leur démarrage
     dc("up", "-d", delai=900)
+
+
+def profils_bilan():
+    """kit-suite-20261224 : bilan du matin et notifications PAR PROFIL (scripts/bilan-profils.py --appliquer, idempotent) : droits ntfy des
+    sujets media-<profil> et état config/bilan-profils.json. Aucun téléphone n'est déclaré abonné : tout reste sur le sujet commun tant
+    que personne ne s'abonne à son sujet (LISEZMOI, « Les profils du foyer »). La page doit répondre (registre des profils)."""
+    os.makedirs(os.path.join(P["etat"], "sauvegardes", "bilan-profils"), mode=0o700, exist_ok=True)
+    if not attendre_http("http://127.0.0.1:8480/w/profils", delai=300):
+        afaire("profils du foyer : la page « Mes demandes » ne répond pas ; relancer sudo ./installer.sh --appliquer plus tard")
+        return False
+    r = sh("python3", "-I", "scripts/bilan-profils.py", "--appliquer", cwd=PILE, verifier=False, delai=300)
+    if r.returncode != 0:
+        afaire("bilan du matin par profil non mis en place (scripts/bilan-profils.py --appliquer) : %s" % (r.stdout + r.stderr).strip()[-300:])
+        return False
+    try:
+        noms = [p.get("nom") for p in http("http://127.0.0.1:8480/w/profils", delai=15)[1].get("profils") or []]
+    except Exception:
+        noms = []
+    ok("profils du foyer : %s ; bilan du matin et notifications par profil prêts (sujets %s)" % (", ".join(noms) or "?", ", ".join(sujets_profils())))
+    return True
 
 
 # ---------------------------------------------------------------------------------------------------------------- minuteries
@@ -991,6 +1180,60 @@ COMPLET = {   # unité : condition
     "media-integrite.timer": "gros", "media-reperes.timer": "gros", "media-reperes-nouveaux.timer": "gros",
     "media-mobile-worker.service": "gros", "media-remux-file.timer": "gros", "media-restauration-essai.timer": "gros",
     "media-tv-lg.path": "tv", "media-tv-veille.timer": "tv",
+    # kit-suite-20261224 : relevés home cinéma, lecture seule (exposition au DTS, Dolby Vision perdu à la lecture, profil de décodage) ;
+    # lit le journal de visionnage de la box : sans box, rien à relever
+    "media-home-cinema.timer": "box",
+}
+# kit-suite-20261224 : unités du dépôt que le kit NE pose PAS, chacune avec sa raison : propres à la station de la maison d'origine
+# (matériel, disques, outils non publiés) ou pas encore essayées hors d'elle. Toute unité scripts/media-*.{service,timer,path} du dépôt
+# doit être soit posée par le kit (ESSENTIEL, COMPLET, ou service d'une minuterie posée), soit listée ici : vérifié par
+# tests/test-kit-suite.py (une unité nouvelle oubliée fait échouer les essais du kit). Le service d'une minuterie listée l'est aussi.
+PROPRES_STATION = {
+    "media-assistant.service": "assistant vocal : modèle local (Ollama) de la station d'origine",
+    "media-ata5-veille.service": "veille d'un port SATA précis (ata5) de la station d'origine",
+    "media-arr-ntfy-nuit.timer": "heures calmes de Radarr/Sonarr : réglée pour les sujets de la station d'origine, pas encore essayée ailleurs",
+    "media-box-telemetrie.timer": "télémétrie de la box de référence (diagnostic du mainteneur)",
+    "media-demandes-hote-etat.timer": "budget des indexeurs pour la page : dépend de la file de qualité (scripts/qualite), pas encore essayée ailleurs",
+    "media-disques-releve.timer": "espace des disques d'archives (Trident) et du pool de la station d'origine",
+    "media-disques-veille.service": "veille des disques d'archives (Trident) et du pool de la station d'origine",
+    "media-dv-cm.timer": "inventaire Dolby Vision CM 2.9 / 4.0 (chantier du 24/12) : outil dovi_tool x86-64 non publié, pas encore essayé hors de la station",
+    "media-ecoute-langues.timer": "langue entendue : service vocal local de la station d'origine",
+    "media-ecran-noir.timer": "garde « écran noir » du téléviseur de la maison d'origine",
+    "media-garde-devnull.timer": "garde propre à la station d'origine",
+    "media-greys-retrait.timer": "règle d'une série précise de la maison d'origine (disques d'archives)",
+    "media-greys-saisons.timer": "règle d'une série précise de la maison d'origine (disques d'archives)",
+    "media-hors-cache.timer": "versions hors cache du débrideur (liste noire 48 h) : pas encore essayée hors de la station",
+    "media-isolement.service": "cloisonnement réseau de la station : script non publié",
+    "media-journal-archive.timer": "journal système en mémoire de la station d'origine",
+    "media-journal-archive-arret.service": "journal système en mémoire de la station d'origine",
+    "media-kodi-biblio.timer": "bibliothèque Kodi par événement : chemins des disques d'archives de la station",
+    "media-kodi-rattrapage.timer": "rattrapage Kodi : chemins des disques d'archives de la station",
+    "media-pistes-observation.timer": "pistes audio observées : table de la station (disques d'archives), pas encore essayée ailleurs",
+    "media-pistes-table.timer": "pistes audio : table de la station (disques d'archives), pas encore essayée ailleurs",
+    "media-pwa-garde.timer": "garde de livraison de la page (outil du mainteneur)",
+    "media-qualite-audit.timer": "meilleure version : Dolby Vision lu par dovi_tool x86-64, non publié",
+    "media-qualite-dv.timer": "Dolby Vision réel après import : dovi_tool x86-64, non publié",
+    "media-qualite-inventaire.timer": "inventaire de la qualité réelle : dovi_tool x86-64, non publié",
+    "media-qualite-preuve.timer": "preuve « meilleure version » : références et fichiers de la station d'origine",
+    "media-remplacements-langue.timer": "remplacements de langue : 7,2 Go de mémoire au plus haut",
+    "media-resume-hebdo.timer": "résumé de la semaine : disques d'archives de la station (Trident), pas encore essayé ailleurs",
+    "media-seance.timer": "séance de la semaine : dossiers et démos de la station d'origine",
+    "media-series-montee.timer": "montée de qualité des séries : file de la station d'origine",
+    "media-ssd-usure.timer": "usure du NVMe de la station d'origine",
+    "media-tests-nuit.timer": "tests de nuit du mainteneur (bancs d'essai du dépôt)",
+    "media-trailarr-fermer.timer": "fenêtre de Trailarr réglée pour la station d'origine",
+    "media-trailarr-ouvrir.timer": "fenêtre de Trailarr réglée pour la station d'origine",
+    "media-trident-corbeille.timer": "disques d'archives Trident (dossier scripts/trident non publié)",
+    "media-trident-hebdo.timer": "disques d'archives Trident (dossier scripts/trident non publié)",
+    "media-trident-kodi.timer": "disques d'archives Trident (dossier scripts/trident non publié)",
+    # 24/12 au soir (chantiers du jour, jamais essayés hors de la station ; à reprendre dans le kit quand ils auront fait leurs preuves)
+    "media-arte-catalogue.timer": "documentaires ARTE (arte-20261224) : nouveau, profils et disque de la station, pas encore essayé ailleurs",
+    "media-arte-demandes.path": "documentaires ARTE (arte-20261224) : nouveau, pas encore essayé ailleurs",
+    "media-arte-file.timer": "documentaires ARTE (arte-20261224) : téléchargements vers le disque de la station, pas encore essayé ailleurs",
+    "media-qualite-retour-son.timer": "filet des remplacements de langue et de qualité, eux-mêmes propres à la station (corbeille du Trident)",
+    "media-sante-animes.timer": "santé des fichiers, animés (sante-fichiers-20261224) : script non versionné, chantier en cours",
+    "media-son-animation.timer": "son des films d'animation (son-animation-20261224) : remplacements de nuit, pas encore essayé ailleurs",
+    "media-versions-reelles.timer": "relevé des versions chez les indexeurs (versions-reelles-20261224) : budget d'indexeurs de la station, pas encore essayé ailleurs",
 }
 UNITE_CONTROLE = """[Unit]
 Description=Pile media : auto-controle de nuit du kit d'installation (installer.sh --verifier)
@@ -1296,6 +1539,24 @@ def cmd_verifier(nuit=False):
     mem = {l.split(":")[0]: int(l.split()[1]) for l in open("/proc/meminfo") if l.split(":")[0] in ("MemTotal", "MemAvailable", "SwapTotal", "SwapFree")}
     dispo = mem["MemAvailable"] // 1024; swap = (mem["SwapTotal"] - mem["SwapFree"]) // 1024
     b.test(dispo > 300, "mémoire : %d Mo disponibles sur %d, échange utilisé %d Mo" % (dispo, mem["MemTotal"] // 1024, swap), "mémoire trop juste : %d Mo disponibles" % dispo)
+    # 8 bis. kit-suite-20261224 : profils du foyer (page), bilan par profil, profil de décodage de la chaîne son
+    try:
+        pr = [p for p in http("http://127.0.0.1:8480/w/profils", delai=15)[1].get("profils") or [] if p.get("id")]
+        b.test(bool(pr), "profils du foyer : %s" % ", ".join(p.get("nom") or p["id"] for p in pr), "profils du foyer : registre vide")
+    except Exception as e:
+        b.ko_("profils du foyer : la page ne donne pas ses profils (%s)" % type(e).__name__)
+    if not os.path.exists(PILE + "/config/bilan-profils.json"):
+        b.todo("bilan du matin par profil pas encore en place : sudo ./installer.sh --appliquer (étape des réglages par API) le pose")
+    try:
+        ch = json.load(open(PILE + "/" + CHAINE, encoding="utf-8"))
+        vides = [k for k in ("lecteur", "tv", "barre") if not (ch.get("chaine") or {}).get(k)]
+        if vides:
+            b.todo("chaîne home cinéma à décrire (%s) : CHAINE_LECTEUR / CHAINE_TV / CHAINE_BARRE dans maison.env, ou directement le fichier "
+                   "%s/%s (guide : installation/GUIDE-HOME-CINEMA.md)" % (", ".join({"tv": "téléviseur"}.get(k, k) for k in vides), PILE, CHAINE))
+        else:
+            b.ok("chaîne home cinéma décrite : %s ; %s ; %s" % (ch["chaine"]["lecteur"], ch["chaine"]["tv"], ch["chaine"]["barre"]))
+    except (OSError, ValueError):
+        b.todo("profil de la chaîne home cinéma absent (%s) : relancer sudo ./installer.sh --appliquer" % CHAINE)
     # 9. ce qui reste à faire par un humain
     if not m.get("ALLDEBRID_API_KEY"):
         b.todo("débrideur : saisir DEBRIDEUR_CLE_API dans secrets-maison.env puis sudo ./installer.sh --appliquer (sans lui, aucun téléchargement)")

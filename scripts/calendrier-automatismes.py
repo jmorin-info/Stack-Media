@@ -30,6 +30,9 @@ JOURS_SD = {"Mon": 0, "Tue": 1, "Wed": 2, "Thu": 3, "Fri": 4, "Sat": 5, "Sun": 6
 # KODI-VERROU / DEMANDES-VERROU = fichiers verrous à la racine de la pile ; conteneurs = arrête, recrée ou copie à chaud les conteneurs.
 RESSOURCES = {
     "remplacements-langue": "indexeurs debrideur verrou-qualite trident",
+    "son-animation": "indexeurs debrideur verrou-qualite trident",                 # son-animation-20261224 : même mécanique que remplacements-langue
+    "qualite-retour-son": "trident",                                                # audit-expert-integration-20261224 : remet l'ancienne version (son perdu) depuis la corbeille
+    "versions-reelles": "indexeurs debrideur",                                        # versions-reelles-20261224 : relevé en lecture seule (recherches + cache)
     "repli-series": "indexeurs verrou-qualite", "repli-demandes": "indexeurs verrou-qualite", "ameliorer": "indexeurs verrou-qualite",
     "anime": "indexeurs verrou-qualite", "series-montee": "indexeurs verrou-qualite", "remux-file": "indexeurs verrou-qualite",
     "greys-saisons": "indexeurs", "episodes-recents": "indexeurs", "qualite-audit": "indexeurs cpu", "qualite-inventaire": "cpu trident",
@@ -42,6 +45,9 @@ RESSOURCES = {
     "vus": "box KODI-VERROU", "ecran-noir": "box KODI-VERROU", "controle-interface": "box", "box-sauvegarde": "box KODI-VERROU",
     "box-telemetrie": "box", "seance": "box", "tv-veille": "tv", "controle-nuit": "", "bilan-matin": "", "ecoute-langues": "cpu debrideur trident",
     "qualite-preuve": "indexeurs debrideur",   # qualite-preuve-20261223 : 2 recherches interactives, vérification de cache, 4 lectures partielles
+    "dv-cm": "debrideur trident",   # dv-cm-20261224 : lectures partielles (3 x 48 images) des fichiers DV / HDR / 4K, 1 hybride local lu en entier, gardes de lecture et de transfert
+    "arte-catalogue": "",   # arte-20261224 : ~110 requêtes vers arte.tv une fois par jour (Internet seulement, aucune ressource de la pile)
+    "arte-file": "",        # arte-20261224 : téléchargements ARTE (Internet, écriture sur le pool WD) ; s'efface d'elle-même devant toute lecture ou tout transfert (gardes de dv-cm)
 }
 PARTAGEES = ("indexeurs", "debrideur", "box", "trident", "verrou-qualite", "KODI-VERROU", "DEMANDES-VERROU", "conteneurs")
 SEUIL_LOURD_S = 600            # une tâche est « lourde » (collision CPU possible) au-delà de 10 min

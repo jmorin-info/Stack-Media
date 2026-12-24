@@ -237,6 +237,17 @@ def rapport_md(totaux, resultats):
     return '\n'.join(L) + '\n'
 
 
+def banc_fichiers():
+    """home-cinema-v2-20261224 : banc des FICHIERS (règles de la vague 2, cas de non-régression) ; -> nombre de défauts."""
+    import qualite_lib as Q
+    import banc_fichiers as BF
+    n, defauts = BF.jouer(Q)
+    print(f"banc des fichiers (vague 2) : {n - len(defauts)} vérifications sur {n} tenues, {len(defauts)} défaut(s)")
+    for d in defauts[:30]:
+        print('  ', d)
+    return len(defauts)
+
+
 def principal():
     if '--verifier-reference' in sys.argv:
         sys.exit(1 if verifier_reference() else 0)
@@ -255,11 +266,13 @@ def principal():
         print(f"scripts de remplacement : {totaux['ok']} paires sur {totaux['paires']} dans l'ordre, {len(defauts)} défaut(s)")
         for d in defauts[:20]:
             print('  ', d)
-        sys.exit(1 if defauts else 0)
+        sys.exit(1 if (defauts or banc_fichiers()) else 0)
     if not any(a in sys.argv for a in ('--simuler', '--nuit')):
         print(__doc__); sys.exit(2)
     if verifier_reference():
         print('la référence ne reproduit pas l\'ordre écrit : banc invalide'); sys.exit(3)
+    if banc_fichiers():
+        print('banc des fichiers en défaut'); sys.exit(3)
     totaux, resultats = jouer()
     os.makedirs(SORTIE, exist_ok=True)
     if '--figer' in sys.argv:

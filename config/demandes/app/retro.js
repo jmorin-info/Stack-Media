@@ -26,20 +26,27 @@
   .sf-p{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:10px;padding:8px 10px;margin:8px 0;display:flex;gap:10px;align-items:flex-start}
   .sf-p.g1{border-left-color:var(--bad)}.sf-p.g3{border-left-color:var(--info)}
   .sf-p .c{flex:1;min-width:0}.sf-p .t{font-weight:700;overflow-wrap:anywhere}.sf-p .s{color:var(--dim);font-size:.86rem;overflow-wrap:anywhere}.sf-p .pr{font-size:.86rem;margin-top:3px}
+  .wr-qui{margin:0;padding:3px;flex:none}.wr-qui button{min-height:40px;padding:0 14px}.wr-perso{color:var(--t2,var(--dim));font-size:.9rem;margin:6px 0 12px}
   .sf-nv{background:var(--accent);color:var(--accent-txt);border-radius:6px;font-size:.7rem;font-weight:800;padding:1px 6px;margin-left:6px}`;
   const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 
   const s1=document.createElement("section");s1.id="s-retro";
-  s1.innerHTML=`<h2>Ta rétrospective</h2><div class="wr-barre"><select id="wr-per" aria-label="Période"></select><button type="button" id="wr-part" class="puce">Partager en image</button></div><div id="wr-corps"><p class="vide">Chargement…</p></div>`;
+  s1.innerHTML=`<h2>Ta rétrospective</h2><div class="wr-barre"><div class="d-seg wr-qui" role="radiogroup" aria-label="Bilan de"><button type="button" role="radio" data-wr-vue="profil" aria-checked="true">Moi</button><button type="button" role="radio" data-wr-vue="foyer" aria-checked="false">Foyer</button></div><select id="wr-per" aria-label="Période"></select><button type="button" id="wr-part" class="puce">Partager en image</button></div><div id="wr-corps"><p class="vide">Chargement…</p></div>`;
   bilan.insertBefore(s1,bilan.firstElementChild);
   const s2=document.createElement("section");s2.id="s-sante-f";
   s2.innerHTML=`<h2>Santé des fichiers<span class="n" id="c-sf"></span></h2><div id="sf-corps"><p class="vide">Chargement…</p></div>`;
   bilan.insertBefore(s2,document.getElementById("b-sante"));
 
-  let W=null,SF=null,PER="",TOUT_SF=false;
+  let W=null,SF=null,PER="",TOUT_SF=false,VUE_W=(()=>{try{return localStorage.getItem("bilan-vue")==="foyer"?"foyer":"profil"}catch(e){return "profil"}})();
+  /* pwa-suite-20261224 : Bilan du profil actif (« Moi ») ou du foyer (tous les profils additionnés) */
+  const majQui=()=>{const P=window.profilActif&&window.profilActif();const m=s1.querySelector('[data-wr-vue="profil"]');if(m)m.textContent=P?P.nom:"Moi";
+    s1.querySelectorAll("[data-wr-vue]").forEach(b=>b.setAttribute("aria-checked",String(b.dataset.wrVue===VUE_W)))};
+  s1.querySelector(".wr-qui").addEventListener("click",e=>{const b=e.target.closest("[data-wr-vue]");if(!b||b.dataset.wrVue===VUE_W)return;VUE_W=b.dataset.wrVue;
+    try{localStorage.setItem("bilan-vue",VUE_W)}catch(x){}majQui();$("#wr-corps").innerHTML=`<p class="vide">Chargement…</p>`;chargerW()});
+  majQui();
   const pct=v=>v==null?"—":v+" %";
-  function affiches(l,cle){return l.length?`<div class="wr-aff">${l.map(x=>`<figure>${urlOk(x.poster)?`<img src="${esc(x.poster)}" alt="" loading="lazy">`:`<span class="vide-a"></span>`}<figcaption title="${esc(x.titre)}">${esc(x.titre)}</figcaption><figcaption>${esc(cle(x))}</figcaption></figure>`).join("")}</div>`:`<p class="detail">Rien sur la période.</p>`}
-  function liste(l,f){return l.length?`<ol>${l.map(x=>`<li>${esc(x.nom)} <small>${esc(f(x))}</small></li>`).join("")}</ol>`:`<p class="detail">Rien sur la période.</p>`}
+  function affiches(l,cle){return l.length?`<div class="wr-aff">${l.map(x=>`<figure>${urlOk(x.poster)?`<img src="${esc(x.poster)}" alt="" loading="lazy">`:`<span class="vide-a"></span>`}<figcaption title="${esc(x.titre)}">${esc(x.titre)}</figcaption><figcaption>${esc(cle(x))}</figcaption></figure>`).join("")}</div>`:`<p class="detail wr-vide">Rien sur la période.</p>`}
+  function liste(l,f){return l.length?`<ol>${l.map(x=>`<li>${esc(x.nom)} <small>${esc(f(x))}</small></li>`).join("")}</ol>`:`<p class="detail wr-vide">Rien sur la période.</p>`}
   function rendreW(){
     const C=$("#wr-corps");
     if(!W||W.absent){s1.hidden=true;return}s1.hidden=false;
@@ -48,14 +55,15 @@
     const mes=W.heures_mesurees,rec=W.heures_reconstituees;
     C.innerHTML=`<div class="wr-hero"><div class="p">${esc(W.type==="mois"?W.libelle:W.libelle.replace("l'année","Année"))}</div><div class="h">${esc(W.duree)}</div>
         <div class="l">${W.n_films} film${W.n_films>1?"s":""} · ${W.n_episodes} épisode${W.n_episodes>1?"s":""} · ${W.jours_actifs} jour${W.jours_actifs>1?"s":""} devant la télé${W.genres&&W.genres[0]?" · surtout "+esc(W.genres[0].nom):""}</div></div>
+      ${W.perso?`<p class="wr-perso">${esc(W.vue==="foyer"?"Le foyer":W.qui_nom||"")} : ${W.perso.notes.adore} « J'adore » · ${W.perso.notes.aime} « J'aime » · ${W.perso.notes.naime} « Je n'aime pas » · ${W.perso.demandes} demande${W.perso.demandes>1?"s":""} sur la période</p>`:""}
       <div class="wr-cartes">
         <div class="wr-c"><h4>Films les plus regardés</h4>${affiches(W.films||[],x=>x.fois>1?x.fois+" fois":String(x.heures).replace(".",",")+" h")}</div>
         <div class="wr-c"><h4>Séries les plus regardées</h4>${affiches(W.series||[],x=>x.episodes+" ép.")}</div>
         <div class="wr-c"><h4>Réalisateurs les plus vus</h4>${liste(W.realisateurs||[],x=>String(x.heures).replace(".",",")+" h")}</div>
         <div class="wr-c"><h4>Acteurs les plus vus</h4>${liste(W.acteurs||[],x=>String(x.heures).replace(".",",")+" h")}</div>
-        <div class="wr-c"><h4>Genres dominants</h4>${(W.genres||[]).length?`<div class="jauges">${W.genres.map(g=>`<div class="jauge"><span>${esc(g.nom)}</span><i><b style="width:${+g.pct}%"></b></i><em>${+g.pct} %</em></div>`).join("")}</div>`:`<p class="detail">Rien sur la période.</p>`}</div>
+        <div class="wr-c"><h4>Genres dominants</h4>${(W.genres||[]).length?`<div class="jauges">${W.genres.map(g=>`<div class="jauge"><span>${esc(g.nom)}</span><i><b style="width:${+g.pct}%"></b></i><em>${+g.pct} %</em></div>`).join("")}</div>`:`<p class="detail wr-vide">Rien sur la période.</p>`}</div>
         <div class="wr-c"><h4>Image et son (part du temps)</h4><div class="jauges">${[["4K",P.k4],["Dolby Vision",P.dv],["Atmos",P.atmos]].map(([n,v])=>`<div class="jauge"><span>${n}</span><i><b style="width:${+v||0}%"></b></i><em>${pct(v)}</em></div>`).join("")}</div></div>
-        <div class="wr-c"><h4>Plus longue soirée</h4>${so?`<div class="wr-gros">${esc(so.duree)}</div><div>${esc(so.date_txt)}${so.horaire?" · "+esc(so.horaire):""}</div><div class="detail">${esc((so.titres||[]).join(" · "))}</div><div class="detail">${so.mesure?"Mesurée (journal de la station)":"Reconstituée : additionne les titres vus ce jour-là (heure inconnue)"}</div>`:`<p class="detail">Rien sur la période.</p>`}</div>
+        <div class="wr-c"><h4>Plus longue soirée</h4>${so?`<div class="wr-gros">${esc(so.duree)}</div><div>${esc(so.date_txt)}${so.horaire?" · "+esc(so.horaire):""}</div><div class="detail">${esc((so.titres||[]).join(" · "))}</div><div class="detail">${so.mesure?"Mesurée (journal de la station)":"Reconstituée : additionne les titres vus ce jour-là (heure inconnue)"}</div>`:`<p class="detail wr-vide">Rien sur la période.</p>`}</div>
         <div class="wr-c"><h4>Sagas</h4>${(W.sagas||[]).length?`<ol>${W.sagas.map(s=>`<li>${esc(s.nom)} <small>${s.titres.length} film${s.titres.length>1?"s":""} : ${esc(s.titres.join(", "))}</small></li>`).join("")}</ol>`:`<p class="detail">Aucune saga sur la période.</p>`}</div>
         <div class="wr-c"><h4>Séries terminées</h4>${(W.series_terminees||[]).length?`<ol>${W.series_terminees.map(s=>`<li>${esc(s.titre)} <small>${s.episodes} ép. · ${esc(s.statut)}</small></li>`).join("")}</ol>`:`<p class="detail">Aucune sur la période.</p>`}</div>
         <div class="wr-c"><h4>Séries abandonnées</h4>${(W.series_abandonnees||[]).length?`<ol>${W.series_abandonnees.map(s=>`<li>${esc(s.titre)} <small>${s.vus}/${s.total} · dernière fois le ${esc(s.der)}</small></li>`).join("")}</ol>`:`<p class="detail">Aucune (une série compte comme abandonnée après 60 jours sans lecture).</p>`}</div>
@@ -81,7 +89,7 @@
       <p class="detail">${esc(SF.regles||"")}. ${esc(SF.garde_fous||"")} Sous-titres : la synchronisation automatique de Bazarr est activée pour les nouveaux téléchargements ; pour un sous-titre signalé, Bazarr > le titre > « Synchroniser ».</p>`;
   }
   async function chargerW(){
-    try{W=await j("/w/retro?profil="+profil+(PER?"&periode="+encodeURIComponent(PER):""))}catch(e){$("#wr-corps").innerHTML=`<p class="vide">Rétrospective indisponible pour l'instant.</p>`;return}
+    try{W=await j("/w/retro?profil="+profil+(PER?"&periode="+encodeURIComponent(PER):"")+(VUE_W==="foyer"?"&vue=foyer":""))}catch(e){$("#wr-corps").innerHTML=`<p class="vide">Rétrospective indisponible pour l'instant.</p>`;return}
     rendreW();
   }
   async function chargerSF(){

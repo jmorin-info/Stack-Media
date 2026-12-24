@@ -64,3 +64,87 @@ def sujet_page(sorte, maintenant=None):
         return sujet(urgent=False, maintenant=maintenant)
     mode = modes[1] if (actif() and heures_calmes(maintenant)) else modes[0]
     return SUJET_NUIT if mode in ("bilan", "journal") else None
+
+
+# bilan-profils-20261224 : un sujet ntfy par profil adulte du foyer (media-parent, media-camille…), pour le bilan du matin de chacun et
+# pour « Disponible » adressé à celui qui a fait la demande. Bibliothèque seule (stdlib), lisible aussi depuis le conteneur de la page.
+#   État : config/bilan-profils.json, écrit par scripts/bilan-profils.py --appliquer :
+#     {"actif": true, "commun": "media", "admin": "parent", "profils": {"camille": {"sujet": "media-camille", "abonne": false}, …}}
+#   « abonne » = le téléphone de ce profil est abonné à son sujet (déclaré par bilan-profils.py --appliquer --abonne <profil>). Tant qu'il est
+#   faux, rien ne change pour ce profil : ses notifications restent sur le sujet commun (aucune perte).
+#   Retour au bilan unique et aux notifications communes : fichier config/bilan-profils.off (ou BILAN_PROFILS=0), ou "actif": false.
+ETATS_PROFILS = [x for x in (os.environ.get("BILAN_PROFILS_ETAT"),
+                             os.path.join(os.environ.get("MEDIA_STACK_RACINE", "/srv/media-stack"), "config", "bilan-profils.json"),
+                             "/data/bilan-profils.json") if x]
+INTERRUPTEUR_PROFILS = os.environ.get("BILAN_PROFILS_INTERRUPTEUR",
+                                      os.path.join(os.environ.get("MEDIA_STACK_RACINE", "/srv/media-stack"), "config", "bilan-profils.off"))
+DEMANDES_PAR = [x for x in (os.environ.get("FOYER_DEMANDES_PAR"),
+                            os.path.join(os.environ.get("MEDIA_STACK_RACINE", "/srv/media-stack"), "config", "demandes", "data", "profils", "demandes-par.jsonl"),
+                            "/data/profils/demandes-par.jsonl") if x]
+SUJETS_RESERVES = (SUJET_NUIT, "media-essai")
+
+
+def _sujet_valide(s):
+    return isinstance(s, str) and 3 <= len(s) <= 40 and s.startswith("media-") and s not in SUJETS_RESERVES \
+        and all(c.islower() or c.isdigit() or c == "-" for c in s)
+
+
+def profils_notifs():
+    """État des sujets par profil, ou None : interrupteur posé, fichier absent ou illisible, "actif" faux. Jamais d'exception."""
+    if os.environ.get("BILAN_PROFILS", "1") == "0" or os.path.exists(INTERRUPTEUR_PROFILS):
+        return None
+    import json
+    for f in ETATS_PROFILS:
+        try:
+            with open(f, encoding="utf-8") as h:
+                d = json.load(h)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict) or not d.get("actif") or not isinstance(d.get("profils"), dict):
+            return None
+        d["profils"] = {k: v for k, v in d["profils"].items() if isinstance(v, dict) and _sujet_valide(v.get("sujet"))}
+        return d
+    return None
+
+
+def sujet_profil(pid, etat=None, meme_non_abonne=False):
+    """Sujet ntfy du profil s'il est déclaré abonné (ou meme_non_abonne : pour le bilan, publié d'avance), sinon None (= sujet commun)."""
+    e = profils_notifs() if etat is None else etat
+    p = ((e or {}).get("profils") or {}).get(pid or "")
+    return p["sujet"] if p and (p.get("abonne") or meme_non_abonne) else None
+
+
+def demandeur(genre, tmdb):
+    """Profil qui a fait la demande (dernière ligne de demandes-par.jsonl pour ce titre), ou None. Lecture seule, jamais d'exception."""
+    import json
+    try:
+        cle, qui = (str(genre), int(tmdb)), None
+    except (TypeError, ValueError):
+        return None
+    for f in DEMANDES_PAR:
+        try:
+            with open(f, encoding="utf-8") as h:
+                for l in h:
+                    try:
+                        x = json.loads(l)
+                        if (str(x["type"]), int(x["tmdb"])) == cle:
+                            qui = x["profil"]
+                    except (ValueError, KeyError, TypeError):
+                        continue
+            return qui
+        except OSError:
+            continue
+    return None
+
+
+def sujet_demande(sorte, genre=None, tmdb=None, maintenant=None, profil=None):
+    """Sujet d'une notification de la page liée à UNE demande (« Disponible ») : comme sujet_page (nuit et journal -> SUJET_NUIT), mais quand
+    elle doit sonner, c'est sur le sujet de celui qui a demandé (profil donné, sinon lu dans demandes-par.jsonl) s'il est déclaré abonné.
+    Demandeur inconnu, profil non abonné, profil enfant sans sujet, état absent : None = sujet commun, exactement comme avant."""
+    s = sujet_page(sorte, maintenant)
+    if s is not None:
+        return s
+    try:
+        return sujet_profil(profil or demandeur(genre, tmdb))
+    except Exception:
+        return None

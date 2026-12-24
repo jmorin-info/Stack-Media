@@ -2,7 +2,7 @@
 """series-montee.py : montee de qualite des SERIES, progressive et bornee (22/12/2026, decision de jmorin : « go pour tout »).
 
 Trois usages, tous par le mecanisme existant (ameliorer.traiter_serie : packs de saison UNIQUE, release en cache AllDebrid, langues
-conformes, aucune piste VF/VO perdue, ancien fichier en corbeille Sonarr 60 j) :
+conformes, aucune piste VF/VO perdue, ancien fichier en corbeille Sonarr 30 j) :
   --recentes   saisons recentes surveillees dont les episodes ne l'etaient pas (House of the Dragon S3, The Last of Us S2, Black Mirror S7,
                The Terror S3) : profil « 2160p Remux/WEB VO (series recentes) » (HotD, TLoU) ou « 1080p VO (series SD, montee progressive) »,
                episodes de CETTE saison surveilles, recherche etalee (une serie par passage, budget de fond).
@@ -10,11 +10,17 @@ conformes, aucune piste VF/VO perdue, ancien fichier en corbeille Sonarr 60 j) :
                corbeille Sonarr (jamais supprime), puis UNE recherche ciblee de l'episode (release en cache, langues conformes).
   --appliquer  passage nocturne : au plus N series SD (defaut 2) de la liste, dans l'ordre, sous 3 gardes : budget de fond <= 150 req/h,
                <= 2 series « en cours » (envoyees, pas encore importees), espace Trident (croissance estimee + reserve 350 Go).
+  --ajouter-local  (qualite-decisions-20261224, accord de jmorin du 24/12) : series du profil « Local » en 720p ou melangees, ajoutees a CETTE
+               file (meme plafond de 2 series par nuit, meme reserve Trident, 1080p au plus) ; seules les saisons sous 1080p sont visees (les
+               autres sont notees « faites » dans le ticket : aucune recherche) ; animes japonais toujours ecartes. --simuler (liste, cout) | --appliquer.
+  --retour-serie ID  remet le profil d'avant a UNE serie, la retire de la file et liste ses anciens fichiers dans la corbeille Sonarr
+               (lecture seule sans --appliquer).
 usage : python3 -I series-montee.py --nuit (minuterie) | --etat | --liste | --simuler [--n N] | --appliquer [--n N] | --recentes [--simuler] | --episodes [--simuler] | --retour
+        python3 -I series-montee.py --ajouter-local --simuler|--appliquer | --retour-serie ID [--appliquer]
 Etat : config/qualite/series-montee.json. Retour : --retour remet le profil « Local (sans mise a niveau) » aux series passees par ce script
 (les fichiers deja remplaces restent ; ancien fichier : corbeille Sonarr /srv/media/library/.corbeille/sonarr).
 """
-import collections, fcntl, json, os, re, shutil, sys, time
+import collections, fcntl, glob, json, os, re, shutil, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qualite_lib as Q
 import choix_manuel
@@ -23,15 +29,21 @@ import ameliorer as A
 ETAT = Q.DONNEES + '/series-montee.json'
 JOURNAL = Q.DONNEES + '/series-montee.log'
 P_RECENT, P_1080, P_LOCAL = '2160p Remux/WEB VO (séries récentes)', '1080p VO (séries SD, montée progressive)', 'Local (sans mise à niveau)'
-RESERVE_TRIDENT = 350e9          # espace libre minimal conserve sur le Trident apres croissance estimee
+RESERVE_TRIDENT = max(350e9, Q.seuil_arret_trident_go() * 1e9)          # espace libre minimal conserve sur le Trident apres croissance estimee
 GO_PAR_EPISODE_1080 = 1.4e9      # estimation d'un episode 1080p (pack de saison WEB/Bluray)
 GO_MAX_EPISODE = 3.5e9          # un pack de saison depassant 3,5 Go par episode (remux, encodage lourd) est ecarte pour les series SD
 EN_COURS_MAX = 2
 RECENTES = {18: (3, P_RECENT, 210e9), 54: (2, P_RECENT, 185e9), 6: (7, P_1080, 15e9), 63: (3, P_1080, 15e9)}     # id Sonarr : (saison, profil, Go estimes de la saison)
-RESERVE_RECENTE = 200e9          # espace Trident libre conserve apres une saison recente (remux 2160p : ~26 Go par episode)
+# socle-20261224 : jamais en dessous du seuil d'arrêt commun (config/seuils-espace.json, 300 Go) ; avant : 200 Go en dur
+RESERVE_RECENTE = max(200e9, Q.seuil_arret_trident_go() * 1e9)          # espace Trident libre conserve apres une saison recente (remux 2160p : ~26 Go par episode)
 EPISODES = [('Dragon Ball Z', 5, 26), ('Naruto Shippuden', 13, 10), ('Breaking Bad', 4, 8), ('Breaking Bad', 4, 9)]
 ORDRE_PRIORITAIRE = ['Breaking Bad', 'Game of Thrones', 'Lost', 'House', 'Castle (2009)', 'Stargate Atlantis', 'Teen Wolf', 'Lucifer', 'The Last Man on Earth',
                      'The Good Doctor', 'Orange Is the New Black', 'Stranger Things', 'The 100', 'Mr. Robot']
+
+ORIGINE_LOCAL = 'local-20261224'      # qualite-decisions-20261224 : entrees ajoutees par --ajouter-local
+CORBEILLE_SONARR = '/srv/media/library/.corbeille/sonarr'
+GO_PAR_MIN_1080 = 0.0676              # mesure du 24/12 : mediane de 580 episodes 1080p encode / WEB de la bibliotheque (Go par minute)
+ALLEGEE = re.compile(r'(?i)(\bhd[ ._-]?light\b|\b4k[ ._-]?light\b|\bmhd\b|\bmini[ ._-]?hd\b|\bhdlite\b)')   # jamais de version allegee
 
 def L(m): Q.log(m, JOURNAL)
 
@@ -79,6 +91,12 @@ def installer_profil_wrapper(kind):
                 q = c['rel']['quality']['quality']
                 if (q.get('resolution') or 0) > 1080 or 'remux' in q['name'].lower() or re.search(r'remux', c['rel']['title'], re.I): continue     # 1080p encode / WEB seulement : le Trident n'a pas la place de remux
                 if c['rel'].get('size') and c['rel']['size'] / n_eps > GO_MAX_EPISODE: continue
+                # qualite-decisions-20261224 : jamais de version allegee (par le nom, en plus du format Radarr/Sonarr) ; dessin anime
+                # occidental (genre Animation, VO ni francaise ni japonaise) : MULTi exige (VF + VO)
+                if ALLEGEE.search(c['rel']['title']): continue
+                orig = Q.code_langue((s.get('originalLanguage') or {}).get('name'))
+                if 'Animation' in (s.get('genres') or []) and orig not in ('fre', 'jpn') and not A.est_anime_ja(s) \
+                        and not ({'fre', orig} <= Q.langues_candidat(c['rel'])[0] or re.search(r'\bMULTI', c['rel']['title'], re.I)): continue
                 out.append(c)
             return out
         A.candidats_serie = filtre
@@ -86,6 +104,7 @@ def installer_profil_wrapper(kind):
 
 def traiter(sonarr, radarr, prowlarr, db, entree, simuler, kind):
     t = entree.get('ticket') or A.nouveau_ticket('tv', entree['id'])
+    t['origine'] = 'series-montee'        # socle-suite-20261224 (constat 6) : plafond commun de la nuit (montée de qualité, lu par ameliorer.traiter_serie)
     if kind == 'recent' and entree.get('saison'): t['saison'] = entree['saison']
     etat, msg = A.traiter_serie(radarr, sonarr, prowlarr, db, t, simuler, complement=A.est_anime_ja(sonarr('GET', f"/series/{entree['id']}")), fond=True)
     return t, etat, msg
@@ -137,6 +156,8 @@ def episodes(simuler):
         if cle in d['episodes'] and d['episodes'][cle].get('etat') in ('envoye', 'termine'): continue
         L(f"{'SIM ' if simuler else ''}{titre} S{sai:02d}E{num:02d} (episode {e['id']}, fichier {e.get('episodeFileId')}) : fichier defectueux -> corbeille Sonarr puis recherche ciblee")
         if simuler: continue
+        okc, rc = Q.plafond_autoriser('series-montee', 'saison', 0, 'defaut', titre='%s S%02d' % (titre, sai))   # socle-suite-20261224 (constat 6) : plafond commun de la nuit : AVANT la mise en corbeille
+        if not okc: L(f'{titre} S{sai:02d}E{num:02d} : {rc} : reporte'); break
         ep = d['episodes'].setdefault(cle, {'titre': titre, 'episode_id': e['id'], 'fichier_id': e.get('episodeFileId')})
         if e.get('episodeFileId'):
             f = sonarr('GET', f"/episodefile/{e['episodeFileId']}"); ep['ancien_chemin'] = f['path']; ep['ancienne_taille'] = f['size']
@@ -165,7 +186,7 @@ def episodes(simuler):
             ep.update(etat='aucune', message='aucune release conforme en cache : nouvel essai plus tard'); L(f"  {titre} S{sai:02d}E{num:02d} : {ep['message']}"); ecrire(d); continue
         ok, g = A.quota_ok(Q.Arr('radarr'), sonarr, choix['indexer'])
         if not ok: ep.update(etat='attente', message=f'creneau indexeur ({g} grabs/h)'); ecrire(d); continue
-        try: sonarr('POST', '/release', choix); ep.update(etat='envoye', release=choix['title'][:90], date=Q.horodatage(), message='envoye')
+        try: sonarr('POST', '/release', choix); ep.update(etat='envoye', release=choix['title'][:90], date=Q.horodatage(), message='envoye'); Q.plafond_noter('series-montee', 'saison', choix.get('size', 0), '%s S%02d' % (titre, sai), 'defaut')
         except Exception as ex: ep.update(etat='attente', message='envoi en echec ' + type(ex).__name__)
         L(f"  {titre} S{sai:02d}E{num:02d} : {ep['etat']} {ep.get('release', '')}")
         ecrire(d); time.sleep(30)
@@ -239,6 +260,65 @@ def etat():
     for k, r in d['recentes'].items(): print('  recente', r['titre'], 'S%02d' % r['saison'], r.get('etat', 'profil pose'), r.get('message', '')[:80])
     for k, r in d['episodes'].items(): print('  episode', k, r['titre'], r.get('etat'), r.get('message', '')[:60])
 
+def liste_local(sonarr, deja):
+    """qualite-decisions-20261224 : series du profil « Local » ayant des episodes sous 1080p, absentes de la file. -> (entrees, ecartees)"""
+    ids = profils_ids(sonarr); out, ecartees = [], []
+    for s in sonarr('GET', '/series'):
+        if s['qualityProfileId'] != ids[P_LOCAL] or s['id'] in deja or not s['statistics'].get('episodeFileCount'): continue
+        fic = {f['id']: f for f in sonarr('GET', f"/episodefile?seriesId={s['id']}")}
+        par = collections.defaultdict(list)
+        for e in sonarr('GET', f"/episode?seriesId={s['id']}"):
+            if e['seasonNumber'] > 0 and e.get('episodeFileId') in fic: par[e['seasonNumber']].append(fic[e['episodeFileId']])
+        visees = sorted(n for n, l in par.items() if any((f['quality']['quality'].get('resolution') or 0) < 1080 for f in l))
+        if not visees: continue
+        if A.est_anime_ja(s) or s.get('seriesType') == 'anime':
+            ecartees.append((s['id'], s['title'], 'animé japonais : jamais dans cette montée')); continue
+        if not re.match(r'^/data/(trident/series|library/tv)/', s.get('path', '')):
+            ecartees.append((s['id'], s['title'], 'hors de la bibliothèque')); continue
+        fl = [f for n in visees for f in par[n]]
+        actuel = sum(f['size'] for f in fl)
+        minutes = sum(Q.duree_s((f.get('mediaInfo') or {}).get('runTime')) / 60 or s.get('runtime') or 40 for f in fl)
+        sd = sum(1 for f in fl if (f['quality']['quality'].get('resolution') or 0) < 720)
+        t = A.nouveau_ticket('tv', s['id']); t['faits'] = sorted(n for n in par if n not in visees)     # saisons deja en 1080p : aucune recherche
+        out.append({'id': s['id'], 'titre': s['title'], 'n_sd': len(fl), 'anime': False, 'taille': actuel, 'taille_serie': s['statistics'].get('sizeOnDisk', 0),
+                    'etat': 'attente', 'ticket': t, 'origine': ORIGINE_LOCAL, 'saisons_visees': visees, 'profil_avant': s['qualityProfileId'],
+                    'estime_apres': minutes * GO_PAR_MIN_1080 * 1e9, 'part_sd': sd / len(fl), 'chemin': s.get('path')})
+    out.sort(key=lambda x: (-x['part_sd'], x['estime_apres'] - x['taille']))     # SD d'abord, puis la croissance la plus faible
+    return out, ecartees
+
+def ajouter_local(simuler):
+    sonarr = Q.Arr('sonarr'); d = charger()
+    out, ecartees = liste_local(sonarr, {x['id'] for x in d['series']})
+    tot = 0
+    for i, x in enumerate(out, 1):
+        cr = max(0, x['estime_apres'] - x['taille']); tot += cr
+        print(f"{i:>2} {x['id']:>3} {x['titre'][:32]:<32} saisons {','.join(map(str, x['saisons_visees'])):<14} {x['n_sd']:>3} ep. {x['taille']/1e9:6.1f} Go -> ~{x['estime_apres']/1e9:6.1f} Go (+{cr/1e9:.0f})"
+              + ('  [dossier lie au pool WD]' if os.path.islink(x['chemin'].replace('/data/trident/series', '/srv/media/trident/Séries')) else ''))
+    for i_, t_, r_ in ecartees: print(f"   ecartee {i_:>3} {t_} : {r_}")
+    print(f"{len(out)} series a ajouter ; croissance estimee {tot/1e9:+.0f} Go (1080p encode/WEB, {GO_PAR_MIN_1080} Go/min) ; espace Trident libre {espace_trident()/1e9:.0f} Go")
+    if simuler: print('[simulation] rien ecrit'); return
+    pos = next((i for i, x in enumerate(d['series']) if x.get('anime')), len(d['series']))      # avant les animes, apres les series deja en file
+    d['series'][pos:pos] = out; ecrire(d)
+    L(f"ajout de {len(out)} series du profil Local (qualite-decisions-20261224) en position {pos + 1} ; ecartees : {', '.join(t for _, t, _ in ecartees) or 'aucune'}")
+    print(f"ajoutees en position {pos + 1} a {pos + len(out)} sur {len(d['series'])}")
+
+def retour_serie(sid, appliquer):
+    sonarr = Q.Arr('sonarr'); d = charger(); ids = profils_ids(sonarr)
+    x = next((e for e in d['series'] if e['id'] == sid), None)
+    if not x: print('serie absente de la file'); return
+    s = sonarr('GET', f'/series/{sid}'); dossier = os.path.basename(s['path'])
+    print(f"{x['titre']} : etat {x['etat']}, profil {s['qualityProfileId']} -> {x.get('profil_avant', ids[P_LOCAL])} (Local)")
+    corb = os.path.join(CORBEILLE_SONARR, dossier)
+    anciens = sorted(glob.glob(os.path.join(glob.escape(corb), '**', '*.*'), recursive=True)) if os.path.isdir(corb) else []
+    vid = [f for f in anciens if re.search(r'\.(mkv|mp4|avi|m4v|ts)$', f, re.I)]
+    print(f"anciens fichiers dans la corbeille Sonarr ({corb}) : {len(vid)} video(s)")
+    for f in vid[:60]: print('  ', f)
+    if vid: print(f"pour les remettre : supprimer d'abord les nouveaux episodes dans Sonarr (ils vont a la corbeille), puis deplacer ces fichiers vers {s['path'].replace('/data/trident/series', '/srv/media/trident/Séries').replace('/data/library', '/srv/media/library')} et Sonarr > Actualiser")
+    if not appliquer: print('(lecture seule : ajouter --appliquer pour remettre le profil et retirer la serie de la file)'); return
+    s['qualityProfileId'] = x.get('profil_avant', ids[P_LOCAL]); sonarr('PUT', f'/series/{sid}', s)
+    x['etat'] = 'retire'; x['message'] = 'retour du %s (--retour-serie)' % time.strftime('%d/%m %H:%M'); ecrire(d)
+    L(f"retour-serie {sid} {x['titre']} : profil remis, retiree de la file"); print('fait')
+
 def main():
     a = sys.argv[1:]
     if not a: print(__doc__); return
@@ -255,7 +335,10 @@ def main():
     except BlockingIOError: print('un autre traitement est en cours'); return
     simuler = '--simuler' in a
     n = int(a[a.index('--n') + 1]) if '--n' in a else 2
-    if a[0] == '--recentes': recentes(simuler)
+    if a[0] == '--ajouter-local' and a[1:] in (['--simuler'], ['--appliquer']): ajouter_local(simuler)
+    elif a[0] == '--retour-serie' and len(a) in (2, 3) and a[1].isdigit() and a[2:] in ([], ['--appliquer']): retour_serie(int(a[1]), '--appliquer' in a)
+    elif a[0] in ('--ajouter-local', '--retour-serie'): print(__doc__)
+    elif a[0] == '--recentes': recentes(simuler)
     elif a[0] == '--recherche-recente': recherche_recente(simuler, int(a[1]))
     elif a[0] == '--episodes': episodes(simuler)
     elif a[0] == '--nuit': nuit()

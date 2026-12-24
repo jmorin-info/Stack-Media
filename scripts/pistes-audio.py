@@ -41,6 +41,13 @@ STATION = '10.0.0.10'
 ARR_KODI = [('/data/library/movies/', f'smb://{STATION}/media/movies/'), ('/data/library/tv/', f'smb://{STATION}/media/tv/'),
             ('/data/trident/films/', f'smb://{STATION}/trident/films/'), ('/data/trident/series/', f'smb://{STATION}/trident/series/')]
 RANG = {'TrueHD Atmos': 6, 'DTS-X': 5, 'TrueHD': 4, 'DTS-HD MA': 3, 'EAC3 Atmos': 2}
+# home-cinema-v2-20261224, B-7 endormie : si la barre ne décode plus le DTS (config/home-cinema/chaine-decodage.json, secours_sans_dts.actif,
+# lu par qualite_lib.secours_sans_dts ; coupé), le DTS:X perd ses objets (décodé en PCM par la box) : TrueHD passe devant, à langue égale.
+RANG_SANS_DTS = {'TrueHD Atmos': 6, 'TrueHD': 4, 'DTS-X': 3, 'DTS-HD MA': 3, 'EAC3 Atmos': 2}
+
+
+def rangs():
+    return RANG_SANS_DTS if Q.secours_sans_dts() else RANG
 FAMILLE = {'TrueHD Atmos': 'truehd', 'TrueHD': 'truehd', 'DTS-X': 'dtshd_ma', 'DTS-HD MA': 'dtshd_ma', 'DTS-HD HRA': 'dtshd_hra',
            'DTS': 'dca', 'DTS-ES': 'dca', 'EAC3': 'eac3', 'EAC3 Atmos': 'eac3', 'AC3': 'ac3', 'AAC': 'aac', 'HE-AAC': 'aac',
            'FLAC': 'flac', 'MP3': 'mp3', 'Opus': 'opus', 'Vorbis': 'vorbis', 'PCM': 'pcm', 'WMA': 'wmav2'}
@@ -71,13 +78,14 @@ def regle(anim, japonais, vo):
 
 def choisir(pistes, langues):
     """pistes : [(index, langue, codec, canaux)] -> (piste retenue, langue servie)"""
+    R = rangs()
     for l in langues:
         c = [p for p in pistes if p[1] == l]
         if c:
-            return max(c, key=lambda p: (RANG.get(p[2], 0), p[3] or 0, -p[0])), l
+            return max(c, key=lambda p: (R.get(p[2], 0), p[3] or 0, -p[0])), l
     und = [p for p in pistes if p[1] in ('und', '')]   # langue non étiquetée : on ne peut juger que le codec
     if und and len(und) == len(pistes):
-        return max(und, key=lambda p: (RANG.get(p[2], 0), p[3] or 0, -p[0])), 'und'
+        return max(und, key=lambda p: (R.get(p[2], 0), p[3] or 0, -p[0])), 'und'
     return None, None
 
 

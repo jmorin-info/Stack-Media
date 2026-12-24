@@ -90,6 +90,8 @@ lire_reglages() {
   : "${R_TV_IP:=}" "${R_TV_MAC:=}" "${R_DISQUE_LOCAL_UUID:=}" "${R_SOURCE_ARCHIVE:=}"
   : "${R_DEBRIDEUR_CLE_API:=}" "${R_WEB_UTILISATEUR:=}" "${R_WEB_MOT_DE_PASSE:=}" "${R_TORRENTLEECH_UTILISATEUR:=}"
   : "${R_TORRENTLEECH_MOT_DE_PASSE:=}" "${R_C411_CLE_API:=}" "${R_BOX_MOT_DE_PASSE_ROOT:=}"
+  # kit-suite-20261224 : profils du foyer et chaîne home cinéma (facultatifs)
+  : "${R_FOYER_ADULTES:=}" "${R_CHAINE_LECTEUR:=}" "${R_CHAINE_TV:=}" "${R_CHAINE_BARRE:=}"
   # (aucune de ces détections ne doit arrêter le script : sans réseau, controle_reseau le dit en clair)
   [[ -z $R_SERVEUR_IP ]] && R_SERVEUR_IP=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1 || true)
   IFACE=$(ip -4 -o addr show 2>/dev/null | awk -v ip="$R_SERVEUR_IP" '{split($4,a,"/"); if (a[1]==ip) {print $2; exit}}' || true)
@@ -140,6 +142,13 @@ except Exception: sys.exit(1)'
   [[ $R_SAMBA_PORT =~ ^[0-9]+$ ]] || { echo "   ERREUR : SAMBA_PORT numérique"; err=1; }
   [[ -e /usr/share/zoneinfo/$R_FUSEAU ]] || { echo "   ERREUR : fuseau inconnu ($R_FUSEAU)"; err=1; }
   [[ $R_MAISON_NOM =~ ^[[:alnum:][:space:]\'-]{1,40}$ ]] || { echo "   ERREUR : MAISON_NOM : lettres, chiffres, espaces (40 au plus)"; err=1; }
+  # profils du foyer : prénoms séparés par des virgules (lettres, espaces, tirets, apostrophes ; 20 caractères chacun ; 7 au plus)
+  FOYER="$R_FOYER_ADULTES" python3 -I -c '
+import os, re, sys
+n = [x.strip() for x in os.environ["FOYER"].split(",") if x.strip()]
+ok = len(n) <= 7 and all(re.match(r"^[^\W\d_](?:[^\W_]|[ \x27-]){0,19}$", x) for x in n) and len({x.lower() for x in n}) == len(n)
+sys.exit(0 if ok else 1)' 2>/dev/null || { echo "   ERREUR : FOYER_ADULTES : prénoms séparés par des virgules (lettres, espaces, tirets ; 20 caractères chacun, 7 au plus, sans doublon)"; err=1; }
+  for v in CHAINE_LECTEUR CHAINE_TV CHAINE_BARRE; do x="R_$v"; (( ${#x} > 0 )) && [[ $(printf %s "${!x}" | wc -m) -le 120 ]] || { echo "   ERREUR : $v : 120 caractères au plus"; err=1; }; done
   return $err
 }
 
@@ -148,14 +157,15 @@ resume_reglages() {
   info "serveur        : $R_SERVEUR_IP (interface ${IFACE:-?}, réseau ${R_RESEAU_LOCAL:-?}, passerelle ${R_PASSERELLE:-?}) ; nom : $NOM_PUBLIC"
   info "box            : ${R_BOX_IP:-(pas encore)}${R_BOX_IP_SECOURS:+ / $R_BOX_IP_SECOURS} ; TV LG : $R_TV_LG ; disque local : $R_DISQUE_LOCAL"
   info "profil         : $PROFIL ; minuteries : $R_MINUTERIES ; langue : $R_PREFERENCE_LANGUE ; qualité : $R_QUALITE_MAX ; ntfy : $R_NTFY_SUJET"
+  info "foyer          : ${R_FOYER_ADULTES:-Parent (défaut)} + Enfants ; chaîne home cinéma : ${R_CHAINE_LECTEUR:-lecteur ?} / ${R_CHAINE_TV:-téléviseur ?} / ${R_CHAINE_BARRE:-barre ?}"
   info "source         : ${R_SOURCE_ARCHIVE:-$R_SOURCE_DEPOT (${R_SOURCE_REF:-dernière version publiée kit-v…})}"
   info "secrets saisis : débrideur $( [[ -n $R_DEBRIDEUR_CLE_API ]] && echo oui || echo non), indexeurs $( [[ -n $R_TORRENTLEECH_UTILISATEUR$R_C411_CLE_API ]] && echo oui || echo non), box $( [[ -n $R_BOX_MOT_DE_PASSE_ROOT ]] && echo oui || echo non) (valeurs jamais affichées)"
 }
 
 ecrire_parametres() {   # paramètres lus par kit.py (aucun secret)
   local MU=985 MG=966; getent passwd media >/dev/null && { MU=$(id -u media); MG=$(id -g media); }
-  python3 -I - "$ETAT/parametres.json" <<PY
-import json, sys
+  FOYER="$R_FOYER_ADULTES" CH_L="$R_CHAINE_LECTEUR" CH_T="$R_CHAINE_TV" CH_B="$R_CHAINE_BARRE" python3 -I - "$ETAT/parametres.json" <<PY
+import json, os, sys
 p = dict(serveur_ip="$R_SERVEUR_IP", nom_public="$NOM_PUBLIC", serveur_nom="$R_SERVEUR_NOM", reseau_local="$R_RESEAU_LOCAL",
          passerelle="$R_PASSERELLE", box_ip="$R_BOX_IP", box_ip_secours="$R_BOX_IP_SECOURS", tv_lg="$R_TV_LG", tv_ip="$R_TV_IP",
          tv_mac="$R_TV_MAC", fuseau="$R_FUSEAU", iface="$IFACE", reseau_docker="$R_RESEAU_DOCKER", media_uid=$MU, media_gid=$MG,
@@ -163,7 +173,9 @@ p = dict(serveur_ip="$R_SERVEUR_IP", nom_public="$NOM_PUBLIC", serveur_nom="$R_S
          qualite_max="$R_QUALITE_MAX", sous_titres="$R_SOUS_TITRES", ntfy_sujet="$R_NTFY_SUJET", profil="$PROFIL",
          minuteries="$R_MINUTERIES", samba_port=int("$R_SAMBA_PORT"), wsl=$WSL, pile="$PILE", media="$MEDIA", etat="$ETAT",
          disque_local="$R_DISQUE_LOCAL", mem_mo=$MEM_MO, arch="$ARCH", kit="$KIT",
-         debrideur=bool("$R_DEBRIDEUR_CLE_API"), indexeurs=bool("$R_TORRENTLEECH_UTILISATEUR$R_C411_CLE_API"))
+         debrideur=bool("$R_DEBRIDEUR_CLE_API"), indexeurs=bool("$R_TORRENTLEECH_UTILISATEUR$R_C411_CLE_API"),
+         # kit-suite-20261224 : textes libres passés par l'environnement (jamais insérés dans ce programme)
+         foyer_adultes=os.environ["FOYER"], chaine_lecteur=os.environ["CH_L"], chaine_tv=os.environ["CH_T"], chaine_barre=os.environ["CH_B"])
 open(sys.argv[1], "w").write(json.dumps(p, indent=1, ensure_ascii=False))
 PY
   chmod 600 "$ETAT/parametres.json"

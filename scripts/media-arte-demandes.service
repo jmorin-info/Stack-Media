@@ -1,0 +1,9 @@
+[Unit]
+Description=Documentaires ARTE : relève des demandes de la page (mise en file, J'aime / Pas pour moi ; aucun téléchargement ; arte-20261224)
+Documentation=file:///srv/media-stack/plan/ARTE-20261224.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/arte/arte-telecharger.py --relever
+Nice=10
+TimeoutStartSec=2min

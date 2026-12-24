@@ -1,0 +1,15 @@
+[Unit]
+Description=Documentaires ARTE : passage de la file toutes les 30 min pendant les heures creuses (00:30-07:30, 13:00-16:30 ; arte-20261224)
+
+[Timer]
+OnCalendar=*-*-* 00:35:00
+OnCalendar=*-*-* 01..06:05,35:00
+OnCalendar=*-*-* 07:05:00
+OnCalendar=*-*-* 13:05:00
+OnCalendar=*-*-* 13..15:35:00
+OnCalendar=*-*-* 14..16:05:00
+RandomizedDelaySec=2min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

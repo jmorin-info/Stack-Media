@@ -44,6 +44,70 @@ _RES = {}        # cle -> {"t", "etat", "versions", "message", "prive": {vid: {.
 _EN_COURS = set()
 _RECH = []       # horodatages des recherches lancées (plafond horaire)
 _SIM = {"actif": E.get("VERSIONS_SIMULER", "") == "1"}
+# pwa-suite-20261224 (revue de la semaine, constat 1) : le plafond compte le COÛT réel en requêtes d'indexeur, pas le nombre de recherches.
+# Une recherche Sonarr « de saison » d'un animé devient une recherche par épisode (Attack on Titan S01 le 24/12 : 252 requêtes sur C411 en
+# 30 min). Ici : jamais de recherche Sonarr de saison pour un animé ni pour une saison longue (Prowlarr direct, 4 requêtes au plus) ; avant
+# chaque recherche, le budget commun (fond 150/h, 100/h de 17 h à 23 h, /data/hote-etat.json écrit chaque minute par la station) est lu ;
+# s'il ne suffit pas, la recherche est mise en attente et relancée seule quand le budget le permet (« étalée »). Chaque lancement est journalisé.
+COUT_HEURE = int(E.get("VERSIONS_COUT_HEURE", "60"))     # requêtes (pire indexeur) que la page s'accorde par heure
+SAISON_LONGUE = int(E.get("VERSIONS_SAISON_LONGUE", "24"))
+COUT_PROWLARR = 4
+COUT_SANS_ETAT = 16      # état du budget illisible ou périmé : une recherche classique (film, saison courte) passe, rien de plus
+HOTE_ETAT = E.get("VERSIONS_HOTE_ETAT", "/data/hote-etat.json")
+_DIFFERE = {}    # cle -> {"c": cible, "cout": n, "depuis": t, "qui": profil}
+_ETALEUR = {"actif": False}
+MSG_ETALEE = ("Recherche étalée sur la soirée pour ne pas saturer les indexeurs : elle part toute seule dès que c'est possible. "
+              "Les versions de la médiathèque restent affichées.")
+
+
+def titres_recherche(serie, saison=None):
+    """[pur] Titres distincts que Sonarr envoie aux indexeurs (titre + titres alternatifs de la saison) ; même règle que qualite_lib."""
+    noms = {re.sub(r"[\W_]", "", (serie.get("title") or "").lower())}
+    for a in serie.get("alternateTitles") or []:
+        sn = a.get("sceneSeasonNumber")
+        sn = a.get("seasonNumber") if sn in (None, -1) else sn
+        if saison is None or sn in (None, -1) or sn == saison:
+            noms.add(re.sub(r"[\W_]", "", (a.get("title") or "").lower()))
+    noms.discard("")
+    return max(1, min(len(noms), 12))
+
+
+def anime(c):
+    t = c.get("titre") or {}
+    return t.get("seriesType") == "anime" or "anime" in [str(g).lower() for g in (c.get("genres") or [])]
+
+
+def voie(c):
+    """[pur] -> (source, coût estimé sur le pire indexeur). Source : radarr | sonarr | prowlarr."""
+    if not c.get("arr_id"):
+        return "prowlarr", COUT_PROWLARR
+    if c["genre"] == "movie":
+        return "radarr", 2 + 2 * titres_recherche(c.get("titre") or {})
+    t = titres_recherche(c.get("titre") or {}, c.get("s"))
+    if c.get("e"):
+        return "sonarr", (2 + 4 * t) if anime(c) else (2 + 2 * t)
+    if anime(c) or len(c.get("episodes") or []) > SAISON_LONGUE:
+        return "prowlarr", COUT_PROWLARR     # jamais de recherche Sonarr de saison : elle partirait épisode par épisode
+    return "sonarr", 2 + 2 * t
+
+
+def budget(cout, maintenant=None):
+    """-> (ok, detail) d'après /data/hote-etat.json (« pire+2/plafond req/h … ; N reservees »). État illisible ou périmé (10 min) : seule
+    une recherche de COUT_SANS_ETAT requêtes au plus passe."""
+    try:
+        with open(HOTE_ETAT, encoding="utf-8") as f:
+            e = json.load(f)
+        if (maintenant or time.time()) - float(e.get("maj") or 0) > 600:
+            raise ValueError("périmé")
+        d = str(e.get("budget_detail") or "")
+        m = re.match(r"\s*(\d+)\+\d+/(\d+)", d)
+        pire, plafond = (int(m.group(1)), int(m.group(2))) if m else (0, int(e.get("plafond_fond") or 150))
+        r = re.search(r";\s*(\d+)\s+r[ée]serv", d)
+        res = int(r.group(1)) if r else 0
+        return pire + res + cout <= plafond, "%d+%d+%d/%d req/h" % (pire, res, cout, plafond)
+    except (OSError, ValueError, TypeError) as ex:
+        return cout <= COUT_SANS_ETAT, "budget illisible (%s)" % (ex if isinstance(ex, ValueError) else type(ex).__name__)
+
 FINIS = ("fini", "annule", "refuse", "echec", "alerte")
 
 
@@ -268,25 +332,60 @@ def _st_txt(st, a):
 
 
 # ---------------------------------------------------------------- recherche (fil de fond)
-def plafond_ok():
+def plafond_ok(cout=0):
+    """Nombre de recherches (RECH_HEURE) ET coût cumulé en requêtes (COUT_HEURE) de la dernière heure."""
     with _VERROU:
-        while _RECH and time.time() - _RECH[0] > 3600:
+        while _RECH and time.time() - (_RECH[0][0] if isinstance(_RECH[0], tuple) else _RECH[0]) > 3600:
             _RECH.pop(0)
-        return len(_RECH) < RECH_HEURE
+        return len(_RECH) < RECH_HEURE and sum(x[1] for x in _RECH if isinstance(x, tuple)) + cout <= COUT_HEURE
+
+
+def _etaleur():
+    """Relance les recherches mises en attente quand le budget le permet (toutes les 5 min, la plus ancienne d'abord ; 6 h au plus)."""
+    while True:
+        time.sleep(300)
+        with _VERROU:
+            att = sorted(_DIFFERE.items(), key=lambda kv: kv[1]["depuis"])
+        if not att:
+            with _VERROU:
+                if not _DIFFERE:
+                    _ETALEUR["actif"] = False
+                    return
+            continue
+        cle, x = att[0]
+        if time.time() - x["depuis"] > 6 * 3600:
+            with _VERROU:
+                _DIFFERE.pop(cle, None)
+            journaliser("recherche-abandonnee", cle, {"cout": x["cout"], "qui": x["qui"], "titre": x["c"].get("nom")})
+            continue
+        ok, det = budget(x["cout"])
+        if ok and plafond_ok(x["cout"]) and cle not in _EN_COURS:
+            with _VERROU:
+                _DIFFERE.pop(cle, None)
+            lancer(cle, x["c"], x["cout"], x["qui"], det, differee=True)
+
+
+def lancer(cle, c, cout, qui, det, differee=False):
+    with _VERROU:
+        _EN_COURS.add(cle)
+        _RECH.append((time.time(), cout))
+    source = voie(c)[0]
+    journaliser("recherche", cle, {"qui": qui, "titre": c.get("nom"), "source": source, "cout": cout, "budget": det, "differee": differee})
+    threading.Thread(target=chercher, args=(cle, c), daemon=True, name="versions-recherche").start()
 
 
 def chercher(cle, c):
     genre, tmdb, s, e = c["genre"], c["tmdb"], c["s"], c["e"]
     prive, versions, msg = {}, [], ""
     try:
-        if c["arr_id"]:
+        if voie(c)[0] != "prowlarr":
             if genre == "movie":
                 rel = arr_long("movie", "release?movieId=%d" % c["arr_id"]) or []
             elif e:
                 if not c["episode_ids"]:
                     raise CTX["Erreur"]("épisode inconnu de Sonarr")
                 rel = arr_long("tv", "release?episodeId=%d" % c["episode_ids"][0]) or []
-            else:
+            else:   # saison d'une série classique et courte seulement (voie())
                 rel = [r for r in (arr_long("tv", "release?seriesId=%d&seasonNumber=%d" % (c["arr_id"], s)) or []) if r.get("fullSeason")]
             source = "Radarr" if genre == "movie" else "Sonarr"
         else:
@@ -383,16 +482,27 @@ def lister(genre, tmdb, s=None, e=None, rafraichir=False):
         frais = r and time.time() - r["t"] < TTL and r["etat"] == "pret"
         if rafraichir and r and time.time() - r["t"] < 300:
             frais = True if r["etat"] == "pret" else frais       # pas plus d'une recherche toutes les 5 min, même à la demande
-        lance, limite = False, False
-        if not frais and cle not in _EN_COURS and not (r and r["etat"] == "pret" and not rafraichir and time.time() - r["t"] < TTL):
-            if plafond_ok():
-                _EN_COURS.add(cle)
-                _RECH.append(time.time())
-                lance = True
-            else:
-                limite = True
-    if lance:
-        threading.Thread(target=chercher, args=(cle, c), daemon=True, name="versions-recherche").start()
+        lance, limite, etalee = False, False, cle in _DIFFERE
+        voulu = not frais and cle not in _EN_COURS and not etalee and not (r and r["etat"] == "pret" and not rafraichir and time.time() - r["t"] < TTL)
+    if voulu:
+        cout = voie(c)[1]
+        f_ = sys.modules.get("foyer")
+        qui = (f_.qui() if f_ else None) or "parent"
+        ok_b, det = budget(cout)
+        if not plafond_ok(cout) and cout <= COUT_PROWLARR:
+            limite = True
+        elif ok_b and plafond_ok(cout):
+            lancer(cle, c, cout, qui, det)
+            lance = True
+        else:   # étalée : en attente, relancée par _etaleur quand le budget le permet
+            with _VERROU:
+                _DIFFERE.setdefault(cle, {"c": c, "cout": cout, "depuis": time.time(), "qui": qui})
+                demarrer = not _ETALEUR["actif"]
+                _ETALEUR["actif"] = True
+            journaliser("recherche-etalee", cle, {"qui": qui, "titre": c.get("nom"), "cout": cout, "budget": det})
+            if demarrer:
+                threading.Thread(target=_etaleur, daemon=True, name="versions-etaleur").start()
+            etalee = True
     with _VERROU:
         r = _RES.get(cle)
         en_cours = cle in _EN_COURS
@@ -407,17 +517,19 @@ def lister(genre, tmdb, s=None, e=None, rafraichir=False):
     reco = V.recommander(tout)
     for v in tout:
         v["recommandee"] = v["id"] == reco
-    etat = "recherche" if en_cours else ("limite" if limite and not r else (r["etat"] if r else "recherche"))
+    etat = "recherche" if en_cours else ("limite" if (limite or etalee) and not r else (r["etat"] if r else "recherche"))
     n_cache = sum(1 for v in trouvees if v["cache"] == "oui")
     choix = choix_actif(c)
     tickets = tickets_cible(cle)
     message = (r or {}).get("message") or ""
     if limite and not r:
         message = "Trop de recherches cette heure-ci (limite des indexeurs) : réessaie dans quelques minutes. Les versions de la médiathèque restent affichées."
+    if etalee:
+        message = MSG_ETALEE
     return {"ok": True, "cle": cle, "etat": etat, "titre": c["nom"], "annee": c["annee"], "dans_mediatheque": bool(c["arr_id"]),
             "saison": s, "episode": e, "pack_saison": genre == "tv" and not e,
             "versions": V.trier(tout, "recommandee"), "nb": len(tout), "nb_cache": n_cache, "recommandee": reco,
-            "maj": int(r["t"]) if r else None, "message": message, "garder": choix, "tickets": tickets,
+            "maj": int(r["t"]) if r else None, "message": message, "etalee": bool(etalee), "garder": choix, "tickets": tickets,
             "regles": regles_txt(c), "explication": EXPLICATION}
 
 

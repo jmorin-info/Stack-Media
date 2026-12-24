@@ -1,0 +1,11 @@
+[Unit]
+Description=Relevé des versions réelles : 13:20 et 15:20 (budget de fond 150/h, hors des tâches de nuit), 25 films par passage au plus
+
+[Timer]
+OnCalendar=*-*-* 15:20:00
+OnCalendar=*-*-* 13:20:00
+RandomizedDelaySec=3min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

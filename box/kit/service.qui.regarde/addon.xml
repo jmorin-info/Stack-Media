@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="service.qui.regarde" name="Qui regarde ?" version="1.0.0" provider-name="maison">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+  </requires>
+  <extension point="xbmc.service" library="service.py" start="login"/>
+  <extension point="xbmc.python.script" library="default.py">
+    <provides>executable</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <reuselanguageinvoker>false</reuselanguageinvoker>
+    <summary lang="fr_FR">« Qui regarde ? » : choisir à la télécommande le profil du foyer qui utilise la TV</summary>
+    <description lang="fr_FR">Petite fenêtre qui liste les profils du foyer tenus par la station (page « Mes demandes », route /api/tv/profil) : pastille avec l'initiale sur la teinte du profil, profil actif coché. Haut / bas puis OK : une seule pression choisit, « Bonjour … » confirme. Elle s'ouvre d'elle-même au démarrage de Kodi et à la sortie de veille seulement si personne n'a choisi depuis longtemps (règle de la station), jamais pendant une lecture, et se ferme seule sur le profil par défaut. À la demande : RunScript(service.qui.regarde) (touche de la télécommande, menu de l'accueil). L'accueil peut afficher qui regarde grâce aux propriétés Window(Home).Property(QuiRegarde.Nom) et suivantes. Ce choix sert à la station (vus, reprises, Bilan, « demandé par ») : le profil Kodi n'est jamais changé et le catalogue de la TV reste celui du profil Kodi. Station injoignable : rien ne bloque, le dernier profil connu reste affiché. Aucun jeton ni mot de passe : la route est ouverte sur le réseau de la maison.</description>
+    <platform>all</platform>
+    <license>GPL-3.0-or-later</license>
+    <assets><icon>icon.png</icon></assets>
+  </extension>
+</addon>

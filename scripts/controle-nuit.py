@@ -206,12 +206,26 @@ def chaine():
 
 # ---------------------------------------------------------------- 3. environnement
 def environnement():
-    for nom, chemin, seuil in (("Pool (médiathèque)", "/srv/media/library", 90), ("Trident", "/srv/media/trident", 99), ("Système /", "/", 90)):
+    # socle-20261224 (constat 5) : seuils lus dans config/seuils-espace.json. Pool : alerte sous 10 % libres (inchangé : 90 % utilisés).
+    # Trident : avant « 99 % utilisés » (environ 220 Go, APRÈS tous les arrêts des tâches) ; maintenant anomalie sous arret_go (300 Go : les
+    # tâches qui écrivent sur le Trident sont arrêtées) et « à voir » sous alerte_go (400 Go : avant les arrêts).
+    sys.path.insert(0, PILE + "/scripts")
+    import seuils_espace
+    S = seuils_espace.lire()
+    for nom, chemin, seuil in (("Pool (médiathèque)", "/srv/media/library", 100 - S["pool"]["alerte_libre_pct"]), ("Trident", "/srv/media/trident", None), ("Système /", "/", 90)):
         try:
             st = os.statvfs(chemin)
             pc = 100 - st.f_bavail * 100 / st.f_blocks
             libre = st.f_bavail * st.f_frsize / 1e9
-            note("Environnement", "Espace %s" % nom, pc < seuil, "%.0f %% utilisés, %.0f Go libres (seuil %d %%)" % (pc, libre, seuil))
+            if seuil is None:
+                arret, alerte = S["trident"]["arret_go"], S["trident"]["alerte_go"]
+                det = "%.0f %% utilisés, %.0f Go libres (alerte %d Go, arrêt des tâches %d Go)" % (pc, libre, alerte, arret)
+                if libre < arret:
+                    note("Environnement", "Espace %s" % nom, False, det + " : tâches d'écriture arrêtées")
+                else:
+                    note("Environnement", "Espace %s" % nom, libre >= alerte, det, grave=False)   # sous l alerte : « à voir »
+            else:
+                note("Environnement", "Espace %s" % nom, pc < seuil, "%.0f %% utilisés, %.0f Go libres (seuil %d %%)" % (pc, libre, seuil))
         except OSError:
             note("Environnement", "Espace %s" % nom, False, "non monté")
     ko = sh("systemctl", "list-units", "media-*", "prive-*", "--state=failed", "--no-legend", "--plain").split()
@@ -291,6 +305,7 @@ def coherence():
         if dates and max(dates) < datetime.datetime.now() and sh("systemctl", "is-enabled", os.path.basename(t)).strip() == "enabled":
             echues.append("%s (dernière date %s)" % (os.path.basename(t), max(dates).strftime("%d/%m %H:%M")))
     note("Cohérence", "Minuteries à date fixe échues", not echues, ", ".join(echues) + " : à désactiver et archiver" if echues else "aucune")
+    liens_compat()
     # c. fichiers suivis par git, modifiés depuis plus de 48 h et jamais commités (signalé, pas bloquant)
     env_git = dict(os.environ, GIT_OPTIONAL_LOCKS="0")
     try:
@@ -310,6 +325,46 @@ def coherence():
                 pass
         note("Cohérence", "Fichiers suivis modifiés depuis > 48 h sans commit", not vieux,
              "%d fichier(s) : %s%s" % (len(vieux), ", ".join(vieux[:4]), " …" if len(vieux) > 4 else "") if vieux else "aucun", grave=False)
+
+
+LIENS_COMPAT = (("/data/library", "/srv/media/library"), (PILE + "/config/samba/library", "/srv-media"))
+TMPFILES_COMPAT = ("/etc/tmpfiles.d/media-liens-compat.conf", PILE + "/scripts/media-liens-compat.tmpfiles.conf")
+
+
+def liens_compat(series=None):
+    """socle-20261224 (constat 3) : liens de compatibilité du déplacement vers le WD présents, déclarés (tmpfiles.d identique au dépôt),
+    et séries du Trident devenues des liens qui se résolvent vue de l'hôte. Lecture seule (readlink, stat ; aucun contenu de dossier lu)."""
+    pb = []
+    for l, cible in LIENS_COMPAT:
+        try:
+            c = os.readlink(l)
+        except OSError:
+            c = None
+        if c != cible:
+            pb.append("%s %s" % (l, "absent" if c is None else "-> %s (attendu %s)" % (c, cible)))
+    inst, rep = TMPFILES_COMPAT
+    try:
+        if open(inst, "rb").read() != open(rep, "rb").read():
+            pb.append("%s différent du dépôt" % inst)
+    except OSError:
+        pb.append("%s non installé (scripts/liens-compat.sh --appliquer)" % inst)
+    racine = series or "/srv/media/trident/Séries"
+    n, morts = 0, []
+    if os.path.ismount("/srv/media/trident") or series:
+        try:
+            noms = os.listdir(racine)
+        except OSError:
+            noms = []
+        for nom in noms:
+            p = os.path.join(racine, nom)
+            if os.path.islink(p):
+                n += 1
+                if not os.path.isdir(p):
+                    morts.append(nom)
+    if morts:
+        pb.append("lien(s) de série mort(s) vu(s) de l'hôte : " + ", ".join(sorted(morts)[:4]))
+    note("Cohérence", "Liens de compatibilité (déplacement WD)", not pb,
+         "; ".join(pb)[:200] if pb else "/data/library et samba/library présents et déclarés ; %d série(s) du Trident en lien, toutes résolues" % n)
 
 
 def lecture_telephone():

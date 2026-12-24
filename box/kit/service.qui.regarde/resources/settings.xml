@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<settings version="1">
+  <section id="service.qui.regarde">
+    <category id="qui" label="32000">
+      <group id="1" label="32000">
+        <setting id="auto" type="boolean" label="32001" help="32002">
+          <level>0</level><default>true</default><control type="toggle"/>
+        </setting>
+        <setting id="delai_auto" type="integer" label="32003">
+          <level>0</level><default>20</default>
+          <constraints><minimum>10</minimum><step>5</step><maximum>60</maximum></constraints>
+          <control type="slider" format="integer"><popup>false</popup></control>
+        </setting>
+        <setting id="adresse" type="string" label="32004" help="32005">
+          <level>3</level><default/>
+          <constraints><allowempty>true</allowempty></constraints>
+          <control type="edit" format="string"><heading>32004</heading></control>
+        </setting>
+      </group>
+    </category>
+  </section>
+</settings>

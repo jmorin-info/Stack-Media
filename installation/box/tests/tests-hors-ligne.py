@@ -190,6 +190,43 @@ class Generation(unittest.TestCase):
         usb = open(os.path.join(cfg, "usb-bibliotheque/usb-bibliotheque.py")).read()
         self.assertIn("smb://192.168.1.20/media/movies/", usb)
 
+    def test_qui_regarde(self):
+        """profils-box-20261224 : touche F7 (keymap à part, profil maître) et entrée en tête du menu d'alimentation, une seule fois."""
+        km = os.path.join(self.w, "arbre/storage/.kodi/userdata/keymaps/zz-qui-regarde.xml")
+        self.assertEqual(ET.parse(km).getroot().findtext("./global/keyboard/f7"), "RunScript(service.qui.regarde)")
+        for p in ("home", "enfants"):
+            mf = os.path.join(self.w, "arbre/storage/.kodi/userdata/profiles", p,
+                              "addon_data/script.skinvariables/nodes/skin.arctic.fuse.3/skinvariables-shortcut-powermenu.json")
+            menu = json.load(open(mf, encoding="utf-8"))
+            self.assertEqual(menu[0]["path"], "RunScript(service.qui.regarde)", p)
+            self.assertEqual(sum(1 for x in menu if x.get("path") == "RunScript(service.qui.regarde)"), 1, p)
+        liste = open(os.path.join(KITBOX, "manifeste", "addons-maison.txt"), encoding="utf-8").read()
+        self.assertIn("service.qui.regarde|service.qui.regarde", liste)
+
+    def test_qui_regarde_desactive(self):
+        """kit-suite-20261224 : QUI_REGARDE=non dans box.env (KB_SANS=QUI_REGARDE) : ni touche F7, ni entrée de menu, ni add-on, ni patch d'en-tête."""
+        k = [sys.executable, "-I", os.path.join(KITBOX, "outils", "kit_box.py")]
+        arbre = os.path.join(self.w, "arbre-sans-qui")
+        r = subprocess.run(k + ["generer", os.path.join(self.w, "conf.json"), arbre], capture_output=True, text=True,
+                           env=dict(os.environ, KB_SANS="QUI_REGARDE"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(os.path.exists(os.path.join(arbre, "storage/.kodi/userdata/keymaps/zz-qui-regarde.xml")))
+        for p in ("home", "enfants"):
+            mf = os.path.join(arbre, "storage/.kodi/userdata/profiles", p,
+                              "addon_data/script.skinvariables/nodes/skin.arctic.fuse.3/skinvariables-shortcut-powermenu.json")
+            if os.path.isfile(mf):
+                self.assertNotIn("service.qui.regarde", open(mf, encoding="utf-8").read(), p)
+        ch = [e for e in kb.lire_chaine(os.path.join(KITBOX, "manifeste", "chaine-skin.txt")) if e["opt"]]
+        self.assertEqual([(e["nom"], e["opt"]) for e in ch], [("qui-regarde-entete", "QUI_REGARDE")])
+        liste = open(os.path.join(KITBOX, "manifeste", "addons-maison.txt"), encoding="utf-8").read()
+        self.assertIn("service.qui.regarde|service.qui.regarde|opt:QUI_REGARDE", liste)
+        os.environ["KB_SANS"] = "QUI_REGARDE"
+        try:
+            self.assertFalse(kb.option_active("QUI_REGARDE"))
+        finally:
+            del os.environ["KB_SANS"]
+        self.assertTrue(kb.option_active("QUI_REGARDE"))
+
     def test_aucune_trace_de_la_maison(self):
         """Ni adresse du réseau de la maison, ni nom du Wi-Fi, ni identifiant du serveur web de la référence dans ce qui est généré
         (hors le nom interne du profil principal des add-ons maison et des scripts, connu et documenté : INVENTAIRE § 8).

@@ -134,7 +134,7 @@ document.addEventListener("click",async e=>{
   if(a==="garder"){
     const o=FICHE&&FICHE.o;if(!o)return;
     if(o.type==="tv"){const c=document.getElementById("o-garder");if(c){c.scrollIntoView({behavior:"smooth",block:"center"});c.style.outline="2px solid var(--accent)";setTimeout(()=>c.style.outline="",2500)}else msg("Ouvre la carte « Garder sur le disque » de la saison dans la fiche.");return}
-    if(!confirm(`Garder « ${o.titre||"ce film"} » sur le disque ?\nCopie à l'identique, vérifiée ; elle se met en pause pendant les lectures sur la télé.`))return;
+    if(!await confirmerPage(`Garder « ${o.titre||"ce film"} » sur le disque ?\nCopie à l'identique, vérifiée ; elle se met en pause pendant les lectures sur la télé.`))return;
     t.disabled=true;
     const d=await post("/w/garder-local",{type:"movie",tmdb:+o.tmdb,action:"garder",profil:"parent",origine:"8480"});
     msg(d.message||d.erreur||(d.ok?"Demandé.":"Refusé."),d.ok===false?"err":"ok");
@@ -146,7 +146,7 @@ document.addEventListener("click",async e=>{
   }
 });
 async function remettre(o,btn){
-  if(!confirm(`Remettre « ${o.titre||"ce titre"} » dans la médiathèque ?\nLe titre est redemandé (règles de langue de la maison) ; la corbeille n'est pas restaurée.`))return;
+  if(!await confirmerPage(`Remettre « ${o.titre||"ce titre"} » dans la médiathèque ?\nLe titre est redemandé (règles de langue de la maison) ; la corbeille n'est pas restaurée.`))return;
   if(btn)btn.disabled=true;
   const d=await post("/w/action",{action:"demander",type:o.type,tmdb:+o.tmdb,profil});
   msg(d.message||"Fait.",d.ok===false?"err":"ok");
@@ -188,7 +188,7 @@ document.addEventListener("click",async e=>{
   if(d.ok){
     const t=b.closest(".nt-tuile");t.style.transition="opacity .25s";t.style.opacity=".35";
     setTimeout(()=>{ANOTER=ANOTER.filter(x=>!(x.type===o.type&&+x.tmdb===+o.tmdb));t.remove();const n=ANOTER.length;document.getElementById("c-anoter").textContent=n?" "+n:"";if(!n)document.getElementById("s-anoter").classList.add("masque")},350);
-    if(d.proposer_garder&&profil!=="enfants"&&confirm(`Tu as adoré « ${o.titre} ».\nLe garder sur le disque ? (copie à l'identique, rien n'est supprimé)`)){
+    if(d.proposer_garder&&profil!=="enfants"&&await confirmerPage(`Tu as adoré « ${o.titre} ».\nLe garder sur le disque ? (copie à l'identique, rien n'est supprimé)`)){
       const r=await post("/w/garder-local",{type:o.type,tmdb:+o.tmdb,action:"garder",profil:"parent",origine:"8480"});
       msg(r.message||r.erreur||"Demandé.",r.ok===false?"err":"ok");
     }
@@ -214,7 +214,7 @@ async function chargerGardes(){
   const bloc=(t,sous,items,mode,vide)=>`<section><h2>${t}<span class="n"> ${items.length||""}</span></h2><p class="sous">${sous}</p><div class="nt-liste">${items.length?items.map(x=>ligne(x,mode)).join(""):`<p class="vide">${vide}</p>`}</div></section>`;
   document.getElementById("g-corps").innerHTML=
     bloc("Supprimés récemment","Retirés à la main depuis la télé, la page ou le téléphone. Les fichiers restent 60 jours en corbeille. « Le remettre » redemande le titre.",d.supprimes||[],"supprime","Rien n'a été supprimé récemment.")
-   +bloc("Gardés sur le disque","Copiés à l'identique sur le disque de la station, ou protégés du ménage. Le Trident n'est jamais supprimé.",d.gardes||[],"garde","Aucun titre gardé récemment : ouvre une fiche, carte « Garder sur le disque ».")
+   +bloc("Gardés sur le disque","Copiés à l'identique sur le disque de la station, ou protégés du ménage. Le disque de la maison n'est jamais vidé automatiquement.",d.gardes||[],"garde","Aucun titre gardé récemment : ouvre une fiche, carte « Garder sur le disque ».")
    +bloc("Tes dernières notes","Elles nourrissent « Pour toi » et l'assistant ; « Je n'aime pas » retire le titre des suggestions (jamais supprimé).",d.notes||[],"note","Aucune note pour l'instant : note un titre depuis sa fiche ou la rangée « À noter ».");
 }
 window.chargerGardes=chargerGardes;

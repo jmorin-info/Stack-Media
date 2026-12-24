@@ -62,6 +62,9 @@ def log(m):
 
 
 def memo(cle, ttl, f):
+    q = _dp("parent") if cle.startswith(("vitrine", "reprendre", "ma-liste", "calendrier", "sagas", "chercher")) else None
+    if q and q not in ("parent", "enfants"):
+        cle = "%s@%s" % (cle, q)       # pwa-suite-20261224 : un cache par profil de données (un adulte ne voit pas la liste d'un autre)
     c = _MEMO.get(cle)
     if c and time.time() - c[0] < ttl:
         return c[1]
@@ -921,7 +924,13 @@ def get(h, chemin, requete):
     profil = "enfants" if q.get("profil") == "enfants" else "parent"
     try:
         if chemin == "/w/vue":
-            return h.envoyer(200, vue(profil))
+            r_ = vue(profil)
+            f_ = sys.modules.get("foyer")      # pwa-suite-20261224 : « demandé par » (quand le foyer a plus d'un profil adulte)
+            if f_:
+                par, noms = f_.demandes_par(), {p["id"]: p["nom"] for p in f_.liste()}
+                r_ = dict(r_, demandes=[dict(d, par=noms.get(par.get((d.get("type"), int(d.get("tmdb") or 0)))), par_id=par.get((d.get("type"), int(d.get("tmdb") or 0)))) if par.get((d.get("type"), int(d.get("tmdb") or 0))) in noms else d
+                                        for d in r_.get("demandes") or []])
+            return h.envoyer(200, r_)
         if chemin == "/w/vitrine":
             return h.envoyer(200, vitrine(profil))
         if chemin == "/w/chercher":
@@ -1258,9 +1267,17 @@ def _poster_tmdb(genre, tmdb, defaut=""):
 
 def reprendre(profil):
     try:
-        return memo("reprendre:" + profil, 60, lambda: _reprendre(profil))
+        r = memo("reprendre:" + profil, 60, lambda: _reprendre(profil))
     except Exception:
         return {"items": [], "kodi": False}
+    f_ = sys.modules.get("foyer")       # pwa-suite-20261224 : une reprise de la TV va au profil de sa dernière séance (avant : Parent)
+    if f_:
+        try:
+            pid, props = _dp(profil), f_.proprietaires()
+            r = dict(r, items=[x for x in r.get("items") or [] if f_.reprise_visible(x.get("type"), x.get("tmdb"), pid, props)])
+        except Exception as e:
+            log("reprendre (profils) : %s" % type(e).__name__)
+    return r
 
 
 def _reprendre(profil):
@@ -1325,6 +1342,12 @@ MA_LISTE = os.path.join(os.path.dirname(E.get("DEMANDES_ETAT", "/data/etat.db"))
 _ML_VERROU = threading.Lock()
 
 
+def _dp(p):
+    """pwa-suite-20261224 : profil de DONNÉES (titulaire, second adulte…) pour le filtre p (« parent » / « enfants ») ; voir foyer.py."""
+    f = sys.modules.get("foyer")
+    return f.donnees(p) if f else p
+
+
 def liste_lire():
     try:
         with open(MA_LISTE, encoding="utf-8") as f:
@@ -1336,7 +1359,7 @@ def liste_lire():
 
 def dans_liste(profil, genre, tmdb):
     try:
-        return any(x.get("type") == genre and int(x.get("tmdb") or 0) == int(tmdb) for x in liste_lire().get(profil) or [])
+        return any(x.get("type") == genre and int(x.get("tmdb") or 0) == int(tmdb) for x in liste_lire().get(_dp(profil)) or [])
     except (TypeError, ValueError):
         return False
 
@@ -1344,16 +1367,17 @@ def dans_liste(profil, genre, tmdb):
 def liste_modifier(profil, genre, tmdb, ajouter_):
     with _ML_VERROU:
         d = liste_lire()
-        l = [x for x in d.get(profil) or [] if not (x.get("type") == genre and int(x.get("tmdb") or 0) == tmdb)]
+        cle = _dp(profil)      # pwa-suite-20261224 : liste du profil de données
+        l = [x for x in d.get(cle) or [] if not (x.get("type") == genre and int(x.get("tmdb") or 0) == tmdb)]
         if ajouter_:
             l.insert(0, {"type": genre, "tmdb": tmdb, "ajoute": int(time.time())})
-        d[profil] = l[:300]
+        d[cle] = l[:300]
         tmp = MA_LISTE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(d, f, ensure_ascii=False, indent=1)
         os.replace(tmp, MA_LISTE)
-    _MEMO.pop("ma-liste:" + profil, None)
-    _MEMO.pop("calendrier:" + profil, None)      # sorties-20261219 : Ma liste apparaît dans le calendrier
+    for k in [k for k in list(_MEMO) if k.startswith(("ma-liste:", "calendrier:"))]:   # pwa-suite-20261224 : toutes les variantes par profil
+        _MEMO.pop(k, None)      # sorties-20261219 : Ma liste apparaît dans le calendrier
 
 
 def ma_liste(profil):
@@ -1362,8 +1386,8 @@ def ma_liste(profil):
 
 def _ma_liste(profil):
     dispo = CTX["dispo"]
-    entrees = [(x["type"], int(x["tmdb"]), "web", x.get("ajoute") or 0) for x in liste_lire().get(profil) or [] if x.get("type") in ("movie", "tv")]
-    if profil == "parent":
+    entrees = [(x["type"], int(x["tmdb"]), "web", x.get("ajoute") or 0) for x in liste_lire().get(_dp(profil)) or [] if x.get("type") in ("movie", "tv")]
+    if _dp(profil) == "parent":      # favoris Kodi : la box n'a qu'un profil, ils restent à Parent
         g = sys.modules.get("gouts")
         try:
             fav = memo("favoris-kodi", 300, g.favoris) if g and hasattr(g, "favoris") else []

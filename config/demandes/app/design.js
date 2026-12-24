@@ -95,6 +95,7 @@ dialog::backdrop{background:var(--voile);backdrop-filter:none}
 details.d-repli{background:var(--s1);border-radius:var(--r);margin:8px 0}
 details.d-repli>summary{list-style:none;display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px;cursor:pointer;font-weight:600;color:var(--t1)}
 details.d-repli>summary::-webkit-details-marker{display:none}
+details.d-repli>summary>:first-child:not(.d-res){flex:none;white-space:nowrap}   /* pwa-suite-20261224 : « Sorties » ne se coupe plus en « Sortie s » */
 details.d-repli>summary .d-res{margin-left:auto;font-weight:400;font-size:14px;color:var(--t2);text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 details.d-repli>summary::after{content:"";flex:none;width:8px;height:8px;border-right:2px solid var(--t3);border-bottom:2px solid var(--t3);transform:rotate(45deg);margin:-4px 4px 0 0;transition:transform var(--t)}
 details.d-repli[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
@@ -393,11 +394,11 @@ document.body.insertAdjacentHTML("afterbegin",`<svg xmlns="http://www.w3.org/200
 
 /* ---------- en-tête : titre de l'écran, loupe, profil ---------- */
 const haut=$("header .haut"),h1=$("header h1");
-const NOMS={accueil:"Demandes",calendrier:"Calendrier","ma-liste":"Ma liste",collections:"Collections",gardes:"Gardés",bilan:"Bilan"};
-if(h1&&!h1.querySelector(".d-ecran"))h1.insertAdjacentHTML("afterbegin",`<span class="d-ecran">Demandes</span>`);
+const NOMS={accueil:"Médiathèque",calendrier:"Calendrier","ma-liste":"Ma liste",collections:"Collections",gardes:"Gardés",bilan:"Bilan"};
+if(h1&&!h1.querySelector(".d-ecran"))h1.insertAdjacentHTML("afterbegin",`<span class="d-ecran">Médiathèque</span>`);
 function titreEcran(){const e=h1&&h1.querySelector(".d-ecran");if(!e)return;
-  e.textContent=document.body.classList.contains("d-cherche")?"Rechercher":(NOMS[document.body.dataset.vue]||"Demandes")}
-new MutationObserver(titreEcran).observe(document.body,{attributes:true,attributeFilter:["data-vue","class"]});
+  e.textContent=document.body.classList.contains("d-cherche")?"Rechercher":(NOMS[document.body.dataset.vue]||"Médiathèque")}
+new MutationObserver(titreEcran).observe(document.body,{attributes:true,attributeFilter:["data-vue","class"]});titreEcran();
 let replie=false;
 addEventListener("scroll",()=>{const r=scrollY>24;if(r!==replie){replie=r;document.body.classList.toggle("d-replie",r)}},{passive:true});
 const act=document.createElement("div");act.id="d-actions";
@@ -413,7 +414,8 @@ const fProfil=feuille("d-profil","Profil");
    profils.querySelectorAll("button[data-p]").forEach(b=>{b.classList.add("d-ligne");const p=b.dataset.p;
      b.innerHTML=`${ico(p==="enfants"?"smile":"user-round")}<span class="d-lib">${p==="enfants"?"Enfants":"Parent"}<small>${p==="enfants"?"Dessins animés et films familiaux":"Tout le catalogue, gestion de la médiathèque"}</small></span><span class="d-val">${ico("check")}</span>`;
      b.addEventListener("click",()=>setTimeout(()=>{if(fProfil.open)fProfil.close()},150))})}}
-function majAvatar(){const e=document.body.classList.contains("enfants"),b=$("#d-avatar");if(!b)return;
+function majAvatar(){if(window.profilsMaj){window.profilsMaj();return}   /* pwa-suite-20261224 : profils du foyer (profils.js) */
+  const e=document.body.classList.contains("enfants"),b=$("#d-avatar");if(!b)return;
   b.querySelector(".d-ini").textContent=e?"E":"J";b.setAttribute("aria-label","Profil : "+(e?"Enfants":"Parent")+". Changer de profil");
   $$("#d-profils button[data-p] .d-val").forEach(v=>{v.style.visibility=v.closest("button").getAttribute("aria-checked")==="true"?"visible":"hidden"})}
 new MutationObserver(majAvatar).observe(document.body,{attributes:true,attributeFilter:["class"]});
@@ -435,7 +437,7 @@ function rangerPlus(){
   [coll,notes,mp.querySelector('a[data-mv="gardes"]'),mp.querySelector('a[data-mv="bilan"]')].forEach(a=>{if(a)g1.appendChild(a)});
   const se=$("#seance"),om=$("#ombi"),ai=$("#b-aide");
   if(se){se.innerHTML=`${ico("clapperboard")}<span>Séance de la semaine<small>Bandes-annonces des sorties</small></span>`;g2.appendChild(se)}
-  if(om){om.innerHTML=`${ico("external-link")}<span>Médiathèque<small>Toute la collection (Ombi), nouvel onglet</small></span>`;g2.appendChild(om)}
+  if(om){om.innerHTML=`${ico("external-link")}<span>Médiathèque<small>Toute la collection, nouvel onglet</small></span>`;g2.appendChild(om)}
   if(ai){ai.innerHTML=`${ico("circle-help")}<span>Aide<small>Comment faire… et quoi de neuf</small></span>`;g3.appendChild(ai)}
   mp.innerHTML=`<button type="button" class="d-poignee" aria-label="Fermer"></button>`;
   mp.append(g1,g2,g3);
@@ -531,15 +533,26 @@ aidesRangees();
 new MutationObserver(()=>{clearTimeout(aidesRangees.t);aidesRangees.t=setTimeout(()=>aidesRangees(),200)}).observe($("main"),{childList:true,subtree:true});
 
 /* ---------- accueil : « À la une » (titre arrivé le plus récent, en 4K de préférence) ---------- */
-const une=document.createElement("section");une.id="d-une";une.hidden=true;une.setAttribute("aria-label","À la une");
+const une=document.createElement("section");une.id="d-une";une.setAttribute("aria-label","À la une");
+une.innerHTML=`<div class="d-une-img d-une-attente" aria-hidden="true"></div>`;   /* revue fluidité (3) : place réservée dès le départ (pas de saut) */
 const va=$("#vue-accueil");if(va)va.insertBefore(une,va.firstChild);
 /* pwa-qualite-20261223 : « original » (3840 px, ~500 Ko) seulement si l'écran en affiche plus de 1 470 points ; sinon w1280 (~70 Ko) */
 const grand=u=>/image\.tmdb\.org\/t\/p\/w\d+\//.test(u||"")?u.replace(/\/t\/p\/w\d+\//,matchMedia("(min-width:900px)").matches&&Math.min(innerWidth,1600)*(devicePixelRatio||1)>1472?"/t/p/original/":"/t/p/w1280/"):u;
 let uneCle="";
+/* revue design 24/12 (idée 1) : « À la une » tourne sur 5 titres (9 s), pastilles pour choisir ; pas de rotation avec « réduire les animations »,
+   page cachée, fiche ou récap ouvert, ni pendant que la bande-annonce joue */
+let uneI=0,uneMin=null;
+document.addEventListener("click",e=>{const b=e.target.closest("[data-une-i]");if(b){uneI=+b.dataset.uneI;rendreUne()}});
+function uneSuivante(){
+  clearTimeout(uneMin);
+  uneMin=setTimeout(()=>{if(document.hidden||une.hidden||document.querySelector("dialog[open], #recap:not([hidden])")||une.querySelector(".af-video")||une.contains(document.activeElement))return uneSuivante();uneI++;rendreUne()},9000);
+}
 function rendreUne(){
   let L=[];try{L=(VUE&&VUE.demandes||[]).filter(d=>d.section==="recents"&&/^https?:\/\//.test(d.fanart||""))}catch(e){}
-  const o=L.find(d=>(d.badges||[]).includes("4K"))||L[0];
-  if(!o){une.hidden=true;return}
+  L=[...L.filter(d=>(d.badges||[]).includes("4K")),...L.filter(d=>!(d.badges||[]).includes("4K"))].slice(0,5);
+  const o=L.length?L[uneI%L.length]:null;
+  if(!o){if(VUE&&VUE.demandes)une.hidden=true;return}
+  if(L.length>1&&!matchMedia("(prefers-reduced-motion: reduce)").matches)uneSuivante();
   const k=typeof garder==="function"?garder(o):"";
   const cle=o.type+o.tmdb+(matchMedia("(min-width:700px)").matches?"pc":"");   /* pwa-design-20261223b : image large dès l'iPad portrait */if(cle===uneCle&&!une.hidden)return;uneCle=cle;
   const tech=(o.badges||[]).filter(b=>/4K|Dolby Vision|HDR|Atmos/.test(b)).map(b=>b==="Dolby Vision"?"DV":b).slice(0,3).join(" · ");
@@ -547,7 +560,8 @@ function rendreUne(){
   une.innerHTML=`<div class="d-une-img"><img src="${esc(src)}" alt="" decoding="async" fetchpriority="high"></div>
    <div class="d-une-txt">${pc&&/^https?:\/\//.test(o.poster||"")?`<img class="d-une-aff" src="${esc(o.poster)}" alt="">`:""}<div class="d-une-sur">À la une · arrivé ${o.demande_le?"le "+esc(o.demande_le):"récemment"}</div><h2>${esc(o.titre)}</h2>
    <p class="d-une-m">${o.type==="tv"?"Série":"Film"}${o.annee?" · "+(+o.annee):""}${tech?" · "+esc(tech):""}</p>
-   <div class="d-une-bt">${o.type==="movie"?`<button type="button" class="prim" id="d-une-tv">${ico("tv")} Lire sur la TV</button>`:""}<button type="button" data-a="fiche" data-k="${k}">${ico("info")} Détails</button></div></div>`;
+   <div class="d-une-bt">${o.type==="movie"?`<button type="button" class="prim" id="d-une-tv">${ico("tv")} Lire sur la TV</button>`:""}<button type="button" data-a="fiche" data-k="${k}">${ico("info")} Détails</button></div>
+   ${L.length>1?`<div class="d-une-pts" role="group" aria-label="Autres titres à la une">${L.map((x,i)=>`<button type="button" class="d-une-pt${x===o?" on":""}" data-une-i="${i}" aria-label="${esc(x.titre)}"${x===o?' aria-current="true"':""}></button>`).join("")}</div>`:""}</div>`;
   une.hidden=false;
   const img=une.querySelector("img");img.onerror=()=>{const r=pc?o.fanart:o.poster;if(img.src!==r)img.src=r};
   const b=une.querySelector("#d-une-tv");if(b)b.addEventListener("click",()=>{if(window.lireTV)window.lireTV(o,null,null,b)});
@@ -604,7 +618,7 @@ document.addEventListener("click",e=>{
   const a=e.target.closest("dialog.d-feuille [data-a]");if(a){const dl=a.closest("dialog");setTimeout(()=>{if(dl.open&&!["relancer","annuler"].includes(a.dataset.a))dl.close()},0)}
 },true);
 /* repères techniques compacts : « Dolby Vision » -> « DV » (libellé complet au survol) */
-window.badgesTech=l=>(l||[]).map(b=>`<span class="bd ${b==="DV FEL"?"fel":"tech"}" title="${esc(b)}">${esc(b==="Dolby Vision"?"DV":b)}</span>`).join("");
+window.badgesTech=l=>(l||[]).map(b=>`<span class="bd ${b==="DV FEL"?"fel":"tech"}" title="${esc(b)}">${esc(b==="Dolby Vision"||b==="DV FEL"?"DV":b)}</span>`).join("");
 {const prev=window.rendreVue;if(typeof prev==="function")window.rendreVue=function(){const r=prev.apply(this,arguments);try{rendreUne()}catch(e){}return r}}
 try{if(VUE&&VUE.demandes&&VUE.demandes.length){rendreVue()}}catch(e){}
 
@@ -1030,12 +1044,12 @@ function ouvrirReglages(){
     <div class="d-seg" role="radiogroup" aria-label="Apparence">${THEMES.map(x=>`<button type="button" role="radio" data-theme-v="${x.v}" aria-checked="${x.v===v}">${ico(x.i)}${x.l}</button>`).join("")}</div>
     <p class="d-note">Automatique suit le réglage clair ou sombre de l'appareil. Le choix est gardé sur cet appareil seulement.</p>
     <h3 class="d-groupe">Profil</h3>
-    <div class="d-liste"><button type="button" class="d-ligne" data-d-reg="profil">${ico("user-round")}<span class="d-lib">Changer de profil<small>Parent ou Enfants</small></span></button></div>
+    <div class="d-liste"><button type="button" class="d-ligne" data-d-reg="profil">${ico("user-round")}<span class="d-lib">Changer de profil<small>Qui regarde ?</small></span></button>${document.body.classList.contains("enfants")?"":`<button type="button" class="d-ligne d-chev" data-d-reg="profils">${ico("sliders-horizontal")}<span class="d-lib">Profils<small>Créer, renommer, couleur, profil enfant ; la TV</small></span></button>`}</div>
     <h3 class="d-groupe">Aide</h3>
     <div class="d-liste"><button type="button" class="d-ligne" data-d-reg="aide">${ico("circle-help")}<span class="d-lib">Comment faire…<small>Les tâches courantes pas à pas</small></span></button></div>`;
   c.onclick=e=>{const b=e.target.closest("[data-theme-v]");if(b){window.designTheme.choisir(b.dataset.themeV);c.querySelectorAll("[data-theme-v]").forEach(x=>x.setAttribute("aria-checked",String(x===b)));return}
     const r=e.target.closest("[data-d-reg]");if(!r)return;f.close();
-    setTimeout(()=>{if(r.dataset.dReg==="profil"){const a=$("#d-avatar");if(a)a.click()}else{const a=$("#b-aide");if(a)a.click()}},60)};
+    setTimeout(()=>{if(r.dataset.dReg==="profil"){const a=$("#d-avatar");if(a)a.click()}else if(r.dataset.dReg==="profils"){if(window.profilsGerer)window.profilsGerer()}else{const a=$("#b-aide");if(a)a.click()}},60)};
   if(!f.open)f.showModal();
 }
 window.designReglages=ouvrirReglages;
@@ -1044,7 +1058,7 @@ function entreeReglages(){
   if(!mp||mp.querySelector("[data-d-reglages]"))return;
   const g=[...mp.querySelectorAll(":scope>.d-liste")].pop();if(!g)return;
   const a=document.createElement("button");a.type="button";a.className="d-ligne d-chev";a.dataset.dReglages="1";
-  a.innerHTML=`${ico("settings")}<span class="d-lib">Réglages<small>Apparence (clair, sombre, automatique), profil</small></span>`;
+  a.innerHTML=`${ico("settings")}<span class="d-lib">Réglages<small>Apparence (clair, sombre, automatique), profils</small></span>`;
   a.addEventListener("click",()=>{fermerPlus();setTimeout(ouvrirReglages,60)});g.prepend(a);
 }
 entreeReglages();if(mp)new MutationObserver(()=>entreeReglages()).observe(mp,{childList:true});
@@ -1335,7 +1349,7 @@ async function chargerPT(force){
   catch(e){
     let c=null;try{c=JSON.parse(stock.get(cleL)||"null")}catch(x){}
     if(c&&c.d){PT=c.d;PT._hors=c.t;PT_P=profil}
-    else{corps.innerHTML=`<div class="d-etat-v" role="status">${ico("wifi-off-d")}<b>Suggestions indisponibles</b><span>La station ne répond pas pour l'instant (Wi-Fi de la maison ou Tailscale ?).</span><button type="button" data-d-pt-reessayer>Réessayer</button></div>`;return}
+    else{corps.innerHTML=`<div class="d-etat-v" role="status">${ico("wifi-off-d")}<b>Suggestions indisponibles</b><span>La station ne répond pas pour l'instant (pas de connexion à la maison).</span><button type="button" data-d-pt-reessayer>Réessayer</button></div>`;return}
   }
   if(vueCour==="pour-toi")rendrePT();
 }
@@ -1425,7 +1439,7 @@ FONCTIONS.push({m:"pour toi suggestions recommandations idees gouts parce que ai
 if((location.hash||"")==="#pour-toi")window.montrerVue("pour-toi");
 
 /* ---------- C2 : recherche : recherches récentes (sur cet appareil), filtres des résultats ---------- */
-const cleRec=()=>"d-recherches:"+profil;
+const cleRec=()=>"d-recherches:"+(window.QUI&&window.QUI!=="parent"?window.QUI:profil);   /* pwa-suite-20261224 : par profil du foyer (Parent garde sa clé d'avant) */
 function recentes(){try{const l=JSON.parse(stock.get(cleRec())||"[]");return Array.isArray(l)?l.filter(x=>typeof x==="string").slice(0,8):[]}catch(e){return []}}
 /* [pur] la plus récente en tête, sans doublon (accents et casse ignorés), 8 au plus */
 function ajouterRecente(l,v){v=String(v||"").trim().slice(0,60);if(v.length<2)return l.slice(0,8);const n=nrm(v);return [v].concat(l.filter(x=>nrm(x)!==n)).slice(0,8)}
@@ -1538,6 +1552,7 @@ dialog#d-conf .d-conf-bts{display:flex;flex-direction:column;gap:8px}
 dialog#d-conf .d-conf-bts button{min-height:52px;border-radius:var(--r);font-weight:600;font-size:16px;border:0}
 dialog#d-conf .d-conf-ok{background:var(--laiton-fond)!important;color:var(--sur-laiton)!important}
 dialog#d-conf .d-conf-ok.d-destr{background:var(--s2)!important;color:var(--danger,#E5484D)!important}
+dialog#d-conf .d-feuille-c>p{white-space:pre-line}
 dialog#d-conf .d-conf-non{background:var(--s2)!important;color:var(--t1)!important}
 #l-recherche .tuile .m .d-chez{color:var(--laiton-txt);font-weight:600}
 #l-liste>.vide,#l-recherche>.vide,#l-recherche>p.vide,.vue>.vide,.grille>.vide,.grille>p.vide{grid-column:1/-1!important;width:100%;max-width:560px;justify-self:start}
@@ -1556,6 +1571,10 @@ function confirmerFeuille(titre,texte,bouton,destructif){
   });
 }
 window.confirmerFeuille=confirmerFeuille;
+/* pwa-suite-20261224 : les anciennes boîtes confirm(texte) passent par la même feuille : 1re ligne = titre, reste = texte, verbe = bouton */
+window.confirmerPage=function(x){const s=String(x??"");const i=s.indexOf("\n");let t=i>0?s.slice(0,i).trim():s.trim(),txt=i>0?s.slice(i+1).trim():"";
+  if(t.length>90){txt=s.trim();t="Confirmer"}const m=/^(Supprimer|Arrêter|Garder|Remettre|Revenir|Prendre|Proposer|Lire|Lancer)/.exec(t);
+  return confirmerFeuille(t,txt,m?m[1]:"Confirmer",!!(m&&/^(Supprimer|Arrêter|Revenir)/.test(m[1])))};
 
 /* ---------- F1 à F5 : la fiche ---------- */
 const AV=/^(Pas encore sorti|Au cinéma|Surveillé)/;
@@ -1595,18 +1614,37 @@ async function demanderSerie(o,d,b){
   try{chargerVue()}catch(e){}
   if(ok&&window.blocOptions)setTimeout(()=>window.blocOptions(o,d.saison),2500);
 }
+/* pwa-suite-20261224 : « Plus d'options » est rangé DANS #f-options (en dernier) : quand un module redessine le bloc, le repli part avec lui et
+   ses éléments sont recréés (plus de bloc périmé ni de doublon) ; tv.js et mobile.js retrouvent leurs boutons (descendants de #f-options).
+   Le résumé dit ce qu'il contient (« Streaming, TV, version… »). */
+const RES_PO=[["#o-reg","streaming"],[".tv-bt.tv-lire","TV"],["#tel-film:not(.d-masque)","téléphone"],["#o-garder","garder"],["#tel-saison","saison sur le téléphone"],[".vx-entree","version"],[".d-ref","qualité"],[".d-prov","provenance"]];
 function plusOptions(el,items,prov){
   const txt=$("#f-corps .fiche-txt");if(!txt)return;
   let p=$("#d-plus-opt");
   const vrais=items.filter(Boolean);
   if(!vrais.length&&!prov){if(p)p.remove();return}
   if(!p){p=document.createElement("details");p.className="d-repli";p.id="d-plus-opt";
-    p.innerHTML=`<summary><span>Plus d'options</span><span class="d-res">Garder, version, provenance</span></summary><div class="d-corps"></div>`}
-  if(p.previousElementSibling!==el)el.after(p);
+    p.innerHTML=`<summary><span>Plus d'options</span><span class="d-res"></span></summary><div class="d-corps"></div>`}
+  if(p.parentNode!==el)el.appendChild(p);
   const c=p.querySelector(".d-corps");
-  vrais.forEach(x=>{if(x.parentNode!==c)c.appendChild(x)});
+  vrais.forEach((x,i)=>{if(c.children[i]!==x)c.insertBefore(x,c.children[i]||null)});
   let pv=c.querySelector(".d-prov");
-  if(prov){if(!pv){pv=document.createElement("p");pv.className="d-prov";c.appendChild(pv)}pv.textContent=prov}else if(pv)pv.remove();
+  if(prov){if(!pv){pv=document.createElement("p");pv.className="d-prov";c.appendChild(pv)}if(pv.textContent!==prov)pv.textContent=prov}else if(pv)pv.remove();
+  const res=RES_PO.filter(([q])=>c.querySelector(q)).map(x=>x[1]).slice(0,3).join(", ");
+  const r=p.querySelector(".d-res"),t=res?res[0].toUpperCase()+res.slice(1):"";if(r.textContent!==t)r.textContent=t;
+}
+/* [pur] qualité d'une version (« 2160p DV · DD · 7,3 Go ») et langue prévue (« VO + sous-titres FR ») -> une phrase simple
+   (« En 4K Dolby Vision, VO sous-titrée en français ») ; secours : la ligne « Version disponible » (« 4K · Dolby Vision · VO + VF »). */
+function phraseVersion(qualite,langue,secours){
+  const q=String(qualite||""),parts=[];
+  if(/2160p|\b4K\b|UHD/i.test(q))parts.push("4K");else if(/1080p/.test(q))parts.push("HD");else if(/720p/.test(q))parts.push("HD 720p");
+  if(/\bDV\b|Dolby Vision/i.test(q))parts.push("Dolby Vision");else if(/HDR10\+/i.test(q))parts.push("HDR10+");else if(/HDR/i.test(q))parts.push("HDR");
+  if(!parts.length&&secours)String(secours).split(" · ").forEach(x=>{const t=x.trim();if(/^(4K|HD|Dolby Vision|HDR10\+?|HDR)$/.test(t)&&!parts.includes(t))parts.push(t)});
+  const l=String(langue||"").trim();
+  const lg=/^VO \+ sous-titres FR/i.test(l)?"VO sous-titrée en français":/^Japonais \+ sous-titres FR/i.test(l)?"en japonais sous-titré en français":
+    /^MULTi/i.test(l)?"en français ou en VO":/^VF\b/i.test(l)?"en français":/^VO\b/i.test(l)?"en VO":l;
+  if(!parts.length)return lg?lg[0].toUpperCase()+lg.slice(1):"";
+  return "En "+parts.join(" ")+(lg?", "+lg:"");
 }
 function ficheEssentiel(){
   const el=$("#f-options"),O=window.optFiche&&window.optFiche();
@@ -1650,7 +1688,9 @@ function ficheEssentiel(){
   }
   $$(".fiche-in .bd",c).forEach(b=>{if(/^Demand/.test(b.textContent.trim()))masquer(b,true)});
   $$(":scope>.fiche-txt>p.d-etat",c).forEach(x=>{if(/^Demand|^À venir|^Au cinéma/.test(x.textContent.trim()))masquer(x,true)});
-  masquer($("#vu-ligne"),avenir);masquer($("#nt-bloc"),avenir);masquer(el.querySelector(".vu-saison"),avenir);
+  /* pwa-suite-20261224 : la grande carte « Ta note » seulement pour un titre chez toi (la note reste à un toucher : ligne sous le titre) */
+  const pasChez=avenir||/^(demander|prevenir|demande|serie)/.test(cle);
+  masquer($("#vu-ligne"),avenir);masquer($("#nt-bloc"),pasChez);masquer(el.querySelector(".vu-saison"),avenir);
   $$(".ep .tt>b",el).forEach(b=>{if(b.textContent.trim()==="TBA")b.textContent="Titre à venir"});
   /* provenance (débrideur) et cartes rares : dans « Plus d'options » */
   const st=$("#nt-statut");let prov="";
@@ -1661,9 +1701,19 @@ function ficheEssentiel(){
   if(rel)rel.dataset.dGarde="1";
   const vxF=$$("#f-corps .vx-entree",c).find(x=>x.parentNode&&x.parentNode.classList&&x.parentNode.classList.contains("fiche-txt"));   /* film pas encore chez toi : sinon dans « Version et pistes » */
   const items=[el.querySelector("#o-garder"),vxF,$("#tel-saison"),rel];
+  /* pwa-suite-20261224 (A1) : film à demander : sous le bouton doré, une phrase (« En 4K Dolby Vision, VO sous-titrée en français ») ;
+     la version disponible, la pastille « Dispo » et la phrase d'état (redites) masquées ; « Regarder en streaming » et « Lire sur la TV »
+     (streaming sur la box) rangés dans « Plus d'options » ; « Sur ce téléphone » (rien à y faire tant que le film n'est pas chez toi) masqué */
+  if(o.type==="movie"&&cle.startsWith("demander")){
+    masquer($("#f-corps .fiche-in .d-version"),true);$$(".fiche-in .bd.dispo",c).forEach(b=>masquer(b,true));
+    $$(":scope>.fiche-txt>p.d-etat",c).forEach(x=>{if(/^Disponible/.test(x.textContent.trim()))masquer(x,true)});
+    const telP=$("#tel-film");
+    if(telP&&!telP.querySelector("[data-t],a[href],button:not(.d-aide)"))masquer(telP,true);
+    items.unshift($("#o-reg"),$("#f-options .tv-bt.tv-lire"));
+  }
   if(o.type==="tv"){
     const eps=el.querySelector(".bloc.eps");
-    if(eps){const ref=[...eps.querySelectorAll(":scope>p.detail")].find(x=>/^Qualité de référence/.test(x.textContent));if(ref)items.push(ref);
+    if(eps){const ref=[...eps.querySelectorAll(":scope>p.detail")].find(x=>/^Qualité de référence/.test(x.textContent));if(ref){ref.classList.add("d-ref");items.push(ref)}
       const vx=eps.querySelector(":scope>.vx-entree");if(vx&&eps.lastElementChild!==vx)eps.appendChild(vx)}   /* reste dans le bloc (versions.js le recrée sinon), sous les épisodes */
   }
   plusOptions(el,items,prov);
@@ -1681,7 +1731,8 @@ function ficheEssentiel(){
     else if(!enf&&telB)prBouton(z,"play","Regarder","Sur ce téléphone, fichier original",vise('#tel-film [data-t="ici-orig"],#tel-film [data-t="vlc"]'));
   }else if(cle.startsWith("demander")){
     const x=(T.options||[])[0];
-    if(el.querySelector('[data-o="telecharger"]'))prBouton(z,"plus","Demander",[x&&x.qualite,d.langue_prevue?"langue prévue : "+d.langue_prevue:""].filter(Boolean).join(" · ")||"Ajouté à la médiathèque de la maison",vise('[data-o="telecharger"]'));
+    const dv=$("#f-corps .fiche-in .d-version");
+    if(el.querySelector('[data-o="telecharger"]'))prBouton(z,"plus","Demander",phraseVersion(x&&x.qualite,d.langue_prevue,dv&&dv.textContent.replace(/^.*?:\s*/,""))||"Ajouté à la médiathèque de la maison",vise('[data-o="telecharger"]'));
   }else if(cle.startsWith("prevenir")){
     prEtat(z,"calendar-days",`<b>À venir</b> · ${esc(nomPropre(T.message||"pas encore sorti"))}`);
     if(el.querySelector('[data-o="prevenir"]'))prBouton(z,"bell","Me prévenir","Demandé tout seul à sa sortie, avec une notification",vise('[data-o="prevenir"]'));
@@ -1777,11 +1828,12 @@ dialog{overscroll-behavior:contain}
     const s=im.getAttribute("src")||"";if(im.dataset.pqT===s)return;
     if(im.dataset.pqT){im.removeAttribute("srcset");im.removeAttribute("sizes");delete im.dataset.pqT}   /* image changée : on repart de la nouvelle */
     let set="",m=TMDB.exec(s);
-    if(m)set=m[2]==="w500"?`${m[1]}w342${m[3]} 342w, ${s} 500w`:`${m[1]}w342${m[3]} 342w, ${m[1]}w500${m[3]} 500w, ${m[1]}w780${m[3]} 780w, ${s} 2000w`;   /* « original » (sagas : 2000 px pour 117 affichés) */
+    if(m)set=m[2]==="w500"?`${m[1]}w342${m[3]} 360w, ${s} 500w`:`${m[1]}w342${m[3]} 360w, ${m[1]}w500${m[3]} 500w, ${m[1]}w780${m[3]} 780w, ${s} 2000w`;   /* revue fluidité (4) : 360w, agrandissement de 3 % invisible ; iPhone x3 garde la petite */   /* « original » (sagas : 2000 px pour 117 affichés) */
     else if((m=TVDB.exec(s))&&!/_t$/.test(m[1]))set=`${m[1]}_t${m[2]} 340w, ${s} 680w`;
     if(!set)return;
     im.dataset.pqT=s;
-    const w=im.getBoundingClientRect().width||(im.parentElement?im.parentElement.getBoundingClientRect().width:0);
+    const w=im.offsetWidth||(im.parentElement?im.parentElement.offsetWidth:0);   /* (16) sans getBoundingClientRect par image */
+    const t=im.closest(".tuile");if(t&&t.parentElement&&[...t.parentElement.children].indexOf(t)<3&&t.closest("#vue-accueil"))im.fetchPriority="high";   /* (4) 3 premières tuiles */
     im.sizes=w>0?Math.ceil(w)+"px":"(min-width:900px) 200px, 140px";
     im.srcset=set;
     im.addEventListener("error",()=>{if(im.srcset){im.removeAttribute("srcset");im.removeAttribute("sizes")}},{once:true});   /* petite version absente : la grande */

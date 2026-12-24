@@ -23,8 +23,9 @@ DATA = "/srv/media-stack/config/demandes/data"
 LECTURES = {"/", "/index.html", "/manifest.webmanifest", "/sw.js", "/w/demandes", "/w/vitrine", "/w/vue", "/w/fiche", "/w/chercher", "/w/calendrier",
             "/w/sagas", "/w/bilan", "/w/menage", "/w/options", "/w/fichiers", "/w/collections", "/w/collection", "/w/retro", "/w/integrite",
             "/w/pour-toi", "/w/a-noter", "/w/note", "/w/gardes-supprimes", "/w/vus/notes", "/w/vus/masques", "/w/garder-local/etat",
-            "/w/mobile/info", "/w/mobile/saison", "/w/mobile/diagnostic", "/w/profil", "/w/seance.json", "/health"}
+            "/w/profils", "/w/tv/profil", "/w/recap", "/w/medias/index", "/w/top-maison", "/w/mobile/info", "/w/mobile/saison", "/w/mobile/diagnostic", "/w/profil", "/w/seance.json", "/health"}
 STATIQUE = re.compile(r"^/([a-z_]+\.js|apple-touch-icon[\w-]*\.png|icon-[\w-]+\.png|splash/[\dx]+\.png)$")
+MEDIAS = re.compile(r"^/w/(recap/ba/\d{1,9}\.mp4|medias/logo/(movie|tv)/\d{1,9}\.png)$")   # pwa-suite-20261224 : bandes-annonces et logos LOCAUX (lecture de fichiers)
 BLOQUES = re.compile(r"^/(w/mobile/(f|m|st|hls)/|w/flux/|w/mobile/hls)")
 
 
@@ -136,7 +137,7 @@ def installer(contexte, journal, base="http://127.0.0.1:8480", lent=None, panne=
             return route.fulfill(status=int(panne.get(p) or panne.get("*")), content_type="application/json", body=json.dumps({"ok": False, "erreur": "simulée"}))
         if lent and p in lent:
             time.sleep(lent[p] / 1000.0)
-        autorise = meth == "GET" and (p in LECTURES or STATIQUE.match(p))
+        autorise = meth == "GET" and (p in LECTURES or STATIQUE.match(p) or MEDIAS.match(p))
         if p == "/w/profil":
             autorise = True     # ne pose qu'un cookie de profil
         if autorise:
@@ -182,7 +183,7 @@ def nouveau_contexte(nav, moteur, largeur, theme="sombre", journal=None, base="h
         if(u.origin!==location.origin||R.test(u.pathname)||a.hasAttribute('download')){ev.preventDefault();window.__liensArretes.push(a.getAttribute('href').slice(0,80))}};
       addEventListener('click',arreter,true);addEventListener('auxclick',arreter,true)})()""")
     c.add_init_script("try{localStorage.setItem('aide-vue','1');localStorage.setItem('nouveautes-vues','x');localStorage.setItem('vue','accueil');"
-                      "localStorage.setItem('profil','%s');localStorage.setItem('theme','%s');localStorage.removeItem('filtres')}catch(e){}" % (profil, theme))
+                      "localStorage.setItem('profil','%s');localStorage.setItem('qui','%s');localStorage.setItem('theme','%s');localStorage.removeItem('filtres')}catch(e){}" % (profil, profil, theme))   # pwa-suite-20261224 : profil du foyer choisi (sinon « Qui regarde ? » couvre la page)
     # confirm / alert / prompt : refusés automatiquement (un « Annuler » ne déclenche rien) ; window.open et schémas d'applis neutralisés
     c.add_init_script("window.confirm=()=>false;window.alert=()=>{};window.prompt=()=>null;window.open=()=>null;"
                       "window.__navs=[];try{const d=Object.getOwnPropertyDescriptor(Location.prototype,'href');}catch(e){}")
@@ -257,7 +258,25 @@ def capture_fin(proc, fichier):
     d["sortie"].close()
     appels = list(d["lignes"])
     hors = [x for x in appels if x.endswith(" TV") or not LECTURE_KODI.match(x.split(" ", 2)[2])]
-    return {"paquets": d["paquets"], "appels": appels[:200], "methodes": sorted(set(x.split(" ", 2)[2] for x in appels)), "hors_lecture": hors}
+    # pwa-suite-20261224 : la notification « Disponible » affichée sur la box (GUI.ShowNotification) suit un webhook de Radarr / Sonarr (une
+    # vraie arrivée, pas l'essai) : expliquée si le serveur a reçu un webhook dans les 10 s qui précèdent.
+    expliques = []
+    if any(x.endswith(" GUI.ShowNotification") for x in hors):
+        try:
+            r = subprocess.run(["docker", "logs", "--since", "2h", "media-demandes"], capture_output=True, text=True, timeout=30)
+            hooks = [time.mktime(time.strptime(l[:19], "%Y-%m-%d %H:%M:%S")) for l in (r.stdout + r.stderr).splitlines()
+                     if re.match(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d POST /webhook ", l)]
+            jour = time.strftime("%Y-%m-%d ")
+            for x in hors:
+                if x.endswith(" GUI.ShowNotification"):
+                    t = time.mktime(time.strptime(jour + x.split(" ", 1)[0][:8], "%Y-%m-%d %H:%M:%S"))
+                    if any(0 <= t - h <= 10 for h in hooks):
+                        expliques.append(x)
+        except Exception:
+            expliques = []
+    hors = [x for x in hors if x not in expliques]
+    return {"paquets": d["paquets"], "appels": appels[:200], "methodes": sorted(set(x.split(" ", 2)[2] for x in appels)), "hors_lecture": hors,
+            "notifications_arrivee": expliques}
 
 
 def journaux_serveur(depuis):
@@ -275,7 +294,11 @@ def journaux_serveur(depuis):
         # le journal du serveur n'écrit que « POST /w » : les POST /w/profil de l'essai (cookie de profil, rien d'enregistré) sont décomptés ;
         # le reste (autre client, ou écriture passée malgré l'aiguilleur) est signalé
         out["essai_post_profil"] = sum(1 for j in JOURNAUX for x in j.reelles if x.startswith("POST /w/profil"))
-        out["ecritures_non_expliquees"] = max(0, len(out["demandes_ecritures"]) - out["essai_post_profil"])
+        # pwa-suite-20261224 : le serveur marque « autre-client » une écriture qui n'a pas l'en-tête des essais (toutes les requêtes de l'essai
+        # le portent) : jmorin qui se sert de la page pendant l'essai. Elles sont listées à part, pas comptées comme écriture de l'essai.
+        out["autres_clients"] = [x for x in out["demandes_ecritures"] if x.rstrip().endswith(" autre-client")]
+        propres = [x for x in out["demandes_ecritures"] if not x.rstrip().endswith(" autre-client")]
+        out["ecritures_non_expliquees"] = max(0, len(propres) - out["essai_post_profil"])
     except Exception as e:
         out["erreur_demandes"] = str(e)
     try:
@@ -295,4 +318,7 @@ def journaux_serveur(depuis):
                 except OSError:
                     pass
     out["donnees_modifiees"] = sorted(modifies)
+    if modifies and out.get("autres_clients") and not out.get("ecritures_non_expliquees"):
+        # pwa-suite-20261224 : écritures d'un autre client seulement (marquées par le serveur) : les fichiers changés sont les siens
+        out["donnees_autre_client"], out["donnees_modifiees"] = out["donnees_modifiees"], []
     return out

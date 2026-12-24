@@ -1,0 +1,17 @@
+{
+ "lisez_moi": "Films disponibles en édition IMAX (cadre étendu 1.90, « IMAX Enhanced ») chez Disney+ : liste PUBLIQUE recopiée le 24/12/2026 (home-cinema-v2-20261224, B-6). Ces éditions n'existent qu'en streaming (WEB-DL) : les disques UHD de ces films sont en 2.39. Ne contient aucune information de la maison. Sert à la simulation seulement.",
+ "maj": "2026-12-24",
+ "sources": [
+  {"url": "https://hd-report.com/list-of-imax-enhanced-movies-on-disney-plus", "quoi": "liste tenue à jour (« as of Sept 2, 2026 »), 26 titres", "lu": "2026-12-24"},
+  {"url": "https://press.disneyplus.com/news/imax-enhanced-on-disney-plus-launches-november-12-disney-plus-day", "quoi": "communiqué Disney+ du 08/11/2021, 13 premiers titres", "lu": "2026-12-24"},
+  {"url": "https://www.disneyplus.com/en-ca/welcome/imax-enhanced", "quoi": "page Disney+ (extrait de 8 titres)", "lu": "2026-12-24"}
+ ],
+ "films": [
+  ["Ant-Man and the Wasp", 2018], ["Ant-Man and the Wasp: Quantumania", 2023], ["Avengers: Endgame", 2019], ["Avengers: Infinity War", 2018],
+  ["Black Panther", 2018], ["Black Panther: Wakanda Forever", 2022], ["Black Widow", 2021], ["Captain America: Brave New World", 2025],
+  ["Captain America: Civil War", 2016], ["Captain Marvel", 2019], ["Doctor Strange", 2016], ["Doctor Strange in the Multiverse of Madness", 2022],
+  ["Eternals", 2021], ["Iron Man", 2008], ["Guardians of the Galaxy", 2014], ["Guardians of the Galaxy Vol. 2", 2017], ["Guardians of the Galaxy Vol. 3", 2023],
+  ["Lightyear", 2022], ["Queen Rock Montreal", 1981], ["Shang-Chi and the Legend of the Ten Rings", 2021], ["The Marvels", 2023], ["Thor: Ragnarok", 2017],
+  ["Thor: Love and Thunder", 2022], ["The Fantastic Four: First Steps", 2025], ["Tron: Ares", 2025], ["Star Wars: The Mandalorian and Grogu", 2026]
+ ]
+}

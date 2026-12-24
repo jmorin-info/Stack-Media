@@ -1,0 +1,9 @@
+[Unit]
+Description=Pistes audio : observation des choix de LPM comparés à la table de la station (V3-06 phase 1, lecture seule)
+Documentation=file:///srv/media-stack/GUIDE.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/pistes-audio.py --observer
+Nice=10
+TimeoutStartSec=60

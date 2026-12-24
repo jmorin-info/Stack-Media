@@ -1,0 +1,10 @@
+[Unit]
+Description=Retour automatique des remplacements au son perdu : 11:05 et 17:05 (hors fenêtre de nuit des remplacements)
+
+[Timer]
+OnCalendar=*-*-* 11,17:05:00
+RandomizedDelaySec=2min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -19,7 +19,9 @@ sys.path.insert(0, ICI)
 from epreuve import etat_cache   # noqa: E402
 
 SORTIE = '/srv/media-stack/config/qualite/preuve'
-PLAFOND_SEMAINE = 5          # drop-in revue-20261218-plafond.conf (décision de la revue du 18/12)
+# revue-semaine-20261224 : le rythme n'est plus « 5 / 7 jours » (revue du 18/12) mais celui de la décision D1 du 24/12 :
+# qualite_lib.rythme()['par_nuit'] (3) remplacements par nuit, soit 21 sur 7 jours (même valeur que --max-remplacements de media-qualite-audit).
+PLAFOND_SEMAINE = 7 * int(Q.rythme().get('par_nuit', 3))
 
 
 def epreuves():

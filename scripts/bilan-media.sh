@@ -27,7 +27,12 @@ TRIDENT=/srv/media/trident
 BOX=${MEDIA_BILAN_BOX:-}                   # vide : COREELEC_HOST de secrets/media.env (lu plus bas, une seule source)
 SEUIL_ADEBRID_J=7          # alerte si AllDebrid expire dans <= 7 jours
 SEUIL_POOL_PCT=10          # alerte si espace libre du pool < 10 %
-SEUIL_TRIDENT_GO=50        # alerte si espace libre du Trident < 50 Go
+SEUIL_TRIDENT_GO=400       # alerte si espace libre du Trident < 400 Go (avant : 50, sous tous les arrêts des tâches)
+# socle-20261224 (constat 5) : seuils lus dans config/seuils-espace.json (scripts/seuils_espace.py) ; valeurs ci-dessus si illisible
+while IFS== read -r _k _v; do
+  case $_k in trident_alerte_go) SEUIL_TRIDENT_GO=${_v%%.*} ;; pool_alerte_libre_pct) SEUIL_POOL_PCT=${_v%%.*} ;; esac
+done < <(/usr/bin/python3 -I "$PILE/scripts/seuils_espace.py" 2>/dev/null || true)
+unset _k _v
 SEUIL_SAUV_H=48            # alerte si derniere sauvegarde de config > 48 h
 SEUIL_BOX_H=24             # alerte si box injoignable depuis > 24 h
 BOX_CPL=${MEDIA_BILAN_BOX_CPL:-}           # IP de secours de la box (Ethernet/CPL) : vide = COREELEC_HOST_SECOURS de media.env, sinon aucun secours
@@ -433,6 +438,17 @@ check_veille_coreelec() {
 }
 
 
+# ------------------------------------------------------------------ veille des firmwares de la box (A-12, home-cinema-v1-20261224)
+# avdvplus au-dela de R10 et CoreELEC 22 finale : scripts/veille-firmware-box.py (2 GET vers l'API publique GitHub, une fois par jour au plus,
+# notification « Box : ... » une seule fois par nouveaute, rangee au bilan du matin par la politique des notifications). Rien n'est installe.
+# Retour : remettre ce fichier depuis /var/lib/autre-service/sauvegardes/home-cinema-v1-20261224/scripts/bilan-media.sh
+check_veille_firmware() {
+  local m=--appliquer l; [[ $MODE == --simuler || $OPT == --simuler ]] && m=--simuler
+  while IFS= read -r l; do [[ $l == "LIGNE "* ]] && ligne "$(propre "${l#LIGNE }" 220)"; done \
+    < <(VEILLE_FIRMWARE_ETAT="$ETAT/veille-firmware.json" timeout 60 python3 -I "$PILE/scripts/veille-firmware-box.py" "$m" 2>/dev/null || true)
+  return 0
+}
+
 # ------------------------------------------------------------------ copie hors site chiffree (sauvegarde-hors-site.sh, timer hebdo ; actif SEULEMENT si le timer est active)
 check_hors_site() {
   local d=/var/lib/hors-site/disque-derniere-copie j # disque USB chiffre chez un proche : rotation conseillee tous les 90 j (information, pas d'alerte quotidienne)
@@ -623,7 +639,7 @@ check_conteneurs
 if (( COMPLET )); then check_apps; fi
 check_espace; check_smart; check_tests_disques; check_alldebrid; check_corbeille_radarr
 if (( COMPLET )); then check_indexeurs; check_files; check_comptes; check_liens_debrid; fi
-check_sauvegarde; check_sauvegarde_privee; check_hors_site; check_sauvegarde_box; check_box; check_veille_coreelec
+check_sauvegarde; check_sauvegarde_privee; check_hors_site; check_sauvegarde_box; check_box; check_veille_coreelec; check_veille_firmware
 if (( COMPLET )); then check_cloisonnement; check_journaux; fi
 
 if [[ $MODE == --alertes ]]; then

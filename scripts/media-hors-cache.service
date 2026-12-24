@@ -1,0 +1,11 @@
+[Unit]
+Description=Releases hors cache AllDebrid : liste noire 48 h, controle par infohash, quota de prises reserve (V1-12)
+Documentation=file:///srv/media-stack/GUIDE.md
+After=media-stack.service docker.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/hors-cache.py --appliquer
+Nice=10
+TimeoutStartSec=15min

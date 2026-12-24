@@ -209,7 +209,7 @@ async function action(a,v,f,b){
   if(a==="tel"||a==="tv"){
     b.disabled=true;const old=b.innerHTML;b.innerHTML=`${I("loader-circle")} Préparation…`;
     let r=await post("/w/versions/regarder",{cle,vid:v.id,ou:a==="tv"?"tv":"telephone"});
-    if(r.confirmer&&confirm(r.message))r=await post("/w/versions/regarder",{cle,vid:v.id,ou:"tv",confirmer:true});
+    if(r.confirmer&&await confirmerPage(r.message))r=await post("/w/versions/regarder",{cle,vid:v.id,ou:"tv",confirmer:true});
     b.disabled=false;b.innerHTML=old;
     if(r.perime){say(r.message,"err");return}
     if(!r.ok){say(r.message||"Lecture impossible","err");return}
@@ -221,9 +221,9 @@ async function action(a,v,f,b){
   }
   if(a==="prendre"){
     const garder=!!(f.querySelector("[data-vx-g]")||{}).checked;
-    if(!confirm(`Prendre « ${v.titre_court} » (${v.taille_txt}) pour ta médiathèque ? L'ancienne version reste en place jusqu'à l'arrivée et la vérification de la nouvelle.`))return;
+    if(!await confirmerPage(`Prendre « ${v.titre_court} » (${v.taille_txt}) pour ta médiathèque ? L'ancienne version reste en place jusqu'à l'arrivée et la vérification de la nouvelle.`))return;
     let r=await post("/w/versions/prendre",{cle,vid:v.id,garder});
-    if(r.confirmer_disque){if(!confirm(r.message))return;r=await post("/w/versions/prendre",{cle,vid:v.id,garder,confirme_disque:true})}
+    if(r.confirmer_disque){if(!await confirmerPage(r.message))return;r=await post("/w/versions/prendre",{cle,vid:v.id,garder,confirme_disque:true})}
     say(r.message||"",r.ok?"ok":"err");if(r.ok){f.close();charger(false)}return;
   }
   if(a==="prevenir"){const r=await post("/w/versions/prevenir",{cle,vid:v.id});say(r.message||"",r.ok?"ok":"err");return}

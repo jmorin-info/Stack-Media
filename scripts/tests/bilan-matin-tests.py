@@ -147,6 +147,33 @@ diun = [{"time": t0 + 6.5 * 3600, "title": "Nouvelle version : binwiederhier/ntf
         {"time": t0 + 6.5 * 3600 + 4, "title": "Nouvelle version : cleanuparr/cleanuparr 2.11.5", "tags": ["mise à jour"], "topic": "media", "message": "…"}]
 b = B.composer(faits(messages=faits()["messages"] + diun))
 verifier("Diun : mises à jour d'images = machinerie, absentes du bilan (notifs-20261223)", "versions d'images" not in b["texte"] and "ntfy" not in b["texte"])
+# qualite-decisions-20261224 : garde d'espace des remplacements « meilleure version » : une ligne claire, aucune action ni notification à part
+b = B.composer(faits(sante=dict(faits()["sante"], garde_espace={"quand": t0 + 3 * 3600, "libre_go": 280, "seuil_go": 300})))
+verifier("garde d'espace : une ligne claire (Go libres et seuil), sans « À regarder »",
+         "Remplacements « meilleure version » suspendus cette nuit : le Trident n'avait que 280 Go libres (seuil 300 Go)." in b["texte"]
+         and "À regarder" not in b["texte"])
+verifier("garde d'espace : rien quand elle n'a pas bloqué", "suspendus" not in B.composer(faits())["texte"])
+# qualite-decisions-20261224 : rythme des remplacements (3 par nuit de 12:00 à 12:00) et garde d'espace, sur données fabriquées
+import sqlite3
+verifier("nuit : vendredi 21:00 et samedi 03:10 sont la même nuit",
+         Q.debut_nuit(datetime.datetime(2026, 12, 25, 21, 0)) == Q.debut_nuit(datetime.datetime(2026, 12, 26, 3, 10)) == datetime.datetime(2026, 12, 25, 12, 0))
+_db = sqlite3.connect(":memory:")
+_db.execute("CREATE TABLE remplacements(date TEXT, statut TEXT)")
+_db.executemany("INSERT INTO remplacements VALUES (?,?)", [("2026-12-25 11:59:00", "ok"), ("2026-12-25 21:05:00", "ok"),
+                                                             ("2026-12-26 03:12:00", "grabbed"), ("2026-12-26 03:20:00", "annule")])
+verifier("remplacements de la nuit : annulés et nuit d'avant exclus", Q.remplacements_nuit(_db, datetime.datetime(2026, 12, 26, 4, 0)) == 2)
+with tempfile.TemporaryDirectory() as t:
+    _anc = (Q.TRIDENT, Q.RYTHME, Q.RYTHME_ETAT)
+    Q.TRIDENT, Q.RYTHME, Q.RYTHME_ETAT = t + "/pas-monte", t + "/rythme.json", t + "/rythme-etat.json"
+    verifier("réglages par défaut : 3 par nuit, 300 Go", Q.rythme() == {"par_nuit": 3, "trident_libre_min_go": 300})
+    open(Q.RYTHME, "w").write('{"trident_libre_min_go": 500}')
+    ok_, libre_, seuil_ = Q.garde_espace_trident("test")
+    verifier("Trident non monté : aucun remplacement, seuil réglable lu", not ok_ and seuil_ == 500)
+    e_ = __import__("json").load(open(Q.RYTHME_ETAT))
+    verifier("blocage noté pour le bilan du matin", e_["bloque"] and e_["dernier_blocage"]["seuil_go"] == 500)
+    Q.TRIDENT = t                                        # dossier ordinaire : pas un point de montage -> refus aussi (prudence)
+    verifier("dossier non monté refusé", not Q.garde_espace_trident("test", ecrire=False)[0])
+    Q.TRIDENT, Q.RYTHME, Q.RYTHME_ETAT = _anc
 b = B.composer(faits(arr=None, messages=[], erreurs=["arr : URLError"]))
 verifier("historique illisible : dit sans planter", "illisible" in b["texte"] and "Lecture incomplète" in b["texte"])
 

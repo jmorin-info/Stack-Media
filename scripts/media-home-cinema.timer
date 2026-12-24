@@ -1,0 +1,9 @@
+[Unit]
+Description=Relevés home cinéma quotidiens (07:05 : après la table des pistes de 05:50, avant le bilan du matin de 07:30) (home-cinema-v1-20261224)
+
+[Timer]
+OnCalendar=*-*-* 07:05:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

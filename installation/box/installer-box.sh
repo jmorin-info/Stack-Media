@@ -57,6 +57,10 @@ exec > >(tee -a "$JOURNAL") 2>&1
 TMP=$(mktemp -d /tmp/kit-box.XXXXXX)
 ST=$R/storage; KD=$ST/.kodi; UD=$KD/userdata; AD=$KD/addons; KM=$ST/.kit-maison
 KB=(python3 -I "$ICI/outils/kit_box.py")
+# kit-suite-20261224 : options de box.env désactivables (« non ») : lues par kit_box.py (add-ons maison, chaîne du skin, touches)
+QUI_REGARDE=$(cfg QUI_REGARDE oui)
+[[ $QUI_REGARDE =~ ^(oui|non)$ ]] || { echo "ERREUR : QUI_REGARDE = oui ou non (box.env)" >&2; exit 2; }
+export KB_SANS=""; [[ $QUI_REGARDE == non ]] && KB_SANS=QUI_REGARDE
 KODI_ARRETE=0; SSH_MAITRE=0; ETAPE=""
 
 etape() { ETAPE=$1; echo; echo "=== $(date +%T) $1"; }

@@ -12,7 +12,7 @@ francais ; aucune piste locale perdue : une VOSTFR seule, qui perdrait la VF, n'
 gains de langue des films de PRIORITE_LANGUE (pilote VF clos le 18/12), puis autres gains de langue, puis gains de qualite.
 Ces films (profil 10 « Local », non surveilles) sont examines en tete de chaque passage ; le profil adapte n'est pose qu'au grab.
 Remplacement : meme methode que le remplacement VF (profil Radarr adapte pose au moment du grab, release choisie envoyee a Radarr,
-ancien fichier -> corbeille Radarr 14 jours, verification apres import par qualite-dv-file.py).
+ancien fichier -> corbeille Radarr 30 jours, verification apres import par qualite-dv-file.py).
 
 usage : python3 -I qualite-audit.py --simuler | --appliquer [options]
   --max-recherches N     films examines par passage (defaut 400 ; ~25 s par film : les moins recemment examines d'abord)
@@ -140,14 +140,19 @@ def phase_enquete(radarr, db, films, args):
             # (a) strictement meilleure en qualite, langues conformes (comportement d'origine)
             for c in cands:
                 if not Q.meilleur_que(c, etat):
-                    break
+                    continue                 # audit-expert-integration-20261224 : un « à choisir » (son perdu...) n'arrête plus l'examen
                 h = c['rel']['infoHash']
                 if deja_tente(db, film['id'], h):
                     continue
                 cache = Q.en_cache_alldebrid(h)
                 if cache:
+                    import mesure_avant_prise as MAP   # audit-expert-integration-20261224, lot 2 (c5_mesure_avant_prise) : mesurée avant la prise
+                    garder, c, motif_m = MAP.confirmer(film, c, etat)
+                    if not garder:
+                        L(f"  {film['title']} : {c['rel']['title'][:80]} écartée après mesure ({motif_m})")
+                        continue
                     meilleur = c; motif = 'qualite'; break
-        verdict = ('gain de langue' if motif == 'langue' else 'meilleure') if meilleur else ('aucune meilleure en cache' if cands and Q.meilleur_que(cands[0], etat) else 'a jour')
+        verdict = ('gain de langue' if motif == 'langue' else 'meilleure') if meilleur else ('aucune meilleure en cache' if any(Q.meilleur_que(c, etat) for c in cands) else 'a jour')
         db.execute('INSERT OR REPLACE INTO audit VALUES (?,?,?,?,?)', (film['id'], Q.horodatage(), etat['tier'] + etat['audio'] / 10,
                    json.dumps({'titre': meilleur['rel']['title'], 'tier': meilleur['tier'], 'dv': meilleur['dv'], 'motif': motif}) if meilleur else None, verdict))
         db.commit()
@@ -207,6 +212,7 @@ def lancer_remplacement(radarr, db, p, seuil):
             detail = 'gain-langue attendu ' + '/'.join(sorted(attendu))   # controle apres import : qualite-dv-file.py
         db.execute('INSERT INTO tentatives VALUES (?,?,?,?)', (film['id'], h, Q.horodatage(), 'envoyee'))
         radarr('POST', '/release', x)
+        Q.plafond_noter('qualite-audit', 'film', x.get('size', 0), film.get('title', ''))   # socle-suite-20261224 (constat 6) : plafond commun de la nuit
         db.execute('''INSERT INTO remplacements(film_id,titre,date,statut,ancien_fichier_id,ancien_chemin,ancien_rang,ancien_langues,ancien_dv,release,release_rang,attendu_dv,
                       profil_avant,monitored_avant,profil_pose,indexeur,detail) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
                    (film['id'], film['title'], Q.horodatage(), 'grabbed', etat['fichier_id'], etat['chemin'], etat['tier'], '/'.join(sorted(etat['langues'])), etat['dv'],
@@ -218,12 +224,20 @@ def lancer_remplacement(radarr, db, p, seuil):
 
 def phase_application(radarr, db, props, args):
     restant = args['max_remplacements'] - remplacements_7j(db)
-    L(f"application : {len(props)} propositions, plafond hebdomadaire restant {restant}")
+    # qualite-decisions-20261224 (decision D1 de jmorin) : au plus rythme()['par_nuit'] (3) remplacements par nuit, partages avec la file remux
+    restant = min(restant, Q.rythme()['par_nuit'] - Q.remplacements_nuit(db))
+    L(f"application : {len(props)} propositions, plafond restant {restant} (nuit {Q.remplacements_nuit(db)}/{Q.rythme()['par_nuit']}, 7 j {remplacements_7j(db)}/{args['max_remplacements']})")
     faits = []
     fin = time.time() + args['duree_max'] * 3600
     for p in props:
         if restant <= 0:
-            L('plafond hebdomadaire atteint'); break
+            L('plafond atteint (nuit ou 7 jours)'); break
+        ok_esp, libre, seuil = Q.garde_espace_remplacement('qualite-audit')
+        if not ok_esp:
+            L(f'garde d espace : disque des corbeilles (pool) {libre:.0f} Go libres < {seuil} Go : aucun remplacement'); break
+        okc, rc = Q.plafond_autoriser('qualite-audit', 'film', p['cand']['rel'].get('size', 0))   # socle-suite-20261224 (constat 6) : plafond commun de la nuit
+        if not okc:
+            L(rc + ' : fin du passage'); break
         while True:
             if time.time() > fin:
                 L('duree maximale atteinte'); return faits
@@ -275,7 +289,7 @@ def retour(radarr, db, rid):
     print(f"profil {r['profil_avant']} et surveillance {r['monitored_avant']} remis pour « {r['titre']} ».")
     nom = os.path.basename(r['ancien_chemin'])
     trouve = glob.glob('/srv/media/library/.corbeille/radarr/**/' + glob.escape(nom), recursive=True)
-    print('ancien fichier en corbeille Radarr :' , trouve[0] if trouve else 'introuvable (purge de 14 jours passee ?)')
+    print('ancien fichier en corbeille Radarr :' , trouve[0] if trouve else 'introuvable (purge de 30 jours passee ?)')
     if trouve:
         print('pour le remettre :  mv', repr(trouve[0]), repr(r['ancien_chemin'].replace('/data/trident/films', '/srv/media/trident/Films').replace('/data/library', '/srv/media/library')), '  puis Radarr > Film > Actualiser et scanner')
     print('(le nouveau fichier reste en place tant que vous ne le supprimez pas dans Radarr)')
@@ -325,7 +339,7 @@ def main():
         resume = ', '.join(f"{v} en {('DV ' + k.replace('7-', 'P7 ')) if k not in ('aucun',) else 'HDR10/SDR'}" for k, v in par.items())
         nl = sum(1 for p in faits if p['motif'] == 'langue')
         if nl: resume += f" ; dont {nl} pour gain de langue (VF seule -> MULTi)"
-        Q.ntfy('Meilleure qualité : remplacements lancés', f"{len(faits)} films remplaces ({resume}). L'ancien fichier est en corbeille Radarr 14 jours. Detail : python3 -I scripts/qualite/qualite-audit.py --etat", 3, 'sparkles')
+        Q.ntfy('Meilleure qualité : remplacements lancés', f"{len(faits)} films remplaces ({resume}). L'ancien fichier est en corbeille Radarr 30 jours. Detail : python3 -I scripts/qualite/qualite-audit.py --etat", 3, 'sparkles')
     L(f"fin : {len(faits)} remplacements lances")
 
 if __name__ == '__main__':

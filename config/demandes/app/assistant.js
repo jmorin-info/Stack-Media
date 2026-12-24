@@ -203,8 +203,8 @@ dlg.addEventListener("click",async e=>{
   if(a==="annuler"){const c=b.closest(".as-conf");if(c)c.remove();return}
   if(a==="garder-disque"||a==="remettre"){
     const c=b.closest(".as-conf"),x=c&&(c._garder||c._remettre);if(!x)return;
-    if(a==="garder-disque"&&!confirm("Garder « "+(x.titre||"ce titre")+" » sur le disque ?\nCopie à l'identique, vérifiée ; elle se met en pause pendant les lectures sur la télé."))return;
-    if(a==="remettre"&&!confirm("Remettre « "+(x.titre||"ce titre")+" » dans la médiathèque ? Le titre est redemandé."))return;
+    if(a==="garder-disque"&&!await confirmerPage("Garder « "+(x.titre||"ce titre")+" » sur le disque ?\nCopie à l'identique, vérifiée ; elle se met en pause pendant les lectures sur la télé."))return;
+    if(a==="remettre"&&!await confirmerPage("Remettre « "+(x.titre||"ce titre")+" » dans la médiathèque ? Le titre est redemandé."))return;
     b.disabled=true;
     const d=a==="remettre"?await post("/w/action",{action:"demander",type:x.type,tmdb:+x.tmdb,profil}):await post("/w/garder-local",{type:x.type,tmdb:+x.tmdb,action:"garder",profil:"parent",origine:"8480"});
     msg(d.message||d.erreur||(d.ok?"Fait.":"Refusé."),d.ok===false?"err":"ok");c.querySelector(".bt").replaceWith(Object.assign(document.createElement("div"),{textContent:d.ok===false?"Refusé.":"Demandé."}));

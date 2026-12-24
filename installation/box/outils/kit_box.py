@@ -260,6 +260,11 @@ def cmd_addons_preparer(lock, cache, sortie, hors_ligne=False):
 
 
 # ------------------------------------------------------------------------------------------------ skin
+def option_active(nom):
+    """kit-suite-20261224 : option de la box désactivée par box.env (installer-box.sh exporte KB_SANS = options à « non »)."""
+    return nom not in [x.strip() for x in os.environ.get("KB_SANS", "").split(",") if x.strip()]
+
+
 def lire_chaine(chemin):
     out = []
     for l in open(chemin, encoding="utf-8"):
@@ -267,8 +272,9 @@ def lire_chaine(chemin):
         if not l or l.startswith("#"):
             continue
         p = l.split("|")
-        si = p[4][3:] if len(p) > 4 and p[4].startswith("si:") else ""
-        out.append({"nom": p[0], "type": p[1], "script": p[2], "fichiers": [x for x in (p[3] if len(p) > 3 else "").split(",") if x], "si": si})
+        si = next((x[3:] for x in p[4:] if x.startswith("si:")), "")
+        opt = next((x[4:] for x in p[4:] if x.startswith("opt:")), "")   # étape jouée seulement si l'option de box.env est active
+        out.append({"nom": p[0], "type": p[1], "script": p[2], "fichiers": [x for x in (p[3] if len(p) > 3 else "").split(",") if x], "si": si, "opt": opt})
     return out
 
 
@@ -284,6 +290,10 @@ def cmd_skin_construire(skin, kit, chaine):
     ko = 0
     sautees = set()
     for e in lire_chaine(chaine):
+        if e["opt"] and not option_active(e["opt"]):
+            log("  -- %-28s sautée (option %s=non dans box.env)" % (e["nom"], e["opt"]))
+            sautees.add(e["nom"])
+            continue
         if e["si"] and e["si"] in sautees:
             log("  -- %-28s sautée (dépend de « %s », sautée)" % (e["nom"], e["si"]))
             sautees.add(e["nom"])
@@ -402,6 +412,10 @@ def cmd_maison_preparer(kit, liste, sortie, serveur=None, secours=None):
         if not l or l.startswith("#"):
             continue
         aid, rel = l.split("|")[:2]
+        opt = next((x[4:] for x in l.split("|")[2:] if x.startswith("opt:")), "")
+        if opt and not option_active(opt):
+            log("  -- %s : non posé (option %s=non dans box.env)" % (aid, opt))
+            continue
         src = os.path.join(kit, rel)
         if not os.path.isfile(os.path.join(src, "addon.xml")):
             die("add-on maison absent du kit : %s (%s)" % (aid, src))
@@ -655,6 +669,9 @@ def cmd_generer(conf_json, sortie):
     os.makedirs(km, exist_ok=True)
     copier_propre(os.path.join(kit, "bouton-marche", "zz-bouton-marche-ignorer.xml"), os.path.join(km, "zz-bouton-marche-ignorer.xml"))
     copier_propre(os.path.join(kit, "episode-suivant", "zz-episode-suivant.xml"), os.path.join(km, "zz-episode-suivant.xml"))
+    qui = m.get("QUI_REGARDE", "oui") != "non" and option_active("QUI_REGARDE")   # kit-suite-20261224 : option de box.env
+    if qui:
+        copier_propre(os.path.join(kit, "qui-regarde", "zz-qui-regarde.xml"), os.path.join(km, "zz-qui-regarde.xml"))   # profils-box-20261224 : F7
     pkm = os.path.join(P, "keymaps")
     os.makedirs(pkm, exist_ok=True)
     copier_propre(os.path.join(kit, "menu-actions", "zz-menu-actions.xml"), os.path.join(pkm, "zz-menu-actions.xml"))
@@ -663,8 +680,17 @@ def cmd_generer(conf_json, sortie):
     os.makedirs(CFG, exist_ok=True)
     if tc.startswith("ugoos-"):
         shutil.copyfile(os.path.join(MODELES, "telecommandes", tc + ".conf"), os.path.join(CFG, "remote.conf"))
-    faits.append("touches : bouton Marche neutralisé, épisode suivant, menu d'actions, touche rouge (CEC)%s" % (
-        " ; télécommande %s (remote.conf officiel CoreELEC)" % tc if tc.startswith("ugoos-") else ""))
+    faits.append("touches : bouton Marche neutralisé, épisode suivant, menu d'actions, touche rouge (CEC)%s%s" % (
+        ", « Qui regarde ? » (F7)" if qui else "", " ; télécommande %s (remote.conf officiel CoreELEC)" % tc if tc.startswith("ugoos-") else ""))
+    # profils-box-20261224 : « Qui regarde ? » en tête du menu d'alimentation de l'accueil (nœud SkinVariables des profils)
+    entree = json.load(open(os.path.join(kit, "qui-regarde", "menu-alimentation-entree.json"), encoding="utf-8"))
+    for prof_dir in ([P] + ([E] if enfants else [])) if qui else []:
+        mf = os.path.join(prof_dir, "addon_data", "script.skinvariables", "nodes", "skin.arctic.fuse.3", "skinvariables-shortcut-powermenu.json")
+        if os.path.isfile(mf):
+            menu = json.load(open(mf, encoding="utf-8"))
+            if isinstance(menu, list) and not any(isinstance(x, dict) and x.get("path") == entree["path"] for x in menu):
+                with open(mf, "w", encoding="utf-8", newline="\n") as f:
+                    json.dump([entree] + menu, f, ensure_ascii=False, indent=4)
 
     # 6. CEC (peripheral_data) : box toujours éveillée (référence) ou qui suit la TV
     cec = ET.parse(os.path.join(MODELES, "cec_CEC_Adapter.xml")).getroot()

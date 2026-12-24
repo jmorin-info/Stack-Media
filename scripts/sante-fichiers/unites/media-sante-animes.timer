@@ -1,0 +1,10 @@
+[Unit]
+Description=Santé des fichiers, animés en doublage anglais seul : chaque nuit à 03:40 (après remplacements-langue et le contrôle de nuit)
+
+[Timer]
+OnCalendar=*-*-* 03:40:00
+RandomizedDelaySec=3min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

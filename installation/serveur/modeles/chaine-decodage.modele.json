@@ -1,0 +1,101 @@
+{
+ "lisez_moi": "Profil de décodage de la chaîne son de la maison (posé par le kit d'installation, à compléter à la main). LU POUR L'AFFICHAGE SEULEMENT : aucun script ne s'en sert pour choisir une version, une piste ou un fichier. Valeurs : true = prouvé, false = prouvé absent, \"a_verifier\" = pas encore observé. Une valeur ne passe à true qu'avec une source datée (notice, fiche du fabricant, ou ce que montre l'afficheur de la barre pendant une lecture). Contrôle : python3 -I scripts/home-cinema-releve.py --verifier-profil. Guide : installation/GUIDE-HOME-CINEMA.md",
+ "version": 1,
+ "maj": null,
+ "chaine": {
+  "lecteur": "",
+  "tv": "",
+  "barre": ""
+ },
+ "sources": {
+  "a-remplir": {
+   "quoi": "Rien n'est encore vérifié : remplir avec la notice de la barre, la fiche du téléviseur, puis l'afficheur de la barre",
+   "date": null,
+   "etiquette": "à faire",
+   "ref": "installation/GUIDE-HOME-CINEMA.md"
+  }
+ },
+ "formats": {
+  "truehd_atmos": {
+   "nom": "Dolby TrueHD Atmos (MAT)",
+   "tv_relaie": "a_verifier",
+   "barre_decode": "a_verifier",
+   "preuves": [
+    "a-remplir"
+   ],
+   "vu_afficheur": "a_verifier"
+  },
+  "truehd": {
+   "nom": "Dolby TrueHD",
+   "tv_relaie": "a_verifier",
+   "barre_decode": "a_verifier",
+   "preuves": [
+    "a-remplir"
+   ],
+   "vu_afficheur": "a_verifier"
+  },
+  "ddp_joc": {
+   "nom": "Dolby Digital Plus Atmos (JOC)",
+   "tv_relaie": "a_verifier",
+   "barre_decode": "a_verifier",
+   "preuves": [
+    "a-remplir"
+   ],
+   "vu_afficheur": "a_verifier"
+  },
+  "ddp": {
+   "nom": "Dolby Digital / Dolby Digital Plus",
+   "tv_relaie": "a_verifier",
+   "barre_decode": "a_verifier",
+   "preuves": [
+    "a-remplir"
+   ],
+   "vu_afficheur": "a_verifier"
+  },
+  "dtsx": {
+   "nom": "DTS:X",
+   "tv_relaie": "a_verifier",
+   "barre_decode": "a_verifier",
+   "preuves": [
+    "a-remplir"
+   ],
+   "vu_afficheur": "a_verifier"
+  },
+  "dtshd_ma": {
+   "nom": "DTS-HD Master Audio",
+   "tv_relaie": "a_verifier",
+   "barre_decode": "a_verifier",
+   "preuves": [
+    "a-remplir"
+   ],
+   "vu_afficheur": "a_verifier"
+  },
+  "dtshd_hra": {
+   "nom": "DTS-HD High Resolution",
+   "tv_relaie": "a_verifier",
+   "barre_decode": "a_verifier",
+   "preuves": [
+    "a-remplir"
+   ],
+   "vu_afficheur": "a_verifier"
+  },
+  "dts": {
+   "nom": "DTS (cœur 5.1, avec perte)",
+   "tv_relaie": "a_verifier",
+   "barre_decode": "a_verifier",
+   "preuves": [
+    "a-remplir"
+   ],
+   "vu_afficheur": "a_verifier"
+  },
+  "lpcm8": {
+   "nom": "LPCM 8 canaux",
+   "tv_relaie": "a_verifier",
+   "barre_decode": "a_verifier",
+   "preuves": [
+    "a-remplir"
+   ],
+   "vu_afficheur": "a_verifier"
+  }
+ }
+}

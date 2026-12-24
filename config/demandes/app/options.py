@@ -391,9 +391,16 @@ def fichiers(ids):
     sortie = {}
     films = {x.get("tmdbId"): x for x in D().titres_arr("movie")}
     series = {x.get("tmdbId"): x for x in D().titres_arr("tv")}
-    file_m = {x.get("movieId"): x for x in D().file_arr("movie") or []}
+    try:
+        file_m = {x.get("movieId"): x for x in D().file_arr("movie") or []}
+    except Exception:   # pwa-suite-20261224 : file d'attente illisible : les tailles des fichiers déjà là restent données
+        file_m = {}
     file_t = {}
-    for x in D().file_arr("tv") or []:
+    try:
+        file_q = D().file_arr("tv") or []
+    except Exception:
+        file_q = []
+    for x in file_q:
         file_t.setdefault(x.get("seriesId"), []).append(x)
     for k in ids[:200]:
         p = k.split(":")
@@ -418,7 +425,12 @@ def fichiers(ids):
                 if not (str(p[2]).isdigit() and str(p[3]).isdigit()):   # REVUE-CODE M-7 : un id mal formé n'abîme pas toute la réponse
                     sortie[k] = None
                     continue
-                liste, fic = episodes_sonarr(t["id"])
+                try:
+                    liste, fic = episodes_sonarr(t["id"])
+                except Exception as ex:   # pwa-suite-20261224 : Sonarr occupé (HTTP 500 le 24/12 à 12:40, 10 fois) : cet épisode sans taille, pas un 502
+                    log("fichiers : épisodes de la série %s illisibles (%s)" % (t.get("id"), type(ex).__name__))
+                    sortie[k] = None
+                    continue
                 e = next((x for x in liste if x["seasonNumber"] == int(p[2]) and x["episodeNumber"] == int(p[3])), None)
                 f = fic.get(e.get("episodeFileId")) if e and e.get("hasFile") else None
                 sortie[k] = fichier_episode(f, t) if f else None

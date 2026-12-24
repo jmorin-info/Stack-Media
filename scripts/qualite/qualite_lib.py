@@ -193,6 +193,210 @@ def vers_conteneur(chemin):
     """Chemin vu par Radarr (/data/...) : identique dans le conteneur de sonde (memes montages)."""
     return chemin
 
+# ---------------------------------------------------------------- home-cinema-v2-20261224 : interrupteurs de la vague 2 (plan 09, § 3)
+# Une règle par interrupteur : 'coupe' (rien), 'mesure' (le résultat est calculé et rangé dans des champs À PART : audio_servi,
+# faux_remux, hdr_douteux, edition... ; tier, audio, étiquettes et choix INCHANGÉS), 'actif' (la règle change le classement).
+# RÈGLE D'OR (consigne du 24/12) : n'est 'actif' par défaut qu'une règle qui ne peut conduire à AUCUN téléchargement ni remplacement nouveau.
+# Surcharge sans toucher au code : config/qualite/regles-v2.json, ex. {"b1_son_servi": "actif"} (absent = valeurs ci-dessous).
+# B-7 (« barre sans DTS ») n'est PAS ici : son interrupteur est dans config/home-cinema/chaine-decodage.json (secours_sans_dts.actif).
+REGLES_V2_FICHIER = os.environ.get('QUALITE_REGLES_V2', DONNEES + '/regles-v2.json')
+REGLES_V2_DEFAUT = {
+    'b1_son_servi': 'mesure',        # B-1 : son jugé sur la piste servie (rouvrirait des recherches : ACCORD de jmorin)
+    'b2_faux_remux': 'mesure',       # B-2 : faux remux mesuré rétrogradé + étiquette remux-nom-trompeur (ACCORD)
+    'b3_hdr_douteux': 'mesure',      # B-3 : HDR en 8 bits / en Rec.709 refusé après import (ACCORD)
+    'b4_seuil_remux_4k': 'coupe',    # B-4 : débit « remux » 2160p 45 -> 40 Mb/s (fichiers « Unknown » ou incohérents seulement)
+    'b5_debit_reference': 'actif',   # B-5 : la référence (règle de mesure, ne prend rien) ne départage plus deux remux par la taille
+    'b5_debit_candidats': 'coupe',   # B-5 : les scripts de remplacement départagent deux encodes par le débit (changerait la release prise)
+    'b6_garde_edition': 'actif',     # garde B-6 : jamais remplacer par une AUTRE édition (IMAX, longue, réalisateur...) : ne peut que retirer des candidats
+    'b6_editions': 'mesure',         # B-6 (décisions de jmorin du 24/12) : à palier égal ou supérieur, cinéma -> IMAX et cinéma -> longue permis et
+                                     # préférés ; jamais IMAX / longue -> cinéma ; IMAX <-> longue : « à choisir » (jamais automatique)
+    'b6_garder_les_deux': 'coupe',   # B-6 : IMAX / longue d'un palier INFÉRIEUR gardée EN PLUS du remux (téléchargerait : coupée, non codée)
+    # audit-expert-integration-20261224, LOT 1 (protections : ne peuvent que RETIRER des remplacements, jamais en déclencher) : ACTIVES PAR DÉFAUT
+    # (constat du relecteur, 24/12) : fichier absent ou illisible = protections actives, état écrit pour le bilan (regles-v2-etat.json)
+    'c1_son_garde': 'actif',         # E1 : un remplacement qui fait perdre le son servi (sans perte -> avec perte, objets -> sans objets) = « à choisir »
+    'c1_son_controle_apres': 'actif',   # E1 : contrôle après arrivée du son (promis et d'avant) ; actif = retour automatique tant que l'ancien est en corbeille
+    'c2_edition_ordre': 'actif',     # E2 : IMAX nommé -> remux du disque = « à choisir » (jamais interdit) ; cinéma -> IMAX de streaming = « à choisir »
+                                     # (ne bloque jamais le remux) ; montages Special Edition, Redux, Assembly, Rogue, Alternate, Roadshow reconnus
+    'c2_remux_devant_imax_streaming': 'coupe',   # réponse 3 de jmorin : remux lu par défaut, IMAX de streaming proposé ; actif = un WEB IMAX possédé
+                                     # peut être remplacé par le remux du disque (DÉCLENCHE : coupé tant que « garder les deux » n'existe pas)
+    'c3_dv_selon_master': 'actif',   # E5 / E6 : hybride vers remux HDR10 seulement si master justifié ET groupe de confiance ; P8 -> MEL jamais seul
+    'c4_noms_son': 'actif',          # E4 / E8 : « DTS:X » de WEB-DL = avec perte et objets (2) ; « TrueHD + DD+ Atmos » = TrueHD (4)
+    'c4_noms_son_hausse': 'coupe',   # E8 (LOT 2, hausse de rang : pourrait déclencher) : « DDPA » = DD+ Atmos (2) ; « Atmos » seul d'un remux = TrueHD Atmos (6)
+    'c5_mesure_avant_prise': 'coupe',   # LOT 2 : lecture chez le débrideur avant la prise (durée, pistes, DV réel, débit, cadence, cadre) pour toutes les files
+}
+REGLES_V2_FORCE = {}                 # tests et banc : valeurs imposées (prioritaires sur le fichier)
+_REGLES_V2_CACHE = {}
+
+def regle_v2(nom):
+    """Mode d'une règle de la vague 2 : 'coupe' | 'mesure' | 'actif'. Fichier illisible ou valeur inconnue : valeur par défaut."""
+    if nom in REGLES_V2_FORCE:
+        return REGLES_V2_FORCE[nom]
+    try:
+        mt = os.stat(REGLES_V2_FICHIER).st_mtime
+        if _REGLES_V2_CACHE.get('mt') != mt:
+            d = json.load(open(REGLES_V2_FICHIER))
+            _REGLES_V2_CACHE.clear(); _REGLES_V2_CACHE.update(mt=mt, d=d if isinstance(d, dict) else {})
+        v = _REGLES_V2_CACHE['d'].get(nom)
+    except (OSError, ValueError) as ex:
+        v = None
+        _etat_regles_illisible(type(ex).__name__)
+    return v if v in ('coupe', 'mesure', 'actif') else REGLES_V2_DEFAUT.get(nom, 'coupe')
+
+REGLES_V2_ETAT = DONNEES + '/regles-v2-etat.json'
+
+def _etat_regles_illisible(cause):
+    """audit-expert-integration-20261224 : fichier de règles absent ou illisible -> valeurs du code (protections actives) ; une ligne pour le
+    bilan du matin (même format que dv-perdu.json : ligne_bilan + quand), écrite au plus une fois par heure."""
+    if REGLES_V2_FORCE:
+        return
+    try:
+        anc = json.load(open(REGLES_V2_ETAT))
+        if time.time() - (anc.get('quand') or 0) < 3600:
+            return
+    except (OSError, ValueError):
+        pass
+    try:
+        tmp = REGLES_V2_ETAT + '.tmp'
+        json.dump({'quand': int(time.time()), 'cause': cause, 'ligne_bilan': 'Règles de qualité : fichier illisible (%s), protections par défaut' % cause},
+                  open(tmp, 'w'), ensure_ascii=False)
+        os.replace(tmp, REGLES_V2_ETAT)
+    except OSError:
+        pass
+
+# B-7 : profil de décodage de la chaîne (A-13). Seule la clé « secours_sans_dts.actif » est lue ici ; vrai = la barre ne décode plus le DTS.
+CHAINE_DECODAGE = os.environ.get('HOME_CINEMA_CHAINE', RACINE + '/config/home-cinema/chaine-decodage.json')
+SECOURS_SANS_DTS_FORCE = None        # tests : True / False imposé
+
+def secours_sans_dts():
+    """B-7 endormie : True seulement si chaine-decodage.json porte « secours_sans_dts »: {"actif": true}. Absent / illisible : False."""
+    if SECOURS_SANS_DTS_FORCE is not None:
+        return bool(SECOURS_SANS_DTS_FORCE)
+    try:
+        return (json.load(open(CHAINE_DECODAGE)).get('secours_sans_dts') or {}).get('actif') is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+# Sources déjà sur disque (aucune lecture de fichier vidéo) : table des pistes (pistes-audio.py, 05:50) et fiche image (dv-cm.py, nuit).
+PISTES_AUDIO = RACINE + '/config/demandes/data/pistes-audio.json'
+FICHE_IMAGE = DONNEES + '/fiche-image.json'
+SOURCES_V2 = {'pistes': None, 'fiches': None}      # tests / banc : dictionnaires imposés
+_SOURCES_CACHE = {}
+
+def _charger_source(nom, chemin):
+    if SOURCES_V2.get(nom) is not None:
+        return SOURCES_V2[nom]
+    try:
+        mt = os.stat(chemin).st_mtime
+        c = _SOURCES_CACHE.get(nom)
+        if not c or c[0] != mt:
+            d = json.load(open(chemin))
+            if nom == 'pistes':           # index par « dossier/fichier » (les chemins Kodi et Radarr diffèrent par la racine)
+                d = {'/'.join(k.split('/')[-2:]): v for k, v in d.items() if isinstance(v, dict) and v.get('type') == 'film'}
+            else:
+                d = d.get('titres') or {}
+            _SOURCES_CACHE[nom] = c = (mt, d)
+        return c[1]
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+def entree_pistes(chemin):
+    """Ligne de la table des pistes (film) pour un chemin Radarr ; None si inconnue."""
+    return _charger_source('pistes', PISTES_AUDIO).get('/'.join((chemin or '').split('/')[-2:]))
+
+def fiche_image(service, fichier_id, taille):
+    """Fiche image mesurée (dv-cm.py) d'un fichier PRÉCIS (clé service:id:taille ; un fichier changé n'a plus de fiche)."""
+    return _charger_source('fiches', FICHE_IMAGE).get(f'{service}:{fichier_id}:{taille}')
+
+def signalements_fiche(fiche):
+    return {s.get('code') for s in ((fiche or {}).get('signalements') or []) if s.get('gravite') == 'a-regarder'}
+
+# B-6 (garde seulement) : édition d'un nom de release ou de fichier. Absent / « Theatrical » = version cinéma.
+# home-cinema-v2-20261224 (B-6, décisions du 24/12) : « longue » réunit Extended, Unrated / Uncut, Ultimate, Director's Cut, Final Cut,
+# version longue ; « autre » = cas à part jamais traités comme longs (TV / censurée, fan edit, noir et blanc) ; « Theatrical » explicite = cinéma.
+RX_IMAX = re.compile(r'\bimax\b', re.I)
+RX_LONGUE = re.compile(r"\b(extended|unrated|uncut|ultimate|final[ ._-]?cut|version[ ._-]?longue|director'?s[ ._-]?(cut|edition))\b|\bdc\b(?=.*\b(remux|bluray|web)\b)", re.I)
+RX_AUTRE = re.compile(r'\b(tv[ ._-]?(cut|version)|censored|fan[ ._-]?edit|b&w|black[ ._-]?(and|&)[ ._-]?white|noir[ ._-]?et[ ._-]?blanc|chrome)\b', re.I)
+RX_OPEN_MATTE = re.compile(r'\bopen[ ._-]?matte\b', re.I)
+
+# audit-expert-integration-20261224 (E2, c2_edition_ordre actif) : montages longs / alternatifs que RX_LONGUE ne voyait pas (classés « cinéma »)
+RX_MONTAGES_AJOUT = re.compile(r"\b(special[ ._-]?edition|redux|assembly[ ._-]?cut|rogue[ ._-]?cut|alternat(e|ive)[ ._-]?(cut|version)|roadshow)\b", re.I)
+
+def montages_ajout_actifs():
+    return regle_v2('c2_edition_ordre') == 'actif'
+
+def edition(nom):
+    """'cinema' (aucune édition, ou « Theatrical »), 'imax', 'longue', 'imax+longue', 'open-matte' ou 'autre'."""
+    t = (nom or '').replace('{edition-', ' ').replace('}', ' ')
+    if RX_AUTRE.search(t):
+        return 'autre'
+    if RX_OPEN_MATTE.search(t) and not RX_IMAX.search(t):
+        return 'open-matte'
+    i, l = bool(RX_IMAX.search(t)), bool(RX_LONGUE.search(t)) or (montages_ajout_actifs() and bool(RX_MONTAGES_AJOUT.search(t)))
+    return 'imax+longue' if i and l else 'imax' if i else 'longue' if l else 'cinema'
+
+def edition_fine(nom):
+    """Édition avec le montage précis (« longue:extended », « longue:directors », « autre:tv »...) : deux montages longs différents
+    (Director's Cut contre Extended) ne sont jamais « la même édition »."""
+    t = (nom or '').replace('{edition-', ' ').replace('}', ' ').lower()
+    e = edition(t)
+    if e in ('cinema', 'imax', 'open-matte'):
+        return e
+    mots = sorted({re.sub(r"[ ._'-]", '', m.group(0)) for m in re.finditer(r"\b(extended|unrated|uncut|ultimate|final[ ._-]?cut|version[ ._-]?longue|director'?s|dc|tv[ ._-]?(cut|version)|censored|fan[ ._-]?edit|chrome|black[ ._-]?(and|&)[ ._-]?white|noir[ ._-]?et[ ._-]?blanc|b&w|imax)\b", t)})
+    if montages_ajout_actifs():
+        mots += [re.sub(r"[ ._'-]", '', m.group(0)) for m in RX_MONTAGES_AJOUT.finditer(t)]
+    mots = ['directors' if m in ('directors', 'dc') else m for m in mots]
+    return e + ':' + '+'.join(sorted(set(mots)))
+
+def passage_edition(avant, apres):
+    """B-6 : 'meme' | 'montee' (cinéma -> IMAX ou longue, voulu par jmorin) | 'a-choisir' (IMAX <-> longue) | 'interdit'."""
+    if avant == apres:
+        return 'meme'
+    ca, cb = avant.split(':')[0], apres.split(':')[0]
+    if ca == cb and ca in ('longue', 'imax+longue'):
+        return 'a-choisir'                         # deux montages longs différents
+    if ca == cb:
+        return 'interdit'
+    if ca == 'cinema' and cb in ('imax', 'longue'):
+        return 'montee'
+    if {ca, cb} <= {'imax', 'longue', 'imax+longue'}:
+        return 'a-choisir'
+    return 'interdit'
+
+SOURCE_DISQUE = re.compile(r'(?i)remux|bluray')
+
+def passage_edition_v2(avant, apres, qualite_candidat='', imax_streaming_possede=False):
+    """audit-expert-integration-20261224 (E2) : passage_edition corrigé. Le nom seul ne suffit pas à interdire :
+    IMAX nommé -> remux / encode du disque nommé « cinéma » = « à choisir » (même disque possible : Top Gun Maverick) ;
+    cinéma -> IMAX de streaming = « à choisir » (un WEB-DL IMAX ne doit jamais empêcher ensuite le remux de passer : IMAX seulement s'il est aussi
+    la meilleure image et le meilleur son) ; cinéma -> montage ajouté (Special Edition, Redux...) = « à choisir » (le lot 1 ne déclenche rien)."""
+    p = passage_edition(avant, apres)
+    ca, cb = avant.split(':')[0], apres.split(':')[0]
+    disque = bool(SOURCE_DISQUE.search(qualite_candidat or ''))
+    if p == 'interdit' and ca in ('imax', 'imax+longue') and cb == ('cinema' if ca == 'imax' else 'longue') and disque:
+        if imax_streaming_possede and 'remux' in (qualite_candidat or '').lower() and regle_v2('c2_remux_devant_imax_streaming') == 'actif':
+            return 'meme'                 # réponse 3 : le remux est lu par défaut (l'IMAX de streaming reste proposé)
+        return 'a-choisir'
+    if p == 'montee' and 'imax' in cb and not disque:
+        return 'a-choisir'
+    if p == 'montee' and cb == 'longue' and RX_MONTAGES_AJOUT.search(apres.replace('+', ' ')) and not RX_LONGUE.search(apres.split(':', 1)[-1].replace('+', ' ')):
+        return 'a-choisir'
+    return p
+
+def cadre_mesure(f, fiche=None):
+    """Rapport d'image MESURÉ d'un fichier possédé, ou None : cadre de l'hybride lu en entier (fiche image, offsets L5 / cropdetect), sinon
+    résolution codée quand elle est rognée (3840x1600 -> 2,40). Une image codée en 16:9 pleine (3840x2160) ne dit rien (bandes noires possibles)."""
+    h = (fiche or {}).get('hybride') or {}
+    m = re.match(r'(\d+)x(\d+)', ((f or {}).get('mediaInfo') or {}).get('resolution') or '')
+    if not m:
+        return None
+    w, H = int(m.group(1)), int(m.group(2))
+    c = h.get('cadre') or h.get('l5')
+    if c and len(c) == 4 and w > c[2] + c[3] and H > c[0] + c[1]:
+        return round((w - c[2] - c[3]) / (H - c[0] - c[1]), 2)
+    if H < w * 9 / 16 * 0.97:
+        return round(w / H, 2)
+    return None
+
 # ---------------------------------------------------------------- hierarchie de qualite (AM6B+)
 # tier : plus grand = meilleur. 2160p : remux DV P7 FEL > MEL > P8 / HDR10 > WEB DV > Bluray encode ; puis 1080p.
 def tier_fichier(hauteur, qualite, dv, hdr):
@@ -221,13 +425,17 @@ def tier_fichier(hauteur, qualite, dv, hdr):
         return 15.0
     return 5.0 if (hauteur or q not in ('', 'unknown')) else 0.0
 
-def rang_audio(codecs):
-    """Meilleur rang audio parmi des libelles de codec (Radarr) : TrueHD Atmos 6 > DTS:X 5 > TrueHD 4 > DTS-HD MA 3 > DD+ Atmos 2 > reste 1."""
+def rang_audio(codecs, sans_dts=None):
+    """Meilleur rang audio parmi des libelles de codec (Radarr) : TrueHD Atmos 6 > DTS:X 5 > TrueHD 4 > DTS-HD MA 3 > DD+ Atmos 2 > reste 1.
+    home-cinema-v2-20261224, B-7 (endormie, chaine-decodage.json « secours_sans_dts ») : barre sans DTS -> la box décode le DTS en PCM
+    (sans perte, sans objets, AUCUN réencodage) : DTS:X 5 -> 3 (rang du DTS-HD MA), donc TrueHD Atmos > TrueHD > DTS:X = DTS-HD MA > DD+ Atmos."""
+    if sans_dts is None:
+        sans_dts = secours_sans_dts()
     meilleur = 0
     for c in codecs:
         t = (c or '').lower()
         if 'truehd' in t and 'atmos' in t: r = 6
-        elif re.search(r'dts[ .:_-]?x\b', t): r = 5
+        elif re.search(r'dts[ .:_-]?x\b', t): r = 3 if sans_dts else 5
         elif 'truehd' in t: r = 4
         elif 'dts-hd ma' in t or 'dts hd ma' in t or 'dts-hd' in t and 'hra' not in t: r = 3
         elif re.search(r'\b(l?pcm|flac)\b', t): r = 3          # qualite-preuve-20261223 : sans perte (avant : compte avec le reste, 1)
@@ -273,9 +481,26 @@ def tier_release(r):
                               # les 2 autres : TMNL et HYPERION (Inception lu P8 : DV ajoute) -> P8
     return tier_fichier(haut, q, dv, hdr), dv
 
+RX_WEB_SRC = re.compile(r'\b(web[ _-]?(dl|rip)?|webdl|webrip|dsnp|amzn|atvp|hmax)\b', re.I)
+RX_REMUX_NOM = re.compile(r'\bremux\b', re.I)
+RX_DDP_NOM = re.compile(r'\b(ddp|dd\+|e-?ac-?3)', re.I)
+RX_TRUEHD_ATMOS = re.compile(r'\btrue[ _-]?hd([ _-]?\d[ _]\d)?[ _-]?atmos\b|\batmos[ _-]?true[ _-]?hd\b', re.I)
+
 def rang_audio_release(titre):
     t = titre.replace('.', ' ').replace('_', ' ')
-    return rang_audio([t])
+    r = rang_audio([t])
+    # audit-expert-integration-20261224 (E4 / E8, c4_noms_son) : baisses seulement (protection) ; mêmes lectures que reference.son
+    if regle_v2('c4_noms_son') == 'actif':
+        if r == 6 and RX_DDP_NOM.search(t) and not RX_TRUEHD_ATMOS.search(t):
+            r = 4                     # « TrueHD 5.1 + DDP 5.1 Atmos » : l'Atmos est celui du DD+, la piste TrueHD n'a pas d'objets
+        if r == 5 and RX_WEB_SRC.search(t) and not RX_REMUX_NOM.search(t):
+            r = 2                     # DTS:X d'un WEB-DL (IMAX Enhanced, profil 2) : avec perte et objets, comme le DD+ Atmos
+    if regle_v2('c4_noms_son_hausse') == 'actif' and r <= 1:   # LOT 2 (hausse : pourrait déclencher un remplacement)
+        if re.search(r'\b(ddpa|dd\+a|eac3a)\d?', t, re.I):
+            r = 2
+        elif re.search(r'\batmos\b', t, re.I) and RX_REMUX_NOM.search(t):
+            r = 6
+    return r
 
 # ---------------------------------------------------------------- langues
 LANG_CODES = {'english': 'eng', 'french': 'fre', 'japanese': 'jpn', 'spanish': 'spa', 'german': 'ger', 'italian': 'ita', 'korean': 'kor',
@@ -521,6 +746,10 @@ def classe_resolution(res, qualite=''):
 # 19/12/2026 (V3-04, B2-17) : debit global au-dela duquel un fichier est un remux (etalonne sur la bibliotheque :
 # Remux-1080p 20-41 Mbit/s contre Bluray-1080p median 10 et WEBDL-1080p <= 11 ; Remux-2160p p10 51, median 62).
 SEUIL_REMUX = {1080: 20.0, 2160: 45.0}
+# home-cinema-v2-20261224, B-4 (interrupteur b4_seuil_remux_4k) : 40 Mb/s en 2160p (la mediatheque a un vrai remux a 40,5 Mb/s).
+# Portee reelle : fichiers « Unknown » (qualite_effective) ou a qualite incoherente (qualite_corrigee, arr-donnees-justes.py) seulement.
+if regle_v2('b4_seuil_remux_4k') == 'actif':
+    SEUIL_REMUX[2160] = 40.0
 
 def duree_s(run_time):
     """'1:33:48' -> 5628 ; '52:06' -> 3126 ; illisible -> 0."""
@@ -602,9 +831,49 @@ def etat_film(db, film, sonder=True):
             dv = '?'; erreur = (s or {}).get('erreur')
     flux = mi.get('audioStreams') or []
     audio = rang_audio([a.get('codec', '') for a in flux if 'comment' not in (a.get('title', '').lower())]) if flux else rang_audio([mi.get('audioCodec', '')])
-    return {'tier': tier_fichier(res, q, dv, hdr), 'audio': audio, 'dv': dv, 'hdr': hdr, 'res': res, 'qualite': q,
-            'langues': codes_fichier(mi.get('audioLanguages')), 'taille': f['size'], 'fichier_id': f['id'], 'chemin': f['path'],
-            'annonce': annonce_fichier(f), 'erreur': erreur, 'dr_radarr': dr}
+    e = {'tier': tier_fichier(res, q, dv, hdr), 'audio': audio, 'dv': dv, 'hdr': hdr, 'res': res, 'qualite': q,
+         'langues': codes_fichier(mi.get('audioLanguages')), 'taille': f['size'], 'fichier_id': f['id'], 'chemin': f['path'],
+         'annonce': annonce_fichier(f), 'erreur': erreur, 'dr_radarr': dr,
+         'edition': edition_fine(' '.join(x for x in (f.get('relativePath'), f.get('sceneName'), f.get('edition')) if x))}
+    try:
+        regles_v2_fichier(e, f)
+    except Exception as ex:              # une source illisible ne doit jamais casser l'etat d'un film : regles sans effet
+        e['regles_v2_erreur'] = type(ex).__name__
+    return e
+
+def audio_servi(v):
+    """B-1 : rang de la piste REELLEMENT servie (table des pistes, règles de langue de la maison), le pire des deux profils du foyer
+    (Parent et Enfants : pour l'animation, VO pour l'un, VF pour l'autre). None si la table ne connaît pas le fichier."""
+    rangs = [rang_audio([a.get('codec') or '']) for a in ((v or {}).get('attendue'), (v or {}).get('attendue_enfants')) if a]
+    return min(rangs) if rangs else None
+
+def regles_v2_fichier(e, f):
+    """Règles de la vague 2 sur un fichier déjà présent (données déjà sur disque : table des pistes, fiche image).
+    Mode 'mesure' : champs à part seulement. Mode 'actif' : tier / audio / étiquettes changés."""
+    if regle_v2('b1_son_servi') != 'coupe':
+        s = audio_servi(entree_pistes(f.get('path')))
+        e['audio_meilleure'] = e['audio']; e['audio_servi'] = s
+        if s is not None and regle_v2('b1_son_servi') == 'actif':
+            e['audio'] = s
+    fiche = None
+    if regle_v2('b6_editions') != 'coupe' and e.get('edition', '').startswith('imax'):
+        fiche = fiche_image('radarr', f.get('id'), f.get('size'))
+        e['cadre'] = cadre_mesure(f, fiche)
+        if e['cadre'] and e['cadre'] >= 2.2:       # « IMAX » au nom mais cadre 2.39 constant mesuré : pas un IMAX (édition gardée, signalée)
+            e['faux_imax'] = True
+    m2, m3 = regle_v2('b2_faux_remux'), regle_v2('b3_hdr_douteux')
+    if m2 == 'coupe' and m3 == 'coupe':
+        return
+    sig = signalements_fiche(fiche if fiche is not None else fiche_image('radarr', f.get('id'), f.get('size')))
+    if m2 != 'coupe':
+        e['faux_remux'] = 'faux-remux' in sig and 'remux' in (e['qualite'] or '').lower()
+        if e['faux_remux'] and m2 == 'actif':      # remux annoncé, encode mesuré : rangé comme un encode Blu-ray de même résolution
+            e['qualite'] = re.sub(r'(?i)remux', 'Bluray', e['qualite'])
+            e['tier'] = tier_fichier(e['res'], e['qualite'], e['dv'], e['hdr'])
+    if m3 != 'coupe':
+        e['hdr_douteux'] = bool(sig & {'hdr-8-bits', 'hdr-rec709'})
+        if e['hdr_douteux'] and m3 == 'actif':     # HDR en 8 bits ou en Rec.709 : refusé, rangé comme une image SDR
+            e['tier'] = tier_fichier(e['res'], e['qualite'], 'aucun', 'SDR')
 
 def libelle_etat(e):
     if e is None: return 'sans fichier'
@@ -614,6 +883,11 @@ def libelle_etat(e):
 # ---------------------------------------------------------------- etiquettes Radarr (dv-fel, dv-mel, dv-reel-p8, ...)
 TAGS_DV = {'7-FEL': 'dv-fel', '7-MEL': 'dv-mel', '7-?': 'dv-p7-inconnu', '8': 'dv-reel-p8', '5': 'dv-reel-p5'}
 TOUS_TAGS = list(TAGS_DV.values()) + ['dv-nom-trompeur', 'dv-absent']
+# home-cinema-v2-20261224 : étiquettes B-2 / B-3, posées (et gérées) seulement quand la règle est 'actif'
+TAGS_V2 = {'b2_faux_remux': ('remux-nom-trompeur', 'faux_remux'), 'b3_hdr_douteux': ('hdr-douteux', 'hdr_douteux')}
+
+def tous_tags():
+    return TOUS_TAGS + [t for r, (t, _) in TAGS_V2.items() if regle_v2(r) == 'actif']
 
 def id_etiquette(radarr, label, cache={}):
     if not cache:
@@ -633,14 +907,18 @@ def etiquettes_voulues(e):
             voulues.add('dv-nom-trompeur')
     elif ann in ('7-FEL', '7-MEL', '7-?', '8', '5', 'dv?'):
         voulues.update(['dv-absent', 'dv-nom-trompeur'])
+    for r, (tag, champ) in TAGS_V2.items():
+        if regle_v2(r) == 'actif' and e.get(champ):
+            voulues.add(tag)
     return voulues
 
 def appliquer_etiquettes(radarr, film, voulues):
     """Ajoute/retire les etiquettes dv-* d'un film (sans toucher aux autres). Retourne True si modifie."""
-    ids = {label: id_etiquette(radarr, label) for label in TOUS_TAGS}
+    tags = tous_tags()
+    ids = {label: id_etiquette(radarr, label) for label in tags}
     actuels = set(film.get('tags', []))
-    cibles = {ids[l] for l in voulues}
-    a_retirer = {ids[l] for l in TOUS_TAGS} - cibles
+    cibles = {ids[l] for l in voulues if l in ids}
+    a_retirer = {ids[l] for l in tags} - cibles
     nouveau = (actuels - a_retirer) | cibles
     if nouveau == actuels:
         return False
@@ -688,10 +966,13 @@ PROSCRITS = {'3D', 'AV1', 'Black and White Editions', 'BR-DISK', 'Extras', 'FR L
              'LQ (Release Title)', 'Sing-Along Versions', 'Upscaled', 'x265 (no HDR/DV)', 'x265 (HD)', 'Anime Raws', 'Anime LQ Groups', 'Dubs Only',
              'Version allegee (HDLight, 4KLight, mHD)'}   # qualite-preuve-20261223 : « jamais de version allégée »
 
+DERNIERS_A_CHOISIR = []              # audit-expert-integration-20261224 : versions « à choisir » vues par le dernier appel de candidats (affichage, jamais prises)
+
 def candidats(film, etat, releases):
     """Releases utilisables (torrent, hors rejets de qualite, tailles conformes, langues sures), classees du meilleur au moins bon.
     Chaque element : dict(rel, tier, dv, audio, gain)."""
     sortie = []
+    DERNIERS_A_CHOISIR.clear()
     for r in releases:
         if r.get('protocol') != 'torrent' or not r.get('infoHash'):
             continue
@@ -710,13 +991,42 @@ def candidats(film, etat, releases):
         ok, _ = langue_ok(film, etat['langues'], r)
         if not ok:
             continue
+        # home-cinema-v2-20261224, garde B-6 : jamais remplacer par une AUTRE édition (IMAX, longue, réalisateur, final cut, open matte)
+        # sans accord de jmorin ; ne peut que retirer des candidats.
+        ed_avant, ed = etat.get('edition', edition_fine(etat.get('chemin', ''))), edition_fine(r['title'])
+        passage = passage_edition(ed_avant, ed)
+        if regle_v2('c2_edition_ordre') == 'actif':        # audit-expert-integration-20261224 (E2) : ne peut que retirer (« à choisir »)
+            passage = passage_edition_v2(ed_avant, ed, r['quality']['quality']['name'], 'web' in (etat.get('qualite') or '').lower())
+            if passage == 'a-choisir':
+                DERNIERS_A_CHOISIR.append({'titre': r['title'], 'motif': f'édition {ed_avant} -> {ed}'})
+        m6 = regle_v2('b6_editions')
+        if regle_v2('b6_garde_edition') == 'actif' and passage != 'meme' and not (passage == 'montee' and m6 == 'actif'):
+            continue
         tier, dv = tier_release(r)
-        sortie.append({'rel': r, 'tier': tier, 'dv': dv, 'audio': rang_audio_release(r['title']), 'score': r.get('customFormatScore', 0),
-                       'langue': preference_langue(film, r)})
+        c = {'rel': r, 'tier': tier, 'dv': dv, 'audio': rang_audio_release(r['title']), 'score': r.get('customFormatScore', 0),
+             'langue': preference_langue(film, r), 'debit': 0, 'edition': ed, 'gain_edition': 0}
+        if regle_v2('b1_son_servi') == 'actif':
+            c['audio'] = audio_servi_release(film, r, c['audio'])
+        if regle_v2('b5_debit_candidats') == 'actif' and 'remux' not in r['quality']['quality']['name'].lower():
+            c['debit'] = int((r.get('size') or 0) / 2**30)      # B-5 : entre deux ENCODES du même film, le plus gros débit (jamais entre deux remux)
+        # B-6 : montée d'édition (cinéma -> IMAX / longue) à palier égal ou supérieur, sans perdre de son : préférée (mode actif seulement)
+        if passage == 'montee' and m6 == 'actif' and tier >= etat['tier'] and c['audio'] >= etat['audio']:
+            c['gain_edition'] = 1
+        sortie.append(c)
     # qualite-preuve-20261223 : a qualite egale (meme tier, meme son), la preference de langue des guides departage (MULTi/VOSTFR > VO > VF),
     # puis le score Radarr (echelle lexicographique : VFF > VFQ, groupes), puis les sources. Avant : les sources seules.
-    sortie.sort(key=lambda c: (c['tier'], c['audio'], c['langue'], c['score'], c['rel'].get('seeders', 0)), reverse=True)
+    sortie.sort(key=lambda c: (c['tier'], c['gain_edition'], c['audio'], c['langue'], c['debit'], c['score'], c['rel'].get('seeders', 0)), reverse=True)
     return sortie
+
+def audio_servi_release(film, r, rang_nom):
+    """B-1 côté release : le nom ne dit le codec que d'une piste (en général la meilleure, la VO). Si la piste servie à un profil du foyer
+    peut être une AUTRE langue (MULTi d'un dessin animé ou d'un animé : VF pour les Enfants), son codec est inconnu : on ne prête
+    au candidat aucun son meilleur qu'« avec perte » (1), pour ne jamais créer un faux gain de son."""
+    genres = {g.lower() for g in film.get('genres', [])}
+    cand, _ = langues_candidat(r)
+    if ('animation' in genres or 'anime' in genres) and len(cand - {'und', 'unk', ''}) >= 2:
+        return min(rang_nom, 1)
+    return rang_nom
 
 def preference_langue(film, r):
     """qualite-preuve-20261223 : rang de langue d'une release (guides) : 2 MULTi ou VOSTFR (ou VF d'un film francais), 1 VO seule, 0 VF seule d'un titre etranger."""
@@ -730,9 +1040,313 @@ def preference_langue(film, r):
         return 2
     return 1 if orig in cand else 0
 
-def meilleur_que(c, etat):
-    """Strictement meilleur que le fichier actuel : tier superieur, ou meme tier et audio superieur d'au moins 2 crans."""
+# audit-expert-integration-20261224 (E1) : son de la piste servie. Objets : TrueHD Atmos (6), DTS:X (5), DD+ Atmos (2) ; sans perte : 3 et plus.
+SON_OBJETS = {6, 5, 2}
+
+def perte_son(avant, apres):
+    """Motif si passer du rang de son `avant` au rang `apres` perd le sans-perte ou les objets ; None sinon (ou rang inconnu).
+    TrueHD contre DTS-HD MA, 7.1 contre 5.1 : jamais une perte ni un gain (aucun écart sur cette barre)."""
+    if avant is None or apres is None:
+        return None
+    if avant >= 3 and apres < 3:
+        return 'sans perte -> avec perte'
+    if avant in SON_OBJETS and apres not in SON_OBJETS:
+        return 'objets (Atmos / DTS:X) -> sans objets'
+    return None
+
+HYBRIDES_CONFIANCE = RACINE + '/config/home-cinema/hybrides-confiance.json'   # LOT 3 (préparé) : {"groupes": [...], "verifies": [...]} ; absent = personne
+HYBRIDES_CONFIANCE_FORCE = None      # tests : dict imposé
+
+def hybrides_confiance():
+    if HYBRIDES_CONFIANCE_FORCE is not None:
+        return HYBRIDES_CONFIANCE_FORCE
+    try:
+        d = json.load(open(HYBRIDES_CONFIANCE))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+def groupe_release(titre):
+    m = re.search(r'-([A-Za-z0-9]+)(\.[a-z0-9]{2,4})?$', (titre or '').strip())
+    return m.group(1) if m else ''
+
+def master_justifie(etat):
+    """Master du fichier POSSÉDÉ (fiche image) : 4 000 nits ou MaxCLL > 1 000 -> le Dolby Vision apporte quelque chose sur le C4.
+    Pas de fiche, ou MaxCLL absent : on ne bloque pas sur le master (l'audit : « absent » compté comme 4 000)."""
+    f = fiche_image('radarr', etat.get('fichier_id'), etat.get('taille'))
+    if not f:
+        return True
+    l6 = f.get('l6') or {}
+    mm = f.get('mastering_max') or l6.get('mastering_max')
+    cll = l6.get('maxcll')
+    if mm is None and cll is None:
+        return True
+    return (mm or 0) >= 4000 or (cll or 0) > 1000
+
+def dv_sans_gain(c, etat):
+    """E5 / E6 : motif si le gain de palier d'image du candidat n'est pas un gain visible ici ; None sinon."""
+    q = ((c.get('rel') or {}).get('quality') or {}).get('quality', {}).get('name', '')
+    if etat.get('dv') == '8' and c.get('dv') == '7-MEL':
+        return 'P8 -> MEL : même image en TV-led (couche MEL vide)'
+    if (c.get('dv') == '8' and 'remux' in q.lower() and 'remux' in (etat.get('qualite') or '').lower()
+            and etat.get('dv') in ('aucun', None) and etat.get('tier', 0) < 72):
+        conf = hybrides_confiance()
+        titre = (c.get('rel') or {}).get('title', '')
+        confiance = groupe_release(titre).lower() in {g.lower() for g in conf.get('groupes', [])} or titre in conf.get('verifies', [])
+        if not (master_justifie(etat) and confiance):
+            return 'hybride non vérifié contre le remux HDR10 du disque (master ou groupe non justifiés)'
+    return None
+
+def verdict_remplacement(c, etat):
+    """('remplace' | 'a-choisir' | 'non', motif). « à choisir » : jamais automatique (affiché pour jmorin)."""
     # qualite-preuve-20261223 : un remux « P7 non precise » (92) n'est pas une preuve de gain sur un MEL MESURE (90) : il peut etre MEL aussi
     # (9 lus : 5 FEL, 4 MEL) ; on ne remplace pas a pile ou face, il faut un autre gain (son de 2 crans).
     tc = 90.0 if (c['tier'] == 92.0 and etat.get('tier') == 90.0) else c['tier']
-    return tc > etat['tier'] or (tc == etat['tier'] and c['audio'] >= etat['audio'] + 2)
+    motif_dv = dv_sans_gain(c, etat) if regle_v2('c3_dv_selon_master') == 'actif' and tc > etat['tier'] else None
+    if motif_dv:
+        tc = etat['tier']            # compté au palier du fichier possédé : seul un vrai gain de son peut encore le justifier
+    # home-cinema-v2-20261224 (B-6) : à palier égal, une montée d'édition voulue (cinéma -> IMAX / longue) sans perte de son est un gain
+    gain = tc > etat['tier'] or (tc == etat['tier'] and (c['audio'] >= etat['audio'] + 2 or c.get('gain_edition', 0) > 0))
+    if not gain:
+        return ('a-choisir', motif_dv) if motif_dv else ('non', None)
+    if regle_v2('c1_son_garde') == 'actif':
+        p = perte_son(etat.get('audio'), c.get('audio'))
+        if p and not exception_son(c, etat):
+            return 'a-choisir', 'son servi perdu : ' + p
+    return 'remplace', motif_dv
+
+def exception_son(c, etat):
+    """Réponses de jmorin aux questions de goût de l'audit (24/12) : la garde du son cède seulement
+    (1) devant un VRAI FEL, MESURÉ (lecture chez le débrideur, lot 2 : release['mesure']['dv'] == '7-FEL') quand le fichier possédé n'est pas FEL :
+        un « FEL » de nom non vérifié ne compte pas ;
+    (5) devant un WEB-DL Dolby Vision contre un ENCODE 4K du disque sans Dolby Vision (le streaming DV passe devant)."""
+    rel = c.get('rel') or {}
+    if (rel.get('mesure') or {}).get('dv') == '7-FEL' and c.get('dv') == '7-FEL' and etat.get('dv') != '7-FEL':
+        return 'vrai FEL mesuré'
+    q = (rel.get('quality') or {}).get('quality', {}).get('name', '').lower()
+    qa = (etat.get('qualite') or '').lower()
+    if 'web' in q and c.get('dv') not in ('aucun', None) and qa.startswith('bluray-2160') and etat.get('dv') in ('aucun', None):
+        return 'WEB-DL Dolby Vision devant un encode 4K sans Dolby Vision (garder sur le disque : à signaler)'
+    return None
+
+def pistes_origine(pistes):
+    """Réponse 2 de jmorin (24/12) : « piste d'origine » = piste mono ou stéréo (2 canaux au plus) d'une langue qui a AUSSI un remix
+    multicanal dans le même fichier. pistes : [{'codec', 'langue', 'canaux'}]. -> {langue}."""
+    par = {}
+    for p in pistes or []:
+        par.setdefault(norm_langue(p.get('langue')), []).append(int(p.get('canaux') or 0))
+    return {l for l, cs in par.items() if any(0 < c <= 2 for c in cs) and any(c > 2 for c in cs)}
+
+def perd_piste_origine(avant, apres):
+    """Vrai si une langue avait sa piste d'origine (mono / stéréo à côté du remix) et que la nouvelle version n'a plus de piste de 2 canaux au plus
+    dans cette langue (réponse 2 : la piste techniquement meilleure est servie, mais la piste d'origine n'est jamais perdue)."""
+    garde = pistes_origine(avant)
+    courtes = {norm_langue(p.get('langue')) for p in apres or [] if 0 < int(p.get('canaux') or 0) <= 2}
+    return bool(garde - courtes)
+
+# ---------------------------------------------------------------- audit-expert-integration-20261224, LOT 2 : mesurer avant de prendre (c5_mesure_avant_prise)
+def rang_piste(p):
+    """Rang de son d'une piste MESURÉE (ffprobe : codec_name + profile, ex. « truehd Dolby TrueHD + Dolby Atmos », « dts DTS-HD MA + DTS:X »)."""
+    return rang_audio([f"{p.get('codec') or ''} {p.get('profil') or ''}".replace('dts DTS-HD MA', 'dts-hd ma')])
+
+def son_servi_mesure(film, pistes):
+    """Son servi d'après les pistes RÉELLES : VO (langue d'origine) ; film français : VF ; animation avec VF : le pire de VO et VF
+    (Parent et les Enfants, comme B-1). None si aucune piste."""
+    if not pistes:
+        return None
+    orig = code_langue((film.get('originalLanguage') or {}).get('name'))
+    par = {}
+    for p in pistes:
+        l = norm_langue(p.get('langue'))
+        par[l] = max(par.get(l, 0), rang_piste(p))
+    genres = {g.lower() for g in film.get('genres', [])}
+    vo = par.get(orig, max(par.values()))
+    if orig != 'fre' and ('animation' in genres or 'anime' in genres) and 'fre' in par:
+        return min(vo, par['fre'])
+    return par.get('fre', vo) if orig == 'fre' else vo
+
+def cadre_variable(cadres):
+    """Cadres mesurés (cropdetect, plusieurs positions) : True si l'image s'ouvre (≤ 2,0) ET se referme (≥ 2,2) : IMAX à cadre variable."""
+    c = [x for x in cadres or [] if x]
+    return bool(c) and min(c) <= 2.0 and max(c) >= 2.2
+
+def juger_mesure(film, c, m, etat, duree_possede=0, pistes_possede=None):
+    """Décision sur la version MESURÉE chez le débrideur (lot 2). m = {duree, w, h, cadence, debit_video, dv, hdr, pistes, cadres}.
+    -> (verdict 'remplace' | 'a-choisir' | 'non', motif, c mesuré). Le nom ne compte plus : palier et son recalculés sur la mesure."""
+    if not m or m.get('erreur'):
+        return 'non', 'mesure impossible (%s)' % ((m or {}).get('erreur') or 'aucune réponse'), c
+    c = dict(c, rel=dict(c['rel'], mesure={'dv': m.get('dv')}))
+    q = c['rel']['quality']['quality']['name']
+    if abs((m.get('cadence') or 24) - 25.0) < 0.01 and not re.search(r'(?i)\b(pal|25fps)\b', c['rel']['title']):
+        return 'non', 'cadence 25 i/s (film accéléré de 4 %)', c
+    sans_perte = any(rang_piste(p) >= 3 for p in m.get('pistes') or [])
+    if 'web' in q.lower() and (m.get('h') or 0) >= 1600 and (m.get('debit_video') or 0) >= 60 and sans_perte:
+        q = 'Remux-2160p'                 # WEB-DL à plus de 60 Mb/s avec piste sans perte : niveau disque (les deux Spider-Man IMAX)
+    c['tier'] = tier_fichier(m.get('h') or 0, q, m.get('dv') or 'aucun', m.get('hdr') or 'SDR')
+    c['dv'] = m.get('dv') or 'aucun'
+    s = son_servi_mesure(film, m.get('pistes'))
+    if s is not None:
+        c['audio'] = s
+    if (m.get('h') or 0) >= 1600 and (m.get('hdr') or 'SDR') == 'SDR' and c['dv'] == 'aucun' and etat.get('tier') == 40.0 and (etat.get('audio') or 0) >= 3:
+        return 'a-choisir', '2160p SDR contre remux 1080p sans perte (souvent un agrandissement)', c
+    d = m.get('duree') or 0
+    if duree_possede and d and abs(d - duree_possede) / duree_possede > 0.01:
+        return 'a-choisir', 'durée différente (%d min contre %d) : autre montage' % (d // 60, duree_possede // 60), c
+    if pistes_possede and perd_piste_origine(pistes_possede, m.get('pistes')):
+        return 'a-choisir', "piste d'origine (mono / stéréo) perdue", c
+    v, motif = verdict_remplacement(c, etat)
+    return v, motif, c
+
+def controle_son_apres(r, e):
+    """audit-expert-integration-20261224 (E1, c1_son_controle_apres) : contrôle du SON après l'arrivée d'un remplacement (ligne `r` de la table
+    remplacements, état `e` du nouveau fichier). Son d'avant : piste servie de l'ancien fichier (table des pistes) ; son promis : nom de la release ;
+    son réel : meilleure piste du nouveau fichier (mediaInfo de Radarr : borne haute de la piste servie, donc jamais une fausse alerte).
+    -> texte du problème, ou None. Les exceptions de jmorin (vrai FEL mesuré, WEB-DL DV contre encode 4K sans DV) valent ici aussi."""
+    reel = e.get('audio_meilleure', e.get('audio'))
+    avant = audio_servi(entree_pistes(r['ancien_chemin'])) if r['ancien_chemin'] else None
+    promis = rang_audio_release(r['release'] or '')
+    pb = []
+    p = perte_son(avant, reel)
+    if p:
+        fel = e.get('dv') == '7-FEL' and (r['ancien_dv'] or '') != '7-FEL'
+        q5 = 'web' in (e.get('qualite') or '').lower() and e.get('dv') not in ('aucun', None, '?') and re.search(r'Bluray-2160p', r['ancien_chemin'] or '') \
+            and (r['ancien_dv'] or 'aucun') == 'aucun'
+        if not (fel or q5):
+            pb.append(f'son servi perdu ({p})')
+    if promis and reel is not None and reel < promis and perte_son(promis, reel):
+        pb.append(f'son promis non obtenu (nom : rang {promis}, fichier : rang {reel})')
+    return ' ; '.join(pb) or None
+
+def meilleur_que(c, etat):
+    """Strictement meilleur que le fichier actuel : tier superieur, ou meme tier et audio superieur d'au moins 2 crans ;
+    audit-expert-integration-20261224 : jamais au prix du son servi (c1), ni pour un Dolby Vision sans gain visible (c3)."""
+    return verdict_remplacement(c, etat)[0] == 'remplace'
+
+# ---------------------------------------------------------------- qualite-decisions-20261224 : rythme des remplacements « meilleure version »
+# Décision D1 de jmorin (24/12/2026) : 3 remplacements par NUIT (au lieu de 5 par 7 jours), partagés entre l'audit du vendredi et la file
+# remux (même table `remplacements`), dans le budget de fond des indexeurs (budget_requetes(fond=True) : 150/h, 100/h de 17 h à 23 h) ;
+# garde d'espace : aucun remplacement si le Trident a moins de `trident_libre_min_go` Go libres. Réglages : config/qualite/rythme.json
+# (facultatif, ex. {"par_nuit": 3, "trident_libre_min_go": 300}). État de la garde (bilan du matin, sans notification) : rythme-etat.json.
+RYTHME = DONNEES + '/rythme.json'
+RYTHME_ETAT = DONNEES + '/rythme-etat.json'
+RYTHME_DEFAUT = {'par_nuit': 3, 'trident_libre_min_go': 300}
+TRIDENT = '/srv/media/trident'
+
+def rythme():
+    d = dict(RYTHME_DEFAUT)
+    try:
+        d.update({k: int(v) for k, v in json.load(open(RYTHME)).items() if k in d})
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return d
+
+def debut_nuit(t=None):
+    """Une « nuit » va de 12:00 à 12:00 (l'audit du vendredi 21:00 et la file remux de 03:10 sont la même nuit)."""
+    t = t or maintenant()
+    d = t.replace(hour=12, minute=0, second=0, microsecond=0)
+    return d if t >= d else d - datetime.timedelta(days=1)
+
+def remplacements_nuit(db, t=None):
+    lim = debut_nuit(t).strftime('%Y-%m-%d %H:%M:%S')
+    return db.execute("SELECT COUNT(*) FROM remplacements WHERE date>=? AND statut NOT IN ('annule','refuse')", (lim,)).fetchone()[0]
+
+def seuil_arret_trident_go():
+    """socle-20261224 (constat 5) : seuil d'ARRÊT commun du Trident (config/seuils-espace.json, scripts/seuils_espace.py) ; 300 si illisible."""
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        import seuils_espace
+        return float(seuils_espace.trident_arret_go())
+    except Exception:
+        return 300.0
+
+def garde_espace_trident(appelant, ecrire=True):
+    """(ok, libre_go, seuil_go) ; écrit l'état pour le bilan du matin (une ligne, pas de notification). Trident illisible : refus.
+    Seuil : celui de rythme.json, jamais en dessous du seuil d'arrêt commun (seuils-espace.json)."""
+    seuil = max(rythme()['trident_libre_min_go'], seuil_arret_trident_go())
+    try:
+        if not os.path.ismount(TRIDENT):
+            raise OSError('non monté')
+        st = os.statvfs(TRIDENT)
+        libre = st.f_bavail * st.f_frsize / 1e9
+    except OSError:
+        libre = -1.0
+    ok = libre >= seuil
+    if ecrire:
+        try:
+            try:
+                e = json.load(open(RYTHME_ETAT))
+            except (OSError, ValueError):
+                e = {}
+            e.update(quand=int(time.time()), appelant=appelant, libre_go=round(libre), seuil_go=seuil, bloque=not ok)
+            if not ok:          # dernier blocage gardé (le bilan du matin le lit même si un passage suivant est passé)
+                e['dernier_blocage'] = {'quand': int(time.time()), 'appelant': appelant, 'libre_go': round(libre), 'seuil_go': seuil}
+            tmp = RYTHME_ETAT + '.tmp'
+            json.dump(e, open(tmp, 'w'), ensure_ascii=False)
+            os.replace(tmp, RYTHME_ETAT)
+        except OSError:
+            pass
+    return ok, libre, seuil
+
+# ---------------------------------------------------------------- socle-suite-20261224 (place) : garde d'espace des remplacements sur le BON disque
+# Mesuré le 24/12 : le seul client de téléchargement est Decypharr, une nouvelle version arrive en LIEN vers le débrideur (0 octet) ; l'ancien
+# fichier part dans la corbeille Radarr/Sonarr, /srv/media/library/.corbeille (pool, 30 jours) : 148 anciens fichiers du Trident y sont.
+# Un remplacement libère donc le Trident et remplit le WD : la garde regarde le pool (seuils-espace.json : pool.arret_remplacements_go,
+# interrupteur remplacements.garde = « pool » | « trident » = règle d'avant). Même état pour le bilan (rythme-etat.json, champ disque).
+POOL = '/srv/media/library'
+
+def garde_espace_remplacement(appelant, ecrire=True, classe='qualite'):
+    """(ok, libre_go, seuil_go) sur le disque qui reçoit vraiment les octets d'un remplacement. socle-coherence-20261224 : seuil selon la
+    classe dans l'échelle unique du WD (qualite = montée, facultatif : 800 ; defaut = correction : 600)."""
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        import seuils_espace
+        mode = seuils_espace.garde_remplacements()
+        seuil = seuils_espace.pool_arret_go(classe)
+    except Exception:
+        mode, seuil = 'trident', 0.0
+    if mode != 'pool':
+        return garde_espace_trident(appelant, ecrire)
+    try:
+        if not os.path.ismount(POOL):
+            raise OSError('non monté')
+        st = os.statvfs(POOL)
+        libre = st.f_bavail * st.f_frsize / 1e9
+    except OSError:
+        libre = -1.0
+    ok = libre >= seuil
+    if ecrire:
+        try:
+            try:
+                e = json.load(open(RYTHME_ETAT))
+            except (OSError, ValueError):
+                e = {}
+            e.update(quand=int(time.time()), appelant=appelant, libre_go=round(libre), seuil_go=seuil, bloque=not ok, disque='pool')
+            if not ok:
+                e['dernier_blocage'] = {'quand': int(time.time()), 'appelant': appelant, 'libre_go': round(libre), 'seuil_go': seuil, 'disque': 'pool'}
+            tmp = RYTHME_ETAT + '.tmp'
+            json.dump(e, open(tmp, 'w'), ensure_ascii=False)
+            os.replace(tmp, RYTHME_ETAT)
+        except OSError:
+            pass
+    return ok, libre, seuil
+
+# ---------------------------------------------------------------- socle-suite-20261224 (constat 6) : plafond commun des remplacements par nuit
+# scripts/plafond_nuit.py, réglé dans config/plafond-nuit.json ; deux appels par point d'envoi (avant / après le POST /release).
+def _plafond():
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    import plafond_nuit
+    return plafond_nuit
+
+def plafond_autoriser(file, genre, go=0, classe=None, titre=''):
+    """(ok, raison) ; genre « film » ou « saison » (titre « Série Snn » : plusieurs épisodes d'une saison = une saison). Refus = quota
+    passager. Module absent ou en panne : laisse passer."""
+    try:
+        return _plafond().autoriser(file, genre, go, classe, titre=titre)
+    except Exception:
+        return True, ''
+
+def plafond_noter(file, genre, go=0, titre='', classe=None):
+    try:
+        _plafond().noter(file, genre, go, titre, classe)
+    except Exception:
+        pass

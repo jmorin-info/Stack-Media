@@ -186,7 +186,7 @@ D.addEventListener("click",async ev=>{
   if(t.closest("[data-rc-retry]")){maj();return}
   const b=t.closest("[data-c]");
   if(b){
-    if(b.dataset.c==="stop"&&!confirm("Arrêter la lecture sur la télé ?"))return;
+    if(b.dataset.c==="stop"&&!await confirmerPage("Arrêter la lecture sur la télé ?"))return;
     const ex={};if(b.dataset.n)ex.secondes=+b.dataset.n;
     const r=await touche(b.dataset.c,ex);if(r&&r.ok&&b.dataset.c==="passer_intro")msg("Intro passée.");return;
   }

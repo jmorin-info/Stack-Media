@@ -1,0 +1,10 @@
+[Unit]
+Description=Santé des fichiers : jusqu'à 3 saisons d'animé en doublage anglais seul par nuit, japonais + ST FR ou MULTi avec japonais, pistes vérifiées avant et après (sante-fichiers-20261224)
+After=media-stack.service local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/sante-fichiers/animes-vo.py --appliquer --n 3
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=4h

@@ -1,0 +1,25 @@
+[Unit]
+Description=Relevés home cinéma, lecture seule : exposition au DTS, Dolby Vision perdu à la lecture (journal déjà tenu) (home-cinema-v1-20261224)
+Documentation=file:///srv/media-stack/plan/HOME-CINEMA-V1-20261224.md
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=10min
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/home-cinema-releve.py --appliquer
+Nice=15
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/media-stack/config/demandes/data/home-cinema
+ProtectHome=yes
+InaccessiblePaths=/etc/autre-service /srv/autre-service-secrets /srv/autre-service-kb /srv/autre-service-app /root
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+SystemCallArchitectures=native

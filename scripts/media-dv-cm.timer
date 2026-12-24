@@ -1,0 +1,10 @@
+[Unit]
+Description=Inventaire Dolby Vision CM 2.9 / 4.0 chaque nuit à 05:55, petits lots, gardes de lecture et de transfert (dv-cm-20261224)
+
+[Timer]
+OnCalendar=*-*-* 05:55:00
+RandomizedDelaySec=2min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

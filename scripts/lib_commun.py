@@ -267,7 +267,7 @@ POLITIQUE = (
     ("disponible", r"^disponible$", None, "A") + _A_SONNE_NUIT_BILAN,                          # page Mes demandes (hors lib_commun : voir le rapport)
     ("version-allegee", r"^version mobile prête", None, "A") + _A_SONNE_NUIT_BILAN,            # conversion demandée depuis le téléphone
     # -- D : le bilan lui-même, visible sans son
-    ("bilan", r"^bilan du matin", None, "B", "discret", "discret"),
+    ("bilan", r"^(bilan du matin|ta semaine\b)", None, "B", "discret", "discret"),         # bilan-profils-20261224 : « Ta semaine » (dimanche)
     # -- C : machinerie, jamais sur le téléphone (le bilan les compte)
     ("ecran-noir-auto", r"^écran noir", None, "C", "journal", "journal"),                    # réparé tout seul (sinon : règle panne-ecran-noir)
     ("tests-vert", r"^tests de la nuit : retour", None, "C", "journal", "journal"),
@@ -545,7 +545,7 @@ def ligne_bilan(titre, message=""):
     r = regle_de(titre, message)
     nom = r[0] if r else None
     t, m = titre_propre(re.sub(r"\[essai[^\]]*\]\s*", "", titre or "")), message or ""
-    if nom in (None, "copie-disque", "repli", "echec-unite", "tests-rouge", "tests-vert", "slice-echec-repare") or (r and r[1] == "C"):
+    if nom in (None, "copie-disque", "repli", "echec-unite", "tests-rouge", "tests-vert", "slice-echec-repare", "bilan") or (r and r[1] == "C"):   # bilan-profils-20261224 : « bilan »
         return None if nom else simplifier(t)
     if nom == "qualite":
         if re.match(r"^remplacement à vérifier", t, re.I):
@@ -631,11 +631,99 @@ def _serie_en_cours(jeton, topic, base, serie):
                 eps.setdefault(int(s), []).append(int(e))
             return m.get("sequence_id") or m["id"], eps
     return None
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------
+# bilan-profils-20261224 : profils du foyer (Parent, Camille ; rien pour un profil enfant). Lecture SEULE de la page Mes demandes
+# (routes GET de plan/PROFILS-20261224.md, en-tête X-Profil), sur la station seulement. Sert au bilan du matin par profil et à
+# l'adressage des notifications « nouvel épisode » (ADRESSEES) : sujet du profil qui suit la série s'il est déclaré abonné
+# (nuit_calme.sujet_profil), sinon sujet commun, comme avant. Tout échec de lecture = sujet commun.
+# ---------------------------------------------------------------------------------------------------------------------------------
+PAGE_LOCALE = os.environ.get("DEMANDES_URL", "http://127.0.0.1:8480")
+ADRESSEES = ("nouvel-episode",)
+
+
+def _page_json(chemin, profil=None, timeout=6):
+    r = urllib.request.Request(PAGE_LOCALE + chemin, headers=dict({"Accept": "application/json"}, **({"X-Profil": profil} if profil else {})))
+    return json.load(urllib.request.urlopen(r, timeout=timeout))
+
+
+def _titre_court(x):
+    return {"type": x.get("type"), "tmdb": int(x.get("tmdb") or 0), "titre": x.get("titre") or ""}
+
+
+def foyer_lire(timeout=6, demandes=True):
+    """{"profils": [{"id", "nom", "enfant"}], "demandes": [{"type", "tmdb", "titre", "annee", "par"}],
+    "suivis": {profil adulte: {"reprendre": [{"type", "tmdb", "titre"}], "liste": [{… "date", "code"}]}}, "erreurs": [...]}.
+    Lève une exception si le registre des profils est illisible ; une liste illisible est seulement notée dans "erreurs"."""
+    reg = _page_json("/w/profils", timeout=timeout)
+    f = {"profils": [{"id": p["id"], "nom": p.get("nom") or p["id"], "enfant": bool(p.get("enfant"))} for p in reg.get("profils") or [] if p.get("id")],
+         "demandes": [], "suivis": {}, "erreurs": []}
+    noms = {p["nom"]: p["id"] for p in f["profils"]}
+    adultes = [p["id"] for p in f["profils"] if not p["enfant"]]
+    for pid in adultes:
+        f["suivis"][pid] = {"reprendre": [], "liste": []}
+    taches = ([("demandes", None, "/w/vue")] if demandes else []) + [(cle, pid, chemin) for pid in adultes
+                                                                     for cle, chemin in (("reprendre", "/w/reprendre"), ("liste", "/w/ma-liste"))]
+
+    def lire(t):
+        try:
+            return t, _page_json(t[2], t[1], timeout), None
+        except Exception as e:
+            return t, None, type(e).__name__
+
+    import concurrent.futures
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, len(taches))) as ex:      # lectures en même temps (une lente ne retarde pas les autres)
+        for (cle, pid, _), r, err in ex.map(lire, taches):
+            if err:
+                f["erreurs"].append("%s%s : %s" % (cle, " de " + pid if pid else "", err))
+            elif cle == "demandes":
+                f["demandes"] = [dict(_titre_court(x), annee=x.get("annee"), par=noms.get(x.get("par"))) for x in r.get("demandes") or []]
+            else:
+                f["suivis"][pid][cle] = [dict(_titre_court(x), **({"date": x.get("date") or "", "code": x.get("code") or ""} if cle == "liste" else {}))
+                                         for x in r.get("items") or []]
+    return f
+
+
+def _cle_titre(t):
+    return re.sub(r"[^a-z0-9]+", " ", re.sub(r"\s*\(\d{4}\)\s*$", "", (t or "").lower())).strip()
+
+
+def foyer_destinataires(foyer, genre, tmdb=None, titre=None, admin="parent"):
+    """Profils adultes concernés par un titre : ceux qui l'ont en cours (Continuer), dans leur liste, ou qui l'ont demandé ; à défaut, si
+    le titre fait partie des demandes sans demandeur connu (tout ce qui date d'avant les profils), l'administrateur ; sinon personne
+    (le titre ne compte que dans la ligne « Foyer »). Fonction pure."""
+    adultes = [p["id"] for p in (foyer or {}).get("profils") or [] if not p.get("enfant")]
+    tmdb, ct = int(tmdb or 0), _cle_titre(titre)
+    meme = lambda x: x.get("type") == genre and ((tmdb and x.get("tmdb") == tmdb) or (not tmdb and ct and _cle_titre(x.get("titre")) == ct))
+    qui = [p for p in adultes if any(meme(x) for cle in ("reprendre", "liste") for x in ((foyer.get("suivis") or {}).get(p) or {}).get(cle) or [])]
+    dem = [x for x in (foyer or {}).get("demandes") or [] if meme(x)]
+    qui += [x["par"] for x in dem if x.get("par") in adultes and x["par"] not in qui]
+    if not qui and dem and admin in adultes:
+        qui = [admin]
+    return qui
+
+
+def sujets_adresses(fiche=None, titre=None, sujet_commun=None):
+    """Sujets ntfy où doit sonner une notification liée à un titre (ensemble ; {sujet_commun} si personne n'est abonné à son sujet, si
+    le titre n'est suivi par personne ou si la lecture échoue). Aucune requête tant qu'aucun profil n'est déclaré abonné."""
+    commun = sujet_commun or env("NTFY_TOPIC", "media")
+    try:
+        import nuit_calme
+        etat = nuit_calme.profils_notifs()
+        if not etat or not any(p.get("abonne") for p in etat["profils"].values()):
+            return {commun}
+        genre, tmdb = (fiche[0], fiche[1]) if fiche and len(fiche) == 2 else ("tv", None)
+        nom = re.sub(r"\s+S\d+E\d+.*$", "", re.sub(r"^[^:]+:\s*", "", titre or ""))
+        qui = foyer_destinataires(foyer_lire(timeout=4), genre, tmdb, nom, etat.get("admin") or "parent")
+        return {nuit_calme.sujet_profil(p, etat) or commun for p in qui} or {commun}
+    except Exception:
+        return {commun}
 # ===================================================================== fin notifs-20261223 (bloc ; trois insertions marquées dans ntfy())
 
 
 def ntfy(titre, message, priorite=None, tags=None, clic=None, topic=None, url=None, timeout=15, categorie=None,
-         affiche=None, fiche=None, ouvrir=None, regrouper=True, cle=None, urgent=None):
+         affiche=None, fiche=None, ouvrir=None, regrouper=True, cle=None, urgent=None, _sujet_tel=None):
     """Publie une notification ntfy (jeton Bearer lu dans secrets/). Renvoie True si envoyée (ou ignorée comme doublon), False sinon (jamais d'exception).
 
     Anciens appels : ntfy(titre, message, priorite=3, tags=[...], clic=...) restent valables.
@@ -652,11 +740,19 @@ def ntfy(titre, message, priorite=None, tags=None, clic=None, topic=None, url=No
     if not jeton:
         return False
     topic_appelant = topic                             # notifs-20261223
-    topic = topic or env("NTFY_TOPIC", "media")
+    # bilan-profils-20261224 : _sujet_tel = sujet du téléphone d'UN profil (media-parent…) ; il est traité comme le sujet commun
+    # (politique, texte simple, doublons, saison regroupée), chacun dans son sujet. Absent : sujet commun, rien ne change.
+    sujet_tel = _sujet_tel or env("NTFY_TOPIC", "media")   # sujet du téléphone
+    topic = topic or sujet_tel
     # notifs-20261223 (1/3) : politique (table POLITIQUE) -> sujet (téléphone, bilan, essai) ; titre absent de la table : rien ne change
-    dec, sujet_tel = None, env("NTFY_TOPIC", "media")   # sujet du téléphone
+    dec = None
     if politique_active(url):
         dec = decider(titre, message, priorite, urgent=urgent)
+        if dec["mode"] == "sonne" and dec["regle"] in ADRESSEES and topic_appelant is None and _sujet_tel is None:
+            cibles = sujets_adresses(fiche, titre, sujet_tel)          # bilan-profils-20261224 : ceux qui suivent la série, s'ils sont abonnés
+            if cibles != {sujet_tel}:
+                return all([ntfy(titre, message, priorite, tags, clic, None, url, timeout, categorie, affiche, fiche, ouvrir, regrouper, cle, urgent,
+                                 _sujet_tel=c) for c in sorted(cibles)])
         if dec["mode"] == "essai":
             topic, regrouper = SUJET_ESSAI, False
         elif topic_appelant not in (None, sujet_tel):

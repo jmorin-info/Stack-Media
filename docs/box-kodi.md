@@ -35,6 +35,7 @@ Côté télé : une Ugoos AM6B+ sous CoreELEC 21 (Kodi 21), avec l'habillage Arc
 | [`tmdbh-fr/`](../box/kit/tmdbh-fr/) | correctif de TMDb Helper pour l'affichage en français |
 | [`v2-accueil/`](../box/kit/v2-accueil/), [`am6b-ux/`](../box/kit/am6b-ux/), [`playlists/`](../box/kit/playlists/) | rangées de l'accueil (listes intelligentes `.xsp`, widgets) |
 | [`profil-enfants/`](../box/kit/profil-enfants/) | construit un profil Kodi « Enfants » à partir du profil principal |
+| [`service.qui.regarde/`](../box/kit/service.qui.regarde/), [`qui-regarde/`](../box/kit/qui-regarde/) | « Qui regarde ? » : à l'allumage (et touche F7), choix de la personne parmi les profils du foyer de la page ; les rangées « Pour toi », « Ma liste », « Reprendre » la suivent et son prénom s'affiche avant l'heure. Ne change jamais de profil Kodi. Option `QUI_REGARDE` du kit de la box |
 | [`uisounds-maison/`](../box/kit/uisounds-maison/) | sons d'interface fabriqués par synthèse |
 | [`flirc/`](../box/kit/flirc/) | correspondance des touches d'une télécommande Flirc (récepteur USB vu comme un clavier) |
 | [`advancedsettings.xml`](../box/kit/advancedsettings.xml) | cache et lecture réseau |

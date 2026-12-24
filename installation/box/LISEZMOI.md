@@ -57,7 +57,8 @@ Suivre **[MISE-EN-ROUTE-COREELEC.md](MISE-EN-ROUTE-COREELEC.md)**, en 9 étapes 
 3. Facultatif : copier `box.env.exemple` en `box.env` pour changer :
    - le nom du profil principal (`home` par défaut) ;
    - le Wi-Fi à surveiller ;
-   - les noms des profils Radarr et Sonarr.
+   - les noms des profils Radarr et Sonarr ;
+   - « Qui regarde ? » : `QUI_REGARDE=non` pour ne pas avoir la petite fenêtre de choix du profil (étape 6, point 5).
 
 ## Étape 4. Simulation (5 à 10 min)
 
@@ -82,7 +83,7 @@ Le kit lit la box **sans rien y écrire**, puis pose quelques questions. À chaq
 Il télécharge ensuite les add-ons depuis leurs sites officiels, vérifie leurs empreintes, prépare l'habillage et les réglages.
 
 **On doit voir** :
-- « 36 étapes « présent » » (35 correctifs et le contrôle des XML), puis deux lignes « sautée » : les polices japonaises et coréennes ne sont pas dans la copie publique, le skin garde les siennes (les noms japonais ou coréens s'affichent en cases vides). Depuis le dépôt d'origine, qui les a : « 38 étapes « présent » », sans ligne « sautée » ;
+- « 37 étapes « présent » » (36 correctifs et le contrôle des XML), puis deux lignes « sautée » : les polices japonaises et coréennes ne sont pas dans la copie publique, le skin garde les siennes (les noms japonais ou coréens s'affichent en cases vides). Depuis le dépôt d'origine, qui les a : « 39 étapes « présent » », sans ligne « sautée ». Avec `QUI_REGARDE=non`, une étape de moins et une ligne « sautée (option QUI_REGARDE=non) » de plus ;
 - « 42 add-ons prêts » ;
 - la liste de ce qui changera ;
 - « Simulation terminée ».
@@ -123,6 +124,7 @@ Le premier remplissage de la bibliothèque peut prendre de quelques minutes à u
    - **appui long sur OK** = menu d'actions (« Mes demandes ») ;
    - touche rouge (télécommande du téléviseur) = menu.
 4. Profil Enfants : menu d'extinction > Changer de profil. Seuls des films familiaux s'affichent, en VF.
+5. **« Qui regarde ? »** : à l'allumage (si personne n'a choisi depuis longtemps), une petite fenêtre propose les profils du foyer, ceux de la page « Mes demandes » (étape 8 du guide du serveur). Choisir avec les flèches et OK : les rangées « Pour toi », « Ma liste », « Reprendre » suivent alors cette personne, et son prénom s'affiche discrètement avant l'heure, en haut de l'accueil. On la rouvre avec la touche **F7** (à programmer sur une Flirc) ou par le menu d'extinction > « Qui regarde ? ». Retour la ferme sans rien changer. Elle ne change **jamais** de profil Kodi. Si le serveur n'a pas encore les profils, elle ne s'affiche pas. Pour ne plus l'avoir : `QUI_REGARDE=non` dans `box.env`, puis Paramètres > Add-ons > « Qui regarde ? » > Désactiver (ou `--retour`, puis relancer `--appliquer`).
 
 ## Revenir à l'état d'origine (5 min)
 
@@ -180,7 +182,7 @@ La box retrouve **exactement** son état d'avant le kit : add-ons, réglages, pr
 | Habillage corrigé, design, rangées, sons | Adresse fixe dans la box Internet |
 | Réglages image et son selon les réponses | Réglages du téléviseur (eARC, Passthrough, mode image) |
 | Profils, sources, identifiants Samba, informations en français | Programmation d'une Flirc ; appairage Bluetooth d'une UR-01 |
-| Touches (marche neutralisée, épisode suivant, menu d'actions) | Ville de la météo ; clé OMDb (notes IMDb), facultative, dans TMDb Helper |
+| Touches (marche neutralisée, épisode suivant, menu d'actions, « Qui regarde ? » sur F7 et dans le menu d'alimentation) | Ville de la météo ; clé OMDb (notes IMDb), facultative, dans TMDb Helper ; touche F7 à programmer sur une Flirc |
 | Auto-contrôle (add-ons, sources, bibliothèque) | Vérification à l'œil du HDR / Dolby Vision et de l'Atmos (étape 6) |
 | Modules Dolby Vision de l'image avdvplus : **non** | à copier à la main seulement avec avdvplus (MISE-EN-ROUTE) |
 

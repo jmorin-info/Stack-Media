@@ -123,7 +123,7 @@ Il y a 64 minuteries dans la publication. Le kit en pose 5 (+ son propre contrô
 
 **B. Complet**, avec conditions dans `kit.py` (`COMPLET`) :
 - **toujours** : ameliorer (.path + .timer), anime, versions (.path + .timer), repli-demandes, repli-series, collections, pour-toi, pour-toi-digest, langues-hebdo. Essayées une à une sur Ubuntu 24.04 : toutes en succès. Plus episodes-recents depuis le 23/12 (essayée dans la machine virtuelle de l'essai du kit : succès) ;
-- **box** (si `BOX_IP` est renseignée) : vus, notes-synchro, bazarr-prio, kodi-maliste, kodi-nettoyage, kodi-fonds, box-sauvegarde, box-restauration, controle-interface, journal-visionnage, secours-index, alertes, bilan, nettoyage, controle-nuit, bilan-matin ;
+- **box** (si `BOX_IP` est renseignée) : vus, notes-synchro, bazarr-prio, kodi-maliste, kodi-nettoyage, kodi-fonds, box-sauvegarde, box-restauration, controle-interface, journal-visionnage, secours-index, alertes, bilan, nettoyage, controle-nuit, bilan-matin, home-cinema (relevé de la chaîne de lecture à 07:05, depuis le 24/12/2026) ;
 - **disque** (disque de bibliothèque déclaré) : rapatriement (.path, .timer, surveiller) ;
 - **ombi** : ombi-enfants ;
 - **trailers** : trailers-maj ; **box + trailarr** : trailarr-kodi ;
@@ -148,7 +148,8 @@ Il y a 64 minuteries dans la publication. Le kit en pose 5 (+ son propre contrô
 - arr-ntfy-nuit ;
 - ssd-usure : NVMe en dur ;
 - remplacements-langue : 7,2 Go de pic ;
-- hors-cache, kodi-biblio, kodi-rattrapage, pistes-observation, pistes-table : drop-ins publiés sans leur unité.
+- hors-cache, kodi-biblio, kodi-rattrapage, pistes-observation, pistes-table : chemins ou tables de la station, pas encore essayées ailleurs (leurs unités sont publiées depuis le 24/12) ;
+- ajoutées depuis le 24/12/2026 à la liste explicite `PROPRES_STATION` de `kit.py` (chaque unité de la station a désormais une raison écrite ; un essai, `serveur/tests/test-kit-suite.py`, échoue si une nouvelle unité n'est ni posée par le kit ni rangée là) : demandes-hote-etat, disques-releve, disques-veille, journal-archive-arret, qualite-audit, qualite-dv, qualite-inventaire, qualite-preuve, resume-hebdo, trident-corbeille, trident-hebdo, trident-kodi, dv-cm (inventaire Dolby Vision du 24/12 : outil dovi_tool x86-64 non publié) ; et, chantiers du 24/12 au soir pas encore essayés ailleurs : arte-catalogue, arte-demandes, arte-file, qualite-retour-son, sante-animes, son-animation, versions-reelles.
 
 **Matériel propre à la maison d'origine, non repris** :
 - **TV LG** : `tv-lg-c4.json`, unités tv-lg / tv-veille. L'option `TV_LG=oui` + `TV_IP` / `TV_MAC` existe, mais elle **n'a pas été essayée**.

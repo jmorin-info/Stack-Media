@@ -22,7 +22,7 @@ Ces captures sont faites sur la vraie page, avec des **données de démonstratio
 - **Découvrir** : « Pour toi » (page entière, rangées par raison, « Pas intéressé » pour écarter une suggestion), collections intelligentes, séance de la semaine, Plus › « Bilan ».
 - **Aide** : une seule aide, « Comment faire… » (le (?) en haut, ou Plus › Aide) : chaque question donne la marche à suivre et un bouton qui y mène.
 - **Assistant** : une question en langage naturel, par exemple « un thriller court en 4K que je n'ai pas vu ».
-- **Profils** : un profil principal et un profil Enfants. Le profil Enfants est filtré côté serveur (genres familiaux et animation ; ni suppression, ni annulation, ni choix de version, ni état vu).
+- **Profils du foyer** : un profil par personne (prénoms choisis à l'installation, jusqu'à 8), plus un profil Enfants. Chacun a sa liste, ses notes, ses suggestions, ses séries en cours et son bilan du matin ; la médiathèque reste commune ; pas de mot de passe. Une série regardée avant les profils peut être rattachée à quelqu'un (`scripts/profils-reattribuer.py`). Le profil Enfants est filtré côté serveur (genres familiaux et animation ; ni suppression, ni annulation, ni choix de version, ni état vu).
 
 ## Présentation
 

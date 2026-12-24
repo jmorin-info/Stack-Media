@@ -229,7 +229,7 @@ body.enfants nav.vues a[data-v="bilan"],body.enfants nav.vues a[data-v="gardes"]
 .roue{width:38px;height:38px;border-radius:50%;border:4px solid #ffffff30;border-top-color:#fff;animation:tourne 1s linear infinite;margin:0 auto 12px}
 @keyframes tourne{to{transform:rotate(360deg)}}
 .squelette{background:linear-gradient(90deg,var(--card) 0,var(--card2) 50%,var(--card) 100%);background-size:200% 100%;animation:sq 1.4s ease infinite;border-radius:12px;aspect-ratio:2/3}
-@keyframes sq{to{background-position:-200% 0}}
+@keyframes sq{0%,100%{opacity:1}50%{opacity:.55}}   /* revue fluidité (20) : opacité, pas de background-position */
 @media (prefers-reduced-motion: reduce){.roue{animation-duration:3s}.barre>i{transition:none}.squelette{animation:none}}
 #msg{position:fixed;left:50%;bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0b0f18f2;color:#fff;border:1px solid #2f3d5a;padding:11px 16px;border-radius:12px;max-width:92vw;display:none;z-index:50}
 @media(min-width:900px){#msg{bottom:24px}}
@@ -471,7 +471,7 @@ nav.vues #tv-pastille{position:relative!important;right:auto!important;bottom:au
       <button type="button" role="radio" aria-checked="true" data-p="parent">Parent</button>
       <button type="button" role="radio" aria-checked="false" data-p="enfants">Enfants</button>
     </div>
-    <a class="lien" id="ombi" href="#" rel="noopener" title="Médiathèque (Ombi)" aria-label="Ouvrir la Médiathèque (Ombi)"><span class="txt-long">Médiathèque </span><svg class="ic" aria-hidden="true"><use href="#i-external-link"/></svg></a>
+    <a class="lien" id="ombi" href="#" rel="noopener" title="Toute la collection" aria-label="Ouvrir la Médiathèque (Ombi)"><span class="txt-long">Médiathèque </span><svg class="ic" aria-hidden="true"><use href="#i-external-link"/></svg></a>
     <a class="lien" id="seance" href="/w/seance" title="Séance de la semaine : bandes-annonces des sorties" aria-label="Ouvrir la Séance de la semaine"><span class="txt-long">Séance </span><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></a><!-- seance-20261219 -->
   </div>
   <div class="recherche">
@@ -497,7 +497,7 @@ nav.vues #tv-pastille{position:relative!important;right:auto!important;bottom:au
 
   <div class="vue" id="vue-accueil">
     <section id="s-reprendre" class="masque"><h2>Reprendre<span class="n" id="c-reprendre"></span></h2><p class="sous">En cours sur la télé (Kodi) : à reprendre depuis la box.</p><div class="rangee" id="l-reprendre"></div></section>
-    <section id="s-encours"><h2>En cours<span class="n" id="c-encours"></span></h2><div id="l-encours"><div class="sq-ligne"></div></div></section>
+    <section id="s-encours" class="masque"><h2>En cours<span class="n" id="c-encours"></span></h2><div id="l-encours"><div class="sq-ligne"></div></div></section>
     <section id="s-recents"><h2>Arrivés récemment<span class="n" id="c-recents"></span><button type="button" class="plus" data-plus="recents">Tout voir</button></h2><p class="sous">Tes demandes arrivées dans la médiathèque (30 derniers jours).</p><div class="rangee" id="l-recents"></div></section>
     <div class="filtres" role="group" aria-label="Filtrer les suggestions">
       <button type="button" class="puce" data-f="type" data-val="all" aria-pressed="true">Tout</button>
@@ -548,6 +548,7 @@ nav.vues #tv-pastille{position:relative!important;right:auto!important;bottom:au
 <dialog id="ba" aria-label="Bande-annonce"><button type="button" class="fermer" data-fermer aria-label="Fermer la bande-annonce"><svg class="ic g" aria-hidden="true"><use href="#i-x"/></svg></button><div class="cadre" id="ba-cadre"></div><div class="legende" id="ba-leg"></div></dialog>
 <div id="msg" role="status" aria-live="polite"></div>
 
+<script src="/profils.js?v=1"></script><!-- pwa-suite-20261224 : profils du foyer (Qui regarde ?, en-tête X-Profil, Réglages › Profils, TV) : avant le script principal -->
 <script>
 "use strict";
 const $=s=>document.querySelector(s);
@@ -582,11 +583,11 @@ function badgeStatut(code,badge,date_fr){
     case "bientot":return `<span class="bd bientot">Bientôt${date_fr?" · "+esc(date_fr):""}</span>`;
     case "cinema":return `<span class="bd cinema">Au cinéma</span>`;
     case "encours":return `<span class="bd encours">${esc(badge||"Demandé")}</span>`;
-    case "indispo":return `<span class="bd">Pas encore dispo</span>`;
+    case "indispo":return `<span class="bd indispo">Pas encore dispo</span>`;
     default:return "";
   }
 }
-function badgesTech(l){return (l||[]).map(b=>`<span class="bd ${b==="DV FEL"?"fel":"tech"}">${esc(b)}</span>`).join("")}
+function badgesTech(l){return (l||[]).map(b=>`<span class="bd ${b==="DV FEL"?"fel":"tech"}">${esc(b==="DV FEL"?"DV":b)}</span>`).join("")}
 
 /* ---------- En cours : cartes larges, % en direct ---------- */
 function carteEnCours(d){
@@ -720,10 +721,14 @@ function rendreCal(){
 }
 
 /* ---------- chargements ---------- */
-const CACHEABLE=/^\/w\/(vue|vitrine|ma-liste|calendrier|bilan|menage)\?/;let HORS=false;
+const CACHEABLE=/^\/w\/(vue|vitrine|ma-liste|calendrier|bilan|menage|sagas|reprendre)\?/;let HORS=false,HORS_T=0;
+/* revue fluidité 24/12 (2, 18) : copie locale par profil de l'appareil ; affichée tout de suite au démarrage, puis rafraîchie */
+const cleCopie=u=>"c:"+(localStorage.getItem("qui")||"parent")+":"+u;
+function copie(u){try{const c=JSON.parse(stock.get(cleCopie(u))||"null");return c&&c.d?c:null}catch(x){return null}}
 function majHors(h,t){
-  HORS=h;const b=$("#hors");if(!b)return;b.hidden=!h;
-  if(h)$("#hors-txt").innerHTML=t?"<b>Hors ligne</b><small>Données du "+esc(new Date(t).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))+" · nouvel essai automatique</small>":"<b>Station injoignable</b><small>Wi-Fi de la maison ou Tailscale ? Nouvel essai automatique.</small>";
+  if(h&&!t&&HORS&&HORS_T)return;   /* une requête sans copie n'efface pas le bandeau daté */
+  HORS=h;HORS_T=h?(t||0):0;const b=$("#hors");if(!b)return;b.hidden=!h;
+  if(h)$("#hors-txt").innerHTML=t?"<b>Pas de connexion à la maison</b><small>Affichage du "+esc(new Date(t).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))+" · nouvel essai automatique</small>":"<b>Pas de connexion à la maison</b><small>Nouvel essai automatique.</small>";
 }
 async function j(u,opt){
   const get=!opt,ctl=get&&window.AbortController?new AbortController():null,to=ctl?setTimeout(()=>ctl.abort(),15000):0;
@@ -731,13 +736,13 @@ async function j(u,opt){
     const r=await fetch(u,Object.assign({cache:"no-store",credentials:"same-origin"},ctl?{signal:ctl.signal}:{},opt||{}));clearTimeout(to);
     if(r.status===401){location.reload();throw new Error("auth")}
     if(!r.ok&&r.status>=500)throw new Error("http "+r.status);
-    const d=await r.json();if(get&&CACHEABLE.test(u)){stock.set("c:"+u,JSON.stringify({t:Date.now(),d}))}
+    const d=await r.json();if(get&&CACHEABLE.test(u)){stock.set(cleCopie(u),JSON.stringify({t:Date.now(),d}))}
     if(get)majHors(false);return d;
   }catch(e){
     clearTimeout(to);
     if(get&&e.message!=="auth"){
-      let c=null;try{c=JSON.parse(stock.get("c:"+u)||"null")}catch(x){}
-      if(c&&CACHEABLE.test(u)){majHors(true,c.t);return c.d}
+      const c=CACHEABLE.test(u)?copie(u):null;
+      if(c){majHors(true,c.t);return c.d}
       majHors(true);
     }
     throw e;
@@ -748,19 +753,25 @@ function echecChargement(){
   for(const id of ["encours","recents"]){const el=$("#l-"+id);if(el&&el.querySelector(".sq-ligne,.squelette"))el.innerHTML=`<p class="vide injoignable">${id==="encours"?"Demandes en cours":"Derniers arrivés"} : affichage dès que la station répond.</p>`}
 }
 document.addEventListener("click",e=>{if(e.target.closest("[data-reessayer]")){chargerVue();chargerVitrine();chargerListe()}});
+let VUE_TXT="",VIT_TXT="";
 async function chargerVue(){
-  clearTimeout(minuteur);let actif=false;
+  clearTimeout(minuteur);let actif=false,suivi=false;
+  const u="/w/vue?profil="+profil;
+  if(!VUE_TXT){const c=copie(u);if(c){VUE=c.d;VUE_TXT=JSON.stringify(c.d);try{rendreVue()}catch(e){}}}   /* (2) copie locale d'abord */
   try{
-    VUE=await j("/w/vue?profil="+profil);
-    actif=(VUE.demandes||[]).some(d=>d.code==="telechargement"||d.code==="import");
-    rendreVue();
+    const d=await j(u),txt=JSON.stringify(d);
+    VUE=d;actif=(VUE.demandes||[]).some(d=>d.code==="telechargement"||d.code==="import");suivi=(VUE.demandes||[]).length>0;
+    if(txt!==VUE_TXT){VUE_TXT=txt;rendreVue()}   /* (6) rien n'est reconstruit si la réponse n'a pas changé */
     $("#maj").textContent="mis à jour à "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
   }catch(e){$("#maj").textContent="hors ligne : nouvel essai bientôt";echecChargement()}
-  minuteur=setTimeout(chargerVue,document.hidden?60000:(actif?5000:30000));
+  if(!document.hidden)minuteur=setTimeout(chargerVue,actif?5000:(suivi?30000:300000));   /* (6) aucun rappel page cachée */
 }
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){clearTimeout(minuteur);chargerVue()}else clearTimeout(minuteur)});
 async function chargerVitrine(){
   clearTimeout(minVit);
-  try{VIT=await j("/w/vitrine?profil="+profil);rendreVitrine()}catch(e){if(!VIT.maj){["pourtoi","dispo"].forEach(i=>remplir(i,"",0,"Suggestions indisponibles pour l'instant."))}}
+  const u="/w/vitrine?profil="+profil;
+  if(!VIT_TXT){const c=copie(u);if(c){VIT=c.d;VIT_TXT=JSON.stringify(c.d);try{rendreVitrine()}catch(e){}}}
+  try{const d=await j(u),txt=JSON.stringify(d);VIT=d;if(txt!==VIT_TXT){VIT_TXT=txt;rendreVitrine()}}catch(e){if(!VIT.maj){["pourtoi","dispo"].forEach(i=>remplir(i,"",0,"Suggestions indisponibles pour l'instant."))}}
   minVit=setTimeout(chargerVitrine,600000);
 }
 async function chargerReprendre(){try{REP=await j("/w/reprendre?profil="+profil);rendreReprendre()}catch(e){}}
@@ -801,11 +812,11 @@ function rendreMenage(){
   $("#c-menage").textContent=it.length?" "+it.length:"";
   $("#b-reglages").innerHTML=`<label class="puce" style="display:inline-flex;gap:6px;align-items:center">Film vu depuis <select data-r="jours_film" aria-label="Jours depuis la lecture d'un film">${[14,30,60,90,180].map(n=>`<option ${+R.jours_film===n?"selected":""}>${n}</option>`).join("")}</select> j</label>
     <label class="puce" style="display:inline-flex;gap:6px;align-items:center">Série finie depuis <select data-r="jours_serie" aria-label="Jours depuis la fin d'une série">${[14,30,60,90,180].map(n=>`<option ${+R.jours_serie===n?"selected":""}>${n}</option>`).join("")}</select> j</label>
-    <button type="button" class="puce" data-r="trident" aria-pressed="${!!R.trident}">Inclure le Trident (fichiers réels)</button>`;
-  if(!it.length){$("#b-menage").innerHTML=`<p class="vide">Rien à proposer : aucun titre terminé depuis ${R.jours_film||30} jours${R.trident?"":" (hors Trident)"}.</p>`;return}
+    <button type="button" class="puce" data-r="trident" aria-pressed="${!!R.trident}">Inclure le disque de la maison (fichiers réels)</button>`;
+  if(!it.length){$("#b-menage").innerHTML=`<p class="vide">Rien à proposer : aucun titre terminé depuis ${R.jours_film||30} jours${R.trident?"":" (hors disque de la maison)"}.</p>`;return}
   for(const k of [...SEL])if(!it.some(x=>x.type+":"+x.tmdb===k))SEL.delete(k);
   $("#b-menage").innerHTML=`<p class="detail">${it.length} titre(s) · ${M.go_total} Go${M.n_alldebrid?" · "+M.n_alldebrid+" emplacement(s) AllDebrid":""}</p>`+it.map(x=>{const k=x.type+":"+x.tmdb;return `<div class="ligne-b"><input type="checkbox" data-sel="${k}" ${SEL.has(k)?"checked":""} aria-label="Sélectionner ${esc(x.titre)}">${urlOk(x.poster)?`<img src="${esc(x.poster)}" alt="" loading="lazy" decoding="async">`:""}
-      <div class="c"><div class="t"><span class="prov ${esc(x.prov)}" title="${x.prov==="A"?"Streaming AllDebrid":"Fichier sur disque"}">${esc(x.prov)}</span>${esc(x.titre)}${x.annee?" ("+x.annee+")":""}</div><div class="s">${x.type==="movie"?"Film":"Série ("+x.episodes+" épisodes)"} · vu le ${esc(x.vu_le)} · ${x.go} Go${x.trident?" · Trident":""}</div></div>
+      <div class="c"><div class="t"><span class="prov ${esc(x.prov)}" title="${x.prov==="A"?"Streaming AllDebrid":"Fichier sur disque"}">${esc(x.prov)}</span>${esc(x.titre)}${x.annee?" ("+x.annee+")":""}</div><div class="s">${x.type==="movie"?"Film":"Série ("+x.episodes+" épisodes)"} · vu le ${esc(x.vu_le)} · ${x.go} Go${x.trident?" · disque de la maison":""}</div></div>
       <div class="a"><button data-b="menage_garder" data-t="${k}" title="Ne plus proposer ce titre à la suppression">Protéger</button><button class="danger" data-b="menage_supprimer" data-t="${k}" data-nom="${esc(x.titre)}" data-go="${x.go}" data-prov="${esc(x.prov)}">Supprimer</button></div></div>`}).join("")
     +`<div class="fiche-act" style="position:static"><button class="danger" data-b="menage_selection" ${SEL.size?"":"disabled"}>Supprimer la sélection (${SEL.size})</button></div>`;
 }
@@ -822,19 +833,19 @@ document.addEventListener("change",async e=>{
 document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-b],[data-r=trident]");if(!b)return;
   if(b.dataset.r==="trident"){const on=b.getAttribute("aria-pressed")!=="true";
-    if(on&&!confirm("Proposer aussi les films et séries du Trident (fichiers réels sur ton disque) ?\nRien ne sera supprimé sans ton appui."))return;
+    if(on&&!await confirmerPage("Proposer aussi les films et séries du disque de la maison (fichiers réels sur ton disque) ?\nRien ne sera supprimé sans ton appui."))return;
     const d=await actionB({action:"menage_reglage",trident:on});msg(d.message||"Fait.");return chargerBilan()}
   const a=b.dataset.b;
   if(a==="menage_selection"){
     const it=(MEN.items||[]).filter(x=>SEL.has(x.type+":"+x.tmdb));if(!it.length)return;
     const go=it.reduce((s,x)=>s+x.go,0).toFixed(1);
-    if(!confirm("Supprimer ces "+it.length+" titre(s) ("+go+" Go) ?\n\n"+it.map(x=>"• "+x.titre+(x.trident?" (Trident, fichier réel)":"")).join("\n")+"\n\nRadarr/Sonarr les mettent dans leur corbeille 60 jours."))return;
+    if(!await confirmerPage("Supprimer ces "+it.length+" titre(s) ("+go+" Go) ?\n\n"+it.map(x=>"• "+x.titre+(x.trident?" (disque de la maison, fichier réel)":"")).join("\n")+"\n\nRadarr/Sonarr les mettent dans leur corbeille 60 jours."))return;
     b.disabled=true;let ok=0;
     for(const x of it){const d=await actionB({action:"menage_supprimer",type:x.type,tmdb:x.tmdb,confirme:true});if(d.ok){ok++;SEL.delete(x.type+":"+x.tmdb)}else msg(d.message||"Refusé.")}
     msg(ok+" titre(s) supprimé(s). Corbeille Radarr/Sonarr 60 jours.");return chargerBilan();
   }
   const [type,tmdb]=(b.dataset.t||":").split(":");
-  if(a==="menage_supprimer"&&!confirm("Supprimer « "+b.dataset.nom+" » ("+b.dataset.go+" Go"+(b.dataset.prov==="A"?", streaming AllDebrid":", fichier sur disque")+") ?\nRadarr/Sonarr le mettent dans leur corbeille 60 jours ; la fiche disparaîtra de la télé."))return;
+  if(a==="menage_supprimer"&&!await confirmerPage("Supprimer « "+b.dataset.nom+" » ("+b.dataset.go+" Go"+(b.dataset.prov==="A"?", streaming AllDebrid":", fichier sur disque")+") ?\nRadarr/Sonarr le mettent dans leur corbeille 60 jours ; la fiche disparaîtra de la télé."))return;
   if(a==="pause_arreter"&&!(window.confirmerFeuille?await window.confirmerFeuille("Arrêter le suivi","Arrêter le suivi de « "+b.dataset.nom+" » ? Plus aucun nouvel épisode ne sera demandé. Rien n'est supprimé ; tu pourras reprendre le suivi.","Arrêter le suivi",true):confirm("Arrêter le suivi de « "+b.dataset.nom+" » ?")))return;   // pwa-design-20261223b : feuille de la page
   b.disabled=true;
   try{const d=await actionB({action:a,type,tmdb:+tmdb,confirme:a==="menage_supprimer"?true:undefined});msg(d.message||"Fait.");if(!d.ok)b.disabled=false;else chargerBilan()}
@@ -907,16 +918,28 @@ document.addEventListener("pointerdown",()=>{window.navClavier=false},true);
 /* pwa-bugs-20261222 : numéro de la fiche affichée ; une réponse arrivée après l'ouverture d'une autre fiche (ou après la fermeture) est ignorée
    (avant : la fiche précédente, plus lente, remplaçait la nouvelle ; ses options, sa note et son bloc « Gérer » s'y ajoutaient) */
 window.ficheN=0;
+/* revue fluidité (7) : /w/fiche préchargée dès l'appui sur une tuile (lecture seule, gardée 20 s) */
+const FPRE=new Map();
+document.addEventListener("pointerdown",e=>{const b=e.target.closest('[data-a="fiche"][data-k]');if(!b)return;const o=CARTES.get(b.dataset.k);if(!o||!o.tmdb||!o.type)return;
+  const uf=`/w/fiche?type=${o.type}&tmdb=${o.tmdb}&profil=${profil}`;if(FPRE.has(uf))return;const p=j(uf);p.catch(()=>{});FPRE.set(uf,p);setTimeout(()=>FPRE.delete(uf),20000)},{passive:true});
+/* revue design 24/12 (bloquant 5) : fiche en échec = message centré, icône, « Réessayer » et « Retour » (avant : texte sous le bouton retour) */
+function ficheEchec(o,texte){
+  const c=$("#f-corps");c.innerHTML=`<div class="f-echec" role="alert"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><p>${esc(texte)}</p><div class="f-echec-bts"><button type="button" class="prim" data-f-re>Réessayer</button><button type="button" data-f-ret>Retour</button></div></div>`;
+  c.querySelector("[data-f-re]").onclick=()=>ficheTMDb(o);
+  c.querySelector("[data-f-ret]").onclick=()=>{const x=$("#fiche>.fermer"),d=$("#fiche");if(x)x.click();else if(d.open)d.close()};
+}
 async function ficheTMDb(o){
   const dlg=$("#fiche");
   if(!o.tmdb){msg("Pas de fiche TMDb pour ce titre.");return false}
   const n=++window.ficheN;
-  $("#f-corps").innerHTML=`<div class="fiche-haut"></div><div class="fiche-txt" style="padding-top:12px"><p>Chargement de la fiche…</p></div>`;
+  /* revue fluidité (7) : en-tête tout de suite depuis les données de la tuile (image, titre, année), le reste arrive ensuite */
+  const fondT=/^https?:\/\//.test(o.fanart||"")?o.fanart:(/^https?:\/\//.test(o.poster||"")?o.poster:"");
+  $("#f-corps").innerHTML=`<div class="fiche-haut"${fondT?` style="background-image:url('${esc(fondT).replace(/'/g,"%27")}')"`:""}></div><div class="fiche-in f-provisoire"><h3>${esc(o.titre||"")}</h3>${o.annee?`<div class="meta">${o.type==="tv"?"Série":"Film"} · ${+o.annee}</div>`:""}</div><div class="fiche-txt" style="padding-top:12px"><p class="f-charge" aria-live="polite">Chargement…</p></div>`;
   if(!dlg.open){dlg.showModal();if(!window.navClavier)dlg.focus({preventScroll:true})}   // lot 7 : sans clavier, le focus va à la fiche et non à la croix (pas d'anneau doré)
   let f;
-  try{f=await j(`/w/fiche?type=${o.type}&tmdb=${o.tmdb}&profil=${profil}`)}catch(e){if(n===window.ficheN)$("#f-corps").innerHTML=`<div class="fiche-txt" style="padding:60px 18px"><p>Fiche indisponible pour l'instant.</p></div>`;return false}
+  try{const uf=`/w/fiche?type=${o.type}&tmdb=${o.tmdb}&profil=${profil}`;const pre=FPRE.get(uf);FPRE.delete(uf);f=await (pre||j(uf))}catch(e){if(n===window.ficheN)ficheEchec(o,"La fiche n'a pas pu être chargée : le serveur ne répond pas pour l'instant.");return false}
   if(n!==window.ficheN||!dlg.open)return false;
-  if(f.erreur){$("#f-corps").innerHTML=`<div class="fiche-txt" style="padding:60px 18px"><p>${esc(f.erreur)}</p></div>`;return false}
+  if(f.erreur){ficheEchec(o,f.erreur);return false}
   const k=garder(Object.assign({},o,f,{_m:"fiche"}));
   const mien=(VUE.demandes||[]).find(d=>d.type===f.type&&+d.tmdb===+f.tmdb);
   let act="";
@@ -1039,7 +1062,7 @@ async function ouvrirFiche(o){
     const k=garder(o);let h="";
     if(profil!=="enfants"){
       if(o.supprimable){h+=o.garde?`<span class="garde">${ic("check","l")} Protégé du ménage</span>`:`<button class="ok" data-a="garder" data-k="${k}" title="Le ménage automatique ne le proposera plus à la suppression">Protéger du ménage</button>`;h+=`<button class="danger" data-a="supprimer" data-k="${k}">Supprimer</button>`}
-      else h+=`<span class="detail" style="align-self:center">Titre protégé (Trident ou disque USB : non supprimable ici)</span>`;
+      else h+=`<span class="detail" style="align-self:center">Titre protégé (disque de la maison : non supprimable ici)</span>`;
       if(o.code==="partiel")h+=`<button data-a="relancer" data-k="${k}">Chercher les épisodes manquants</button>`;
       h+=`<button data-a="ameliorer" data-k="${k}">${ic("circle-arrow-up")} Meilleure qualité</button>`;
     }
@@ -1105,7 +1128,20 @@ document.querySelectorAll(".profils button").forEach(b=>b.addEventListener("clic
 }));
 
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){chargerVue();chargerReprendre()}});
-if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
+if("serviceWorker" in navigator){
+  /* revue fluidité 24/12 : versions calculées par le serveur (empreinte des fichiers) ; au retour au premier plan, on demande au service worker
+     s'il y a une nouvelle version ; si oui (et seulement si aucune feuille n'est ouverte), on propose de recharger — jamais d'office */
+  const aSw=navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("/sw.js").then(reg=>{
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)reg.update().catch(()=>{})});
+  }).catch(()=>{});
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    if(!aSw)return;   /* première installation : rien à proposer */
+    const proposer=()=>{if(document.querySelector("dialog[open], #recap:not([hidden])"))return setTimeout(proposer,5000);
+      msg("Nouvelle version de la page prête.","");const m=$("#msg"),bt=document.createElement("button");bt.type="button";bt.textContent="Recharger";bt.style.cssText="margin-left:12px;min-height:44px;padding:0 16px;border-radius:12px;background:#D4A54A;color:#15100A;font-weight:600";bt.onclick=()=>location.reload();m.appendChild(bt);clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display="none",15000)};
+    proposer();
+  });
+}
 ["pourtoi","dispo","bientot","recents"].forEach(i=>$("#l-"+i).innerHTML=sq(6));
 appliquerProfil();
 /* profil de la page et filtre du serveur toujours alignés (même navigateur) */
@@ -1122,14 +1158,14 @@ $("#f-annee").value=FILT.annee;
 document.querySelectorAll(".puce[data-fc]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.fc===FCAL.mode)));
 chargerVue();chargerVitrine();chargerReprendre();chargerListe();chargerSagas();
 </script>
-<script src="/options.js?v=16"></script><script src="/mobile.js?v=10"></script><script src="/garder.js?v=4"></script><!-- rapatriement-20261219 : carte « Garder sur le disque » (garder_disque.py) --><!-- portails-20261219 : Regarder / Télécharger, épisodes, tailles, provenance A/H (options.py) -->
-<script src="/tv.js?v=9"></script><script src="/remote.js?v=4"></script><!-- registre-20261219 : Lire sur la TV, télécommande, aide et Quoi de neuf (tv.py) -->
+<script src="/options.js?v=17"></script><script src="/mobile.js?v=11"></script><script src="/garder.js?v=5"></script><!-- rapatriement-20261219 : carte « Garder sur le disque » (garder_disque.py) --><!-- portails-20261219 : Regarder / Télécharger, épisodes, tailles, provenance A/H (options.py) -->
+<script src="/tv.js?v=10"></script><script src="/remote.js?v=5"></script><!-- registre-20261219 : Lire sur la TV, télécommande, aide et Quoi de neuf (tv.py) -->
 <script src="/tvlg.js?v=1"></script><!-- pwa-tvlg-20261222 : allumer / éteindre la TV LG (tvlg.py ; exécution par la station) -->
-<script src="/assistant.js?v=5"></script><!-- assistant-20261219 : Demande à l'assistant (assistant.py), micro, actions TV confirmées -->
-<script src="/notes.js?v=6"></script><!-- notes-20261222 : notes, statut gardé / supprimé, page Gardés (notes.py) -->
-<script src="/vus.js?v=6"></script><!-- pwa-vus-20261222 : état vu / non vu, Mes notes, « Annuler » (vus.py ; écritures sur la box par scripts/vus-appliquer.py) -->
-<script src="/collec.js?v=5"></script><script src="/retro.js?v=1"></script><!-- collections-20261219 : onglet Collections ; Bilan : rétrospective et santé des fichiers (collec.py, retro.py) -->
-<script src="/versions.js?v=1"></script><!-- pwa-versions-20261222 : « Choisir la version » (versions.py) -->
-<script src="/design.js?v=18"></script><!-- pwa-design-20261223b : v=15, puis 16 (lot F ; options 16, mobile 10, tv 9, vus 6) --><!-- design-20261222 : couche de design (jetons, navigation, accueil, fiche…) ; à charger en dernier -->
+<script src="/assistant.js?v=6"></script><!-- assistant-20261219 : Demande à l'assistant (assistant.py), micro, actions TV confirmées -->
+<script src="/notes.js?v=7"></script><!-- notes-20261222 : notes, statut gardé / supprimé, page Gardés (notes.py) -->
+<script src="/vus.js?v=7"></script><!-- pwa-vus-20261222 : état vu / non vu, Mes notes, « Annuler » (vus.py ; écritures sur la box par scripts/vus-appliquer.py) -->
+<script src="/collec.js?v=5"></script><script src="/retro.js?v=2"></script><!-- collections-20261219 : onglet Collections ; Bilan : rétrospective et santé des fichiers (collec.py, retro.py) -->
+<script src="/versions.js?v=2"></script><!-- pwa-versions-20261222 : « Choisir la version » (versions.py) -->
+<script src="/recap.js?v=1"></script><script src="/affiche.js?v=3"></script><!-- pwa-suite-20261224 : À la une vivante (bande-annonce locale muette), logos (recap.py) --><!-- pwa-suite-20261224 : récap « Ton année » (recap.py) --><script src="/design.js?v=20"></script><!-- pwa-design-20261223b : v=15, puis 16 (lot F ; options 16, mobile 10, tv 9, vus 6) --><!-- design-20261222 : couche de design (jetons, navigation, accueil, fiche…) ; à charger en dernier -->
 </body>
 </html>

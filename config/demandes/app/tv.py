@@ -258,8 +258,16 @@ def action(c):
     a = c.get("action")
     if a == "lire":
         ent = lambda k: int(c[k]) if str(c.get(k, "")).lstrip("-").isdigit() else None
-        return lire(c.get("type"), ent("tmdb"), ent("s"), ent("e"), "enfants" if c.get("profil") == "enfants" else "parent",
-                    bool(c.get("confirmer")), str(c.get("titre") or "")[:120], str(c.get("annee") or "")[:4])
+        r = lire(c.get("type"), ent("tmdb"), ent("s"), ent("e"), "enfants" if c.get("profil") == "enfants" else "parent",
+                 bool(c.get("confirmer")), str(c.get("titre") or "")[:120], str(c.get("annee") or "")[:4])
+        import sys as _s
+        f_ = _s.modules.get("foyer")     # pwa-suite-20261224 : contrat des profils (c) : la TV passe au profil qui lance la lecture
+        if isinstance(r, dict) and r.get("ok") and f_ and f_.qui():
+            try:
+                f_.tv_choisir(f_.qui(), "lecture-pwa")
+            except OSError:
+                pass
+        return r
     if a == "etat":
         return etat()
     return commande(a, c.get("index"))

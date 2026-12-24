@@ -1,0 +1,10 @@
+[Unit]
+Description=Pistes audio : recalcul nocturne de la table attendue (V3-06)
+Documentation=file:///srv/media-stack/GUIDE.md
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/pistes-audio.py --calculer
+Nice=15
+TimeoutStartSec=20min

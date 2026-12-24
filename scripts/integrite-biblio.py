@@ -31,6 +31,8 @@ usage : python3 -I integrite-biblio.py --simuler [--n N] [--titre MOT]   contrô
         python3 -I integrite-biblio.py --appliquer                       passe de nuit (minuteur media-integrite.timer)
         python3 -I integrite-biblio.py --rapport                         réécrit le rapport depuis l'état et affiche le résumé
         python3 -I integrite-biblio.py --retour                          arrête le minuteur, met l'état et le rapport de côté
+        python3 -I integrite-biblio.py --requalifier --simuler|--appliquer|--retour   recontrôle de jour des seuls fichiers signalés
+                                                                         (sante-fichiers-20261224 : nouvelles règles, niveaux « à traiter » / « information »)
 """
 import datetime, json, os, re, signal, subprocess, sys, tempfile, time, urllib.request
 
@@ -53,7 +55,9 @@ RECONTROLE_J = 60
 ECHANTILLON = 2 * 1024 * 1024
 RACINES = [("/data/library/movies/", "/srv/media/library/movies/"), ("/data/library/tv/", "/srv/media/library/tv/"),
            ("/data/trident/films/", "/srv/media/trident/Films/"), ("/data/trident/series/", "/srv/media/trident/Séries/")]
-INTERDITS = re.compile(r"dossier priv|/photos/|\$recycle|system volume|lost\+found|/\.corbeille|\.\.", re.I)
+# sante-fichiers-20261224 : « .. » seulement comme composant de chemin (remontée de dossier) ; avant, tout « ... » d'un titre
+# (« Naruto S04E14 - Ino, Shika, Chô... ») mettait le fichier hors périmètre pour toujours (les 3 fichiers jamais contrôlés).
+INTERDITS = re.compile(r"dossier priv|/photos/|\$recycle|system volume|lost\+found|/\.corbeille|(^|/)\.\.(/|$)", re.I)
 DEBRID_HOTE, DEBRID_CONT = "/srv/media/debrid/", "/mnt/debrid/"
 VIDEO = re.compile(r"\.(mkv|mp4|avi|m2ts|ts|m4v|mov|wmv|mpg|mpeg|divx|webm|iso)$", re.I)
 EXTRAS = re.compile(r"(^|[ ._\-\[(])(sample|trailer|bande[- ]annonce|featurette|extras?|bonus|behind the scenes)([ ._\-\])]|$)", re.I)
@@ -61,7 +65,13 @@ FR = {"fre", "fra", "fr", "french"}
 L2 = {"english": "eng", "french": "fre", "japanese": "jpn", "korean": "kor", "german": "ger", "spanish": "spa", "italian": "ita",
       "chinese": "chi", "mandarin": "chi", "cantonese": "chi", "danish": "dan", "swedish": "swe", "norwegian": "nor", "russian": "rus",
       "portuguese": "por", "hindi": "hin", "dutch": "dut", "polish": "pol", "turkish": "tur", "thai": "tha"}
-LNORM = {"fra": "fre", "fr": "fre", "en": "eng", "ja": "jpn", "deu": "ger", "de": "ger", "es": "spa", "it": "ita", "zho": "chi", "ko": "kor"}
+LNORM = {"fra": "fre", "fr": "fre", "en": "eng", "ja": "jpn", "deu": "ger", "de": "ger", "es": "spa", "it": "ita", "zho": "chi", "ko": "kor",
+         "sp": "spa", "unk": "und", "unknown": "und", "mis": "und", "zxx": "und", "": "und"}      # sante-fichiers-20261224 : « sp  », « unk »
+EN = {"eng", "en", "english"}
+# sante-fichiers-20261224 : genres TMDb des contenus familiaux (profil Enfants : VF voulue, la VO n'y est qu'un plus)
+FAMILLE = {"family", "children", "kids"}
+EXCEPTIONS = PILE + "/config/integrite/exceptions.json"   # faux positifs vérifiés à la main : {cle: {cat: raison}}
+SEUIL_FIN_ST = 30          # s : dernier sous-titre au-delà de la fin de la vidéo
 CAT = {"lien-casse": ("Lien AllDebrid cassé", 1), "illisible": ("Fichier illisible", 1), "tronque": ("Fichier tronqué", 1),
        "duree": ("Durée incohérente avec TMDb", 2), "audio": ("Piste audio manquante", 2), "sous-titres": ("Sous-titres FR manquants", 3),
        "desynchro": ("Sous-titres peut-être désynchronisés", 3), "doublon": ("Doublon de versions", 3)}
@@ -270,7 +280,7 @@ def lire_echantillons(hote, taille, debit):
 
 
 def langue(x):
-    l = str(((x.get("tags") or {}).get("language")) or "und").lower()
+    l = str(((x.get("tags") or {}).get("language")) or "und").strip().lower()
     return LNORM.get(l, l)
 
 
@@ -296,7 +306,7 @@ def sous_titres_externes(hote):
             if n.startswith(base) and n != os.path.basename(hote) and re.search(r"\.(srt|ass|ssa|sub|sup|vtt)$", n, re.I):
                 parts = n[len(base):].lower().split(".")
                 out.append({"nom": n, "fr": bool(set(parts) & FR or any(p.startswith("fr") for p in parts if len(p) <= 6)),
-                            "force": "forced" in parts or "force" in parts})
+                            "en": bool(set(parts) & EN), "force": "forced" in parts or "force" in parts})
     except OSError:
         pass
     return out
@@ -324,9 +334,14 @@ def hm(sec_):
     return "%d h %02d" % (sec_ // 3600, sec_ % 3600 // 60) if sec_ >= 3600 else "%d min" % (sec_ // 60)
 
 
+def hms(sec_):
+    """(24/12) 1:42:05 / 41:32 : la minute entière de hm() cachait des écarts de 30 s à 1 min 59."""
+    sec_ = int(sec_ or 0)
+    return "%d:%02d:%02d" % (sec_ // 3600, sec_ % 3600 // 60, sec_ % 60) if sec_ >= 3600 else "%d:%02d" % (sec_ // 60, sec_ % 60)
+
+
 def controler(x, debit):
     """x : {cle, type, chemin (Arr), taille, titre, titre_arr (dict Radarr/Sonarr), runtime_min}. -> liste de problèmes [{cat, texte, proposition}]."""
-    pb = []
     hote = vers_hote(x["chemin"])
     if not admis(hote):
         return [], "hors périmètre"
@@ -348,34 +363,64 @@ def controler(x, debit):
         taille = os.stat(reel).st_size
     except OSError as e:
         return [{"cat": "illisible", "texte": "fichier inaccessible (%s)" % (e.strerror or type(e).__name__)}], None
-    if taille < 10 * 1024 * 1024:
-        pb.append({"cat": "tronque", "texte": "fichier minuscule (%d Ko)" % (taille // 1024)})
     # 1b. lecture brute
     err = lire_echantillons(reel, taille, debit)
     if err:
-        return pb + [{"cat": "illisible", "texte": err, "proposition": "fichier hors Radarr/Sonarr : à remplacer à la main" if x["type"] == "hors"
-                      else "⬆ Meilleure qualité depuis la fiche (remplacement par l'audit qualité, dans ses plafonds)"}], None
+        return [{"cat": "illisible", "texte": err, "proposition": "fichier hors Radarr/Sonarr : à remplacer à la main" if x["type"] == "hors"
+                 else "⬆ Meilleure qualité depuis la fiche (remplacement par l'audit qualité, dans ses plafonds)"}], None
     # 1c. ffprobe + fin du fichier
     probe, fin_txt = sonder(x["chemin"])
     if probe is None:
-        return pb + [{"cat": "illisible", "texte": "conteneur illisible : %s" % fin_txt[:160],
-                      "proposition": "fichier hors Radarr/Sonarr : à remplacer à la main" if x["type"] == "hors" else "⬆ Meilleure qualité depuis la fiche"}], None
+        return [{"cat": "illisible", "texte": "conteneur illisible : %s" % fin_txt[:160],
+                 "proposition": "fichier hors Radarr/Sonarr : à remplacer à la main" if x["type"] == "hors" else "⬆ Meilleure qualité depuis la fiche"}], None
+    fmt = probe.get("format") or {}
+    br = float(fmt.get("bit_rate") or 0) if str(fmt.get("bit_rate") or "").replace(".", "").isdigit() else 0
+    debit.compter(int(br / 8 * 6) if br else 8 * 1024 * 1024)
+    return analyser(x, probe, fin_txt, taille, hote)
+
+
+def entendues_de(x, taille):
+    """Langues ENTENDUES (écoute de confiance haute, fichier inchangé) des pistes audio : {n° de piste audio : langue} ; {} sinon."""
+    if "etat" not in ENTENDUES:
+        try:
+            import langues_entendues as LE
+            ENTENDUES["mod"], ENTENDUES["etat"] = LE, LE.charger()
+        except Exception:
+            ENTENDUES["mod"], ENTENDUES["etat"] = None, {}
+    if not ENTENDUES["mod"]:
+        return {}
+    try:
+        return ENTENDUES["mod"].pistes_hautes(ENTENDUES["etat"], x["chemin"], taille)
+    except Exception:
+        return {}
+
+
+ENTENDUES = {}
+
+
+def analyser(x, probe, fin_txt, taille, hote, entendues=None):
+    """Partie sans lecture vidéo du contrôle (sante-fichiers-20261224) : durée, langues, sous-titres à partir de la sortie de ffprobe.
+    Chaque problème porte un niveau : « a-traiter » (le foyer ne peut pas regarder correctement) ou « info » (écart à l'idéal,
+    repli admis par la règle, version longue…). -> (problèmes, info)."""
+    pb = []
     fmt = probe.get("format") or {}
     try:
         duree = float(fmt.get("duration") or 0)
     except ValueError:
         duree = 0
     st = probe.get("streams") or []
+    prop_rempl = "fichier hors Radarr/Sonarr : à remplacer à la main" if x["type"] == "hors" else "⬆ Meilleure qualité depuis la fiche"
     # 1d. (22/12) ffprobe a répondu mais le fichier n'a pas d'image ou pas de durée : illisible en pratique
     if not any(s.get("codec_type") == "video" for s in st) or duree <= 0:
-        return pb + [{"cat": "illisible", "texte": "aucune piste vidéo" if duree > 0 else "durée nulle ou inconnue",
-                      "proposition": "fichier hors Radarr/Sonarr : à remplacer à la main (rien n'est fait automatiquement)" if x["type"] == "hors"
-                      else "⬆ Meilleure qualité depuis la fiche"}], None
-    br = float(fmt.get("bit_rate") or 0) if str(fmt.get("bit_rate") or "").replace(".", "").isdigit() else 0
-    debit.compter(int(br / 8 * 6) if br else 8 * 1024 * 1024)
+        return [{"cat": "illisible", "texte": "aucune piste vidéo" if duree > 0 else "durée nulle ou inconnue",
+                 "proposition": "fichier hors Radarr/Sonarr : à remplacer à la main (rien n'est fait automatiquement)" if x["type"] == "hors"
+                 else "⬆ Meilleure qualité depuis la fiche"}], None
+    # (24/12) « minuscule » : un fichier de moins de 10 Mo n'est tronqué que s'il prétend durer ; un bonus de 2 min de 4 Mo
+    # (Extras de Breaking Bad, logo de la restauration Star Wars) est entier. Les films et épisodes gérés restent signalés.
+    if taille < 10 * 1024 * 1024 and (x["type"] != "hors" or duree >= 300):
+        pb.append({"cat": "tronque", "texte": "fichier minuscule (%d Ko pour %s)" % (taille // 1024, hm(duree)), "proposition": prop_rempl})
     if fin_txt and re.search(r"invalid data|error|corrupt|truncat|moov atom not found|end of file", fin_txt, re.I) and not re.search(r"non monotonous|timestamps are unset", fin_txt, re.I):
-        pb.append({"cat": "tronque", "texte": "les dernières secondes ne se lisent pas (%s)" % fin_txt.splitlines()[0][:120],
-                   "proposition": "fichier hors Radarr/Sonarr : à remplacer à la main" if x["type"] == "hors" else "⬆ Meilleure qualité depuis la fiche"})
+        pb.append({"cat": "tronque", "texte": "les dernières secondes ne se lisent pas (%s)" % fin_txt.splitlines()[0][:120], "proposition": prop_rempl})
     if x["type"] == "hors":      # (22/12) fichier non géré par Radarr/Sonarr : lisibilité seulement (lecture brute, ffprobe, fin du fichier), pas de règle de durée ni de langue
         return pb, {"duree": round(duree), "audio": [], "st_fr": False, "regle": "hors", "langue_connue": False}
     # 2. durée
@@ -383,19 +428,37 @@ def controler(x, debit):
     if duree and rt >= 20 * 60:
         ecart = duree - rt
         if x["type"] == "movie" and abs(ecart) > max(15 * 60, 0.15 * rt):
-            pb.append({"cat": "duree", "texte": "fichier de %s, TMDb annonce %s (%s)" % (hm(duree), hm(rt), "version plus longue ou bonus ?" if ecart > 0 else "coupe, autre version ou fichier incomplet"),
-                       "proposition": "vérifier la version ; ⬆ Meilleure qualité si c'est une mauvaise version"})
+            if ecart > 0:      # (24/12) plus long que TMDb : version longue, director's cut, film complet face à un montage court ; jamais « tronqué »
+                pb.append({"cat": "duree", "niveau": "info", "gravite": 3, "texte": "fichier de %s, TMDb annonce %s (version longue ou fiche TMDb du montage court)" % (hm(duree), hm(rt)),
+                           "proposition": "rien à faire si c'est la version longue voulue"})
+            else:
+                pb.append({"cat": "duree", "texte": "fichier de %s, TMDb annonce %s (coupe, autre version ou fichier incomplet)" % (hm(duree), hm(rt)),
+                           "proposition": "vérifier la version ; ⬆ Meilleure qualité si c'est une mauvaise version"})
         elif x["type"] == "episode" and duree < 0.5 * rt:
             pb.append({"cat": "duree", "texte": "épisode de %s pour %s attendues" % (hm(duree), hm(rt)), "proposition": "rechercher l'épisode dans Sonarr"})
     # 3. langues
     t = x["arr"]
     regle, vo = regle_titre(t)
-    audio = [langue(s) for s in st if s.get("codec_type") == "audio"]
+    famille = bool({g.lower() for g in t.get("genres") or []} & FAMILLE)
+    pistes_a = [s for s in st if s.get("codec_type") == "audio"]
+    ent = entendues if entendues is not None else entendues_de(x, taille)
+    audio = []
+    for i, s in enumerate(pistes_a):
+        l = langue(s)
+        if l in ("und", "") and ent.get(i):
+            l = ent[i]                  # (24/12) piste sans étiquette écoutée (confiance haute) : sa vraie langue
+        if l == "qaa" and vo:
+            l = vo                      # (24/12) « qaa » = version originale (convention DVB / disques français)
+        audio.append(l)
     soust = [s for s in st if s.get("codec_type") == "subtitle"]
-    st_fr = any(langue(s) in FR and not (s.get("disposition") or {}).get("forced") and "forc" not in str((s.get("tags") or {}).get("title") or "").lower() for s in soust)
+    plein = lambda s: not (s.get("disposition") or {}).get("forced") and "forc" not in str((s.get("tags") or {}).get("title") or "").lower()
+    st_fr = any(langue(s) in FR and plein(s) for s in soust)
+    st_en = any(langue(s) == "eng" and plein(s) for s in soust)
     ext = sous_titres_externes(hote)
     st_fr = st_fr or any(e["fr"] and not e["force"] for e in ext)
+    st_en = st_en or any(e.get("en") and not e["force"] for e in ext)
     connues = [a for a in audio if a not in ("und", "")]
+    sans_langue = len(connues) < len(audio)
     nom = os.path.basename(x["chemin"] or "")
     if not connues:      # pistes sans langue (vieux fichiers) : on s'en tient aux repères du nom, sinon on ne conclut rien
         if re.search(r"\bmulti\b", nom, re.I):
@@ -405,54 +468,109 @@ def controler(x, debit):
         elif re.search(r"\b(vostfr|subfrench)\b", nom, re.I):
             connues = [vo or "eng"]
             st_fr = True
+        sans_langue = False
+    vf = "fre" in connues
+    pistes_txt = ", ".join(sorted(set(connues))) + (" + piste sans langue" if sans_langue else "")
     if connues:
-        manque = []
-        if regle == "francais" and "fre" not in connues:
-            manque.append("VF")
-        elif regle == "dessin-anime" and ("fre" not in connues or (vo and vo != "fre" and vo not in connues)):
-            manque.append("MULTi : %s" % " et ".join(n for n, ok in (("VF", "fre" in connues), ("VO", vo in connues or vo == "fre")) if not ok))
+        # (24/12) règle de la maison avec ses replis : VO + ST FR, sinon ST EN, sinon VF ; film français = VF ; animé = japonais + ST FR
+        # (Enfants : VF) ; dessin animé = MULTi. « À traiter » seulement quand aucune piste n'est comprise par le foyer (pas de VF là où
+        # elle est indispensable, ni VO ni VF) ; une VF présente à la place de la VO est un repli admis -> information.
+        a = None
+        if regle == "francais" and not vf:
+            a = ("a-traiter", 1, "VF absente d'un film français (pistes : %s)" % pistes_txt)
+        elif regle == "dessin-anime":
+            if not vf:
+                a = ("a-traiter", 1, "VF absente d'un dessin animé : pas regardable par le profil Enfants (pistes : %s)" % pistes_txt)
+            elif vo and vo != "fre" and vo not in connues:
+                a = ("info", 3, "MULTi incomplet : VF seule, VO absente%s (pistes : %s)" % (" ou sur la piste sans langue" if sans_langue else "", pistes_txt))
         elif regle == "anime" and "jpn" not in connues:
-            manque.append("japonais")
+            if vf:
+                a = ("info", 3, "japonais absent, VF présente (repli admis%s) (pistes : %s)" % (" ; VF voulue pour le profil Enfants" if famille else "", pistes_txt))
+            elif sans_langue:
+                a = ("info", 3, "japonais non confirmé : piste sans langue (pistes : %s)" % pistes_txt)
+            else:
+                a = ("a-traiter", 2, "ni japonais ni VF (pistes : %s)" % pistes_txt)
         elif regle == "vo" and vo and vo not in connues:
-            manque.append("VO (%s)" % vo)
-        if manque:
-            pb.append({"cat": "audio", "texte": "%s absente (pistes : %s)" % (", ".join(manque), ", ".join(sorted(set(connues)))),
-                       "proposition": "⬆ Meilleure qualité depuis la fiche : l'audit qualité cherche une version MULTi/VOSTFR dans ses plafonds"})
-    besoin_st = bool(connues) and regle in ("vo", "anime") and ("fre" not in connues or (vo and vo in connues))
-    if besoin_st and not st_fr and regle != "francais":
-        pb.append({"cat": "sous-titres", "texte": "aucun sous-titre français complet (intégré ou .fr.srt)",
-                   "proposition": "Bazarr : Rechercher les sous-titres du titre (ou attendre sa recherche automatique)"})
-    # 4. sous-titres externes FR suspects
+            if vf:
+                a = ("info", 3, "VO (%s) absente, VF seule (repli admis par la règle) (pistes : %s)" % (vo, pistes_txt))
+            elif sans_langue:
+                a = ("info", 3, "VO (%s) non confirmée : piste sans langue (pistes : %s)" % (vo, pistes_txt))
+            else:
+                a = ("a-traiter", 2, "ni VO (%s) ni VF (pistes : %s)" % (vo, pistes_txt))
+        if a:
+            pb.append({"cat": "audio", "niveau": a[0], "gravite": a[1], "texte": a[2],
+                       "proposition": "⬆ Meilleure qualité depuis la fiche : l'audit qualité cherche une version MULTi/VOSTFR dans ses plafonds"
+                       if a[0] == "a-traiter" else "rien d'urgent ; une version MULTi viendra avec une mise à niveau"})
+    # Sous-titres FR : indispensables seulement quand le foyer écoute une langue étrangère SANS VF à côté
+    if connues and regle in ("vo", "anime") and not st_fr and (not vf or (vo and vo != "fre" and vo in connues)):
+        if t.get("bazarr_vide"):
+            pb.append({"cat": "sous-titres", "niveau": "info", "gravite": 3,
+                       "texte": "pas de sous-titres français : Bazarr est réglé sur « %s » pour ce titre (décision déjà prise)" % t["bazarr_vide"],
+                       "proposition": "rien à faire, sauf si le réglage Bazarr du titre est à revoir"})
+        elif any(p["cat"] == "audio" and p.get("niveau") == "a-traiter" for p in pb):
+            pb.append({"cat": "sous-titres", "niveau": "info", "gravite": 3, "texte": "pas de sous-titres français ; c'est le fichier lui-même qui est à remplacer (voir piste audio)",
+                       "proposition": "⬆ Meilleure qualité depuis la fiche"})
+        elif not vf and not st_en:
+            pb.append({"cat": "sous-titres", "niveau": "a-traiter", "gravite": 2, "texte": "ni VF ni sous-titres français ou anglais (pistes : %s)" % pistes_txt,
+                       "proposition": "Bazarr : Rechercher les sous-titres du titre (ou attendre sa recherche automatique)"})
+        else:
+            pb.append({"cat": "sous-titres", "niveau": "info", "gravite": 3,
+                       "texte": "pas de sous-titres français ; %s (repli admis par la règle)" % ("VF présente" if vf else "sous-titres anglais présents"),
+                       "proposition": "Bazarr les ajoutera s'il en trouve (recherche automatique)"})
+    # 4. sous-titres externes FR suspects : dernier sous-titre au-delà de la fin de la vidéo, ou arrêt très tôt. Mesuré le 24/12 sur
+    #    30 cas tirés au sort (calage sur la parole de la piste audio) : 22 vraiment décalés (21 sous-titres à 25 i/s sur une vidéo à
+    #    23,976 i/s), 6 d'une autre version, 2 justes (déjà corrigés) : la mesure est fiable, le seuil est gardé.
+    # Sous-titre décalé d'un fichier en VF sans VO : le foyer écoute la VF, le sous-titre ne sert pas -> information.
+    st_utile = not vf or bool(vo and vo != "fre" and vo in connues)
     for e in ext:
         if e["fr"] and not e["force"] and e["nom"].lower().endswith(".srt") and duree > 600:
             f_ = fin_srt(os.path.join(os.path.dirname(hote), e["nom"]))
             if f_ is None:
                 continue
             r = f_ / duree
-            if f_ > duree + 30:
-                pb.append({"cat": "desynchro", "texte": "%s : dernier sous-titre à %s pour une vidéo de %s%s" % (
-                    e["nom"][-40:], hm(f_), hm(duree), " (écart de cadence 25/23,976 i/s ?)" if 1.035 < r < 1.05 else " (décalage ou autre version)"),
-                    "proposition": "Bazarr : Synchroniser ce sous-titre (synchronisation automatique activée pour les prochains téléchargements)"})
+            if f_ > duree + SEUIL_FIN_ST:
+                pb.append({"cat": "desynchro", "fichier_st": e["nom"], **({} if st_utile else {"niveau": "info", "gravite": 3}),
+                           "texte": "%s : dernier sous-titre à %s pour une vidéo de %s%s" % (
+                    e["nom"][-40:], hms(f_), hms(duree), " (écart de cadence 25/23,976 i/s ?)" if 1.035 < r < 1.05 else " (décalage ou autre version)"),
+                    "proposition": "Bazarr : Synchroniser ce sous-titre (corrige l'écart de cadence), sinon en rechercher un autre"})
             elif r < 0.6 and duree > 3600:
-                pb.append({"cat": "desynchro", "texte": "%s : s'arrête à %d %% de la vidéo (autre version ?)" % (e["nom"][-40:], 100 * r),
-                           "proposition": "Bazarr : rechercher un autre sous-titre ou Synchroniser"})
-    info = {"duree": round(duree), "audio": audio, "st_fr": st_fr, "regle": regle, "langue_connue": bool(connues)}
+                pb.append({"cat": "desynchro", "fichier_st": e["nom"], **({} if st_utile else {"niveau": "info", "gravite": 3}),
+                           "texte": "%s : s'arrête à %d %% de la vidéo (sous-titre d'un seul CD ou d'une autre version)" % (e["nom"][-40:], 100 * r),
+                           "proposition": "Bazarr : rechercher un autre sous-titre (la synchronisation ne comble pas la partie manquante)"})
+    info = {"duree": round(duree), "audio": audio, "st_fr": st_fr, "st_en": st_en, "regle": regle, "langue_connue": bool(connues)}
     return pb, info
 
 
 # ---------------------------------------------------------------- inventaire (Radarr + Sonarr, lecture locale)
+def profils_bazarr():
+    """(sante-fichiers-20261224) Profils de langue Bazarr VIDES (« Rien à chercher : ST FR incrustés ou animé en VF », « Série en VF ») :
+    -> ({id Radarr : nom}, {id série Sonarr : nom}). Décision déjà prise titre par titre : les sous-titres FR n'y sont pas attendus.
+    Lecture seule de l'API locale ; en cas d'échec, rien (le contrôle garde alors sa règle générale)."""
+    try:
+        cle = sec("BAZARR_API_KEY")
+        g = lambda c: json.load(urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:6767/api/" + c, headers={"X-API-KEY": cle}), timeout=120))
+        vides = {p["profileId"]: p["name"] for p in g("system/languages/profiles") if not p.get("items")}
+        films = {m["radarrId"]: vides[m["profileId"]] for m in g("movies?start=0&length=-1").get("data") or [] if m.get("profileId") in vides}
+        series = {s["sonarrSeriesId"]: vides[s["profileId"]] for s in g("series?start=0&length=-1").get("data") or [] if s.get("profileId") in vides}
+        return films, series
+    except Exception as e:
+        log("profils Bazarr illisibles (%s) : règle générale des sous-titres" % type(e).__name__)
+        return {}, {}
+
+
 def inventaire():
     items = []
+    bz_films, bz_series = profils_bazarr()
     for t in arr("radarr", "movie"):
         f = t.get("movieFile") or {}
         if t.get("hasFile") and f.get("path"):
             items.append({"cle": "m:%d" % f["id"], "type": "movie", "tmdb": t.get("tmdbId"), "titre": "%s (%s)" % (t.get("title"), t.get("year")),
                           "chemin": f["path"], "taille": f.get("size") or 0, "runtime_min": t.get("runtime") or 0,
-                          "arr": {k: t.get(k) for k in ("originalLanguage", "genres")}, "dossier": t.get("path")})
+                          "arr": dict({k: t.get(k) for k in ("originalLanguage", "genres")}, bazarr_vide=bz_films.get(t.get("id"))), "dossier": t.get("path")})
     for s in arr("sonarr", "series"):
         if not (s.get("statistics") or {}).get("episodeFileCount"):
             continue
-        a = {k: s.get(k) for k in ("originalLanguage", "genres", "seriesType")}
+        a = dict({k: s.get(k) for k in ("originalLanguage", "genres", "seriesType")}, bazarr_vide=bz_series.get(s.get("id")))
         try:
             fichiers = arr("sonarr", "episodefile?seriesId=%d" % s["id"])
         except Exception as e:      # revue-pm M-16 : une série en erreur ne fait plus échouer toute la nuit
@@ -536,17 +654,29 @@ def rapport(etat, items=None):
         x = idx.get(cle) or {}
         probl.append(dict(p, cle=cle, titre=p.get("titre") or x.get("titre"), type=p.get("type") or x.get("type"), tmdb=p.get("tmdb") or x.get("tmdb"),
                           depuis=p.get("depuis"), nouveau=p.get("depuis", "") >= (etat.get("derniere_nuit") or {}).get("debut_txt", "9")))
+    exc = lire_json(EXCEPTIONS, {})
+    info = {}
     for p in probl:
-        compte[p["cat"]] = compte.get(p["cat"], 0) + 1
-        p["cat_txt"], p["gravite"] = CAT.get(p["cat"], (p["cat"], 3))
-    probl.sort(key=lambda p: (p["gravite"], not p["nouveau"], p.get("titre") or ""))
+        # sante-fichiers-20261224 : niveau « a-traiter » (le foyer ne peut pas regarder correctement) ou « info » (écart à l'idéal,
+        # repli admis, faux positif vérifié). Les anciens résultats sans niveau restent « a-traiter » (rien n'est caché par défaut).
+        raison = (exc.get(p["cle"]) or {}).get(p["cat"]) if isinstance(exc.get(p["cle"]), dict) else None
+        if raison:
+            p["niveau"], p["gravite"], p["verifie"] = "info", 3, raison
+        p.setdefault("niveau", "a-traiter")
+        p["cat_txt"] = CAT.get(p["cat"], (p["cat"], 3))[0]
+        p["gravite"] = p.get("gravite") or CAT.get(p["cat"], (p["cat"], 3))[1]
+        (compte if p["niveau"] == "a-traiter" else info)[p["cat"]] = (compte if p["niveau"] == "a-traiter" else info).get(p["cat"], 0) + 1
+    probl.sort(key=lambda p: (p["niveau"] != "a-traiter", p["gravite"], not p["nouveau"], p.get("titre") or ""))
     total = etat.get("total") or len(idx) or 0
     faits = sum(1 for r in etat.get("res", {}).values() if time.time() - r.get("t", 0) < RECONTROLE_J * 86400)
-    return {"maj": int(time.time()), "v": 1,
+    n_a = sum(compte.values())
+    return {"maj": int(time.time()), "v": 2,
             "progression": {"controles": faits, "total": total, "pct": round(100 * faits / total) if total else 0, "cycle_debut": etat.get("cycle_debut"),
                             "derniere_nuit": etat.get("derniere_nuit"), "nuits": (etat.get("nuits") or [])[-7:]},
-            "compteurs": [{"cat": k, "txt": CAT[k][0], "n": compte.get(k, 0)} for k in CAT],
-            "problemes": probl[:400], "n_problemes": len(probl),
+            # n = à traiter (le chiffre affiché) ; n_info = écarts sans conséquence pour le foyer (repli admis, version longue, vérifiés)
+            "compteurs": [{"cat": k, "txt": CAT[k][0], "n": compte.get(k, 0), "n_info": info.get(k, 0)} for k in CAT],
+            "problemes": probl[:400], "n_problemes": n_a, "n_a_traiter": n_a, "n_information": sum(info.values()), "n_signalements": len(probl),
+            "par_gravite": {str(g): sum(1 for p in probl if p["niveau"] == "a-traiter" and p["gravite"] == g) for g in (1, 2, 3)},
             "regles": "Prise de vues réelles : VO + sous-titres FR · film français : VF · animé japonais : japonais + sous-titres FR · dessin animé : MULTi",
             "garde_fous": "Rien n'est supprimé ni remplacé automatiquement. Contrôle la nuit (01:15-%s), faible priorité, CPU seulement, débit plafonné à %d Mo/s, en pause pendant une lecture sur la box. Dossiers Films et Séries seulement." % (FIN, DEBIT / 1e6)}
 
@@ -564,12 +694,29 @@ def ntfy(titre, message):
 
 
 # ---------------------------------------------------------------- passes
+def st_change(r):
+    """(sante-fichiers-20261224) Un sous-titre est arrivé ou a été resynchronisé (Bazarr) depuis le dernier contrôle d'un fichier signalé
+    pour ses sous-titres : on le recontrôle sans attendre 60 jours. Listage du dossier seulement."""
+    if not any(p.get("cat") in ("sous-titres", "desynchro") for p in r.get("pb") or []):
+        return False
+    h = vers_hote(r.get("chemin") or "")
+    if not admis(h):
+        return False
+    base = os.path.splitext(os.path.basename(h))[0]
+    try:
+        with os.scandir(os.path.dirname(h)) as it:
+            return any(e.name.startswith(base) and re.search(r"\.(srt|ass|ssa|sub|sup|vtt)$", e.name, re.I) and e.stat().st_mtime > r.get("t", 0)
+                       for e in it)
+    except OSError:
+        return False
+
+
 def a_faire(items, etat):
     res = etat.get("res", {})
     neufs, vieux = [], []
     for x in items:
         r = res.get(x["cle"])
-        if not r or r.get("taille") != x["taille"] or r.get("chemin") != x["chemin"]:
+        if not r or r.get("taille") != x["taille"] or r.get("chemin") != x["chemin"] or st_change(r):
             neufs.append(x)
         elif time.time() - r.get("t", 0) > RECONTROLE_J * 86400:
             vieux.append((r.get("t", 0), x))
@@ -578,9 +725,12 @@ def a_faire(items, etat):
     return neufs + [x for _, x in sorted(vieux, key=lambda v: v[0])]
 
 
-def passe(simuler=False, n_max=None, filtre=None):
+def passe(simuler=False, n_max=None, filtre=None, cles_requalif=None):
+    """cles_requalif (sante-fichiers-20261224) : recontrôle de jour des seuls fichiers signalés, avec les mêmes garde-fous de charge
+    (débit, pause pendant une lecture sur la box) mais sans fenêtre de nuit ; ne touche pas au récapitulatif « dernière nuit », aucun ntfy."""
     SIMULER["v"] = simuler
-    fin = fin_fenetre() if not simuler else time.time() + 1800
+    requalif = cles_requalif is not None
+    fin = fin_fenetre() if not (simuler or requalif) else time.time() + (1800 if simuler else 8 * 3600)
     if not montage_vivant():
         log("montage AllDebrid illisible : contrôle reporté (pas de faux « liens cassés »)")
         return 0
@@ -593,14 +743,14 @@ def passe(simuler=False, n_max=None, filtre=None):
     cles = {x["cle"] for x in items}
     for k in [k for k in etat["res"] if k not in cles]:          # fichier remplacé ou retiré : son ancien résultat n'a plus d'objet
         etat["res"].pop(k)
-    liste = a_faire(items, etat)
+    liste = a_faire(items, etat) if not requalif else [x for x in items if x["cle"] in cles_requalif]
     if not etat.get("cycle_debut") or not liste:
         etat["cycle_debut"] = time.strftime("%Y-%m-%d")
     if n_max:
         liste = liste[:n_max]
     debut = time.time()
     debut_txt = time.strftime("%Y-%m-%d %H:%M")
-    if not simuler:
+    if not simuler and not requalif:
         etat["derniere_nuit"] = {"debut": int(debut), "debut_txt": debut_txt, "fichiers": 0, "go_lus": 0, "arret": "en cours"}
     debit = Debit()
     n, nouveaux, arret = 0, [], "tout contrôlé"
@@ -610,7 +760,7 @@ def passe(simuler=False, n_max=None, filtre=None):
             arret = "arrêt demandé (SIGTERM)"
             break
         if time.time() > fin:
-            arret = "fin de la fenêtre de nuit (%s)" % FIN
+            arret = "fin de la fenêtre de nuit (%s)" % FIN if not requalif else "délai du recontrôle dépassé"
             break
         if debit.total > GO_MAX * 1e9:
             arret = "plafond de volume de la nuit atteint (%.0f Go)" % GO_MAX
@@ -626,23 +776,29 @@ def passe(simuler=False, n_max=None, filtre=None):
             continue
         if info == "hors périmètre":
             continue
-        ancien = {p["cat"] + p["texte"][:40]: p.get("depuis") for p in (etat["res"].get(x["cle"]) or {}).get("pb") or []}
+        anc_pb = (etat["res"].get(x["cle"]) or {}).get("pb") or []
+        ancien = {p["cat"] + p["texte"][:40]: p.get("depuis") for p in anc_pb}
+        par_cat = {}
+        for p in anc_pb:
+            par_cat.setdefault(p["cat"], p.get("depuis"))
         for p in pb:
-            p["depuis"] = ancien.get(p["cat"] + p["texte"][:40]) or debut_txt
-            if p["depuis"] == debut_txt:
+            # (24/12) texte reformulé par une nouvelle règle : même catégorie = même problème (pas de faux « nouveau »)
+            p["depuis"] = ancien.get(p["cat"] + p["texte"][:40]) or par_cat.get(p["cat"]) or debut_txt
+            if p["depuis"] == debut_txt and p.get("niveau", "a-traiter") == "a-traiter":
                 nouveaux.append((x["titre"], p))
         n += 1
         if simuler:
-            log("%-50s %4.1f s  %s%s" % (x["titre"][:50], time.time() - t0, "OK" if not pb else "; ".join("%s : %s" % (CAT[p["cat"]][0], p["texte"]) for p in pb),
+            log("%-50s %4.1f s  %s%s" % (x["titre"][:50], time.time() - t0, "OK" if not pb else "; ".join("%s%s : %s" % ("" if p.get("niveau", "a-traiter") == "a-traiter" else "(info) ", CAT[p["cat"]][0], p["texte"]) for p in pb),
                                          "" if not isinstance(info, dict) else "  [%s, audio %s, ST FR %s]" % (info["regle"], ",".join(info["audio"]) or "-", "oui" if info["st_fr"] else "non")))
             continue
         etat["res"][x["cle"]] = {"t": int(time.time()), "date": time.strftime("%Y-%m-%d"), "taille": x["taille"], "chemin": x["chemin"], "titre": x["titre"],
                                  "type": x["type"], "tmdb": x["tmdb"], "fichier": os.path.basename(x["chemin"] or "")[-90:], "pb": pb}
-        etat["derniere_nuit"].update(fichiers=n, go_lus=round(debit.total / 1e9, 2))
+        if not requalif:
+            etat["derniere_nuit"].update(fichiers=n, go_lus=round(debit.total / 1e9, 2))
         if n % 10 == 0:
             ecrire_json(ETAT, etat)
     # doublons : une passe de listage de dossiers par nuit (pas de lecture de fichier)
-    if not simuler and not ARRET["v"]:
+    if not simuler and not requalif and not ARRET["v"]:
         anciens = etat.get("doublons") or {}
         db = doublons(items)
         for k, p in db.items():
@@ -652,6 +808,13 @@ def passe(simuler=False, n_max=None, filtre=None):
         etat["doublons"] = db
     if simuler:
         log("simulation : %d fichier(s) contrôlé(s), %.0f Mo lus, rien d'écrit" % (n, debit.total / 1e6))
+        return 0
+    if requalif:
+        ecrire_json(ETAT, etat)
+        r = rapport(etat, items)
+        ecrire_json(RAPPORT, r, media=True)
+        log("recontrôle : %d fichiers, %.1f Go lus, %d min, %s ; à traiter %d, information %d" % (
+            n, debit.total / 1e9, (time.time() - debut) / 60, arret, r["n_a_traiter"], r["n_information"]))
         return 0
     etat["derniere_nuit"].update(fichiers=n, go_lus=round(debit.total / 1e9, 2), duree_min=round((time.time() - debut) / 60), arret=arret,
                                  nouveaux=len(nouveaux))
@@ -672,11 +835,58 @@ def passe(simuler=False, n_max=None, filtre=None):
     return 0
 
 
+SAUV_REQ = "/var/lib/autre-service/sauvegardes/sante-fichiers-20261224/requalifier"
+
+
+def requalifier(a):
+    """(sante-fichiers-20261224) Recontrôle de jour, avec les règles du jour, des seuls fichiers SIGNALÉS (mêmes lectures que la nuit).
+    --requalifier --simuler [--n N] : N fichiers signalés (10), affiche l'ancien et le nouveau verdict, n'écrit rien ;
+    --requalifier --appliquer        : tous les fichiers signalés (--cat C : ceux de la catégorie C) ; copie d'avant de l'état et du rapport ;
+    --requalifier --retour           : remet l'état et le rapport de la dernière copie d'avant."""
+    if "--retour" in a:
+        copies = sorted(os.listdir(SAUV_REQ)) if os.path.isdir(SAUV_REQ) else []
+        if not copies:
+            print("aucune copie d'avant dans", SAUV_REQ)
+            return 1
+        d = os.path.join(SAUV_REQ, copies[-1])
+        for src, dst in (("etat.json", ETAT), ("rapport.json", RAPPORT)):
+            if os.path.exists(os.path.join(d, src)):
+                ecrire_json(dst, lire_json(os.path.join(d, src), {}), media=dst == RAPPORT)
+        print("état et rapport remis depuis", d)
+        return 0
+    etat = lire_json(ETAT, {})
+    cat = a[a.index("--cat") + 1] if "--cat" in a else None      # --cat sous-titres : seulement les fichiers signalés dans cette catégorie
+    cles = [k for k, r in (etat.get("res") or {}).items() if r.get("pb") and (not cat or any(p.get("cat") == cat for p in r["pb"]))]
+    if "--appliquer" in a:
+        d = os.path.join(SAUV_REQ, time.strftime("%Y%m%d-%H%M%S"))
+        os.makedirs(d, exist_ok=True)
+        for src in (ETAT, RAPPORT):
+            if os.path.exists(src):
+                with open(src, "rb") as f, open(os.path.join(d, os.path.basename(src)), "wb") as g:
+                    g.write(f.read())
+        log("recontrôle de %d fichiers signalés ; copie d'avant : %s" % (len(cles), d))
+        try:
+            os.nice(19)
+        except OSError:
+            pass
+        return passe(False, None, None, set(cles))
+    if "--simuler" in a:
+        n = int(a[a.index("--n") + 1]) if "--n" in a else 10
+        anciens = {k: etat["res"][k]["pb"] for k in cles[:n]}
+        for k, v in anciens.items():
+            print("%s avant : %s" % (k, " ; ".join("%s : %s" % (p["cat"], p["texte"][:90]) for p in v)))
+        return passe(True, n, None, set(cles[:n]))
+    print(requalifier.__doc__)
+    return 2
+
+
 def main(a):
     def sur_sigterm(*_):
         ARRET["v"] = True
         tuer_conteneur()                     # REVUE-CODE I-7 : pas de conteneur orphelin après un arrêt de l'unité
     signal.signal(signal.SIGTERM, sur_sigterm)
+    if "--requalifier" in a:
+        return requalifier(a)
     if "--simuler" in a:
         n = int(a[a.index("--n") + 1]) if "--n" in a else 3
         filtre = a[a.index("--titre") + 1] if "--titre" in a else None

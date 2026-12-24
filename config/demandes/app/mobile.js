@@ -253,7 +253,7 @@ document.addEventListener("click",async ev=>{
   if(a==="pourquoi"){pourquoi(el);return}   // pwa-vlc-20261222
   if(a==="original"){
     const t=b.dataset.g;
-    if(!confirm(`Fichier original de ${t} : très lourd pour un téléphone (Wi-Fi conseillé, place disponible à vérifier).\n\nPour regarder, il vaut mieux l'ouvrir directement dans VLC ou Infuse (bouton au-dessus) sans rien enregistrer.\n\nTélécharger quand même ?`))return;
+    if(!await confirmerPage(`Fichier original de ${t} : très lourd pour un téléphone (Wi-Fi conseillé, place disponible à vérifier).\n\nPour regarder, il vaut mieux l'ouvrir directement dans VLC ou Infuse (bouton au-dessus) sans rien enregistrer.\n\nTélécharger quand même ?`))return;
     const l=document.createElement("a");l.href=b.dataset.l+"?dl=1";l.download="";document.body.appendChild(l);l.click();l.remove();return}
   if(a==="ici-orig"){   // pwa-flux-20261223 : Safari lit l'ORIGINAL (MP4 H.264 / HEVC) : aucune conversion, pleine qualité
     const h=document.getElementById("f-haut"),z=document.getElementById("tel-lec-"+cle);
@@ -279,7 +279,7 @@ document.addEventListener("click",async ev=>{
     b.disabled=true;let r;try{r=await J("/w/mobile/convertir",{type,id,profil})}catch(x){r={ok:false,message:"service injoignable"}}
     msg(r.message||"Fait.");if(!r.ok)b.disabled=false;charger(el,type,id,cle,true);return}
   if(a==="annuler"||a==="supprimer"){
-    if(a==="supprimer"&&!confirm("Supprimer cette version allégée ?"))return;
+    if(a==="supprimer"&&!await confirmerPage("Supprimer cette version allégée ?"))return;
     b.disabled=true;let r;try{r=await J("/w/mobile/"+a,{travail:b.dataset.w,profil})}catch(x){r={ok:false,message:"Échec : la station ne répond pas."}}   // pwa-bugs-20261222 : hors ligne, plus de promesse rejetée sans message
     if(r&&r.ok===false){msg(r.message||"Refusé.");b.disabled=false;return}
     setTimeout(()=>charger(el,type,id,cle,false),1500);return}

@@ -43,7 +43,22 @@ EXCL=(
   --exclude='/prowlarr/Definitions/'  # définitions d'indexeurs téléchargées
   --exclude='/bazarr/backup/'         # sauvegardes internes de Bazarr (la base est sauvegardée ici)
   --exclude='/decypharr/rclone/cache/'
+  # socle-20261224 (constat 7) : images d'affiches et de fonds de Trailarr (165 Mo, retéléchargées depuis Radarr/Sonarr) et ses
+  # sauvegardes internes (21 Mo ; sa base trailarr.db est sauvegardée ici même)
+  --exclude='/trailarr/web/' --exclude='/trailarr/backups/'
+  # socle-20261224 (constat 3) : lien ABSOLU config/samba/library -> /srv-media (déplacement WD) : refusé par l'essai de restauration
+  # (« lien hors arbre », contrôle de sûreté gardé) ; il est recréé par /etc/tmpfiles.d/media-liens-compat.conf (archivé) et listé au manifeste
+  --exclude='/samba/library'
 )
+# socle-20261224 (constat 7) : captures d'écran des chantiers (plan/**/captures, 800 Mo, incompressibles, hors git) : sorties de l'archive
+# chiffrée de nuit ; copie MIROIR sur le pool (autre disque que l'original), ajouts seulement, jamais de suppression : $DEST/captures-plan/
+MIROIR_CAPTURES=${MEDIA_SAUV_MIROIR_CAPTURES:-$DEST/captures-plan}
+miroir_captures() {   # $1 = -n pour simuler
+  pool_ok || { echo "  captures : pool non monté, miroir remis au prochain passage"; return 0; }
+  [[ ${1:-} == -n ]] || { mkdir -p "$MIROIR_CAPTURES"; chmod 700 "$MIROIR_CAPTURES"; }
+  LC_ALL=C rsync -a ${1:-} --stats --prune-empty-dirs --include='*/' --include='captures/***' --include='**/captures/***' --exclude='*' \
+    "$PILE/plan/" "$MIROIR_CAPTURES/plan/" | sed -n 's/^Number of regular files transferred: /  captures copiées vers le miroir : /p; s/^Total transferred file size: /  octets : /p'
+}
 
 pool_ok() { mountpoint -q "$POOL"; }
 
@@ -76,7 +91,7 @@ retention() {
 }
 
 sqlite_list() {  # fichiers SQLite (par en-tête) sous config/, hors exclusions
-  find "$PILE/config" \( -name MediaCover -o -name Sentry -o -name logs -o -name log -o -name cache -o -name resources -o -name Definitions -o -name backup \) -prune -o \
+  find "$PILE/config" \( -name MediaCover -o -name Sentry -o -name logs -o -name log -o -name cache -o -name resources -o -name Definitions -o -name backup -o -path "$PILE/config/trailarr/backups" -o -path "$PILE/config/trailarr/web" \) -prune -o \
        -type f ! -name 'logs.db' ! -name '*-wal' ! -name '*-shm' -size +99c -print0 |
   while IFS= read -r -d '' f; do [[ $(head -c 15 "$f" 2>/dev/null | tr -d '\0') == "SQLite format 3" ]] && printf '%s\n' "$f" || true; done
 }
@@ -89,7 +104,8 @@ liste_hors_config() {
            "$SEANCE"/20*-S*/seance.json "$SEANCE"/clips/demos/{provenance.json,roles.json,catalogue.json,.liens-poses.json,LISEZMOI.txt} /usr/local/lib/media-assistant/* /etc/fstab /etc/nftables.conf /etc/systemd/journald.conf.d/9*.conf /var/lib/media-ssd-usure/historique.csv \
            "$PILE"/outils/box/*.sh "$PILE"/outils/box/*.py "$PILE"/outils/box/*.json "$PILE"/outils/bin/dovi_tool.sha256 \
            "$PILE"/sauvegardes/tv-lg-*/* \
-           /etc/logrotate.d/media-pile /etc/crypttab /etc/udev/rules.d/99-prive-*.rules /var/lib/media-*/*; do
+           /etc/logrotate.d/media-pile /etc/crypttab /etc/udev/rules.d/99-prive-*.rules /etc/tmpfiles.d/media-liens-compat.conf /var/lib/media-*/*; do
+    # socle-20261224 (constat 3) : déclaration des liens de compatibilité du déplacement vers le WD (/data/library, config/samba/library)
     # 22/12/2026 (restauration-essai-20261222) : rotation des journaux de la pile, crypttab et règles udev du coffre (chemins seulement, aucune clé),
     # petits états des unités (/var/lib/media-*, premier niveau ; ni les archives de media-sauvegardes, ni les rapports d'essai)
     case $f in /var/lib/media-sauvegardes/*|/var/lib/media-restauration-essai/*) continue;; esac
@@ -173,6 +189,7 @@ if [[ $MODE == --simuler ]]; then
   { LC_ALL=C rsync -an --stats "${EXCL[@]}" "$PILE/config/" /run/ 2>/dev/null || true; } | sed -n "s/^Total file size: /    /p" | head -1
   echo "[simulation] aussi : compose.yaml, .env, secrets/, scripts/, plan/, unités /etc/systemd/system/{media,prive,hors-site}-*"
   echo "[simulation] hors config/ (liste_hors_config) :"; liste_hors_config | sed 's|^|    |'
+  echo "[simulation] captures de plan/ (hors archive) : miroir $MIROIR_CAPTURES (ajouts seulement)"; miroir_captures -n
   exit 0
 fi
 
@@ -195,7 +212,7 @@ echo "1/5 copie des fichiers de configuration (hors caches/journaux)"
 rsync -a --numeric-ids "${EXCL[@]}" "$PILE/config/" "$R/config/"
 rsync -a --numeric-ids "$PILE/compose.yaml" "$PILE/.env" "$PILE/GUIDE.md" "$PILE/.gitignore" "$PILE/.gitattributes" "$R/"
 rsync -a --numeric-ids --exclude='__pycache__/' "$PILE/scripts/" "$R/scripts/"
-rsync -a --numeric-ids "$PILE/plan/" "$R/plan/"
+rsync -a --numeric-ids --exclude='captures/' "$PILE/plan/" "$R/plan/"   # socle-20261224 : captures -> miroir du pool (miroir_captures)
 # Exclus de secrets/ (jamais dans l'archive, même dans une archive 600) : clé/phrase LUKS de la sauvegarde privée (ssd-prive*, utilisées aussi pour le coffre),
 # configuration et phrase du chiffrement rclone du hors-site (rclone.conf, rclone-crypt*), clé/phrase du disque chez un proche (disque-proche*).
 # Motifs ancrés sur secrets/ : le rclone.conf de Decypharr (config/decypharr/rclone/) reste sauvegardé, il est nécessaire à la restauration de la pile.
@@ -241,6 +258,9 @@ echo "3/5 manifeste"
   echo "== redirections Tailscale (tailscale serve : à refaire à la main sur une machine neuve)"
   tailscale serve status 2>/dev/null | grep -E '^https|proxy' | sed -E 's/^/  /' || true
   echo "== utilisateur de la pile"; getent passwd media | cut -d: -f1,3,4 | sed 's/^/  /'
+  # socle-20261224 (constat 3) : liens de compatibilité (recréés au démarrage par /etc/tmpfiles.d/media-liens-compat.conf, archivé ci-dessus)
+  echo "== liens de compatibilité (hôte et Samba) et séries du Trident devenues des liens"
+  for l in /data/library "$PILE/config/samba/library" /srv/media/trident/Séries/*; do [[ -L $l ]] && echo "  $l -> $(readlink "$l")"; done
 } >> "$R/MANIFESTE.txt" 2>/dev/null || true
 
 echo "4/5 archive tar.zst chiffrée (gpg AES256)"
@@ -260,4 +280,5 @@ if [[ -n $SECOND ]]; then
   retention "$SECOND"
 fi
 retention "$PRIM"
+miroir_captures || echo "AVERTISSEMENT : miroir des captures non fait (archive de nuit faite)" >&2
 echo "OK : $OUT ($(du -h "$OUT" | cut -f1)) ; archives conservées : $(lister_archives "$PRIM" | wc -l) dans $PRIM$([[ -n $SECOND ]] && echo ", $(lister_archives "$SECOND" | wc -l) dans $SECOND")"

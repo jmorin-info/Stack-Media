@@ -2,6 +2,7 @@
 # (kit_box.py skin-construire) ; le skin n'est envoyé à la box que si TOUT est « présent ». Scripts : dans le kit de la box du dépôt
 # (plan/am6b/kit/ du dépôt d'origine, box/kit/ de la copie publique), jamais copiés ni modifiés par le kit box.
 # Format : nom|type|script (relatif au dossier du kit)|fichiers du dossier 1080i[|si:ÉTAPE (joué seulement si ÉTAPE a été jouée)]
+#          [|opt:OPTION (joué seulement si OPTION n'est pas à « non » dans box.env)]
 # types : box (script prévu pour la box, chemin remplacé), francais, fichiers, dossier (argument = dossier 1080i),
 #         polices (sautée, avec ses dépendantes, si le dossier n'a aucune police : les .ttf ne sont pas dans la copie publique)
 demandes|box|skin-demandes/patch-skin.py|
@@ -41,3 +42,4 @@ tv-osd-temps|fichiers|design-tv/patchs/patch-tv-osd-temps.py|Includes_OSD.xml
 tv-osdalign|fichiers|design-tv/patchs/patch-tv-osdalign.py|VideoOSD.xml
 tv-pastilles|fichiers|design-tv/patchs/patch-tv-pastilles.py|Includes_Layouts.xml
 tv-fiche|fichiers|design-tv/patchs/patch-tv-fiche.py|Includes_Buttons.xml,Includes_DialogInfo.xml,Includes_Labels.xml,DialogVideoInfo.xml
+qui-regarde-entete|fichiers|qui-regarde/patch-entete-qui-regarde.py|Includes_Furniture.xml||opt:QUI_REGARDE

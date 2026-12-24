@@ -1,0 +1,10 @@
+[Unit]
+Description=Documentaires ARTE : demandes de la page (un fichier par demande dans config/demandes/data/arte/demandes ; arte-20261224)
+Documentation=file:///srv/media-stack/plan/ARTE-20261224.md
+
+[Path]
+DirectoryNotEmpty=/srv/media-stack/config/demandes/data/arte/demandes
+Unit=media-arte-demandes.service
+
+[Install]
+WantedBy=paths.target

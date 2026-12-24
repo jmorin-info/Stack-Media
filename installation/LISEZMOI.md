@@ -123,6 +123,8 @@ Si le kit a été fourni sur une clé USB ou en archive, le copier sur le Pi à 
 
 Dans `maison.env`, chaque réglage est expliqué. Le plus souvent, on laisse tout tel quel, sauf :
 - `MAISON_NOM` ;
+- `FOYER_ADULTES` : les prénoms des adultes de la maison, séparés par des virgules, par exemple `FOYER_ADULTES="Alex,Sam"`. Chacun aura **son profil** (voir « Les profils du foyer » plus bas). Le premier est la personne qui s'occupe du serveur : elle seule reçoit aussi les nouvelles techniques. Un profil « Enfants » est ajouté d'office ;
+- `CHAINE_LECTEUR`, `CHAINE_TV`, `CHAINE_BARRE` (facultatif) : la marque et le modèle de la box, du téléviseur et de la barre de son, par exemple `CHAINE_BARRE="Samsung HW-Q990C"`. Laisser vide si on ne sait pas : cela se remplit plus tard (voir « Le home cinéma » plus bas) ;
 - `BOX_IP`, l'adresse de la box télé (à remplir plus tard si elle n'est pas encore prête) ;
 - `PREFERENCE_LANGUE` : `vo` pour la version originale sous-titrée, `vf` pour le doublage français ;
 - `QUALITE_MAX` : `2160p` si la télé est 4K, sinon `1080p`.
@@ -182,7 +184,7 @@ Pendant le téléchargement des programmes, un message « PAUSE : Docker Hub …
        sudo touch /var/lib/media-bilan/cle-sauvegarde-hors-station.ok
 
 3. **Indexeurs** : si `PRÊT À RECEVOIR UN FILM` dit « aucun indexeur », en ajouter au moins un dans Prowlarr (voir « Avant de commencer », point 2), puis `sudo ./installer.sh --verifier`.
-4. **Téléphone, notifications** : installer l'application **ntfy**, ajouter le serveur `http://ADRESSE-DU-PI:2586`, le sujet `media` et le compte `telephone` (mot de passe : point 1). C'est ce qui donne les notifications « film prêt ».
+4. **Téléphone, notifications** : installer l'application **ntfy**, ajouter le serveur `http://ADRESSE-DU-PI:2586`, le sujet `media` et le compte `telephone` (mot de passe : point 1). C'est ce qui donne les notifications « film prêt » et les alertes. Chaque adulte peut **en plus** s'abonner à son propre sujet (voir « Les profils du foyer »).
 5. **Téléphone, page « Mes demandes »** : ouvrir `http://ADRESSE-DU-PI:8480` et l'ajouter à l'écran d'accueil.
 6. **Téléphone, certificat** (pour la version sécurisée de la page, `https://ADRESSE-DU-PI:8484`, nécessaire au micro et à l'installation de la page comme une application) : sur le téléphone, ouvrir `http://ADRESSE-DU-PI:8480/ca-maison.crt`, puis :
    - **Android** : Paramètres > Sécurité > Chiffrement et identifiants > Installer un certificat > Certificat CA, choisir le fichier téléchargé ;
@@ -192,6 +194,30 @@ Pendant le téléchargement des programmes, un message « PAUSE : Docker Hub …
 
 ### 7. Passer à la box
 L'installateur indique à la fin la commande suivante. Il suffit de suivre le guide [installation/box/LISEZMOI.md](box/LISEZMOI.md). Le kit de la box relit tout seul `maison.env`, `secrets-maison.env` et les mots de passe internes du serveur : rien n'est à recopier. Une fois l'adresse de la box connue, la mettre dans `maison.env` (`BOX_IP=`) **puis relancer** `sudo ./installer.sh --appliquer` : c'est ce qui ouvre le partage des films à la box. Même chose si l'adresse de la box change un jour.
+
+### 8. Les profils du foyer
+
+Chaque personne de la maison a son profil dans la page « Mes demandes » : sa liste, ses notes, ses suggestions « Pour toi », ses séries en cours. La médiathèque, elle, reste commune. On change de profil d'un toucher, en haut de la page ; il n'y a **ni mot de passe ni code** (ce n'est pas un contrôle parental). Le profil « Enfants » ne montre que les films et séries familiaux.
+
+- Les profils de départ sont ceux de `FOYER_ADULTES` (plus « Enfants »). On peut en ajouter ou en renommer ensuite depuis la page.
+- **Bilan du matin** : chaque matin à 07:30, une notification **sans son** résume la nuit, **pour chacun** : ce qui est arrivé pour lui, ce qui sort ce soir, une ligne pour tout le foyer. Le dimanche, en plus, « Ta semaine ». Seul le premier profil reçoit aussi la santé de la pile (sauvegarde, disques, tâches en échec).
+- **Recevoir son bilan sur son téléphone** : dans l'application ntfy, s'abonner au sujet `media-` suivi de l'identifiant du profil, en minuscules et sans accents (par exemple `media-sam` pour Sam ; pour le premier profil, c'est `media-parent`). Même serveur et même compte `telephone` qu'au point 4 de l'étape 6. Puis le dire au serveur, une fois par personne :
+
+      sudo python3 -I /srv/media-stack/scripts/bilan-profils.py --appliquer --abonne sam
+
+  Tant qu'une personne n'est pas déclarée abonnée, ses notifications continuent d'arriver sur le sujet commun `media` : **rien n'est perdu**. Revenir à un seul bilan commun : `sudo python3 -I /srv/media-stack/scripts/bilan-profils.py --retour`.
+- **Rattacher une série à une autre personne** (par exemple une série que l'on regardait avant les profils) : `sudo python3 -I /srv/media-stack/scripts/profils-reattribuer.py --simuler --titre "Titre de la série" --de parent --vers sam`, relire, puis la même commande avec `--appliquer`.
+- **Sur la télé** : la box affiche « Qui regarde ? » à l'allumage (et sur la touche F7) pour choisir le profil ; voir [box/LISEZMOI.md](box/LISEZMOI.md). Option `QUI_REGARDE=non` dans `box.env` pour ne pas l'avoir.
+
+### 9. Le home cinéma (facultatif)
+
+La page « Mes demandes » et le bilan peuvent dire ce que la chaîne de la maison sait jouer (Dolby Atmos, DTS:X…) et signaler une lecture qui a perdu le Dolby Vision. Pour cela, le serveur a besoin de connaître les appareils : `CHAINE_LECTEUR`, `CHAINE_TV`, `CHAINE_BARRE` dans `maison.env`, puis `sudo ./installer.sh --appliquer`. Le détail (formats « à vérifier », ce que montre l'afficheur de la barre) se complète à la main dans `/srv/media-stack/config/home-cinema/chaine-decodage.json` ; le kit ne remplace jamais ce fichier une fois posé. Mode d'emploi en français simple : [GUIDE-HOME-CINEMA.md](GUIDE-HOME-CINEMA.md). Une barre **Samsung HW-Q990C** est reconnue : ses formats sont préremplis d'après les fiches de Samsung, seul le téléviseur reste à vérifier.
+
+**Rien n'est choisi automatiquement d'après ce fichier** : il sert à l'affichage. Le relevé (chaque matin à 07:05) n'existe qu'avec la box déclarée et `MINUTERIES=complet`.
+
+### 10. La santé des fichiers
+
+Avec la pile complète (PC ou Pi de 8 Go et plus, `MINUTERIES=complet`), un contrôle de nuit vérifie chaque film et épisode (fichier lisible, complet, bonne durée, langues), quelques-uns par nuit, et les résultats s'affichent dans la page, onglet **Bilan > « Santé des fichiers »**. **Rien n'est jamais supprimé ni remplacé tout seul** : la page propose, on décide. Sur un Pi 4 de 4 Go, ce contrôle n'est pas posé (trop lourd).
 
 ---
 
@@ -254,6 +280,7 @@ Chaque arrêt affiche une ligne « ÉCHEC » ou « À FAIRE » qui dit quoi fair
 | vérifier que tout va bien | `sudo ./installer.sh --verifier` : même auto-contrôle qu'à l'installation. Il tourne aussi chaque nuit à 06:25 et envoie une notification en cas de problème |
 | savoir si une demande peut aboutir | même commande : ligne « PRÊT À RECEVOIR UN FILM » |
 | changer un réglage (ex. ajouter l'adresse de la box) | modifier `maison.env`, puis `sudo ./installer.sh --appliquer` (quelques secondes si rien d'autre ne change) |
+| recevoir son bilan du matin sur son téléphone | s'abonner au sujet `media-<profil>` dans ntfy, puis `sudo python3 -I /srv/media-stack/scripts/bilan-profils.py --appliquer --abonne <profil>` (étape 8) |
 | mettre à jour | `sudo /var/lib/media-kit/kit/mettre-a-jour.sh --simuler` (montre la nouvelle version et ce qui change), puis `sudo /var/lib/media-kit/kit/mettre-a-jour.sh --appliquer` (redemande confirmation : taper `oui`). Seules les versions **publiées et signées** par la personne qui maintient le kit sont acceptées. Il sauvegarde d'abord et revient seul en arrière si l'auto-contrôle n'est pas vert |
 | annuler la dernière mise à jour | `sudo /var/lib/media-kit/kit/mettre-a-jour.sh --retour` |
 | tout désinstaller | `sudo ./installer.sh --retour` : configuration et mots de passe sont mis de côté dans une archive. `--retour --purger` efface aussi cette archive. La bibliothèque n'est jamais effacée |

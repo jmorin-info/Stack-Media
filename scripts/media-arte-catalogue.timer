@@ -1,0 +1,10 @@
+[Unit]
+Description=Documentaires ARTE : catalogue une fois par jour à 11:20 (aléa 20 min ; arte-20261224)
+
+[Timer]
+OnCalendar=*-*-* 11:20:00
+RandomizedDelaySec=20min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

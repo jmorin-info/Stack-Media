@@ -67,7 +67,7 @@ def aiguilleur(etat):
             if a == "regarder":
                 b = {"ok": True, "lien": "/w/flux/essai", "valable_min": 40, "message": "Lancé sur la TV (simulé)"}
             elif a == "prendre" and not c.get("confirme_disque") and etat.get("disque"):
-                b = {"ok": False, "confirmer_disque": True, "message": "La version actuelle est un fichier réel sur le disque : elle partira à la corbeille (60 jours) quand la nouvelle sera arrivée et vérifiée. Continuer ?"}
+                b = {"ok": False, "confirmer_disque": True, "message": "La version actuelle est un fichier réel sur le disque : elle partira à la corbeille (30 jours) quand la nouvelle sera arrivée et vérifiée. Continuer ?"}
             elif a == "verifier":
                 b = {"ok": True, "cache": "oui", "message": "Elle est prête (simulé)."}
             else:

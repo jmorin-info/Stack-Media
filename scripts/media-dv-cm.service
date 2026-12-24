@@ -1,0 +1,15 @@
+[Unit]
+Description=Dolby Vision : version CM 2.9 / 4.0, profil et niveaux des titres pas encore mesurés, lecture partielle (dv-cm-20261224)
+Documentation=file:///srv/media-stack/plan/DV-CM-20261224.md
+After=media-stack.service docker.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/qualite/dv-cm.py --appliquer --nuit --n 80 --jusqua 06:25 --pause 8 --hybrides 1
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=10
+CPUQuota=100%
+MemoryHigh=512M
+TimeoutStartSec=45min

@@ -1,0 +1,30 @@
+# Kodi Media Center language file
+# Addon id: service.qui.regarde
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: fr_FR\n"
+
+msgctxt "#32000"
+msgid "Who is watching?"
+msgstr "Qui regarde ?"
+
+msgctxt "#32001"
+msgid "Ask on wake-up"
+msgstr "Proposer au démarrage et au réveil"
+
+msgctxt "#32002"
+msgid "Only when nobody has chosen for a long time (station rule), never during playback"
+msgstr "Seulement si personne n'a choisi depuis longtemps (règle de la station), jamais pendant une lecture"
+
+msgctxt "#32003"
+msgid "Close by itself after (seconds)"
+msgstr "Se fermer seule sur le profil par défaut après (secondes)"
+
+msgctxt "#32004"
+msgid "Station address (empty = Mes demandes)"
+msgstr "Adresse de la station (vide = celle de « Mes demandes »)"
+
+msgctxt "#32005"
+msgid "Example: http://server:8480"
+msgstr "Exemple : http://serveur:8480"

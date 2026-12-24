@@ -28,7 +28,15 @@ E = os.environ
 CTX = {}
 DB = E.get("GOUTS_ETAT", "/data/gouts.db")
 REGLAGES = E.get("GOUTS_REGLAGES", "/data/gouts-reglages.json")
-PROFILS = ("parent", "enfants")
+PROFILS = ("parent", "enfants")      # pwa-suite-20261224 : remplacé au début de chaque calcul par les profils du foyer (foyer.GOUTS)
+
+
+def _cle_profil(p):
+    """pwa-suite-20261224 : clé « Pour toi » du profil de données (un profil enfant autre qu'« enfants » partage les suggestions Enfants)."""
+    f = sys.modules.get("foyer")
+    if not f:
+        return p if p in PROFILS else "parent"
+    return f.cle_gouts(f.donnees("enfants" if p == "enfants" else "parent" if p not in f.TOUS else p))
 DEFAUTS = {
     "_aide": "Réglages du moteur « Pour toi » (media-demandes, gouts.py). Modifiable à la main ; relu à chaque calcul. Voir GUIDE.md « Pour toi ».",
     "auto_demande": False,          # True = ajoute SEUL en surveillé les sorties à très forte affinité (profil parent)
@@ -509,6 +517,8 @@ def construire_profils(R):
             enfant = est_enfant(f)
             if p == "enfants" and not enfant:
                 continue
+            if p not in ("parent", "enfants") and (s["type"], s["tmdb"]) not in notes_p[p]:
+                continue      # pwa-suite-20261224 : l'historique de la TV et les demandes d'avant sont à Parent ; un autre profil part de ses notes
             w = s["poids_final"] * (0.5 if (p == "parent" and enfant and not s.get("favori")) else 1.0)
             etoiles = (notes_p[p].get((s["type"], s["tmdb"])) or {}).get("etoiles", 0)
             if etoiles and etoiles <= 2:
@@ -769,6 +779,9 @@ def calculer(raison="manuel"):
         return {"ok": False, "message": "calcul déjà en cours"}
     t0 = time.time()
     _BUDGET["n"] = 0
+    global PROFILS
+    if sys.modules.get("foyer"):
+        PROFILS = tuple(sys.modules["foyer"].GOUTS)      # pwa-suite-20261224 : figé pour tout le calcul
     try:
         R = reglages()
         profils, graines, vus, poss_kodi, kodi_ok = construire_profils(R)
@@ -942,7 +955,7 @@ def _exclu_enfants(x):
 
 
 def pour_toi(profil="parent", section="tout", genre_type="all", limite=20):
-    profil = profil if profil in PROFILS else "parent"
+    profil = _cle_profil(profil)
     limite = max(1, min(int(limite or 20), 80))
     cle_s = (profil, section, genre_type, limite)
     c = _SERVI.get(cle_s)
@@ -1034,9 +1047,16 @@ def ajouter_arr(genre, tmdb, action, origine):
     return True, "« %s » est surveillé : téléchargement automatique dès sa sortie, notification ntfy à l'arrivée." % nom
 
 
+def _dp_ign(p):
+    f = sys.modules.get("foyer")
+    if not f:
+        return p if p in PROFILS else "parent"
+    return f.donnees("enfants" if p == "enfants" else "parent") if p in ("parent", "enfants") or p not in f.TOUS else p
+
+
 def ignorer(profil, genre, tmdb):
     with VERROU, db() as c:
-        c.execute("INSERT OR REPLACE INTO ignore VALUES (?,?,?)", (profil if profil in PROFILS else "parent", "%s:%d" % (genre, tmdb), int(time.time())))
+        c.execute("INSERT OR REPLACE INTO ignore VALUES (?,?,?)", (_dp_ign(profil), "%s:%d" % (genre, tmdb), int(time.time())))
     _SERVI.clear()
     return True, "Ce titre ne sera plus proposé."
 

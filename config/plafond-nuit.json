@@ -1,0 +1,8 @@
+{
+ "_lisezmoi": "socle-suite-20261224 (constat 6) : SEUL réglage du plafond commun des remplacements par nuit (nuit = 12:00 -> 12:00), lu par scripts/plafond_nuit.py dans chaque file qui remplace (ameliorer, repli-demandes, remplacements-langue, repli-series, file-remux, qualite-audit, son-animation, series-montee). Le premier plafond atteint arrête : films -> plus de film, saisons -> plus de saison, Go -> plus rien. Go = taille de la version envoyée. Priorité : manuel (demandes de jmorin) > defaut (corrections) > qualite (montées) : une classe s'arrête quand le reste tombe sous les réserves des classes plus prioritaires. manuel_bloque=false : une demande de jmorin passe toujours (elle est comptée). Retour : supprimer ce fichier ne coupe pas le plafond (valeurs par défaut identiques) ; pour le couper, mettre films/saisons/go très hauts.",
+ "films": 8,
+ "saisons": 3,
+ "go": 400,
+ "manuel_bloque": false,
+ "reserve": {"manuel": {"films": 1, "saisons": 1, "go": 60}, "defaut": {"films": 2, "saisons": 1, "go": 80}}
+}

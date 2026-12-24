@@ -54,7 +54,7 @@ function carte(s,c){
     const taille=s.taille_txt?`${esc(s.taille_txt)}, ${esc(s.duree_txt||"")}`:"";
     if(e==="aucun"){
       h=`<div class="n">Copie à l'identique sur le disque de la station${taille?` (${taille})`:""}. Lecture sans Internet ni attente aux sauts. Les mises à niveau restent automatiques.</div>`
-        +(s.trident?`<div class="n sub">Série du disque Trident : chaque épisode est copié sur ce disque, au même endroit ; l'état vu et la reprise ne bougent pas. La station garde toujours de la place libre sur le Trident et signale les épisodes qui attendront.</div>`:"")
+        +(s.trident?`<div class="n sub">Série du disque de la maison : chaque épisode est copié sur ce disque, au même endroit ; l'état vu et la reprise ne bougent pas. La station garde toujours de la place libre sur ce disque et signale les épisodes qui attendront.</div>`:"")
         +(s.trident_film?`<div class="n sub">Le fichier sera rangé sur le disque de la station : la fiche Kodi est refaite, l'état vu et la reprise sont conservés.</div>`:"")
         +(s.place_txt?`<div class="n sub">Place disponible : ${esc(s.place_txt)}${s.place_suffisante===false?" : insuffisante pour ce titre":""}</div>`:"");
       btn=`<button class="prim" data-g="garder" ${s.place_suffisante===false?"disabled":""}>${esc(titre)}</button>`;
@@ -134,17 +134,17 @@ document.addEventListener("click",async ev=>{
   ev.preventDefault();
   const a=b.dataset.g,nom=CTX.titre||"ce titre";
   if(a==="retour"){
-    if(!confirm("La copie locale part dans la corbeille (60 jours) et le titre redevient un lien AllDebrid.\n\nRevenir au streaming pour « "+nom+" » ?"))return;
+    if(!await confirmerPage("La copie locale part dans la corbeille (60 jours) et le titre redevient un lien AllDebrid.\n\nRevenir au streaming pour « "+nom+" » ?"))return;
     await poster(CTX,"retour",b);
   }else if(a==="garder-ep"){
     const c=Object.assign({},CTX,{episode:+b.dataset.e});
     const ep=(CTX.eps||[]).find(x=>x.e===c.episode),f=ep&&ep.fichier;
-    if(!confirm(`Garder « ${nom} » S${String(c.saison).padStart(2,"0")}E${String(c.episode).padStart(2,"0")} sur le disque ?\n${f&&f.taille_txt?f.taille_txt+". ":""}Copie à l'identique, vérifiée ; elle se met en pause pendant les lectures sur la télé.`))return;
+    if(!await confirmerPage(`Garder « ${nom} » S${String(c.saison).padStart(2,"0")}E${String(c.episode).padStart(2,"0")} sur le disque ?\n${f&&f.taille_txt?f.taille_txt+". ":""}Copie à l'identique, vérifiée ; elle se met en pause pendant les lectures sur la télé.`))return;
     await poster(c,"garder",b);
   }else{
     const s=await j(url(CTX)).catch(()=>({}));
     const t=s.taille_txt?`${s.taille_txt}, ${s.duree_txt||""}`:"";
-    if(!confirm(`Garder « ${nom} »${CTX.type==="tv"?" (saison "+CTX.saison+")":""} sur le disque ?\n${t?t+"\n":""}Copie à l'identique, vérifiée ; elle se met en pause pendant les lectures sur la télé.`))return;
+    if(!await confirmerPage(`Garder « ${nom} »${CTX.type==="tv"?" (saison "+CTX.saison+")":""} sur le disque ?\n${t?t+"\n":""}Copie à l'identique, vérifiée ; elle se met en pause pendant les lectures sur la télé.`))return;
     await poster(CTX,"garder",b);
   }
   clearTimeout(timer);timer=setTimeout(rafraichir,800);

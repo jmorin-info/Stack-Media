@@ -17,16 +17,30 @@ sys.path.insert(0, ICI)
 sys.path.insert(0, os.path.dirname(ICI))
 import qualite_lib as Q          # noqa: E402
 import reference as REF          # noqa: E402
+import importlib.util            # noqa: E402
+_spec = importlib.util.spec_from_file_location('dvcm', os.path.join(os.path.dirname(ICI), 'dv-cm.py'))
+DVCM = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(DVCM)   # dv-cm-20261224 : fiche image, signalements, image media-dovi:2
 
 SORTIE = '/srv/media-stack/config/qualite/preuve'
 DB = SORTIE + '/verite.db'
 
 SCRIPT = r'''
 F="$1"
-ffprobe -v error -show_entries format=bit_rate,duration,size:stream=index,codec_type,codec_name,profile,channels,channel_layout,width,height,color_transfer,bit_rate:stream_tags=language,title:stream_side_data_list -of json "$F" > /tmp/p.json 2>/tmp/p.err || { echo "ERREUR lecture"; head -c 200 /tmp/p.err; exit 0; }
+ffprobe -v error -show_entries format=bit_rate,duration,size:stream=index,codec_type,codec_name,profile,channels,channel_layout,width,height,pix_fmt,color_primaries,color_transfer,bit_rate:stream_tags=language,title,BPS,BPS-eng:stream_side_data_list -of json "$F" > /tmp/p.json 2>/tmp/p.err || { echo "ERREUR lecture"; head -c 200 /tmp/p.err; exit 0; }
 cat /tmp/p.json
+echo "=====MEDIAINFO"
+command -v mediainfo >/dev/null 2>&1 && timeout 120 mediainfo --ParseSpeed=0 --Output=JSON "$F" 2>/dev/null | tr -d '\n'
+echo
 echo "=====HDR10P"
-ffprobe -v error -read_intervals "%+#2" -select_streams v:0 -show_frames -show_entries frame=side_data_list -of json "$F" 2>/dev/null | grep -c "SMPTE2094-40" || true
+# dv-cm-20261224 (A-15) : HDR10+ cherché sur 3 x 8 images (10, 40, 70 % du film) au lieu des 2 premières
+D=$(sed -n 's/.*"duration": *"\([0-9]*\).*/\1/p' /tmp/p.json | head -1); D=${D:-0}
+if [ "$D" -gt 600 ]; then P="$((D/10)) $((D*4/10)) $((D*7/10))"; else P="0"; fi
+N=0; T=0
+for SS in $P; do
+  c=$(timeout 60 ffprobe -v error -read_intervals "${SS}%+#8" -select_streams v:0 -show_frames -show_entries frame=side_data_list -of compact "$F" 2>/dev/null | grep -c "2094-40")
+  N=$((N+${c:-0})); T=$((T+8))
+done
+echo "HDR10P $N $T"
 echo "=====RPU"
 if grep -q dv_profile /tmp/p.json; then
 for SS in 300 60 0; do
@@ -45,7 +59,7 @@ def docker_sonde(chemin, delai=300):
            '--cpus', '1', '--cpu-shares', '64', '--blkio-weight', '10', '-v', f'{Q.DOVI_TOOL}:/usr/local/bin/dovi_tool:ro',
            '-v', '/srv/media/library:/data/library:ro,rslave', '-v', '/srv/media/debrid:/mnt/debrid:ro,rslave',
            '-v', '/srv/media/trident/Films:/data/trident/films:ro', '-v', '/srv/media/trident/Séries:/data/trident/series:ro',
-           '--entrypoint', 'sh', Q.IMAGE_SONDE, '-c', SCRIPT, 'sh', chemin]
+           '--entrypoint', 'sh', DVCM.image_sonde(), '-c', SCRIPT, 'sh', chemin]
     return subprocess.run(cmd, capture_output=True, text=True, timeout=delai)
 
 
@@ -60,12 +74,17 @@ def lire_fichier(chemin):
     s = p.stdout
     if s.startswith('ERREUR') or '=====HDR10P' not in s:
         return {'erreur': (s.strip() or p.stderr.strip())[:200] or 'sortie vide'}
-    entete, _, reste = s.partition('=====HDR10P')
+    avant, _, reste = s.partition('=====HDR10P')
+    entete, _, mi_txt = avant.partition('=====MEDIAINFO')
     hp, _, rpu = reste.partition('=====RPU')
     try:
         j = json.loads(entete)
     except ValueError:
         return {'erreur': 'ffprobe illisible'}
+    try:
+        mi = json.loads(mi_txt.strip()) if mi_txt.strip() else {}
+    except ValueError:
+        mi = {}
     flux = j.get('streams') or []
     v = next((x for x in flux if x.get('codec_type') == 'video' and x.get('codec_name') not in ('mjpeg', 'png')), {})
     l, h = int(v.get('width') or 0), int(v.get('height') or 0)
@@ -84,10 +103,12 @@ def lire_fichier(chemin):
         else:
             r['dv'] = str(prof)
         r['dv_bl_compat'] = dv[0].get('dv_bl_signal_compatibility_id')
-    try:
-        r['hdr10plus'] = int((hp.strip().splitlines() or ['0'])[-1]) > 0
-    except ValueError:
-        r['hdr10plus'] = False
+    # dv-cm-20261224 (A-2, A-14, A-15) : fiche image (bits, primaires, master, MaxCLL/FALL, débit vidéo, encodeur, sous-titres et
+    # drapeau forcé) ; HDR10+ : 3 x 8 images, ou MediaInfo (SMPTE ST 2094 App 4)
+    vid = dict(v); vid['tags'] = (v.get('tags') or {})
+    fiche = DVCM.analyser_fiche({'streams': [vid]}, mi, hp)
+    r['image'] = {k: x for k, x in fiche.items() if k not in ('audio',)}
+    r['hdr10plus'] = bool(fiche.get('hdr10plus'))
     fmt = j.get('format') or {}
     try:
         r['debit'] = round(int(fmt.get('bit_rate') or 0) / 1e6, 1)
@@ -270,6 +291,9 @@ def traiter(db, st, item, nuit=False):
         a, mens, bonus = REF.analyser(nom, type_de(obj)), [], []
     else:
         a, mens, bonus = comparer(nom, type_de(obj), reel)
+        # dv-cm-20261224 (A-7) : « faux remux » et image douteuse, SIGNALÉS à part (pas comptés comme mensonges : l'épreuve est inchangée)
+        dvm = {'profil': None if reel.get('dv') not in ('aucun', None) else 'aucun'}
+        reel['signalements'] = DVCM.signalements(dict(reel.get('image') or {}, audio=[]), dvm, nom or f.get('relativePath') or '') if reel.get('image') else []
     prov = 'débrideur' if '/data/library/' in chemin else 'Trident'
     g = REF.groupe(nom) or '?'
     db.execute('INSERT OR REPLACE INTO verite VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -306,6 +330,9 @@ def rapport(db):
     out += ['## Par groupe de release (groupes vus au moins 2 fois, puis les autres)', '', '| groupe | lus | mensongers |', '|---|---|---|'] + \
            [f'| {k} | {v[0]} | {v[1]} |' for k, v in sorted(par_g.items(), key=lambda t: (-t[1][0], t[0])) if v[0] >= 2] + \
            [f"| autres ({sum(1 for v in par_g.values() if v[0] < 2)} groupes) | {sum(v[0] for v in par_g.values() if v[0] < 2)} | {sum(v[1] for v in par_g.values() if v[0] < 2)} |", '']
+    sig = [(x['titre'], x['nom'], y) for x in lus for y in (json.loads(x['reel']).get('signalements') or []) if y.get('gravite') != 'info']
+    out += ['## Signalements (dv-cm-20261224, affichage seulement : faux remux, image douteuse ; non comptés comme mensonges)', '',
+            f'{len(sig)} signalement(s).', ''] + [f"- {t} : {y['texte']} (`{n[:70]}`)" for t, n, y in sig] + ['']
     out += ['## Détail', '', '| strate | titre | nom (annonce) | réel | promesses non tenues | mieux que promis |', '|---|---|---|---|---|---|']
     for x in L:
         r = json.loads(x['reel'])

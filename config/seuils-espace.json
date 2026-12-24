@@ -1,0 +1,21 @@
+{
+ "_lisezmoi": "socle-20261224 (constat 5 de la revue du 24/12) : SEUL fichier des seuils d'espace, lu par scripts/seuils_espace.py (bilan du matin, ancien bilan, contrôle de la nuit, rapatriement, veille des disques). Règle : l'alerte arrive AVANT les arrêts (alerte_go > arret_go). Valeurs en Go LIBRES (1 Go = 10^9 octets). Fichier absent ou illisible : mêmes valeurs par défaut dans scripts/seuils_espace.py.",
+ "trident": {
+  "arret_go": 300,
+  "alerte_go": 400,
+  "_note": "arret_go = marge de travail : sous ce seuil les tâches qui écrivent sur le Trident s'arrêtent (rapatriement des séries, remplacements « meilleure version » de config/qualite/rythme.json trident_libre_min_go, veille des disques). alerte_go = le bilan du matin et le contrôle de la nuit le disent dès ce seuil, avant tout arrêt."
+ },
+ "pool": {
+  "marge_go": 200,
+  "alerte_libre_pct": 16,
+  "_note": "socle-coherence-20261224 : UNE échelle pour le WD (Go libres), lue par scripts/seuils_espace.py ; ce qui est facultatif s'arrête en premier. alerte_libre_pct 16 % (≈ 960 Go sur 6 To) : le bilan du matin et le contrôle de la nuit le disent AVANT tout arrêt. arret_facultatif_go 800 : ARTE et montées de qualité (file-remux, qualite-audit, son-animation). arret_remplacements_go 600 : remplacements de correction automatiques (fichier tronqué, langue, son). garde_office_go 500 : « Ma liste » gardée d'office après un lien périmé. arret_essentiel_go 300 : rapatriement demandé par jmorin (marge_go 200 + minfreespace mergerfs 100) et relance d'un lien mort : en dernier. Corbeille Radarr/Sonarr sur le WD : 30 jours.",
+  "arret_remplacements_go": 600,
+  "arret_facultatif_go": 800,
+  "garde_office_go": 500,
+  "arret_essentiel_go": 300
+ },
+ "remplacements": {
+  "garde": "pool",
+  "_note": "socle-suite-20261224 : disque surveillé par la garde d'espace des remplacements (qualite_lib.garde_espace_remplacement). « pool » : les nouvelles versions arrivent en LIEN vers le débrideur (0 octet) et l'ancien fichier part dans la corbeille du pool : un remplacement LIBÈRE le Trident et remplit le WD. « trident » : règle d'avant (retour arrière)."
+ }
+}

@@ -3,7 +3,7 @@
    réutilise les fonctions ($, esc, j, msg, garder, CARTES, profil, VUE, chargerVue) et enrichit ficheTMDb et les rendus de listes. */
 "use strict";
 (function(){
-const PROV={A:"Lu en streaming depuis AllDebrid",H:"Sur disque dur (pool WD ou Trident)","A+H":"En partie sur AllDebrid, en partie sur disque dur"};
+const PROV={A:"Lu en streaming depuis AllDebrid",H:"Sur un disque de la maison","A+H":"En partie sur AllDebrid, en partie sur disque dur"};
 const css=`
 .pv{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 4px;border-radius:6px;font:800 .7rem/1 system-ui,sans-serif;color:#fff;letter-spacing:0;vertical-align:middle;border:1px solid #ffffff55}
 .pv.A{background:#0f6b80}.pv.H{background:#7a5a1e}.pv.AH{background:linear-gradient(90deg,#0f6b80 50%,#7a5a1e 50%)}
@@ -125,7 +125,9 @@ function carteTele(o,T,code){
 /* design-20261222 : vocabulaire unique : « Demander » = ajouter à la médiathèque ; « Télécharger » = sur ce téléphone (mobile.js) */
 function blocSerie(o,d){
   window.ST_ALERTES={};(d.episodes||[]).forEach(e=>{if(e.fichier&&e.fichier.st_alerte)window.ST_ALERTES[e.e]=e.fichier.st_alerte});
-  const sais=(d.saisons||[]).map(s=>`<button type="button" data-saison="${s.n}" aria-pressed="${s.n===d.saison}">Saison ${s.n}${s.fichiers?` · ${s.fichiers}/${s.episodes}`:""}</button>`).join("");
+  /* pwa-suite-20261224 : l'onglet dit seulement « Saison N » ; le compte (vus, chez toi) est dit une fois, sous les onglets (vus.js) */
+  const sais=(d.saisons||[]).map(s=>`<button type="button" data-saison="${s.n}" aria-pressed="${s.n===d.saison}">Saison ${s.n}</button>`).join("");
+  const sc=(d.saisons||[]).find(s=>s.n===d.saison),part=sc&&sc.episodes&&sc.fichiers&&sc.fichiers<sc.episodes?`<p class="detail d-sinfo">${sc.fichiers} épisode${sc.fichiers>1?"s":""} sur ${sc.episodes} chez toi</p>`:"";
   const eps=(d.episodes||[]).map(e=>{
     const f=e.fichier,r=e.regarder&&e.regarder.option;
     let etat,bt="";
@@ -141,7 +143,7 @@ function blocSerie(o,d){
   const ts=d.telecharger_saison||{};
   const ref=(d.reference_qualite||[])[0];
   return `<div class="bloc eps"><h4>Saisons et épisodes${d.taille_totale?` · ${esc(d.taille_totale)} chez toi`:""}</h4>
-    <div class="saisons" role="group" aria-label="Saisons">${sais}</div>
+    <div class="saisons" role="group" aria-label="Saisons">${sais}</div>${part}
     ${d.message?`<p class="n detail">${esc(d.message)}</p>`:""}
     ${ts.possible?`<button class="prim" data-o="telecharger-saison" style="width:100%;margin:4px 0 6px">${ic("plus")} Demander la saison ${d.saison} (${ts.manquants} épisode${ts.manquants>1?"s":""})</button>`:""}
     ${ref?`<p class="detail">Qualité de référence de la série : ${esc(ref.qualite)} · ${esc(ref.langue_txt||"")}</p>`:""}

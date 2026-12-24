@@ -191,10 +191,15 @@ def envoyer(radarr, sonarr, film, r, simuler):
     if not ok:
         log('  quota de prises atteint sur %s (%s/h) : nouvel essai au prochain passage' % (r['indexer'].split(' ')[0], g), not simuler)
         return None
+    okc, rc = Q.plafond_autoriser('repli-demandes', 'film', r.get('size', 0))   # socle-suite-20261224 (constat 6) : plafond commun de la nuit (demande de jmorin : classe « manuel »)
+    if not okc:
+        log('  %s : nouvel essai au prochain passage' % rc, not simuler)
+        return None
     if simuler:
         return True
     try:
         radarr('POST', '/release', r)
+        Q.plafond_noter('repli-demandes', 'film', r.get('size', 0), film.get('title', ''))
         return True
     except urllib.error.HTTPError as ex:
         if A.limite_prowlarr(ex):

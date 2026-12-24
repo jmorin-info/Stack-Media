@@ -223,7 +223,7 @@ function etatTxt(d,o){
   if(!s.total)return null;
   if(s.vus>=s.total)return {c:"vu",i:"circle-check",t:`Tout vu (${s.total} épisodes)`};
   if(!s.vus&&!(p&&p.entame))return {c:"nonvu",i:"circle",t:`Pas encore commencé · ${s.total} épisodes`};
-  return {c:"encours",i:"circle-play",t:`${s.vus}/${s.total} vus${p?` · Reprendre à S${ee(p.s)}E${ee(p.e)}${p.entame?` (${p.pct} %)`:""}`:""}`};
+  return {c:"encours",i:"circle-play",t:`${s.vus} épisode${s.vus>1?"s":""} vu${s.vus>1?"s":""} sur ${s.total}${p?` · Reprendre à S${ee(p.s)}E${ee(p.e)}${p.entame?` (${p.pct} %)`:""}`:""}`};   // pwa-suite-20261224 : même vocabulaire que la saison
 }
 function majLigne(){
   if(!FI||!$("#fiche").open)return;
@@ -298,8 +298,12 @@ function decorerEpisodes(){
   if(d&&d.connu){
     const S=d.saisons&&d.saisons[String(s)],p=d.serie&&d.serie.prochain;
     if(!sz){sz=document.createElement("div");sz.className="vu-saison";const ref=bloc.querySelector(".saisons");if(ref)ref.after(sz);else bloc.prepend(sz)}
-    const pct=S&&S.total?Math.round(100*S.vus/S.total):0;
-    sz.innerHTML=`<div class="vu-txt">${S?`<b>Saison ${s} : ${S.vus}/${S.total} vus</b>`:`Saison ${s} : pas dans la bibliothèque de la télé`}${p?` · Reprendre à S${ee(p.s)}E${ee(p.e)}`:""}${S?`<div class="vu-barre"><i style="width:${pct}%"></i></div>`:""}</div>
+    /* pwa-suite-20261224 : un seul compteur pour la saison, sur le même total que l'onglet : les épisodes chez toi (médiathèque) ;
+       avant : « Saison 1 · 9/9 » (chez toi) au-dessus de « Saison 1 : 2/10 vus » (bibliothèque de la télé) */
+    const O=window.optFiche&&window.optFiche(),SO=O&&O.d&&(O.d.saisons||[]).find(x=>+x.n===+s);
+    const chez=SO&&SO.fichiers||0,tot=chez||(S&&S.total)||0,nv=S?Math.min(S.vus,tot||S.vus):0,partiel=SO&&SO.episodes&&chez&&chez<SO.episodes;
+    const pct=tot?Math.round(100*nv/tot):0;
+    sz.innerHTML=`<div class="vu-txt">${S?`<b>${nv} épisode${nv>1?"s":""} vu${nv>1?"s":""} sur ${tot}</b>${partiel?` · ${chez} sur ${SO.episodes} chez toi`:""}`:`Saison ${s} : pas dans la bibliothèque de la télé`}${p&&+p.s===+s?` · Reprendre à l'épisode ${+p.e}`:""}${S?`<div class="vu-barre"><i style="width:${pct}%"></i></div>`:""}</div>
       <button type="button" data-vu="saison" aria-label="Actions de la saison ${s} : tout marquer vu ou non vu, toute la série" title="Saison : tout marquer vu / non vu">${ic("ellipsis")}</button>`;
   }else if(sz)sz.remove();
   let at=bloc.querySelector(".vu-attente");

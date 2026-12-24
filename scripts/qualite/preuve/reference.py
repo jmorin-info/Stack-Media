@@ -16,7 +16,7 @@ Ordre (clé lexicographique, du plus fort au plus faible) :
      film français : VF ; animé japonais : MULTi avec japonais = VOSTFR > japonais > VF ; dessin animé occidental : MULTi > VO > VF
   7. son, ordre fin : TrueHD Atmos > DTS:X ; TrueHD > DTS-HD MA > LPCM/FLAC ; DTS-HD HRA/DTS > DD+ > DD > AAC
   8. départage de langue : VFF/VF2/TRUEFRENCH > VF > VFQ
-  9. taille / débit (plus gros = meilleur, seulement si connue)
+  9. taille / débit (plus gros = meilleur, seulement si connue ; jamais entre deux remux : B-5, home-cinema-v2-20261224)
  10. groupe : niveau de confiance (liste ci-dessous) ; les groupes à éviter sont des refus durs (0)
 
 Cas tranchés (voir plan/QUALITE-PREUVE-20261223.md § 1) : FEL annoncé mais absent du fichier = classé selon l'ANNONCE avant
@@ -102,8 +102,15 @@ def image(nom, source):
 def son(nom, source=''):
     """(classe, rang fin) : classe 4 sans perte + objets, 3 sans perte, 2 avec perte + objets, 1 avec perte, 0 inconnu."""
     t = nom.replace('_', '.')
-    if R_TRUEHD.search(t) and R_ATMOS.search(t): return 4, 9
-    if R_DTSX.search(t): return 4, 8
+    c4 = _regle('c4_noms_son') == 'actif'     # audit-expert-integration-20261224 (E4 / E8) : mêmes lectures que qualite_lib.rang_audio_release
+    if R_TRUEHD.search(t) and R_ATMOS.search(t):
+        if not (c4 and R_DDP.search(t) and not re.search(r'\btrue[ ._-]?hd([ ._-]?\d[ ._]\d)?[ ._-]?atmos\b|\batmos[ ._-]?true[ ._-]?hd\b', t, re.I)):
+            return 4, 9
+        return 3, 7                                 # « TrueHD 5.1 + DDP 5.1 Atmos » : l'Atmos est celui du DD+
+    if R_DTSX.search(t) and c4 and source in ('webdl', 'webrip'):
+        return 2, 4                                 # DTS:X de streaming (IMAX Enhanced, profil 2) : avec perte et objets
+    if R_DTSX.search(t):
+        return (3, 6) if _sans_dts() else (4, 8)       # B-7 endormie : sans DTS à la barre, le DTS:X est rendu comme un DTS-HD MA (PCM)
     if R_TRUEHD.search(t): return 3, 7
     if R_DTSMA.search(t): return 3, 6
     if R_LPCM.search(t): return 3, 5
@@ -166,14 +173,36 @@ def analyser(nom, type_titre='vo', langues_arr=None, taille=0):
     if l_rang == 0: refus.append('film français sans VF')
     if res == 2160 and img == 'SDR' and re.search(r'\bx265\b', n) and source != 'remux': refus.append('x265 2160p sans HDR (souvent recompressé)')
     fine = {'remux': 5, 'bluray': 4, 'webdl': 3, 'webrip': 2, 'hdtv': 1}.get(source, 0)
+    # home-cinema-v2-20261224, B-5 (interrupteur b5_debit_reference) : deux remux du même disque ont la même vidéo, la taille ne compte que
+    # les pistes audio : elle ne départage plus deux remux. Entre deux encodes du même film (même durée), taille = débit : inchangé.
+    poids = int((taille or 0) / 2**30)
+    if source == 'remux' and _regle('b5_debit_reference') == 'actif':
+        poids = 0
     cle = (0 if refus else 1, res, 1 if source == 'remux' else 0, IMAGE[img], fine, s_cl, l_rang, s_fin, l_dep,
-           int((taille or 0) / 2**30), GROUPES_CONFIANCE.get(g, 1))
+           poids, GROUPES_CONFIANCE.get(g, 1))
     return {'cle': cle, 'refus': refus, 'res': res, 'source': source, 'image': img, 'son': (s_cl, s_fin), 'langue': l_lib, 'groupe': g,
             'libelle': f"{res or '?'}p {source} {LIBELLE_IMAGE[IMAGE[img]]} son{s_cl}.{s_fin} {l_lib}"}
 
 
 # Dimensions de la clé, pour expliquer la première différence entre deux releases
 DIMENSIONS = ('refus', 'résolution', 'remux', 'image', 'source', 'son (classe)', 'langue', 'son (fin)', 'départage VF', 'taille', 'groupe')
+
+
+def _regle(nom):
+    """Interrupteur de la vague 2 (qualite_lib.regle_v2) ; qualite_lib introuvable : valeur livrée par défaut."""
+    try:
+        import qualite_lib
+        return qualite_lib.regle_v2(nom)
+    except Exception:
+        return {'b5_debit_reference': 'actif'}.get(nom, 'coupe')
+
+
+def _sans_dts():
+    try:
+        import qualite_lib
+        return qualite_lib.secours_sans_dts()
+    except Exception:
+        return False
 
 
 def premiere_difference(a, b):

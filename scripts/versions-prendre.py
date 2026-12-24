@@ -11,7 +11,7 @@ Radarr/Sonarr, jamais dans Kodi.
   3. suivi de la file : import automatique si Radarr/Sonarr la jugent meilleure ; sinon (« pas une mise à niveau »), import MANUEL du
      fichier téléchargé (commande ManualImport) : c'est le choix de jmorin, il prime sur le profil ;
   4. l'ancienne version n'est retirée QU'À l'import de la nouvelle, par Radarr/Sonarr eux-mêmes : corbeille de la médiathèque
-     (/srv/media/library/.corbeille, 60 jours). Un fichier RÉEL (disque) n'est jamais traité sans la confirmation explicite donnée à l'écran
+     (/srv/media/library/.corbeille, 30 jours). Un fichier RÉEL (disque) n'est jamais traité sans la confirmation explicite donnée à l'écran
      (champ confirme_disque du ticket, exigé par versions.py) ;
   5. vérification après import : nouveau fichier présent, taille cohérente (±15 %), résolution au moins celle annoncée, langue française
      présente si la release l'annonçait ; sinon statut « alerte » + notification + commande de retour ;

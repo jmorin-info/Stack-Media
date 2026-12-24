@@ -1,0 +1,10 @@
+[Unit]
+Description=Observation des pistes audio chaque minute (V3-06)
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=1min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

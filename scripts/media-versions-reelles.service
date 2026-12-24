@@ -1,0 +1,12 @@
+[Unit]
+Description=Relevé des versions réellement présentes chez les indexeurs (lecture seule, aucune prise ; budget commun lu avant chaque recherche) (versions-reelles-20261224)
+Documentation=file:///srv/media-stack/plan/versions-reelles-20261224/CONSTAT.md
+After=media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/qualite/versions-reelles.py --appliquer --fond
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=80min

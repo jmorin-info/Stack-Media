@@ -11,7 +11,7 @@ Modes
   --etat                        liste les tickets
 
 Garde-fous (identiques a l'audit hebdomadaire des films) : release STRICTEMENT meilleure ET conforme aux langues (aucune piste VF/VO locale
-perdue ; film francais = VF ; dessin anime = MULTi ; anime = japonais) ET en cache AllDebrid ; ancien fichier -> corbeille 14 jours (Radarr/Sonarr) ;
+perdue ; film francais = VF ; dessin anime = MULTi ; anime = japonais) ET en cache AllDebrid ; ancien fichier -> corbeille 30 jours (Radarr/Sonarr) ;
 <= 7 grabs/h/indexeur prives (C411, TorrentLeech) tous services confondus (limite 9, pilote inclus) ; 1 recherche toutes les 25 s ;
 packs multi-saisons refuses ; verrou fichier (un seul traitement a la fois).
 """
@@ -206,13 +206,21 @@ def traiter_film(radarr, sonarr, db, t, simuler):
     sans_langue = Q.candidats(film, dict(etat, langues={orig}), rel)
     meilleur, essais, indet = None, 0, False
     for c in cands:
-        if not Q.meilleur_que(c, etat): break
+        if not Q.meilleur_que(c, etat): continue     # audit-expert-integration-20261224 : un « à choisir » (son perdu...) n'arrête plus l'examen
         h = c['rel']['infoHash']
         if db.execute('SELECT 1 FROM tentatives WHERE film_id=? AND release=?', (film['id'], h)).fetchone(): continue
         essais += 1
         if essais > 6: break
         cache = Q.en_cache_alldebrid(h)
-        if cache: meilleur = c; break
+        if cache:
+            import mesure_avant_prise as MAP           # audit-expert-integration-20261224, lot 2 (c5_mesure_avant_prise) : mesurée avant la prise
+            garder, c, motif = MAP.confirmer(film, c, etat)
+            if not garder:
+                L(f"  {film['title']} : {c['rel']['title'][:80]} écartée après mesure ({motif})")
+                if not motif.startswith('mesure impossible'):     # indisponible ou illisible : retentée plus tard ; écartée sur mesure : notée
+                    db.execute('INSERT OR IGNORE INTO tentatives VALUES (?,?,?,?)', (film['id'], h, Q.horodatage(), 'mesure : ' + motif[:60])); db.commit()
+                continue
+            meilleur = c; break
         indet = indet or cache is None
     if not meilleur:
         susp = indexeurs_indisponibles(radarr)
@@ -221,15 +229,22 @@ def traiter_film(radarr, sonarr, db, t, simuler):
         if sans_langue and Q.meilleur_que(sans_langue[0], etat) and not (cands and Q.meilleur_que(cands[0], etat)):
             c = sans_langue[0]; qq = c['rel']['quality']['quality']
             return 'aucune', f"Une version meilleure existe ({lib_q(qq['name'], qq.get('resolution'), c['dv'])}) mais elle n'a pas toutes les pistes de langue actuelles : fichier conservé."
+        ach = [(c, v[1]) for c in cands for v in [Q.verdict_remplacement(c, etat)] if v[0] == 'a-choisir']   # audit-expert-integration-20261224
+        if ach:
+            c, motif = ach[0]; qq = c['rel']['quality']['quality']
+            return 'aucune', f"Une version est à choisir ({lib_q(qq['name'], qq.get('resolution'), c['dv'])}) : {motif} ; rien n'est pris automatiquement."
         return 'aucune', f"Déjà la meilleure version disponible ({t['avant']}) : rien ne change."
     c = meilleur; r = c['rel']; qq = r['quality']['quality']
     t['apres_attendu'] = lib_q(qq['name'], qq.get('resolution'), c['dv'])
     profil = Q.profil_cible(film, r)
     if simuler:
-        return 'simule', f"SIMULATION : {t['avant']} -> {t['apres_attendu']} ({r['indexer'].split(' ')[0]}) {r['title'][:80]} ; profil posé {profil} ; ancien fichier en corbeille 14 jours."
+        return 'simule', f"SIMULATION : {t['avant']} -> {t['apres_attendu']} ({r['indexer'].split(' ')[0]}) {r['title'][:80]} ; profil posé {profil} ; ancien fichier en corbeille 30 jours."
     ok, g = quota_ok(radarr, sonarr, r['indexer'])
     if not ok:
         return 'quota', f"Attente d'un créneau : limite des indexeurs ({g} grabs/h sur {r['indexer'].split(' ')[0]})."
+    okc, rc = Q.plafond_autoriser(t.get('origine') or 'ameliorer', 'film', r.get('size', 0), t.get('classe'))   # socle-suite-20261224 (constat 6) : plafond commun de la nuit
+    if not okc:
+        return 'quota', rc[:1].upper() + rc[1:] + ' : nouvel essai plus tard.'
     avant = (film['qualityProfileId'], int(film['monitored']))
     film['qualityProfileId'] = profil; film['monitored'] = True
     radarr('PUT', f"/movie/{film['id']}", film)
@@ -242,6 +257,7 @@ def traiter_film(radarr, sonarr, db, t, simuler):
         if frais[0]['rejected']: revenir(); return 'echec', 'Refusée par Radarr : ' + '; '.join(frais[0]['rejections'])[:140]
         db.execute('INSERT INTO tentatives VALUES (?,?,?,?)', (film['id'], r['infoHash'], Q.horodatage(), 'envoyee'))
         radarr('POST', '/release', frais[0])
+        Q.plafond_noter(t.get('origine') or 'ameliorer', 'film', frais[0].get('size', 0), film.get('title', ''), t.get('classe'))   # socle-suite-20261224 (constat 6) : plafond commun de la nuit
         cur = db.execute('''INSERT INTO remplacements(film_id,titre,date,statut,ancien_fichier_id,ancien_chemin,ancien_rang,ancien_langues,ancien_dv,release,release_rang,attendu_dv,
                       profil_avant,monitored_avant,profil_pose,indexeur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
             (film['id'], film['title'], Q.horodatage(), 'grabbed', etat['fichier_id'], etat['chemin'], etat['tier'], '/'.join(sorted(etat['langues'])), etat['dv'],
@@ -558,6 +574,10 @@ def traiter_serie(radarr, sonarr, prowlarr, db, t, simuler, complement=False, fo
                 return 'quota', f"Attente d'un créneau : limite des indexeurs ({g} grabs/h sur {r['indexer'].split(' ')[0]})."
             if simuler:
                 choisi = c; break
+            okc, rc = Q.plafond_autoriser(t.get('origine') or 'ameliorer', 'saison', r.get('size', 0), t.get('classe'), titre='%s S%02d' % (s.get('title', ''), n))   # socle-suite-20261224 (constat 6) : plafond commun de la nuit
+            if not okc:
+                t['faits_detail'] = pris
+                return 'quota', rc[:1].upper() + rc[1:] + ' : nouvel essai plus tard.'
             preparer_serie(sonarr, s, 'WEB-DL 2160p VO' if qq.get('resolution', 0) >= 2000 else 'WEB-DL 1080p VO')
             try:
                 ligne = db.execute('INSERT INTO tentatives VALUES (?,?,?,?)', (-s['id'], h, Q.horodatage(), f'serie S{n}')).lastrowid
@@ -587,7 +607,9 @@ def traiter_serie(radarr, sonarr, prowlarr, db, t, simuler, complement=False, fo
                     t['faits_detail'] = pris
                     return 'quota', "Limite de grabs de l'indexeur atteinte (Prowlarr) : nouvel essai automatique."
                 notes.append(f"S{n:02d} : envoi en échec ({type(ex).__name__})"); db.commit(); break
-            db.commit(); choisi = c; noter_envoi(r['indexer'].split(' ')[0]); break
+            db.commit(); choisi = c; noter_envoi(r['indexer'].split(' ')[0])
+            Q.plafond_noter(t.get('origine') or 'ameliorer', 'saison', r.get('size', 0), '%s S%02d' % (s.get('title', ''), n), t.get('classe'))   # socle-suite-20261224 (constat 6) : plafond commun de la nuit
+            break
         if not choisi:
             if refus:
                 notes.append(f"S{n:02d} : refusée par Sonarr ({refus[0]})"); continue
@@ -706,7 +728,7 @@ def anime(simuler, attendre=True):
         if s['seriesType'] != 'anime' and not simuler:
             s['seriesType'] = 'anime'; sonarr('PUT', f"/series/{s['id']}", s); L(f"« {s['title']} » : type de série -> anime")
         while True:
-            t = nouveau_ticket('tv', s['id']); t['titre'] = s['title']
+            t = nouveau_ticket('tv', s['id']); t['titre'] = s['title']; t['origine'] = 'ameliorer-anime'   # socle-suite-20261224 (constat 6) : plafond commun de la nuit : complément, classe « qualite »
             etat, msg = traiter_serie(radarr, sonarr, prowlarr, db, t, simuler, complement=True, fond=True)
             if etat != 'quota' or not attendre or time.time() - debut > DUREE_MAX_PASSAGE: break
             L(f"  « {s['title']} » : {msg} : attente {ATTENTE_BUDGET // 60} min")

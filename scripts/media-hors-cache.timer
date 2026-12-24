@@ -1,0 +1,9 @@
+[Unit]
+Description=Releases hors cache AllDebrid et quota de prises, toutes les 5 minutes (V1-12)
+
+[Timer]
+OnBootSec=6min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

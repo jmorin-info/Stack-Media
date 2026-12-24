@@ -162,8 +162,10 @@ p = {'cle': 'film:906', 'type': 'film', 'vague': 1, 'titre': 'Bodyguard'}
 x = R.examiner_film(faux_radarr, db, p, [], True)
 verif('version retenue = MULTi vérifiée (le Remux annoncé MULTi n\'a que la VF)', x['statut'] == 'pret' and x['hash'] == 'd' * 40, x.get('message'))
 verif('le Remux est écarté avec la raison « piste absente »', any('absente' in m for t, m in x.get('refus', [])), x.get('refus'))
+# home-cinema-v2-20261224 : selon les règles B-6 (garde, éditions), l'Extended est retirée en amont par qualite_lib.candidats ou écartée ici
+# (« montage ») ; dans tous les cas elle n'est JAMAIS prise par ce script.
 verif('la VF seule et l\'Extended sont écartées', any('VFF.1080p' in t and 'langues' in m for t, m in x['ecartes'])
-      and any('EXTENDED' in t and 'montage' in m for t, m in x['ecartes']), x['ecartes'])
+      and all('montage' in m for t, m in x['ecartes'] if 'EXTENDED' in t) and 'EXTENDED' not in str(x.get('release') or x.get('choisi') or ''), x['ecartes'])
 SONDES['d' * 40] = dict(SONDES['d' * 40], langues=['fre'])
 x = R.examiner_film(faux_radarr, db, p, [], True)
 verif('aucune version aux pistes réelles VF + VO : « aucune »', x['statut'] == 'aucune', x)

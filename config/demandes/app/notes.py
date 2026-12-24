@@ -24,7 +24,12 @@ E = os.environ
 CTX = {}
 DB = E.get("NOTES_DB", os.path.join(os.path.dirname(E.get("DEMANDES_ETAT", "/data/etat.db")), "notes.db"))
 APP = os.path.dirname(os.path.abspath(__file__))
-PROFILS = ("parent", "enfants")
+try:
+    import foyer      # pwa-suite-20261224 : la liste des profils vient du registre du foyer (titulaire, second adulte, Enfants…)
+    PROFILS = foyer.TOUS
+except ImportError:       # essais hors ligne sans foyer.py
+    foyer = None
+    PROFILS = ("parent", "enfants")
 NIVEAUX = {"aime_pas": 1, "aime": 4, "adore": 5, "aucune": 0}
 LIBELLES = {1: "Je n'aime pas", 2: "Je n'aime pas", 3: "Moyen", 4: "J'aime", 5: "J'adore"}
 SOURCES = ("PWA", "TV", "Assistant", "Kodi")
@@ -747,9 +752,10 @@ def _qs(h):
 
 def _profil(h, c=None):
     if h.profil_impose() == "enfants":
-        return "enfants"
+        return foyer.donnees("enfants") if foyer else "enfants"
     p = (c or {}).get("profil") if c else (_qs(h).get("profil") or [""])[0]
-    return "enfants" if p == "enfants" else "parent"
+    p = "enfants" if p == "enfants" else "parent"
+    return foyer.donnees(p) if foyer else p      # pwa-suite-20261224 : notes du profil de données
 
 
 def _num(v):

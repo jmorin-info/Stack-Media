@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
-"""bilan-matin.py : UNE notification par jour, après le contrôle de 06:25 (media-bilan-matin.timer, 07:30), qui résume la nuit en langage simple
-(chantier bilan-matin-20261223).
+"""bilan-matin.py : le bilan du matin, après le contrôle de 06:25 (media-bilan-matin.timer, 07:30), qui résume les dernières 24 h en langage
+simple (chantier bilan-matin-20261223), désormais UN BILAN PAR PROFIL ADULTE du foyer (chantier bilan-profils-20261224).
 
-  --simuler [--nuit AAAAMMJJ]   affiche le titre, la priorité, le lien et le texte ; n'envoie rien, n'écrit rien. --nuit = rejoue le matin donné
-                                (fenêtre de la veille 21:00 à ce matin-là, heure du bilan) ; sans --nuit : la nuit qui vient de finir
-  --envoyer [--essai] [--forcer]  envoie sur ntfy (sujet habituel) et l'inscrit dans l'historique. --essai : titre préfixé « [essai] » ;
+  --simuler [--nuit AAAAMMJJ] [--profil ID] [--unique] [--dimanche] [--figer FICHIER | --jeu FICHIER]
+                                affiche, pour chaque envoi prévu, le sujet, le titre, la priorité, le lien et le texte ; n'envoie rien.
+                                --nuit = rejoue le matin donné ; --unique = le bilan unique d'avant ; --dimanche = avec « Ta semaine » ;
+                                --figer = écrit les faits lus dans FICHIER (jeu d'essai) ; --jeu = rejoue un jeu figé, sans rien lire
+  --envoyer [--essai] [--forcer]  envoie sur ntfy et l'inscrit dans l'historique. --essai : titre préfixé « [essai] » (canal d'essai) ;
                                 sans --forcer, un seul bilan par jour (un second envoi le même jour est refusé, code 0)
+
+Par profil (bilan-profils-20261224) : chaque profil adulte reçoit le sien sur son sujet ntfy (media-<profil>, état config/bilan-profils.json
+posé par scripts/bilan-profils.py --appliquer) : l'essentiel en une phrase, ce qui est arrivé pour lui, « Ce soir », une ligne « Foyer » ;
+la santé et les points à regarder ne vont qu'à l'administrateur. Le sujet commun garde le bilan de l'administrateur tant que celui-ci n'est
+pas déclaré abonné à son sujet. Rien pour un profil enfant. Dimanche : en plus, « Ta semaine » (trois chiffres, semaine suivante).
+Retour au bilan unique ci-dessous, tel quel : fichier config/bilan-profils.off (scripts/bilan-profils.py --retour).
 
 Ce qu'il dit (lecture seule partout) : ce qui est arrivé dans la médiathèque (historique Radarr / Sonarr), les demandes satisfaites, les copies
 sur le disque, les remplacements de langue de la nuit et leur avancement, les versions de repli, ce qui a échoué et s'est annulé tout seul,
@@ -15,7 +23,7 @@ posent sur le sujet « media-nuit » pendant les heures calmes (scripts/nuit_cal
 Catégorie (table lib_commun.FAMILLES, famille « rapports ») : « rapport » (priorité 2) si tout va bien, « à voir » (3) s'il y a quelque chose à regarder.
 Jamais : aucune requête vers la box, aucune action sur les applis, aucun secret affiché. Historique : /var/lib/media-bilan-matin/historique.md.
 """
-import datetime, glob, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+import concurrent.futures, datetime, glob, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 PILE = os.environ.get("MEDIA_STACK_RACINE", "/srv/media-stack")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -25,8 +33,10 @@ import nuit_calme         # noqa: E402
 ETAT = os.environ.get("BILAN_MATIN_ETAT", "/var/lib/media-bilan-matin")
 HEURE_BILAN = nuit_calme.FIN_CALME          # 07:30 (même réglage que la fin des heures calmes et que media-bilan-matin.timer)
 DEBUT_NUIT = "21:00"                        # la « nuit » commence la veille à 21:00
-SEUIL_POOL_LIBRE_PC = 10
-SEUIL_TRIDENT_GO = 50
+import seuils_espace      # noqa: E402  socle-20261224 (constat 5) : seuils d'espace partagés (config/seuils-espace.json)
+_SEUILS = seuils_espace.lire()
+SEUIL_POOL_LIBRE_PC = _SEUILS["pool"]["alerte_libre_pct"]       # 10 (inchangé)
+SEUIL_TRIDENT_GO = _SEUILS["trident"]["arret_go"]               # « À regarder » : les tâches qui écrivent sur le Trident sont arrêtées (300 ; avant : 50, jamais atteint)
 NTFY_LOCAL = "http://127.0.0.1:2586"
 
 # Noms simples des tâches (jamais de nom d'unité ni de script dans le texte envoyé)
@@ -92,15 +102,27 @@ def fenetre(nuit=None, maintenant=None):
 def ntfy_messages(debut, fin):
     """Messages des sujets habituel et media-nuit dans la fenêtre (dernière version de chaque suite)."""
     jeton = lc.env("NTFY_TOKEN")
-    sujets = ",".join([lc.env("NTFY_TOPIC", "media"), nuit_calme.SUJET_NUIT])
-    r = urllib.request.Request("%s/%s/json?poll=1&since=%d" % (NTFY_LOCAL, sujets, int(debut)), headers={"Authorization": "Bearer " + jeton})
+    base = [lc.env("NTFY_TOPIC", "media"), nuit_calme.SUJET_NUIT]
+    # bilan-profils-20261224 : un « Disponible » adressé sonne sur le sujet d'un profil : ces sujets sont relus aussi (repli sur les deux
+    # sujets d'avant si le droit de lecture manque) ; le bilan ne se relit jamais lui-même (celui de la veille est dans la fenêtre).
+    etat = nuit_calme.profils_notifs() or {}
+    perso = sorted({p["sujet"] for p in (etat.get("profils") or {}).values()})
+    for sujets in ([base + perso] if perso else []) + [base]:
+        r = urllib.request.Request("%s/%s/json?poll=1&since=%d" % (NTFY_LOCAL, ",".join(sujets), int(debut)), headers={"Authorization": "Bearer " + jeton})
+        try:
+            lignes = urllib.request.urlopen(r, timeout=15).read().decode("utf-8", "replace").splitlines()
+            break
+        except urllib.error.HTTPError:
+            if sujets == base:
+                raise
     suites = {}
-    for l in urllib.request.urlopen(r, timeout=15).read().decode("utf-8", "replace").splitlines():
+    for l in lignes:
         try:
             m = json.loads(l)
         except ValueError:
             continue
-        if m.get("event") == "message" and m.get("time", 0) <= fin and "[essai]" not in (m.get("title") or ""):
+        if m.get("event") == "message" and m.get("time", 0) <= fin and "[essai]" not in (m.get("title") or "") \
+                and not re.match(r"^(Bilan du matin|Ta semaine)\b", m.get("title") or ""):
             suites[m.get("sequence_id") or m["id"]] = m
     return sorted(suites.values(), key=lambda m: m["time"])
 
@@ -123,21 +145,26 @@ def arr_historique(debut, fin):
     """Arrivées et meilleures versions d'après l'historique Radarr / Sonarr (API GET, clés lues sans affichage)."""
     utc = lambda e: datetime.datetime.fromtimestamp(e, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     iso = utc(debut)
-    out = {"films": [], "films_ameliores": [], "episodes": {}, "episodes_ameliores": {}}
+    out = {"films": [], "films_ameliores": [], "episodes": {}, "episodes_ameliores": {},
+           "tmdb": {"movie": {}, "tv": {}}, "numeros": {}}   # bilan-profils-20261224 : id Radarr / Sonarr -> TMDb ; série -> [(saison, épisode)] arrivés
 
     def get(port, cle, chemin):
         r = urllib.request.Request("http://127.0.0.1:%d/api/v3/%s" % (port, chemin), headers={"X-Api-Key": lc.env(cle)})
         return json.load(urllib.request.urlopen(r, timeout=60))
 
     fin_iso = utc(fin)
-    h = [x for x in get(7878, "RADARR_API_KEY", "history/since?includeMovie=true&date=" + urllib.parse.quote(iso)) if x.get("date", "") <= fin_iso]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:      # bilan-profils-20261224 : les deux historiques en même temps
+        hr = ex.submit(get, 7878, "RADARR_API_KEY", "history/since?includeMovie=true&date=" + urllib.parse.quote(iso))
+        hs = ex.submit(get, 8989, "SONARR_API_KEY", "history/since?includeSeries=true&includeEpisode=true&date=" + urllib.parse.quote(iso))
+        hr, hs = hr.result(), hs.result()
+    h = [x for x in hr if x.get("date", "") <= fin_iso]
     remplaces = {x.get("movieId") for x in h if x.get("eventType") == "movieFileDeleted"}
     for x in h:
         if x.get("eventType") == "downloadFolderImported":
             t = (x.get("movie") or {}).get("title") or "?"
+            out["tmdb"]["movie"][x.get("movieId")] = (x.get("movie") or {}).get("tmdbId") or 0
             (out["films_ameliores"] if x.get("movieId") in remplaces else out["films"]).append((x.get("movieId"), t))
-    h = [x for x in get(8989, "SONARR_API_KEY", "history/since?includeSeries=true&includeEpisode=true&date=" + urllib.parse.quote(iso))
-         if x.get("date", "") <= fin_iso]
+    h = [x for x in hs if x.get("date", "") <= fin_iso]
     remplaces = {x.get("episodeId") for x in h if x.get("eventType") == "episodeFileDeleted"}
     for x in h:
         if x.get("eventType") == "downloadFolderImported":
@@ -145,6 +172,11 @@ def arr_historique(debut, fin):
             cle = (x.get("seriesId"), (x.get("episode") or {}).get("seasonNumber"), s)
             d = out["episodes_ameliores"] if x.get("episodeId") in remplaces else out["episodes"]
             d.setdefault(cle, set()).add(x.get("episodeId"))
+            out["tmdb"]["tv"][x.get("seriesId")] = (x.get("series") or {}).get("tmdbId") or 0
+            if d is out["episodes"]:
+                n = (cle[1], (x.get("episode") or {}).get("episodeNumber"))
+                if n not in out["numeros"].setdefault(x.get("seriesId"), []):
+                    out["numeros"][x.get("seriesId")].append(n)
     return out
 
 
@@ -228,16 +260,30 @@ def sante(debut, maintenant):
     s["controle"] = c if c and maintenant - c.get("quand", 0) < 20 * 3600 else None
     pv = lire_json("/var/lib/media-qualite-preuve/dernier.json") or {}          # qualite-preuve-20261223 : preuve « meilleure version »
     s["preuve"] = pv if pv and maintenant - pv.get("quand", 0) < 20 * 3600 else None
+    ry = lire_json(PILE + "/config/qualite/rythme-etat.json") or {}          # qualite-decisions-20261224 : garde d'espace des remplacements
+    bl = ry.get("dernier_blocage") or {}
+    s["garde_espace"] = bl if bl and bl.get("quand", 0) >= debut else None
+    lv = (lire_json(PILE + "/config/demandes/data/liens/etat.json") or {}).get("bilan") or {}   # socle-suite-20261224 (C) : liens AllDebrid
+    s["liens_veille"] = lv.get("ligne") if lv.get("ligne") and maintenant - (lv.get("quand") or 0) < 3 * 3600 else None
+    try:                                                                     # socle-suite-20261224 (constat 6) : plafond commun de la nuit
+        import plafond_nuit
+        s["plafond_nuit"] = plafond_nuit.ligne_bilan(maintenant - 3600)       # la nuit qui finit à 12:00 (le bilan part à 07:30)
+    except Exception:
+        s["plafond_nuit"] = None
     try:
         ko = subprocess.run(["systemctl", "list-units", "media-*", "--state=failed", "--no-legend", "--plain"], capture_output=True, text=True, timeout=20).stdout
         s["unites_ko"] = [l.split()[0] for l in ko.splitlines() if l.strip()]
     except Exception:
         s["unites_ko"] = []
+    hc = lire_json(PILE + "/config/demandes/data/home-cinema/dv-perdu.json") or {}   # home-cinema-v1-20261224 : Dolby Vision perdu à la lecture
+    s["dv_perdu"] = hc.get("ligne_bilan") if hc and maintenant - (hc.get("quand") or 0) < 30 * 3600 else None
+    sa = lire_json(PILE + "/config/qualite/son-animation/bilan.json") or {}   # son-animation-20261224 : « Son amélioré : … » (même format que dv_perdu)
+    s["son_animation"] = sa.get("ligne_bilan") if sa and maintenant - (sa.get("quand") or 0) < 30 * 3600 else None
+    rt = lire_json(ETAT + "/rattrapage.json") or {}          # socle-20261224 : échéances, versions d'images, sous-titres (scripts/bilan-rattrapage.py)
+    s["rattrapage"] = rt.get("lignes") if rt and maintenant - (rt.get("quand") or 0) < 20 * 3600 else None
     return s
 
 
-def collecter(debut, fin, maintenant=None):
-    maintenant = maintenant or time.time()
 def disques_veille(debut, dossier="/var/lib/media-disques"):
     """fiabilite-disques-20261223 : {"incidents": [(disque, raisons, debut, fin)], "quarantaines": [...], "tendance": {disque: (Go/j, j300, j0)},
     "libre": {disque: octets}} d'après scripts/disques-veille.py (état, quarantaine-*, releves.jsonl). Lecture seule ; None si la veille n'existe pas."""
@@ -258,14 +304,62 @@ def disques_veille(debut, dossier="/var/lib/media-disques"):
     return r
 
 
-    d = {"debut": debut, "fin": fin, "erreurs": []}
-    for cle, f in (("messages", lambda: ntfy_messages(debut, fin)), ("arr", lambda: arr_historique(debut, fin)),
-                   ("langue", lambda: remplacements_langue(debut, fin)), ("sante", lambda: sante(debut, maintenant))):
+def calendrier(fin, jours=8):
+    """bilan-profils-20261224 : ce qui est attendu à partir de la veille du bilan (épisodes surveillés de Sonarr, sorties vidéo de Radarr),
+    pour « Ce soir » et « Semaine prochaine ». [{"type", "tmdb", "titre", "quand" (epoch), "s", "e"}], trié. Lecture seule (GET)."""
+    utc = lambda e: datetime.datetime.fromtimestamp(e, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    epoch = lambda iso: datetime.datetime.strptime(iso[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=datetime.timezone.utc).timestamp()
+    bornes = "start=%s&end=%s&unmonitored=false" % (utc(fin - 86400), utc(fin + jours * 86400))
+
+    def get(port, cle, chemin):
+        r = urllib.request.Request("http://127.0.0.1:%d/api/v3/%s" % (port, chemin), headers={"X-Api-Key": lc.env(cle)})
+        return json.load(urllib.request.urlopen(r, timeout=30))
+
+    out = []
+    for e in get(8989, "SONARR_API_KEY", "calendar?includeSeries=true&" + bornes):
+        if e.get("airDateUtc") and e.get("seasonNumber"):
+            out.append({"type": "tv", "tmdb": (e.get("series") or {}).get("tmdbId") or 0, "titre": (e.get("series") or {}).get("title") or "?",
+                        "quand": epoch(e["airDateUtc"]), "s": e.get("seasonNumber"), "e": e.get("episodeNumber")})
+    for f in get(7878, "RADARR_API_KEY", "calendar?" + bornes):
+        sortie = min((f[k] for k in ("digitalRelease", "physicalRelease") if f.get(k)), default=None)
+        if sortie and not f.get("hasFile"):
+            out.append({"type": "movie", "tmdb": f.get("tmdbId") or 0, "titre": f.get("title") or "?", "quand": epoch(sortie) + 12 * 3600, "s": None, "e": None})
+    return sorted((x for x in out if fin - 86400 <= x["quand"] <= fin + jours * 86400), key=lambda x: x["quand"])
+
+
+def memoire_lire():
+    """Points déjà dits les jours précédents : {clé: {"premier": "AAAA-MM-JJ", "dernier": …, "n": jours de suite}} (points.json)."""
+    return lire_json(ETAT + "/points.json") or {}
+
+
+SOURCES = ("messages", "arr", "langue", "sante", "calendrier", "foyer")   # ordre d'affichage des lectures manquantes
+
+
+def collecter(debut, fin, maintenant=None, sans=()):
+    """Faits de la fenêtre. Chaque source est lue à part, en parallèle (bilan-profils-20261224) : une source absente ou lente vaut None et
+    est notée dans "erreurs", jamais d'exception ; "durees" = secondes par source. `sans` : sources à ne pas lire."""
+    maintenant = maintenant or time.time()
+    d = {"debut": debut, "fin": fin, "erreurs": [], "durees": {}}
+    lectures = {"messages": lambda: ntfy_messages(debut, fin), "arr": lambda: arr_historique(debut, fin),
+                "langue": lambda: remplacements_langue(debut, fin), "sante": lambda: sante(debut, maintenant),
+                "calendrier": lambda: calendrier(fin), "foyer": lambda: lc.foyer_lire(timeout=8)}
+
+    def lire(cle):
+        t = time.time()
         try:
-            d[cle] = f()
+            return cle, lectures[cle](), None, time.time() - t
         except Exception as e:
-            d[cle] = None
-            d["erreurs"].append("%s : %s" % (cle, type(e).__name__))
+            return cle, None, type(e).__name__, time.time() - t
+
+    cles = [c for c in SOURCES if c not in sans]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(cles) or 1) as ex:
+        for cle, v, err, duree in ex.map(lire, cles):
+            d[cle], d["durees"][cle] = v, round(duree, 2)
+            if err:
+                d["erreurs"].append("%s : %s" % (cle, err))
+    for c in sans:
+        d[c] = None
+    d["memoire"] = memoire_lire()
     return d
 
 
@@ -365,6 +459,7 @@ def composer(d):
     if not lc.politique_coupee():        # notifs-20261223 : même fait, sans nom d'outil ni « téléchargement » (mot réservé au téléphone)
         act_manuels = ["%s : %s bloquée%s avant la médiathèque, à trancher à ton retour" % (
             liste_courte(list(dict.fromkeys(n)), 2), pluriel(len(n), "arrivée"), "s" if len(n) > 1 else "") for app, n in sorted(manuels.items())]
+    avoir += [x for x in s.get("rattrapage") or [] if x not in avoir]   # socle-20261224 (constat 12) : vu de jour, hors de la fenêtre de la nuit
     pos_avoir = len(L)
     if avoir:
         L.append("À voir sans urgence : %s." % liste_courte(avoir, 3))
@@ -374,9 +469,17 @@ def composer(d):
         nv = pv.get("nouveaux") or []
         L.append("Meilleure version : %d titres sur %d prouvés au mieux ; écarts de la semaine : %d%s." % (
             pv.get("prouves", 0), pv.get("total", 0), pv.get("ecarts_semaine", 0), (" (nouveau : %s)" % liste_courte(nv, 2)) if nv else ""))
+    if s.get("liens_veille"):            # socle-suite-20261224 (C) : « 2 liens renouvelés, 1 film introuvable », seulement s'il y a quelque chose
+        L.append("Liens AllDebrid (24 h) : %s." % s["liens_veille"])
+    if s.get("plafond_nuit"):            # socle-suite-20261224 (constat 6) : « Cette nuit : N remplacements, X Go » (+ plafond atteint)
+        L.append(s["plafond_nuit"] + ".")
+    ge = s.get("garde_espace")           # qualite-decisions-20261224 : une ligne, aucune notification à part
+    if ge:
+        L.append("Remplacements « meilleure version » suspendus cette nuit : %s n'avait que %d Go libres (seuil %d Go)." % (
+            "le disque WD (corbeille des anciennes versions)" if ge.get("disque") == "pool" else "le Trident", ge.get("libre_go", 0), ge.get("seuil_go", 300)))
 
     # 4. santé, en une ligne
-    sant, action = [], []
+    sant, action, calmes = [], [], []
     tests = s.get("tests")
     if tests:
         total, rouges, noms = tests
@@ -418,14 +521,6 @@ def composer(d):
         if 100 - po[0] < SEUIL_POOL_LIBRE_PC:
             action.append((0, "le pool est presque plein (%d %%)" % po[0], "accueil"))
     sant += disques
-    c = s.get("controle")
-    if c:
-        cont = next((x for x in c.get("controles", []) if x.get("nom") == "Conteneurs"), None)
-        if cont:
-            n = re.search(r"(\d+) en marche", cont.get("detail") or "")
-            sant.append(("%s conteneurs en marche" % n.group(1)) if cont.get("ok") and n else "conteneurs : à voir")
-            if not cont.get("ok"):
-                action.append((0, "des conteneurs ne sont pas sains", "accueil"))
     dv = s.get("disques_veille")         # fiabilite-disques-20261223 : veille des disques
     if dv:
         noms = {"trident": "Trident", "pool": "pool"}
@@ -439,7 +534,19 @@ def composer(d):
             sant.append("Trident saturé dans ~%d j (%+.0f Go/j)" % (t[2], t[0]))
             if t[1] < 14:
                 action.append((1, "le Trident passera sous 300 Go libres dans ~%d jours" % t[1], "accueil"))
+    c = s.get("controle")
+    if c:
+        cont = next((x for x in c.get("controles", []) if x.get("nom") == "Conteneurs"), None)
+        if cont:
+            n = re.search(r"(\d+) en marche", cont.get("detail") or "")
+            sant.append(("%s conteneurs en marche" % n.group(1)) if cont.get("ok") and n else "conteneurs : à voir")
+            if not cont.get("ok"):
+                action.append((0, "des conteneurs ne sont pas sains", "accueil"))
         graves = [x for x in c.get("controles", []) if not x.get("ok") and x.get("grave") and x.get("nom") not in ("Conteneurs", "Unités systemd media-*")]
+        # bilan-profils-20261224 : un contrôle « non urgent » de la politique (budgets des indexeurs, cohérence…) n'est pas une action :
+        # le 24/12 un dépassement de la veille, déjà traité, était dit « À regarder ». Il est dit une fois, sans urgence (bilan par profil).
+        calmes = [x for x in graves if re.search(lc.CONTROLES_NON_URGENTS, (x.get("nom") or "").lower())]
+        graves = [x for x in graves if x not in calmes]
         if graves:
             action.append((1, "contrôle de la nuit : %s" % graves[0].get("nom", "?").lower(), "accueil"))
     else:
@@ -488,7 +595,11 @@ def composer(d):
         L.append("(%s de la nuit repris ici.)" % pluriel(len(nuit_msgs), "message"))
     if not lc.politique_coupee():        # notifs-20261223 : 10 lignes au plus ; le détail reste derrière « Ouvrir »
         L = resserrer(L)
-    return {"titre": titre, "texte": "\n".join(L), "categorie": categorie, "lien": lien, "action": action[0][1] if action else None}
+    return {"titre": titre, "texte": "\n".join(L), "categorie": categorie, "lien": lien, "action": action[0][1] if action else None,
+            # bilan-profils-20261224 : pièces reprises telles quelles par composer_profil()
+            "pieces": {"sant": sant, "actions": action, "avoir": avoir, "manuels": act_manuels, "copies": copies, "replis": replis,
+                       "annules": annules, "demandes": demandes, "calmes": [x.get("nom") or "?" for x in calmes],
+                       "incidents": [l for l in L if l.startswith("Disque ")], "garde": [l for l in L if l.startswith("Remplacements « meilleure version » suspendus")]}}
 
 
 def resserrer(L, maxi=10):
@@ -507,11 +618,342 @@ def resserrer(L, maxi=10):
     return out[:maxi]
 
 
+# ------------------------------------------------------------------------------------------------ bilan par profil (bilan-profils-20261224)
+# Un bilan par profil adulte (pur : testé hors ligne sur les journées réelles figées). Ordre : l'essentiel en une phrase, ce qui est
+# arrivé POUR LUI (demandes, « Me prévenir », nouveaux épisodes de ses séries), « Ce soir », une ligne « Foyer » ; pour l'administrateur
+# seulement : santé (une ligne, les anomalies seules), points sans urgence, action. 10 lignes au plus. Rien pour un profil enfant.
+ADMIN_DEFAUT = "parent"
+MAXI = 10
+JOURS = ("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.")
+MOIS = ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
+SANTE_NORMALE = (r"^(tests OK|sauvegarde OK|essai de restauration OK|essai de restauration en échec à \S+ puis réussi à \S+"
+                 r"|Trident \d+ % \(\d+ Go libres\)|pool \d+ %|\d+ conteneurs en marche|réparé depuis : .*)$")
+SEUIL_TRIDENT_DIT_GO = _SEUILS["trident"]["alerte_go"]           # dit dans la santé dès 400 Go libres, avant les arrêts (avant : 300)
+CONTROLES_PHRASES = ((r"budgets des indexeurs", "les recherches automatiques ont dépassé leur quota hier (rien à faire)"),
+                     (r".", "un contrôle de cohérence de la nuit est à revoir au retour"))
+
+
+def et(noms, n=3):
+    """« A, B et C » ; au-delà de n : « A, B et 2 autres »."""
+    v = list(dict.fromkeys(x for x in noms if x))
+    if len(v) > n:
+        return "%s et %d autre%s" % (", ".join(v[:n - 1]), len(v) - n + 1, "s" if len(v) - n + 1 > 1 else "")
+    return ", ".join(v[:-1]) + (" et " if len(v) > 1 else "") + (v[-1] if v else "")
+
+
+def jour_fr(epoch, avec_mois=True):
+    t = time.localtime(epoch)
+    return "%s %d%s" % (JOURS[t.tm_wday], t.tm_mday, (" " + MOIS[t.tm_mon - 1]) if avec_mois else "")
+
+
+def adultes(d, etat=None):
+    """Profils adultes dans l'ordre du foyer (administrateur d'abord) ; foyer illisible : l'administrateur seul."""
+    admin = (etat or {}).get("admin") or ADMIN_DEFAUT
+    ps = [p for p in ((d.get("foyer") or {}).get("profils") or []) if not p.get("enfant")] or [{"id": admin, "nom": admin.capitalize()}]
+    return sorted(ps, key=lambda p: p["id"] != admin)
+
+
+def cle_point(texte):
+    return re.sub(r"\d+", "#", (texte or "").lower())[:90]
+
+
+def pour_profil(d, pid, admin=ADMIN_DEFAUT, sujets=None):
+    """Ce qui concerne UN profil dans la fenêtre : {"demandes": [noms], "prevenus": [noms], "episodes": [(nom, n, numéros)], "ce_soir": [textes],
+    "prochains": [(epoch, nom)]}. sujets : {sujet ntfy: profil} (un « Disponible » publié sur le sujet d'un profil est à lui)."""
+    foyer, arr = d.get("foyer"), d.get("arr") or {}
+    M = deplier(d.get("messages") or [])
+    tm = arr.get("tmdb") or {"movie": {}, "tv": {}}
+    connus = ((foyer or {}).get("demandes") or []) + [x for sv in ((foyer or {}).get("suivis") or {}).values() for c in ("reprendre", "liste") for x in sv.get(c) or []]
+
+    def fiche(genre, tmdb=0, titre=None):
+        """Entrée connue de la page pour ce titre (nom français, TMDb), d'après le TMDb sinon le nom."""
+        ct = lc._cle_titre(titre)
+        return next((x for x in connus if x.get("type") == genre and ((tmdb and x.get("tmdb") == tmdb) or (not tmdb and ct and lc._cle_titre(x.get("titre")) == ct))), None)
+
+    def a_lui(genre, tmdb=0, titre=None, defaut=False):
+        """Le titre concerne-t-il ce profil ? Foyer illisible, ou titre demandé par un inconnu (`defaut`) : l'administrateur."""
+        if not foyer:
+            return defaut and pid == admin
+        qui = lc.foyer_destinataires(foyer, genre, tmdb, titre, admin)
+        return pid in qui or (not qui and defaut and pid == admin)
+
+    liste = ((foyer or {}).get("suivis") or {}).get(pid, {}).get("liste") or []
+    dans_liste = lambda genre, tmdb: bool(tmdb) and any(x.get("type") == genre and x.get("tmdb") == tmdb for x in liste)
+    demandes, prevenus, episodes, vus = [], [], {}, set()
+    # 1. « Disponible » de la page : films -> demandes satisfaites ; séries -> épisodes
+    for m in M:
+        if (m.get("title") or "") != "Disponible":
+            continue
+        txt = (m.get("message") or "").strip()
+        nom = re.sub(r"( est disponible\b| : \d+ envois).*$", "", txt, flags=re.S).strip()
+        eps = [(int(a), int(b)) for a, b in re.findall(r"S(\d+)E(\d+)", txt)]
+        genre = "tv" if eps else "movie"
+        f = fiche(genre, 0, nom) or {}
+        a_qui = (sujets or {}).get(m.get("topic"))
+        if (a_qui == pid) if a_qui else a_lui(genre, f.get("tmdb") or 0, nom, defaut=True):
+            if genre == "movie":
+                if (f.get("tmdb") or nom.lower()) not in vus:
+                    vus.add(f.get("tmdb") or nom.lower())
+                    vus.add(lc._cle_titre(nom) if f else None)
+                    (prevenus if dans_liste("movie", f.get("tmdb")) else demandes).append(nom)
+            else:
+                e = episodes.setdefault(f.get("tmdb") or lc._cle_titre(nom), {"nom": re.sub(r"\s*\(\d{4}\)$", "", nom), "eps": set(), "n": 0})
+                e["eps"] |= set(eps)
+    # 2. films arrivés (historique) qui sont des demandes de la page
+    for mid, titre in arr.get("films") or []:
+        tmdb = tm["movie"].get(mid) or tm["movie"].get(str(mid)) or 0
+        f = fiche("movie", tmdb, titre)
+        if f and (f.get("tmdb") or lc._cle_titre(f["titre"])) not in vus and lc._cle_titre(f["titre"]) not in vus and a_lui("movie", f.get("tmdb") or 0, f["titre"], defaut=True):
+            vus.add(f.get("tmdb") or lc._cle_titre(f["titre"]))
+            (prevenus if dans_liste("movie", f.get("tmdb")) else demandes).append(f["titre"])
+    # 3. nouveaux épisodes des séries qu'il suit (en cours, dans sa liste, demandées)
+    for (sid, saison, titre), ids in (arr.get("episodes") or {}).items():
+        tmdb = tm["tv"].get(sid) or tm["tv"].get(str(sid)) or 0
+        if not a_lui("tv", tmdb, titre):
+            continue
+        f = fiche("tv", tmdb, titre) or {}
+        e = episodes.setdefault(tmdb or lc._cle_titre(titre), {"nom": re.sub(r"\s*\(\d{4}\)$", "", f.get("titre") or titre), "eps": set(), "n": 0})
+        e["n"] += len(ids)
+        e["eps"] |= {tuple(x) for x in (arr.get("numeros") or {}).get(sid) or (arr.get("numeros") or {}).get(str(sid)) or [] if x[0] == saison and x[1] is not None}
+    for cle, e in list(episodes.items()):
+        e["n"] = max(e["n"], len(e["eps"]))
+        if (1, 1) in e["eps"] and dans_liste("tv", cle if isinstance(cle, int) else 0):     # début d'une série de sa liste : « tu voulais être prévenu »
+            prevenus.append("%s (%s)" % (e["nom"], "le début de la série" if e["n"] > 1 else "le premier épisode"))
+            del episodes[cle]
+    # 4. ce soir et les jours suivants (calendrier des épisodes surveillés, sorties vidéo, dates de sa liste)
+    fin = d["fin"]
+    t = datetime.datetime.fromtimestamp(fin)
+    demain6 = (t.replace(hour=6, minute=0, second=0, microsecond=0) + datetime.timedelta(days=1)).timestamp()
+    arrives = lambda x: any(x.get("tmdb") == (tm["tv"].get(sid) or tm["tv"].get(str(sid))) and [x["s"], x["e"]] in [list(n) for n in nums]
+                            for sid, nums in ((arr.get("numeros") or {}).items()))
+    soir, prochains, deja = {}, [], set()
+    for x in d.get("calendrier") or []:
+        if not a_lui(x["type"], x.get("tmdb") or 0, x.get("titre"), defaut=False):
+            continue
+        nom = re.sub(r"\s*\(\d{4}\)$", "", (fiche(x["type"], x.get("tmdb") or 0, x.get("titre")) or x).get("titre") or "?")
+        if (fin <= x["quand"] < demain6) or (x["type"] == "tv" and d["debut"] <= x["quand"] < fin and d.get("arr") is not None and not arrives(x)):
+            g = soir.setdefault((x["type"], x.get("tmdb") or nom), {"nom": nom, "type": x["type"], "eps": {}, "quand": x["quand"]})
+            if x["type"] == "tv":
+                g["eps"].setdefault(x["s"], []).append(x["e"])
+            deja.add((x["type"], x.get("tmdb")))
+        elif demain6 <= x["quand"] < fin + 8 * 86400 and (x["type"], x.get("tmdb")) not in {(a, b) for _, _, a, b in prochains}:
+            prochains.append((x["quand"], nom, x["type"], x.get("tmdb")))
+    ce_soir = []
+    for g in sorted(soir.values(), key=lambda g: g["quand"]):
+        if g["type"] == "tv":
+            h = time.localtime(g["quand"])
+            ce_soir.append("%s (%s%s)" % (g["nom"], lc._eps_texte(g["eps"]), ", attendu vers %d h" % h.tm_hour if g["quand"] >= fin else ", attendu d'un moment à l'autre"))
+        else:
+            ce_soir.append("%s (sortie vidéo aujourd'hui)" % g["nom"])
+    for x in liste:                                    # dates de « Ma liste » / « Me prévenir » que le calendrier ne connaît pas encore
+        try:
+            q = time.mktime(time.strptime(x.get("date") or "", "%Y-%m-%d")) + 12 * 3600
+        except ValueError:
+            continue
+        if x.get("code") != "bientot" or (x["type"], x.get("tmdb")) in deja | {(a, b) for _, _, a, b in prochains}:
+            continue
+        nom = re.sub(r"\s*\(\d{4}\)$", "", x.get("titre") or "?")
+        if fin - 43200 <= q < demain6:
+            ce_soir.append("%s (sortie prévue aujourd'hui)" % nom)
+        elif demain6 <= q < fin + 8 * 86400:
+            prochains.append((q, nom, x["type"], x.get("tmdb")))
+    if any(re.match(r"^La séance de la semaine", m.get("title") or "") for m in M):
+        ce_soir.append("la séance de la semaine est prête")
+    return {"demandes": demandes, "prevenus": prevenus,
+            "episodes": [(e["nom"], e["n"], sorted(e["eps"])) for e in sorted(episodes.values(), key=lambda e: -e["n"])],
+            "ce_soir": ce_soir, "prochains": sorted(prochains)}
+
+
+def ligne_foyer(d, perso):
+    """Une ligne courte pour tout le foyer (arrivées et meilleures versions, sans redire ce qui est déjà dit au profil)."""
+    arr = d.get("arr")
+    if arr is None:
+        return "Foyer : liste des arrivées illisible ce matin.", (0, 0)
+    films = [t for _, t in arr["films"]]
+    nb_ep = sum(len(v) for v in arr["episodes"].values())
+    dits = {lc._cle_titre(x) for x in perso["demandes"] + perso["prevenus"]} | {lc._cle_titre(n) for n, _, _ in perso["episodes"]}
+    noms = [x for x in films + [k[2] for k, v in sorted(arr["episodes"].items(), key=lambda kv: -len(kv[1]))] if lc._cle_titre(x) not in dits]
+    parts = []
+    arrive = " et ".join(x for x in (pluriel(len(films), "film") if films else "", pluriel(nb_ep, "épisode") if nb_ep else "") if x)
+    if arrive:
+        parts.append("%s arrivé%s%s" % (arrive, "s" if len(films) + nb_ep > 1 else "", " (%s)" % liste_courte(noms, 2) if noms else ""))
+    nfa, nea = len(arr.get("films_ameliores") or []), sum(len(v) for v in (arr.get("episodes_ameliores") or {}).values())
+    mieux = " et ".join(x for x in (pluriel(nfa, "film") if nfa else "", pluriel(nea, "épisode") if nea else "") if x)
+    if mieux:
+        parts.append("%s remplacé%s par une meilleure version" % (mieux, "s" if nfa + nea > 1 else ""))
+    return ("Foyer : " + " ; ".join(parts) + ".") if parts else "", (len(films), nb_ep)
+
+
+def partie_admin(d, hier, aujourdhui):
+    """Lignes réservées à l'administrateur : (lignes pondérées, nombre d'actions montrées, lien, mémoire des points mise à jour, action).
+    Mémoire : un point sans urgence déjà dit la veille n'est plus « à regarder » ni « à voir » : il passe en « Déjà signalé (depuis le …) »
+    et n'est redit normalement qu'une fois par semaine. Les urgences (disque, conteneurs, sauvegarde, tâche en échec) sont toujours dites."""
+    b = composer(d)
+    pc, mem, nouv = b["pieces"], d.get("memoire") or {}, {}
+    anomalies = [x for x in pc["sant"] if not re.match(SANTE_NORMALE, x)]
+    tr = (d.get("sante") or {}).get("trident")
+    if tr and tr[1] < SEUIL_TRIDENT_DIT_GO and not any("Trident" in a for a in anomalies):
+        anomalies.append("Trident : %d Go libres" % tr[1])
+    L = [(l, 1) for l in pc["incidents"]]
+    if d.get("sante") is None:
+        L.append(("Santé : état de la station illisible ce matin.", 2))
+    elif anomalies:
+        L.append(("Santé : %s ; le reste va bien." % ", ".join(anomalies), 2))
+    else:
+        L.append(("Santé : tout va bien (tests, sauvegarde, disques).", 6))
+    manuels = " ; ".join(pc["manuels"])
+    actions = [(r, t) for r, t, _ in sorted(pc["actions"], key=lambda a: a[0]) if r <= 4]
+    calmes = [next(ph for motif, ph in CONTROLES_PHRASES if re.search(motif, n.lower())) for n in pc["calmes"]]
+    avoir = list(dict.fromkeys(pc["avoir"] + pc["manuels"] + calmes + [t for r, t, _ in pc["actions"] if r > 4 and t != manuels]))
+    avoir = [x for x in avoir if not re.match(r"^la séance de la semaine", x)]          # dite dans « Ce soir »
+    if (d.get("sante") or {}).get("dv_perdu"):                                          # home-cinema-v1-20261224
+        avoir.append(d["sante"]["dv_perdu"])
+    if (d.get("sante") or {}).get("son_animation"):                                     # son-animation-20261224
+        avoir.append(d["sante"]["son_animation"])
+    avoir += [x for x in (d.get("sante") or {}).get("rattrapage") or [] if x not in avoir]   # socle-20261224 (constat 12)
+
+    def connu(texte, urgent=False):
+        """(déjà signalé ?, depuis) et note le point dans la mémoire du jour."""
+        k, m = cle_point(texte), mem.get(cle_point(texte))
+        if m and m.get("dernier") == aujourdhui:           # deuxième passage le même jour (--forcer) : même réponse qu'au premier
+            nouv[k] = dict(m)
+            return (m.get("n", 1) > 1 and not urgent and m.get("n", 1) % 7 != 1), m["premier"]
+        suite = bool(m) and m.get("dernier") == hier
+        n = (m.get("n", 1) + 1) if suite else 1
+        nouv[k] = {"premier": m["premier"] if suite else aujourdhui, "dernier": aujourdhui, "n": n}
+        return (suite and not urgent and n % 7 != 1), nouv[k]["premier"]
+
+    montrees, vues, deja = [], [], []
+    for r, t in actions:
+        c, depuis = connu(t, urgent=r <= 2)
+        (deja if c else montrees).append((t, depuis))
+    for t in avoir:
+        c, depuis = connu(t)
+        (deja if c else vues).append((t, depuis))
+    if vues:
+        L.append(("À voir sans urgence : %s." % " ; ".join([t for t, _ in vues[:3]] + (["%d autres" % (len(vues) - 3)] if len(vues) > 3 else [])), 4))
+    # versions de repli et remplacements annulés tout seuls : machinerie sans action possible, plus dits (le détail reste dans la page)
+    aussi = ([liste_courte(pc["copies"], 2)] if pc["copies"] else []) + (["remplacements suspendus cette nuit (Trident presque plein)"] if pc["garde"] else [])
+    if aussi:
+        L.append(("Aussi : %s." % " ; ".join(aussi), 7))
+    if d.get("erreurs"):
+        noms = {"messages": "notifications", "arr": "arrivées", "langue": "remplacements", "sante": "santé", "calendrier": "calendrier", "foyer": "profils"}
+        L.append(("(Lecture incomplète : %s.)" % ", ".join(noms.get(e.split(" : ")[0], e.split(" : ")[0]) for e in d["erreurs"]), 5))
+    if deja:
+        d0 = min(x[1] for x in deja)
+        L.append(("Déjà signalé, rien de neuf : %s (depuis le %s/%s)." % (liste_courte([t for t, _ in deja], 2), d0[8:10], d0[5:7]), 8))
+    if montrees:
+        L.append(("À regarder : %s%s." % (montrees[0][0], " (et %s)" % pluriel(len(montrees) - 1, "autre point", "autres points") if len(montrees) > 1 else ""), 0))
+    return L, len(montrees), (lc.HOMEPAGE_PUBLIC if montrees else lc.PWA_PUBLIC + "/"), nouv, (montrees[0][0] if montrees else None)
+
+
+def composer_profil(d, pid, admin=ADMIN_DEFAUT, sujets=None, commun=False):
+    """Bilan d'un profil adulte -> {"titre", "texte", "categorie", "lien", "action", "chiffres", "memoire"}. Pur.
+    commun=True : même bilan pour le sujet commun (personne n'a encore changé d'abonnement)."""
+    p = pour_profil(d, pid, admin, sujets)
+    est_admin = pid == admin
+    L = []
+    if p["demandes"]:
+        L.append(("%s : %s." % ("Ta demande est arrivée" if len(p["demandes"]) == 1 else "Tes demandes sont arrivées", et(p["demandes"])), 1))
+    if p["prevenus"]:
+        L.append(("Tu voulais être prévenu : %s, c'est arrivé." % et(p["prevenus"]), 1))
+    if p["episodes"]:
+        def un(nom, n, eps):
+            return "%s (%s)" % (nom, lc._eps_texte({s: [e for s2, e in eps if s2 == s] for s in {s for s, _ in eps}}) if eps and n <= 3 else pluriel(n, "épisode"))
+        L.append(("%s : %s." % ("Nouvel épisode" if sum(n for _, n, _ in p["episodes"]) == 1 else "Nouveaux épisodes de tes séries", et([un(*e) for e in p["episodes"]])), 1))
+    if p["ce_soir"]:
+        L.append(("Ce soir : %s." % " ; ".join(p["ce_soir"][:3]), 2))
+    foyer, (nf, ne) = ligne_foyer(d, p)
+    if foyer:
+        L.append((foyer, 3))
+    nouveautes = len(p["demandes"]) + len(p["prevenus"]) + len(p["episodes"])
+    n_act, lien, memoire, action = 0, lc.PWA_PUBLIC + "/", None, None
+    if est_admin:
+        t = datetime.datetime.fromtimestamp(d["fin"])
+        la, n_act, lien, memoire, action = partie_admin(d, (t - datetime.timedelta(days=1)).strftime("%Y-%m-%d"), t.strftime("%Y-%m-%d"))
+        L += la
+    neuf = ("%s pour toi" % pluriel(nouveautes, "nouveauté")) if nouveautes else ("Rien de neuf pour toi" if foyer and (nf or ne) else "Rien de neuf cette nuit")
+    suite = pluriel(n_act, "point") + " à regarder" if n_act else "rien à faire"
+    L.sort(key=lambda x: x[1] if x[1] else -1)          # l'action passe en tête, juste après la phrase d'ouverture
+    while len(L) > MAXI - 1:                            # 10 lignes au plus : la moins importante part d'abord
+        L.remove(max(L, key=lambda x: x[1]))
+    titre = "Bilan du matin : %s" % ((suite if n_act else neuf[0].lower() + neuf[1:]))
+    return {"titre": titre, "texte": "\n".join(["%s, %s." % (neuf, suite)] + [l for l, _ in L]),
+            "categorie": "avoir" if n_act else "nuit", "lien": lien, "action": action, "memoire": memoire,
+            "chiffres": {"nouveautes": nouveautes, "demandes": len(p["demandes"]) + len(p["prevenus"]), "episodes": sum(n for _, n, _ in p["episodes"]),
+                         "foyer_films": nf, "foyer_episodes": ne},
+            "prochains": [(q, nom) for q, nom, _, _ in p["prochains"]]}
+
+
+def composer_semaine(d, pid, bilan, anciens):
+    """Bilan de la semaine (dimanche), court : trois chiffres (nouveautés pour toi, épisodes de tes séries, arrivées du foyer) et ce qui est
+    attendu la semaine suivante. anciens : chiffres de ce profil dans les bilans des 6 jours précédents (historique). Pur."""
+    jours = [bilan["chiffres"]] + [c for c in anciens if c]
+    tot = {k: sum(int(c.get(k) or 0) for c in jours) for k in ("nouveautes", "demandes", "episodes", "foyer_films", "foyer_episodes")}
+    foyer = " et ".join(x for x in (pluriel(tot["foyer_films"], "film") if tot["foyer_films"] else "", pluriel(tot["foyer_episodes"], "épisode") if tot["foyer_episodes"] else "") if x)
+    L = ["Cette semaine : %s pour toi, %s de tes séries, %s pour tout le foyer." % (
+        pluriel(tot["nouveautes"], "nouveauté") if tot["nouveautes"] else "aucune nouveauté",
+        pluriel(tot["episodes"], "nouvel épisode", "nouveaux épisodes") if tot["episodes"] else "aucun nouvel épisode", foyer or "rien de nouveau")]
+    pro = ["%s (%s)" % (nom, jour_fr(q, False)) for q, nom in bilan.get("prochains") or []]
+    L.append("Semaine prochaine : %s." % (et(pro, 4) if pro else "rien d'annoncé pour toi"))
+    if len(jours) < 7:
+        L.append("(Compté sur %s : ce bilan par personne est tout récent.)" % pluriel(len(jours), "jour"))
+    return {"titre": "Ta semaine : %s pour toi" % (pluriel(tot["nouveautes"], "nouveauté") if tot["nouveautes"] else "rien de neuf"), "texte": "\n".join(L), "categorie": "nuit",
+            "lien": lc.PWA_PUBLIC + "/", "action": None, "chiffres": tot}
+
+
+def plan_envoi(d, etat, anciens=None, dimanche=None):
+    """Liste des bilans à publier : [{"profil", "sujet" (None = sujet commun), "bilan", "sorte": "matin" | "semaine"}].
+    Chaque profil adulte qui a un sujet reçoit le sien sur son sujet (abonné ou pas encore) ; le sujet commun garde le bilan de
+    l'administrateur tant que celui-ci n'est pas déclaré abonné à son sujet (aucune perte pendant la bascule)."""
+    admin = etat.get("admin") or ADMIN_DEFAUT
+    sujets = {p["sujet"]: pid for pid, p in etat["profils"].items()}
+    dimanche = datetime.datetime.fromtimestamp(d["fin"]).weekday() == 6 if dimanche is None else dimanche
+    out = []
+    for p in adultes(d, etat):
+        b = composer_profil(d, p["id"], admin, sujets)
+        cibles = ([nuit_calme.sujet_profil(p["id"], etat, meme_non_abonne=True)] if p["id"] in etat["profils"] else []) + \
+                 ([None] if p["id"] == admin and not etat["profils"].get(admin, {}).get("abonne") else [])
+        for sujet in cibles:
+            out.append({"profil": p["id"], "sujet": sujet, "bilan": b, "sorte": "matin"})
+            if dimanche:
+                out.append({"profil": p["id"], "sujet": sujet, "sorte": "semaine",
+                            "bilan": composer_semaine(d, p["id"], b, (anciens or {}).get(p["id"]) or [])})
+    return out
+
+
+# -- jeux figés (essais hors ligne : rejouer une vraie journée sans rien lire)
+def figer(d):
+    """Faits -> objet JSON (clés et ensembles de l'historique aplatis ; messages réduits à ce que le bilan lit)."""
+    x = dict(d)
+    if d.get("arr"):
+        a = d["arr"]
+        x["arr"] = dict(a, episodes=[[k[0], k[1], k[2], sorted(v)] for k, v in a["episodes"].items()],
+                        episodes_ameliores=[[k[0], k[1], k[2], sorted(v)] for k, v in a["episodes_ameliores"].items()])
+    x["messages"] = None if d.get("messages") is None else [
+        {k: (m.get(k)[:600] if k == "message" and m.get(k) else m.get(k)) for k in ("time", "topic", "title", "message", "tags", "sequence_id", "priority", "id")}
+        for m in d["messages"]]
+    return x
+
+
+def defiger(x):
+    d = dict(x)
+    if x.get("arr"):
+        a = x["arr"]
+        d["arr"] = dict(a, episodes={(k[0], k[1], k[2]): set(k[3]) for k in a["episodes"]},
+                        episodes_ameliores={(k[0], k[1], k[2]): set(k[3]) for k in a["episodes_ameliores"]},
+                        tmdb={g: {int(k): v for k, v in (a.get("tmdb") or {}).get(g, {}).items()} for g in ("movie", "tv")},
+                        numeros={int(k): [tuple(n) for n in v] for k, v in (a.get("numeros") or {}).items()})
+    return d
+
+
 # ------------------------------------------------------------------------------------------------ historique
-def historique(b, envoye, maintenant):
+def historique(b, envoye, maintenant, profils=None):
     os.makedirs(ETAT, mode=0o700, exist_ok=True)
     e = {"quand": int(maintenant), "date": time.strftime("%Y-%m-%d %H:%M", time.localtime(maintenant)), "titre": b["titre"],
          "texte": b["texte"], "categorie": b["categorie"], "envoye": envoye}
+    if profils:                          # bilan-profils-20261224 : un bilan par profil (texte, sujet, chiffres du jour pour « Ta semaine »)
+        e["profils"] = profils
     with open(ETAT + "/historique.jsonl", "a", encoding="utf-8") as f:
         f.write(json.dumps(e, ensure_ascii=False) + "\n")
     lignes = []
@@ -523,6 +965,10 @@ def historique(b, envoye, maintenant):
     md = ["# Bilans du matin (les plus récents d'abord ; 90 derniers)", ""]
     for x in reversed(lignes[-90:]):
         md += ["## %s : %s%s" % (x["date"], x["titre"], "" if x.get("envoye") else " (non envoyé)"), "", x["texte"], ""]
+        for q in x.get("profils") or []:
+            if q.get("texte") != x["texte"] or q.get("sorte") == "semaine":
+                md += ["### %s, %s : %s%s" % (q.get("profil"), "sujet " + q["sujet"] if q.get("sujet") else "sujet commun", q.get("titre"),
+                                              "" if q.get("envoye") else " (non envoyé)"), "", q.get("texte") or "", ""]
     open(ETAT + "/historique.md.tmp", "w", encoding="utf-8").write("\n".join(md))
     os.replace(ETAT + "/historique.md.tmp", ETAT + "/historique.md")
 
@@ -536,29 +982,99 @@ def deja_envoye_aujourdhui(maintenant):
         return False
 
 
-def main(a):
-    if not a or a[0] not in ("--simuler", "--envoyer"):
-        print("usage : bilan-matin.py --simuler [--nuit AAAAMMJJ] | --envoyer [--essai] [--forcer]", file=sys.stderr)
-        return 2
-    nuit = a[a.index("--nuit") + 1] if "--nuit" in a else None
-    maintenant = time.time()
-    debut, fin = fenetre(nuit)
-    b = composer(collecter(debut, fin, maintenant))
-    if "--essai" in a:
-        b["titre"] = "[essai] " + b["titre"]
-    print("Fenêtre : %s -> %s" % (time.strftime("%d/%m %H:%M", time.localtime(debut)), time.strftime("%d/%m %H:%M", time.localtime(fin))))
+def anciens_chiffres(maintenant, jours=6):
+    """{profil: [chiffres du bilan du matin]} des `jours` jours précédents (un bilan par jour, hors essais), pour « Ta semaine »."""
+    out, vus = {}, set()
+    try:
+        lignes = [json.loads(l) for l in open(ETAT + "/historique.jsonl", encoding="utf-8") if l.strip()]
+    except (OSError, ValueError):
+        return out
+    auj = time.strftime("%Y-%m-%d", time.localtime(maintenant))
+    for x in reversed(lignes):
+        j = x.get("date", "")[:10]
+        if "[essai]" in x.get("titre", "") or not x.get("envoye") or j >= auj or maintenant - x.get("quand", 0) > (jours + 0.5) * 86400:
+            continue
+        for q in x.get("profils") or []:
+            if q.get("sorte") == "matin" and q.get("chiffres") and (j, q.get("profil")) not in vus:
+                vus.add((j, q.get("profil")))
+                out.setdefault(q["profil"], []).append(q["chiffres"])
+    return out
+
+
+def afficher(b, sujet=None, profil=None):
+    if profil:
+        print("=== Profil : %s -> %s" % (profil, "sujet " + sujet if sujet else "sujet commun (%s)" % lc.env("NTFY_TOPIC", "media")))
     print("Titre : %s\nCatégorie : %s (priorité %d)\nBouton Ouvrir : %s\n---\n%s\n---" % (
         b["titre"], b["categorie"], 2 if not lc.politique_coupee() else lc.CATEGORIES[b["categorie"]][2], b["lien"], b["texte"]))   # notifs-20261223 : bilan discret (priorité 2)
+
+
+def main(a):
+    if not a or a[0] not in ("--simuler", "--envoyer"):
+        print("usage : bilan-matin.py --simuler [--nuit AAAAMMJJ] [--profil ID] [--unique] [--dimanche] [--figer FICHIER | --jeu FICHIER]"
+              " | --envoyer [--essai] [--forcer] [--dimanche]", file=sys.stderr)
+        return 2
+    val = lambda o: a[a.index(o) + 1] if o in a and a.index(o) + 1 < len(a) else None
+    nuit = val("--nuit")
+    maintenant = time.time()
+    if val("--jeu"):                     # journée figée (essais hors ligne) : rien n'est lu sur la station
+        d = defiger(json.load(open(val("--jeu"), encoding="utf-8")))
+        debut, fin = d["debut"], d["fin"]
+    else:
+        debut, fin = fenetre(nuit)
+        d = collecter(debut, fin, maintenant)
+    if val("--figer") and a[0] == "--simuler":
+        with open(val("--figer"), "w", encoding="utf-8") as f:
+            json.dump(figer(d), f, ensure_ascii=False, indent=1)
+    print("Fenêtre : %s -> %s" % (time.strftime("%d/%m %H:%M", time.localtime(debut)), time.strftime("%d/%m %H:%M", time.localtime(fin))))
+    if d.get("durees"):
+        print("Lecture : %s" % ", ".join("%s %.2f s" % (k, v) for k, v in d["durees"].items()))
+    # bilan-profils-20261224 : un bilan par profil adulte ; interrupteur (config/bilan-profils.off), état absent ou --unique : le bilan unique d'avant
+    etat = None if "--unique" in a else nuit_calme.profils_notifs()
+    if not etat:
+        b = composer(d)
+        if "--essai" in a:
+            b["titre"] = "[essai] " + b["titre"]
+        afficher(b)
+        if a[0] == "--simuler":
+            print("(simulation : rien envoyé, rien écrit ; bilan unique : pas de sujets par profil)")
+            return 0
+        if "--essai" not in a and "--forcer" not in a and deja_envoye_aujourdhui(maintenant):
+            print("bilan déjà envoyé aujourd'hui : rien de plus (--forcer pour renvoyer)")
+            return 0
+        ok = lc.ntfy(b["titre"], b["texte"], categorie=b["categorie"], ouvrir=b["lien"], regrouper=False)
+        historique(b, ok, maintenant)
+        print("ntfy :", "envoyé" if ok else "ÉCHEC de l'envoi")
+        return 0 if ok else 1
+    plan = plan_envoi(d, etat, anciens_chiffres(maintenant), True if "--dimanche" in a else None)
+    if val("--profil"):
+        plan = [x for x in plan if x["profil"] == val("--profil")]
+    for x in plan:
+        if "--essai" in a and not x["bilan"]["titre"].startswith("[essai] "):      # le même bilan peut partir sur deux sujets
+            x["bilan"]["titre"] = "[essai] " + x["bilan"]["titre"]
+        afficher(x["bilan"], x["sujet"], x["profil"])
     if a[0] == "--simuler":
         print("(simulation : rien envoyé, rien écrit)")
         return 0
     if "--essai" not in a and "--forcer" not in a and deja_envoye_aujourdhui(maintenant):
         print("bilan déjà envoyé aujourd'hui : rien de plus (--forcer pour renvoyer)")
         return 0
-    ok = lc.ntfy(b["titre"], b["texte"], categorie=b["categorie"], ouvrir=b["lien"], regrouper=False)
-    historique(b, ok, maintenant)
-    print("ntfy :", "envoyé" if ok else "ÉCHEC de l'envoi")
-    return 0 if ok else 1
+    admin, faits_, principal = etat.get("admin") or ADMIN_DEFAUT, [], None
+    for x in plan:
+        b = x["bilan"]
+        ok = lc.ntfy(b["titre"], b["texte"], categorie=b["categorie"], ouvrir=b["lien"], regrouper=False, _sujet_tel=x["sujet"])
+        print("ntfy (%s, %s, %s) : %s" % (x["profil"], x["sorte"], x["sujet"] or "sujet commun", "envoyé" if ok else "ÉCHEC de l'envoi"))
+        faits_.append({"profil": x["profil"], "sujet": x["sujet"], "sorte": x["sorte"], "titre": b["titre"], "texte": b["texte"], "envoye": ok,
+                       "chiffres": b.get("chiffres")})
+        if x["profil"] == admin and x["sorte"] == "matin" and (principal is None or ok):
+            principal = (b, ok)
+    if principal is None:                # pas d'administrateur lisible : le premier bilan fait foi
+        principal = (plan[0]["bilan"], faits_[0]["envoye"]) if plan else (composer(d), False)
+    historique(principal[0], principal[1], maintenant, faits_)
+    if "--essai" not in a and principal[0].get("memoire") is not None and principal[1]:
+        with open(ETAT + "/points.json.tmp", "w", encoding="utf-8") as f:
+            json.dump(principal[0]["memoire"], f, ensure_ascii=False, indent=1)
+        os.replace(ETAT + "/points.json.tmp", ETAT + "/points.json")
+    return 0 if principal[1] else 1
 
 
 if __name__ == "__main__":

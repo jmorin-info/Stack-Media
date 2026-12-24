@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- « Qui regarde ? » (service.qui.regarde) : une touche ouvre la petite fenêtre de choix du profil du foyer.
+     Fichier À PART, déposé dans userdata/keymaps/ (profil maître : vaut pour tous les profils Kodi). N'écrase aucun keymap existant ;
+     retour arrière = supprimer ce fichier puis Action(reloadkeymaps).
+     La télécommande Flirc (récepteur USB vu comme un CLAVIER) n'a ni touches de couleur ni CEC : on lui fait envoyer F7.
+     F7 : aucune action dans le keyboard.xml de Kodi 21 (F6 est réservé aux Infos techniques, F8 à F10 au volume dans les keymaps
+     courants). Si une autre touche est choisie dans le logiciel Flirc, remplacer <f7> ci-dessous par son nom (relevé par un journal
+     de Kodi en mode débogage : « Keyboard: … »). -->
+<keymap>
+  <global>
+    <keyboard>
+      <!-- QUI-REGARDE:debut -->
+      <f7>RunScript(service.qui.regarde)</f7>
+      <!-- QUI-REGARDE:fin -->
+    </keyboard>
+  </global>
+</keymap>

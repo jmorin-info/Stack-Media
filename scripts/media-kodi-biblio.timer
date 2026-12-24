@@ -1,0 +1,10 @@
+[Unit]
+Description=File de la bibliotheque Kodi, chaque minute (V1-08)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
