@@ -4,3 +4,5 @@
 # mettre-a-jour.sh lit CE fichier dans la copie du kit déjà installée (/var/lib/media-kit/kit/) : une nouvelle clé n'est
 # prise en compte qu'une fois arrivée par une version signée par une clé déjà autorisée.
 # Tant que ce fichier ne contient aucune clé, mettre-a-jour.sh refuse toute mise à jour.
+# Clé en service depuis le 24/12/2026 (empreinte SHA256:r+udFgUlYe82upRqnyjMHglb2iKxcQ1+s4+DPElYunQ) : elle ne sert qu'à signer les étiquettes kit-v*.
+publication-kit namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICWE0MysZWnHkWOzxvv89Fg6gBRfk2GvoRK8ubMLkvAN

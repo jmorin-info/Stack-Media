@@ -6,7 +6,7 @@ Ce dépôt est la copie d'une installation réelle, pas un paquet. Ce guide dit 
 
 Le dossier [`installation/`](../installation/LISEZMOI.md) fait tout ce qui suit sans intervention : paquets, Docker, utilisateur `media`, arborescence, adaptation des chemins et des adresses à la maison, secrets internes, démarrage, liaisons par API, minuteries, première sauvegarde et auto-contrôle ; puis le kit de la box. Guide pas à pas : [installation/LISEZMOI.md](../installation/LISEZMOI.md) ; ce qui change d'une machine à l'autre (Pi 4, PC, Windows) : [installation/PORTABILITE.md](../installation/PORTABILITE.md).
 
-Prouvé à partir de cette copie publique : installation complète dans une machine virtuelle Debian 13 vierge réglée comme un Pi 4 de 4 Go (auto-contrôle vert), mise à jour vers la version suivante, désinstallation ; kit de la box contre un faux boîtier CoreELEC. Non prouvé : vrai Raspberry Pi, vrai Windows, vraie box, vrai débrideur.
+Prouvé à partir de cette copie publique : installation complète sur un Raspberry Pi 4 émulé (Raspberry Pi OS Lite 64 bits vierge) et dans une machine virtuelle Debian 13 vierge réglée comme un Pi 4 de 4 Go (auto-contrôle vert), mise à jour vers la version suivante, retour arrière, désinstallation ; kit de la box contre un faux boîtier CoreELEC. Non prouvé : vrai Raspberry Pi, vrai Windows, vraie box, vrai débrideur, vrais indexeurs. Un auto-contrôle vert veut dire que la pile tourne ; sans abonnement à un débrideur et sans indexeur, aucun film n'arrive.
 
 La suite de cette page décrit la mise en route **à la main**, pour qui veut comprendre ou adapter chaque étape.
 

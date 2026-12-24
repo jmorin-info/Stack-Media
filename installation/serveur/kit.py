@@ -1029,12 +1029,25 @@ def voulues():
     return u
 
 
+def a_des_signataires(chemin):
+    """Même règle que etq_signataires_valides (etiquettes.sh) : au moins une ligne de clé, hors commentaire."""
+    try:
+        lignes = open(chemin, encoding="utf-8").read().splitlines()
+    except OSError:
+        return False
+    return any(re.match(r"[^#\s].* (ssh-ed25519|ssh-rsa|ecdsa-sha2-[a-z0-9-]+|sk-ssh-ed25519@openssh\.com) ", l) for l in lignes)
+
+
 def cmd_minuteries():
     etat = P["etat"]; scripts = PILE + "/scripts"; dest = "/etc/systemd/system"
     # copie du kit hors du dossier de l'archive (le contrôle de nuit et mettre-a-jour.sh s'en servent)
     os.makedirs(etat + "/kit", exist_ok=True)
     for f in ("kit.py", "installer.sh", "mettre-a-jour.sh", "diagnostic.sh", "etiquettes.sh", "signataires-autorises", "maison.env", "secrets-maison.env"):
         if os.path.exists(os.path.join(P["kit"], f)) and os.path.abspath(P["kit"]) != os.path.abspath(etat + "/kit"):
+            # kit-signature-20261224 : une liste de clés DÉJÀ en place ne se remplace que par une version signée (mettre-a-jour.sh),
+            # jamais par le dossier d'où l'on relance l'installateur (un vieux dossier la viderait et bloquerait les mises à jour)
+            if f == "signataires-autorises" and a_des_signataires(etat + "/kit/" + f):
+                continue
             shutil.copy2(os.path.join(P["kit"], f), etat + "/kit/" + f)
     # outils apparus dans une version récente du kit : repris de la copie de référence s'ils manquent (mise à jour depuis
     # une version qui ne les connaissait pas encore : son mettre-a-jour.sh ne recopiait que installer.sh, kit.py et lui-même)

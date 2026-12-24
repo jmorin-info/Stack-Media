@@ -1,20 +1,16 @@
 # Stack-Media
 
-Une médiathèque personnelle hébergée à la maison, qui se comporte comme un service de streaming : on demande un film ou une série depuis le téléphone ou la télé, et il arrive dans Kodi dans la meilleure qualité disponible, avec les bonnes langues et les bons sous-titres. Ce dépôt est la copie publique et nettoyée d'une installation réelle (Docker Compose, unités systemd, add-ons Kodi), pas un produit prêt à installer.
+Une médiathèque personnelle hébergée à la maison, qui se comporte comme un service de streaming : on demande un film ou une série depuis le téléphone ou la télé, et il arrive dans Kodi dans la meilleure qualité disponible, avec les bonnes langues et les bons sous-titres. Ce dépôt est la copie publique et nettoyée d'une installation réelle (Docker Compose, unités systemd, add-ons Kodi). C'est un projet personnel publié tel quel, pas un produit fini : un kit d'installation l'accompagne (voir « Installer chez soi avec le kit »), mais il n'a été essayé que sur des machines virtuelles et contre une fausse box.
 
-| Accueil de la page | Fiche d'un titre | Télécommande | Sur le téléphone |
+| Accueil de la page | Fiche d'un titre à demander | Suivi d'une demande | Sur le téléphone |
 |---|---|---|---|
-| ![Accueil de la PWA « Mes demandes »](docs/captures/pwa-accueil.png) | ![Fiche : streaming, médiathèque, lire sur la TV](docs/captures/pwa-fiche.png) | ![Télécommande de la box](docs/captures/pwa-telecommande.png) | ![Regarder ou télécharger sur le téléphone](docs/captures/pwa-sur-ce-telephone.png) |
+| ![Accueil de la page « Mes demandes »](docs/captures/pwa-accueil.jpg) | ![Fiche : un seul bouton doré, « Demander »](docs/captures/pwa-fiche.jpg) | ![Suivi d'une demande : Demandé, Recherche d'une version, Version choisie, Récupération, Prêt à regarder](docs/captures/pwa-suivi.jpg) | ![Regarder ou télécharger l'original sur le téléphone](docs/captures/pwa-sur-ce-telephone.jpg) |
 
-| Kodi : accueil | Kodi : rangée « Mes demandes » |
-|---|---|
-| ![Accueil de Kodi, rangée « Reprendre et À suivre »](docs/captures/kodi-accueil.jpg) | ![Rangée « Mes demandes » avec l'étape de chaque demande](docs/captures/kodi-mes-demandes.jpg) |
-
-D'autres captures : [Choisir la version](docs/captures/pwa-versions.png) (données d'exemple), [Réglages › Apparence](docs/captures/pwa-reglages.png), [mode clair](docs/captures/pwa-clair.png), [sur ordinateur et tablette](docs/captures/pwa-ordinateur.png), [notes et « Garder sur le disque »](docs/captures/pwa-notes.png), [gardés et supprimés récemment](docs/captures/pwa-gardes.png), [fiche Kodi avec la provenance du fichier](docs/captures/kodi-fiche.jpg), [Ombi](docs/captures/ombi-decouvrir.png), [tableau de bord Homepage](docs/captures/homepage.png).
+Les captures sont faites sur la vraie page, avec des **données de démonstration** : films libres de droits ou du domaine public, demandes « en cours » simulées, aucune note, aucun historique de visionnage, profil principal affiché « Parent ». Aucune écriture n'est partie vers le serveur pendant les prises de vue. D'autres captures : [recherche](docs/captures/pwa-recherche.jpg), [fiche d'un titre de la médiathèque](docs/captures/pwa-fiche-mediatheque.jpg), [Choisir la version](docs/captures/pwa-versions.jpg) (versions d'exemple), [télécommande](docs/captures/pwa-telecommande.jpg), [Réglages › Apparence](docs/captures/pwa-reglages.jpg), [mode clair](docs/captures/pwa-clair.jpg), [sur ordinateur](docs/captures/pwa-ordinateur.jpg), [Ombi](docs/captures/ombi-decouvrir.png). Il n'y a pas de capture de la box : la nouvelle interface de Kodi n'a pas encore été vue sur un écran (voir [docs/box-kodi.md](docs/box-kodi.md)).
 
 ## Fonctionnalités
 
-- **Demander** depuis une page web installable (PWA « Mes demandes »), depuis Kodi (fiche TMDb Helper, menu contextuel) ou depuis Ombi. Recherche tolérante aux fautes ; assistant en langage naturel servi par un modèle local, qui ne propose que des titres présents dans les données.
+- **Demander** depuis une page web installable (PWA « Mes demandes » : sur chaque fiche, un seul bouton doré selon l'état du titre, « Demander », « Me prévenir », « Reprendre » ou « Lire sur la TV » ; une série entière se demande d'un geste), depuis Kodi (fiche TMDb Helper, menu contextuel) ou depuis Ombi. Recherche tolérante aux fautes ; assistant en langage naturel servi par un modèle local, qui ne propose que des titres présents dans les données.
 - **Récupérer** : Prowlarr cherche, Radarr et Sonarr choisissent, Decypharr fait passer la version retenue par un débrideur (AllDebrid). Le fichier est monté, pas copié : la bibliothèque contient des liens symboliques.
 - **Choisir comment regarder** : tout de suite en streaming (version déjà en cache chez le débrideur), ajout à la médiathèque, ou « Garder sur le disque » pour une copie locale vérifiée à l'octet, y compris d'une série entière (chaque épisode copié et vérifié au même chemin que le lien qu'il remplace).
 - **Choisir la version** : la liste de toutes les versions connues d'un film, d'un épisode ou d'une saison, avec taille, image, son, langues et disponibilité immédiate (« Prête » ou non) ; on en regarde une tout de suite ou on la garde, et « Garder mon choix » la protège des remplacements automatiques.
@@ -22,10 +18,11 @@ D'autres captures : [Choisir la version](docs/captures/pwa-versions.png) (donné
 - **Respecter les langues** : version originale sous-titrée pour les films étrangers, version française pour les films français, japonais sous-titré pour les animés, MULTi pour les dessins animés. Bazarr complète les sous-titres selon la langue audio réelle. Les pistes mal étiquetées ont été identifiées par écoute (reconnaissance de langue locale), et un traitement de nuit remplace les versions en VF seule par des versions VF + VO, vérifiées avant et après import, avec retour automatique en cas d'échec.
 - **Regarder sur la télé** : Kodi sur une box CoreELEC, habillage Arctic Fuse 3 retouché par des patchs réversibles : accueil réduit à 8 rangées, « Passer l'intro », enchaînement des épisodes calculé sur la médiathèque, panneau d'infos techniques, profil Enfants, séance hebdomadaire de bandes-annonces, mode secours quand le serveur est éteint. Le téléviseur s'allume (Wake-on-LAN) et s'éteint par le réseau, avec une extinction automatique quand rien n'est regardé.
 - **Piloter depuis le téléphone** : télécommande complète avec bouton Allumer / Éteindre du téléviseur, « Lire sur la TV », et phrases libres (« lance tel film en VO ») traduites en actions prises dans une liste fermée.
-- **Une page refaite** : présentation épurée, mode clair, sombre ou automatique, mise en page pour téléphone, tablette et ordinateur, raccourcis clavier.
+- **Une page refaite** : présentation épurée, mode clair, sombre ou automatique, mise en page pour téléphone, tablette et ordinateur, raccourcis clavier ; suivi d'une demande étape par étape (« Demandé › Recherche d'une version › Version choisie › Récupération › Prêt à regarder ») avec « Et ensuite ? ».
+- **Des notifications qui se taisent** : le téléphone ne sonne que pour « disponible » et les vraies pannes ; le reste est repris le lendemain à 07:30 dans un bilan du matin, sans son.
 - **Regarder sur le téléphone** : l'original d'abord, dans VLC ou Infuse, avec un contrôle avant lecture et un journal « pourquoi ça n'a pas marché » ; lecture dans le navigateur (HLS converti à la volée) ; téléchargement de l'original. Les fichiers passent par un petit service séparé, si bien qu'un redémarrage de la page ne coupe plus une lecture.
 - **Noter et découvrir** : notes et état vu / non vu modifiables depuis la page puis envoyés à Kodi quand la box est libre, suggestions « Pour toi », collections intelligentes, bilan de visionnage.
-- **Surveiller** : tableau de bord Homepage, notifications ntfy, tests hors ligne chaque nuit en bac à sable, contrôle de bout en bout chaque matin, sauvegardes relues chaque nuit et pile entière reconstruite chaque semaine dans un bac isolé ; unités systemd durcies.
+- **Surveiller** : tableau de bord Homepage, notifications ntfy, tests hors ligne chaque nuit en bac à sable (33 séries, toutes vertes la nuit du 24/12/2026), contrôle de bout en bout chaque matin, sauvegardes relues chaque nuit et pile entière reconstruite chaque semaine dans un bac isolé ; une partie des unités systemd en bac à sable (voir « Limites »).
 
 ## Architecture
 
@@ -47,7 +44,7 @@ flowchart LR
     timers --> arr
 ```
 
-Une machine Linux fait tout tourner : 19 services Docker Compose (dont `porte`, la porte d'entrée de la page qui sert aussi les fichiers) et 62 minuteries systemd. Détail des services, des ports, du réseau et du stockage : [docs/architecture.md](docs/architecture.md).
+Une machine Linux fait tout tourner : 19 services Docker Compose (dont `porte`, la porte d'entrée de la page qui sert aussi les fichiers) et environ 70 minuteries systemd (69 dans cette copie, 74 sur la machine d'origine au 24/12/2026 : 5 récentes ne sont pas encore versionnées). Détail des services, des ports, du réseau et du stockage : [docs/architecture.md](docs/architecture.md).
 
 Documentation : [architecture](docs/architecture.md), [mise en route](docs/installation.md), [page « Mes demandes »](docs/pwa.md), [regarder sur le téléphone](docs/telephone.md), [box Kodi et téléviseur](docs/box-kodi.md), [qualité et langues](docs/qualite-et-langues.md), [automatisations](docs/automatisations.md), [sauvegardes, essais de restauration et contrôles](docs/sauvegarde-et-restauration.md).
 
@@ -90,7 +87,7 @@ Le dossier [`installation/`](installation/LISEZMOI.md) contient un kit qui fait 
 
 Ce qui a été essayé, à partir de cette copie publique (et non de l'installation d'origine) :
 
-- **serveur** : installation complète dans une machine virtuelle Debian 13 vierge, réglée comme un Pi 4 de 4 Go (4 cœurs, 4 Go de mémoire, profil réduit choisi tout seul), avec une fausse clé de débrideur : auto-contrôle vert en moins de 2 minutes (images déjà téléchargées), puis mise à jour d'une version à la suivante, puis désinstallation complète ;
+- **serveur** : installation complète sur un Raspberry Pi 4 **émulé** (Raspberry Pi OS Lite 64 bits vierge) et dans une machine virtuelle Debian 13 vierge réglée comme un Pi 4 de 4 Go, avec une fausse clé de débrideur : auto-contrôle vert, puis mise à jour d'une version à la suivante, retour arrière et désinstallation complète. « Vert » veut dire que la pile tourne, pas qu'un film arrivera : sans abonnement à un débrideur et sans indexeur, rien n'arrive, et l'auto-contrôle le signale sur une ligne à part ;
 - **box** : installation, auto-contrôle et retour arrière contre un faux boîtier CoreELEC (un faux Kodi qui répond comme le vrai), avec les réglages produits par le serveur d'essai ; tests hors ligne du kit.
 
 Ce qui n'a **pas** été essayé : un vrai Raspberry Pi (processeur arm64, carte SD ou disque USB), un vrai PC sous Windows, une vraie box, un vrai compte chez un débrideur et de vrais indexeurs. Le kit est donc à lancer en `--simuler` d'abord, et ses messages « À FAIRE » sont à lire.
@@ -118,14 +115,16 @@ Tableau complet : [docs/automatisations.md](docs/automatisations.md).
 - Rien n'est écrit sur la box pendant une lecture, pause comprise ; un verrou partagé sérialise les écritures.
 - Pas de suppression automatique de média : les remplacements passent par la corbeille de Radarr, et la page ne peut supprimer que des titres servis par le débrideur, jamais un fichier local.
 - Les recherches sur les indexeurs ont un budget horaire partagé entre les tâches de fond et les demandes faites à la main.
-- Ports publiés sur l'adresse locale et `127.0.0.1` seulement ; conteneurs sans gain de privilèges ; unités systemd en bac à sable ; un échec d'unité envoie une notification.
+- Ports publiés sur l'adresse locale et `127.0.0.1` seulement ; conteneurs sans gain de privilèges ; un échec d'unité envoie une notification.
 - Les secrets vivent dans `secrets/`, hors du dépôt. Le script qui produit cette copie bloque la publication s'il y retrouve une valeur de ces fichiers.
 
 ## Limites et avertissement
 
 - C'est une installation personnelle : les scripts supposent ses chemins, son réseau et son matériel. Il faut lire avant de lancer, et toujours commencer par `--simuler`.
 - Le projet dépend d'un service de débridage (ici AllDebrid) et d'indexeurs ; sans eux, seules la page, Kodi et la bibliothèque locale fonctionnent.
-- Certaines fonctions récentes n'ont pas été vérifiées en conditions réelles : l'allumage du téléviseur par le réseau, l'interface épurée de la box et l'enchaînement des épisodes (posés téléviseur éteint, sans contrôle à l'écran), la lecture dans VLC et Infuse sur un vrai iPhone. Le détail est dans chaque page de documentation.
+- Certaines fonctions récentes n'ont pas été vérifiées en conditions réelles : l'allumage du téléviseur par le réseau, l'interface épurée de la box, « Choisir la version » sur la box et l'enchaînement des épisodes (posés téléviseur éteint, sans contrôle à l'écran), la lecture dans VLC et Infuse sur un vrai iPhone (seul le moteur de Safari a été essayé, sous Linux). Le détail est dans chaque page de documentation.
+- Sécurité des unités : sur la machine d'origine (24/12/2026), presque toutes les unités tournent en root ; 55 services sur 82 ont un système de fichiers en lecture seule et des droits réduits, les autres pas encore. Les tests de la nuit parlent à de faux serveurs : ils ne prouvent rien sur la vraie box, le vrai débrideur ni les vrais indexeurs.
+- Accès à distance : dans l'installation d'origine, la page est joignable hors de la maison par un réseau privé virtuel dont le relais arrive comme une connexion locale ; elle y est donc ouverte **sans identifiant**, contrairement à ce que prévoit le code pour « ailleurs ». C'est acceptable seulement si ce réseau privé ne contient que des appareils de confiance.
 - Les patchs de l'habillage visent des versions précises d'Arctic Fuse 3 et de TMDb Helper ; une mise à jour peut les rendre inopérants (`scripts/af3-patchs.sh --verifier` le détecte).
 - L'assistant suppose un modèle local servi par Ollama sur la même machine ; sans lui, la page revient à une recherche par règles.
 - Les commentaires du code sont en français et gardent des références au journal de travail d'origine (dates, noms de chantiers).

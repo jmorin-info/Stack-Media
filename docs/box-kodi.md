@@ -2,12 +2,7 @@
 
 Côté télé : une Ugoos AM6B+ sous CoreELEC 21 (Kodi 21), avec l'habillage Arctic Fuse 3 et l'add-on TMDb Helper. Tout ce qui est posé sur la box est dans [`box/kit/`](../box/kit/) ; les outils qui la pilotent depuis le serveur sont dans [`scripts/`](../scripts/) (noms en `kodi-*`, `box-*`, `af3-*`) et [`outils/box/`](../outils/box/).
 
-| | |
-|---|---|
-| ![Accueil](captures/kodi-accueil.jpg) | ![Rangée « Mes demandes »](captures/kodi-mes-demandes.jpg) |
-| ![Fiche d'un film avec sa provenance](captures/kodi-fiche.jpg) | |
-
-Ces captures datent d'avant l'interface épurée du 22/12/2026 (voir plus bas) : elle n'a pas encore été photographiée.
+**Pas de capture de la box ici.** Les captures publiées jusqu'au 23/12/2026 montraient l'interface d'avant l'épuration et un historique de visionnage réel : elles ont été retirées le 24/12/2026. L'interface épurée (voir plus bas) a été posée sans écran et n'a encore été vue par personne ; elle sera photographiée après vérification sur un vrai téléviseur, avec une médiathèque de démonstration.
 
 ## Principes
 

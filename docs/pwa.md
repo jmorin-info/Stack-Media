@@ -2,28 +2,31 @@
 
 Une application web installable sur l'écran d'accueil du téléphone, utilisable aussi sur tablette et sur ordinateur, servie par le conteneur `demandes` (le conteneur `porte` tient les ports et envoie les fichiers : voir [telephone.md](telephone.md)). Code : [`config/demandes/app/`](../config/demandes/app/). Le serveur n'utilise que la bibliothèque standard de Python 3.13 ; la page est du HTML, du CSS et du JavaScript sans framework ni étape de construction.
 
-| Fiche | Choisir la version | Réglages › Apparence (clair) | Notes et vu |
+| Fiche d'un titre de la médiathèque | Recherche | Choisir la version | Réglages › Apparence |
 |---|---|---|---|
-| ![Fiche d'un film](captures/pwa-fiche.png) | ![Liste des versions d'un film (données d'exemple)](captures/pwa-versions.png) | ![Réglages : apparence automatique, claire ou sombre](captures/pwa-reglages.png) | ![Note et état vu sous le titre](captures/pwa-notes.png) |
+| ![Fiche : « Lire sur la TV » en doré, puis Sur ce téléphone](captures/pwa-fiche-mediatheque.jpg) | ![Recherche : année sous chaque titre, filtres Films, Séries, Chez toi](captures/pwa-recherche.jpg) | ![Liste des versions d'un film (données d'exemple)](captures/pwa-versions.jpg) | ![Réglages : apparence automatique, claire ou sombre](captures/pwa-reglages.jpg) |
 
-Autres captures : [mode clair](captures/pwa-clair.png), [ordinateur](captures/pwa-ordinateur.png), [gardés et supprimés récemment](captures/pwa-gardes.png), [télécommande](captures/pwa-telecommande.png). La capture « Choisir la version » montre des versions d'exemple (groupes et tailles inventés) : la vraie liste interroge les indexeurs.
+Autres captures : [accueil](captures/pwa-accueil.jpg), [fiche d'un titre à demander](captures/pwa-fiche.jpg), [suivi d'une demande](captures/pwa-suivi.jpg), [mode clair](captures/pwa-clair.jpg), [ordinateur](captures/pwa-ordinateur.jpg), [télécommande](captures/pwa-telecommande.jpg).
+
+Ces captures sont faites sur la vraie page, avec des **données de démonstration** injectées dans le navigateur d'essai : films libres de droits ou du domaine public, deux demandes « en cours » inventées, aucune note, aucun état « vu », aucun historique, profil principal affiché « Parent ». Les versions de « Choisir la version » sont inventées (groupe « ESSAI ») : la vraie liste interroge les indexeurs. Toutes les écritures étaient simulées ; la fiche d'un titre à demander reste donc sur « Vérification en cours », car la vérification de disponibilité est coupée pendant les essais.
 
 ## Ce que fait la page
 
-- **Chercher et demander** : recherche tolérante aux fautes, fiche complète (bande-annonce, disponibilité, dates de sortie), demande envoyée à Radarr ou Sonarr avec le profil qui correspond au type de titre.
-- **Suivre** : demandes en cours avec leur étape et la raison quand elles n'avancent pas (« À venir », « Pas encore trouvé », « Version de repli » : voir [qualite-et-langues.md](qualite-et-langues.md)), arrivées récentes, calendrier, « Ma liste ».
+- **Chercher et demander** : recherche tolérante aux fautes, avec l'année sous chaque titre, des filtres (Films, Séries, Chez toi, époque) et les recherches récentes ; fiche complète (bande-annonce, disponibilité, dates de sortie) avec **un seul bouton doré selon l'état du titre** : « Demander », « Me prévenir » (pas encore sorti : demandé tout seul à sa sortie), « Reprendre S1 É3 sur la TV » ou « Lire sur la TV ». Une série se demande en entier d'un geste (« Demander la série »), ou saison par saison. La demande part vers Radarr ou Sonarr avec le profil qui correspond au type de titre ; les choix rares (Garder sur le disque, Choisir la version, provenance) sont rangés sous « Plus d'options ».
+- **Suivre** : demandes en cours avec leur étape, comme un colis (« Demandé › Recherche d'une version › Version choisie › Récupération › Prêt à regarder »), la raison quand elles n'avancent pas (« À venir », « Pas encore trouvé », « Version de repli » : voir [qualite-et-langues.md](qualite-et-langues.md)) et « Et ensuite ? » (ce qui sera retenté, et quand) ; arrivées récentes, calendrier, « Ma liste ».
 - **Choisir comment regarder** : « Lire sur la TV », « Regarder en streaming » (version déjà en cache chez le débrideur), « Sur ce téléphone » (voir [telephone.md](telephone.md)), « Garder sur le disque » (copie locale vérifiée).
 - **Choisir la version** : toutes les versions connues d'un film, d'un épisode ou d'une saison (voir plus bas).
 - **Vu / non vu et notes** : modifiables depuis la page, envoyés ensuite à Kodi (voir plus bas).
 - **Télécommande** : pavé directionnel, lecture, volume, pistes audio et sous-titres, saisie de texte, phrase libre (« lance tel film en VO ») traduite en actions prises dans une liste fermée côté serveur, et en haut l'état du téléviseur avec un bouton Allumer / Éteindre (voir [box-kodi.md](box-kodi.md)).
-- **Garder ou supprimer** : la suppression ne touche que les titres servis par le débrideur, jamais un fichier local ; elle est toujours confirmée, et « Gardés / supprimés récemment » permet de remettre un titre.
-- **Découvrir** : « Pour toi », collections intelligentes, séance de la semaine, onglet « Bilan ».
+- **Garder ou supprimer** : « Garder sur le disque » fait une copie locale ; « Protéger du ménage » empêche qu'un titre vu soit proposé à la suppression. La suppression ne touche que les titres servis par le débrideur, jamais un fichier local ; elle est toujours confirmée, et « Gardés / supprimés récemment » permet de remettre un titre.
+- **Découvrir** : « Pour toi » (page entière, rangées par raison, « Pas intéressé » pour écarter une suggestion), collections intelligentes, séance de la semaine, Plus › « Bilan ».
+- **Aide** : une seule aide, « Comment faire… » (le (?) en haut, ou Plus › Aide) : chaque question donne la marche à suivre et un bouton qui y mène.
 - **Assistant** : une question en langage naturel, par exemple « un thriller court en 4K que je n'ai pas vu ».
 - **Profils** : un profil principal et un profil Enfants. Le profil Enfants est filtré côté serveur (genres familiaux et animation ; ni suppression, ni annulation, ni choix de version, ni état vu).
 
 ## Présentation
 
-La page a été redessinée le 22/12/2026. Les principes retenus :
+La page a été redessinée le 22/12/2026, puis simplifiée le 23/12/2026 (un bouton principal par fiche, « Plus d'options », mots de tous les jours : plus de noms de logiciels ni de « en cache » sur les fiches). Les principes retenus :
 
 1. **L'image d'abord** : grandes images, texte posé dessus, affiches sans boutons.
 2. **Une seule action en couleur par écran** (laiton) : l'action principale, l'onglet actif, la progression et le focus clavier. Rien d'autre n'est coloré.
@@ -70,7 +73,7 @@ Le focus clavier est visible (contour laiton) au clavier seulement ; les rangée
 
 Par défaut, les règles de langue et la recherche automatique de meilleure qualité décident. « Choisir la version » laisse choisir à la main ([`versions.py`](../config/demandes/app/versions.py), [`versions_lib.py`](../config/demandes/app/versions_lib.py), [`versions.js`](../config/demandes/app/versions.js)).
 
-- **Où** : fiche d'un film › « Version et pistes » › Choisir la version ; pour une série, sous les saisons (versions « saison complète ») ou dans le détail d'un épisode. Sur la télé, depuis le menu contextuel de l'add-on « Mes demandes ».
+- **Où** : film de la médiathèque : fiche › « Version et pistes » › Choisir la version ; film pas encore demandé : fiche › « Plus d'options » ; série : sous la liste des épisodes (versions « saison complète ») ou dans le menu « … » d'un épisode. Sur la télé, depuis le menu contextuel de l'add-on « Mes demandes » (pas encore vu à l'écran).
 - **La liste** : une ligne par version (celle de la médiathèque et celles que renvoient les indexeurs) avec titre court (« 4K Remux · Dolby Vision · TrueHD Atmos »), taille, langues, débit moyen, groupe, et une pastille : **Prête** (déjà en cache chez le débrideur, se lit tout de suite), **Pas prête**, **À vérifier** (indexeur qui ne donne pas l'empreinte), **Chez toi / Sur le disque** (la version actuelle). Marques : Actuelle, Recommandée, « Hors de tes règles de langue », « Pas lisible par la box », « Lecture délicate ». Tri (Recommandée, Plus grosse, Meilleure qualité) et filtres (4K, Dolby Vision, Avec VF).
 - **Coût** : la première ouverture lance une recherche (5 à 10 s en général) ; le résultat reste en mémoire 15 minutes ; « Chercher de nouveau » au plus toutes les 5 minutes, dans le budget de requêtes des indexeurs.
 - **Actions sur une version prête** : regarder tout de suite sur la TV ou sur le téléphone, ou « Prendre pour ma médiathèque ». L'ancienne version reste en place jusqu'à l'arrivée et la vérification de la nouvelle (taille, définition, langue attendue), puis part à la corbeille de Radarr ou Sonarr. Remplacer un fichier local demande une seconde confirmation. Le traitement est fait sur l'hôte par [`scripts/versions-prendre.py`](../scripts/versions-prendre.py) (unités `media-versions.path` et `media-versions.timer`).
@@ -126,10 +129,10 @@ Côté page, [`design.js`](../config/demandes/app/design.js) porte la présentat
 ## Accès et sécurité
 
 - Ports 8480 (HTTP) et 8484 (HTTPS), publiés par le conteneur `porte` sur l'adresse locale du serveur et `127.0.0.1` seulement.
-- Pas d'identifiant depuis le réseau local (choix de l'installation d'origine) ; identifiant obligatoire et limiteur d'essais depuis ailleurs. L'adresse du client vue par la page vient d'un en-tête signé par la porte. L'en-tête `Host` est vérifié contre une liste blanche (protection contre le DNS rebinding) et les requêtes d'écriture contre le CSRF.
-- Les liens des notifications (« Garder », « Supprimer ») portent un jeton HMAC à usage unique, valable 7 jours.
+- Pas d'identifiant depuis le réseau local (choix de l'installation d'origine) ; le code prévoit un identifiant obligatoire et un limiteur d'essais depuis ailleurs. **Limite constatée** : une connexion qui arrive par un relais tournant sur la machine elle-même (dans l'installation d'origine, le relais du réseau privé virtuel utilisé hors de la maison) passe par la passerelle Docker et est classée « maison » : elle n'a pas d'identifiant à donner. L'adresse du client vue par la page vient d'un en-tête signé par la porte. L'en-tête `Host` est vérifié contre une liste blanche (protection contre le DNS rebinding) et les requêtes d'écriture contre le CSRF.
+- Les liens des notifications (« Protéger du ménage », « Supprimer ») portent un jeton HMAC à usage unique, valable 7 jours.
 - Le certificat HTTPS vient d'une autorité locale à installer sur le téléphone (voir [`secrets.exemple/tls/`](../secrets.exemple/tls/LISEZMOI.md)).
 
 ## Tests
 
-[`scripts/tests/pwa-routes-tests.py`](../scripts/tests/pwa-routes-tests.py) (toutes les routes de la page), [`scripts/tests/notes-tests.py`](../scripts/tests/notes-tests.py), [`scripts/tests/vus-tests.py`](../scripts/tests/vus-tests.py), [`scripts/tests/telecommande-tests.py`](../scripts/tests/telecommande-tests.py) (avec un faux Kodi), [`scripts/tests/tvlg-pwa-tests.py`](../scripts/tests/tvlg-pwa-tests.py), [`scripts/tests/assistant-notes-tests.py`](../scripts/tests/assistant-notes-tests.py) et [`scripts/assistant-tests.py`](../scripts/assistant-tests.py). Les parcours et les captures passent par Playwright, service worker bloqué et écritures simulées ([`scripts/design-20261222-captures-publiques.py`](../scripts/design-20261222-captures-publiques.py) pour les captures de ce dépôt).
+[`scripts/tests/pwa-routes-tests.py`](../scripts/tests/pwa-routes-tests.py) (toutes les routes de la page), [`scripts/tests/notes-tests.py`](../scripts/tests/notes-tests.py), [`scripts/tests/vus-tests.py`](../scripts/tests/vus-tests.py), [`scripts/tests/telecommande-tests.py`](../scripts/tests/telecommande-tests.py) (avec un faux Kodi), [`scripts/tests/tvlg-pwa-tests.py`](../scripts/tests/tvlg-pwa-tests.py), [`scripts/tests/assistant-notes-tests.py`](../scripts/tests/assistant-notes-tests.py) et [`scripts/assistant-tests.py`](../scripts/assistant-tests.py). Les parcours et les captures passent par Playwright, service worker bloqué et écritures simulées, à travers les garde-fous communs de [`scripts/pwa_essai_commun.py`](../scripts/pwa_essai_commun.py) (aucune vérification d'indexeur, aucune requête vers la box ni le téléviseur). Les captures de ce dépôt y ajoutent des données de démonstration (voir plus haut) ; le script qui les fait n'est pas publié, car il lit les données de l'installation d'origine pour les remplacer.

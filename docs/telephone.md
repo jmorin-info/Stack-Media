@@ -4,19 +4,21 @@ Depuis la page « Mes demandes » (voir [pwa.md](pwa.md)), un titre de la média
 
 | Bloc « Sur ce téléphone » | Télécommande |
 |---|---|
-| ![Regarder dans VLC, regarder ici, télécharger](captures/pwa-sur-ce-telephone.png) | ![Télécommande avec l'état de la TV](captures/pwa-telecommande.png) |
+| ![Regarder, Télécharger dans VLC, Autres façons de regarder](captures/pwa-sur-ce-telephone.jpg) | ![Télécommande avec l'état de la TV](captures/pwa-telecommande.jpg) |
+
+Captures faites avec des données de démonstration (court métrage libre de droits) ; aucun fichier n'a été envoyé pendant la prise de vue.
 
 ## Les façons de regarder
 
 | Bouton | Ce qui se passe | Quand l'utiliser |
 |---|---|---|
-| **Regarder dans VLC** (ou Infuse) | le téléphone reçoit un lien vers le fichier original (4K, HDR, pistes sans perte, tous les sous-titres) et l'ouvre dans l'application | le cas général ; c'est le premier bouton proposé |
+| **Regarder** | l'original : le téléphone reçoit un lien vers le fichier (4K, HDR, pistes sans perte, tous les sous-titres) et l'ouvre dans VLC, ou dans Safari si Safari sait le lire tel quel | le cas général ; c'est le premier bouton proposé |
 | **Télécharger dans VLC** / **Télécharger** | le fichier original est enregistré sur le téléphone (dans VLC pour un MKV ou un AVI, dans Fichiers pour un MP4) | pour regarder hors connexion |
-| **Regarder ici** | lecture dans le navigateur (HLS) | un MP4 en H.264 ou HEVC est lu tel quel ; les autres fichiers sont convertis à la volée (image d'origine, son ramené en stéréo, couche Dolby Vision retirée), et la page le dit |
+| **Regarder ici** (sous « Autres façons de regarder », avec Infuse) | lecture dans le navigateur (HLS) | un MP4 en H.264 ou HEVC est lu tel quel ; les autres fichiers sont convertis à la volée (image d'origine, son ramené en stéréo, couche Dolby Vision retirée), et la page le dit |
 | **Version allégée** (MP4 1080p) | conversion faite à la demande, sur le processeur, une à la fois | seulement sous « Autres façons de regarder » ; jamais présélectionnée, jamais préparée sans un appui |
 | **Regarder en streaming** | lien direct vers une version déjà en cache chez le débrideur, sans rien garder | titre absent de la médiathèque |
 
-Pour une saison, « Télécharger la saison en pleine qualité » donne la liste des épisodes originaux, un appui par épisode.
+Pour une saison : fiche de la série › « Plus d'options » › « Saison sur ce téléphone » donne la liste des épisodes originaux, un appui par épisode. Sur ordinateur et tablette en paysage, le bloc s'appelle « Sur cet appareil ».
 
 ## Contrôle avant lecture et « pourquoi ça n'a pas marché »
 
@@ -52,7 +54,7 @@ Mesures faites le 23/12/2026 dans l'installation d'origine :
 - Non vérifié côté application : le comportement réel de VLC et d'Infuse sur iOS (ouverture du lien depuis l'icône de l'écran d'accueil, reprise après coupure, lecture d'un remux 4K Dolby Vision profil 7 avec TrueHD). Les essais ont été faits en imitant leurs requêtes (`Range`, `HEAD`, connexions parallèles), pas sur un iPhone.
 - « Regarder ici » : l'avance rapide lointaine attend que la conversion soit arrivée jusque-là (3 à 33 s mesurées, davantage pour un remux 4K) ; le son est en stéréo ; les sous-titres en image (PGS) ne sont pas convertis ; un seul flux à la fois. Les vidéos entrelacées, le XviD, le DivX et certains HEVC de plateformes ne passent pas dans Safari : la page propose alors VLC.
 - VLC pour iOS ne charge pas un sous-titre `.srt` posé à côté du fichier : il faut choisir une piste intégrée dans le lecteur.
-- Hors de la maison, la page n'est joignable que par un accès distant déjà en place (dans l'installation d'origine, un réseau privé virtuel) ; rien n'est exposé sur Internet.
+- Hors de la maison, la page n'est joignable que par un accès distant déjà en place (dans l'installation d'origine, un réseau privé virtuel) ; rien n'est exposé sur Internet. Par ce chemin, la page s'ouvre sans identifiant (voir [pwa.md](pwa.md#accès-et-sécurité)) : n'y mettre que des appareils de confiance.
 
 ## Tests
 

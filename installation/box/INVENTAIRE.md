@@ -1,5 +1,7 @@
 # Inventaire de la box de référence (Ugoos AM6B+ de la maison) et sort de chaque élément dans le kit
 
+> **Document de travail de la personne qui maintient le kit** : pour installer une box, lire [LISEZMOI.md](LISEZMOI.md). Les fichiers `plan/…` et `GUIDE-EXPLOITATION.md` cités ci-dessous restent sur la machine d'origine : ils ne font pas partie de la copie publique (audit produit du 23/12, C38).
+
 Établi le 23/12/2026 **sans aucun accès à la box de référence**. Sources :
 - la sauvegarde hebdomadaire déjà rapatriée `box-20261219-110518.tar.zst` ;
 - le journal des changements `plan/am6b/CONFIG-APPLIQUEE.md` (jusqu'au § 70) ;

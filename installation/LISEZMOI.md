@@ -265,5 +265,16 @@ Une sauvegarde chiffrée des réglages est faite chaque nuit dans `/var/lib/medi
 - **Diagnostic** : `sudo ./diagnostic.sh` (voir « Si quelque chose ne va pas ») : c'est **le** fichier à envoyer. Les journaux du kit sont aussi dans `/var/lib/media-kit/journal/`, sans aucun mot de passe. Ne jamais envoyer `secrets-maison.env` ni la sortie de `--identifiants`.
 - **Notifications** : la personne qui a fourni le kit peut aussi s'abonner au sujet ntfy de la maison pour voir passer les alertes (à convenir).
 - **Prise en main à distance** : le plus simple est que la personne qui a fourni le kit aide à installer **Tailscale** sur le Pi (réseau privé chiffré, gratuit). Il peut alors s'y connecter en `ssh` sans ouvrir de port sur la box Internet. Sur Windows : Tailscale ou l'Assistance rapide de Windows.
-- **Mises à jour** : la personne qui a fourni le kit publie des versions numérotées et signées (`kit-vAAAA.MM.JJ`) ; `mettre-a-jour.sh` ne prend que celles-là, jamais un travail en cours.
+- **Mises à jour** : la personne qui a fourni le kit publie des versions numérotées et signées (`kit-vAAAA.MM.JJ`) ; `mettre-a-jour.sh` ne prend que celles-là, jamais un travail en cours. Mode d'emploi ci-dessous.
+
+### Recevoir une mise à jour
+
+1. La personne qui maintient le kit vous prévient qu'une version est publiée (par exemple `kit-v2026.12.24`) : rien n'arrive tout seul.
+2. Sur le serveur : `sudo /var/lib/media-kit/kit/mettre-a-jour.sh --simuler` montre la version, ses notes et les fichiers qui changent, sans rien changer.
+3. Puis `sudo /var/lib/media-kit/kit/mettre-a-jour.sh --appliquer` et taper `oui` : sauvegarde, installation, auto-contrôle ; s'il n'est pas vert, retour automatique. Pour annuler plus tard : `--retour`.
+4. Message « REFUS … signature » : ne rien forcer, prévenir la personne qui maintient le kit (la version n'est pas signée par la bonne clé).
+5. Message « aucune clé de publication autorisée » (kit installé avant le 24/12/2026, une seule fois) : `git clone --depth 1 https://github.com/jmorin-info/Stack-Media.git ~/kit-neuf`, puis `sudo install -m 644 ~/kit-neuf/installation/serveur/signataires-autorises /var/lib/media-kit/kit/`, puis reprendre au point 2.
+6. Contrôle de la clé, au téléphone avec la personne qui maintient le kit : `grep -v '^#' /var/lib/media-kit/kit/signataires-autorises | cut -d' ' -f3- | ssh-keygen -lf -` doit afficher `SHA256:r+udFgUlYe82upRqnyjMHglb2iKxcQ1+s4+DPElYunQ`.
+
+**Pour la personne qui maintient le kit** : la clé privée de signature est `/srv/media-stack/secrets/signature-kit.key` sur la machine d'origine (jamais dans git, jamais affichée). La sauvegarde chiffrée de chaque nuit l'emporte (elle prend `secrets/`), mais cette sauvegarde reste sur la même machine : **en garder une copie ailleurs** (clé USB rangée avec la clé des sauvegardes). Sans elle, plus aucune mise à jour n'est acceptée chez les autres maisons jusqu'à ce qu'on y pose une nouvelle clé publique à la main (point 5). Si elle est volée : publier tout de suite, signée avec elle, une version dont `signataires-autorises` ne contient plus qu'une nouvelle clé.
 - **Déménager la pile vers une autre machine** (avec ses films, réglages et historique) : [MIGRATION-NUC.md](MIGRATION-NUC.md).

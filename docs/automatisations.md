@@ -1,6 +1,6 @@
 # Automatisations
 
-L'entretien de la pile repose sur des unités systemd rangées dans [`scripts/`](../scripts/) : un `.service` (ce qui s'exécute), un `.timer` ou un `.path` (quand), et parfois un dossier `.service.d/` (bac à sable, limites de ressources) ou `.timer.d/` (horaire modifié). Ce dépôt en contient 62 minuteries et 5 déclencheurs de chemin.
+L'entretien de la pile repose sur des unités systemd rangées dans [`scripts/`](../scripts/) : un `.service` (ce qui s'exécute), un `.timer` ou un `.path` (quand), et parfois un dossier `.service.d/` (bac à sable, limites de ressources) ou `.timer.d/` (horaire modifié). Ce dépôt en contient 69 minuteries et 5 déclencheurs de chemin (compte du 24/12/2026 ; la machine d'origine en a 74 : 5 récentes ne sont pas encore versionnées, donc pas publiées).
 
 Il n'y a pas d'installateur général : on copie les unités voulues dans `/etc/systemd/system/` (avec leurs dossiers `.d`), puis `systemctl daemon-reload` et `systemctl enable --now <nom>.timer`. Les chemins `/srv/media-stack/...` sont écrits en dur dans les unités.
 
@@ -10,8 +10,9 @@ Il n'y a pas d'installateur général : on copie les unités voulues dans `/etc/
 - Avant d'écrire sur la box, un script vérifie qu'aucune lecture n'est en cours (pause comprise) et prend un verrou partagé ([`scripts/lib_commun.py`](../scripts/lib_commun.py), [`scripts/verrous.py`](../scripts/verrous.py)). S'il ne peut pas, il remet à plus tard.
 - Les recherches sur les indexeurs ont un budget horaire ; les tâches de fond le partagent avec les demandes faites à la main.
 - Tous les services `media-*` (sauf l'unité de notification elle-même et l'archive du journal à l'arrêt) déclarent `OnFailure=media-notifier-echec@%n.service` : un échec envoie une notification ntfy.
+- **Notifications calmes** : une table commune ([`scripts/lib_commun.py`](../scripts/lib_commun.py), `POLITIQUE`) décide de ce qui sonne. Seuls « disponible », « nouvel épisode », une version allégée demandée à la main et les vraies pannes sonnent ; le reste part sur un sujet sans abonné que le bilan du matin (07:30) relit et résume, sans son. Les messages d'essai partent sur un sujet à part.
 - Les calculs lourds (repères, intégrité, conversions) tournent avec une priorité basse, sur le processeur seulement, et s'arrêtent quand quelqu'un regarde.
-- La plupart des services ont un bac à sable systemd et un délai maximal : voir « Durcissement des unités » plus bas.
+- Une partie des services a un bac à sable systemd, et la plupart un délai maximal : voir « Durcissement des unités » plus bas.
 
 ## Minuteries
 
@@ -34,6 +35,8 @@ Horaires de l'installation d'origine. « Toutes les N min » correspond à `OnUn
 | `media-episodes-recents` | toutes les 30 min | `scripts/episodes-recents.py` | rattrape les nouveaux épisodes des séries suivies et notifie leur arrivée |
 | `media-greys-saisons` | dates fixes, temporaire | `scripts/greys-saisons.py` | recherche douce, deux saisons par passage, des saisons manquantes d'une série longue |
 | `media-greys-retrait` | une fois, après le dernier passage | `scripts/retrait-unite-echue.sh` | désactive et archive l'unité temporaire ci-dessus, puis se retire elle-même |
+| `media-ecoute-langues` | chaque jour 13:40 (45 min au plus) | `scripts/ecoute-langues.py` | écoute des pistes audio dont l'étiquette de langue est douteuse ; la langue entendue sert à Bazarr et aux remplacements |
+| `media-qualite-preuve` | 23:50, sauf vendredi | `scripts/qualite/preuve/preuve-nuit.py` | preuve « meilleure version » : banc de classement, lecture réelle de quelques fichiers, indicateur repris par le bilan |
 | `media-langues-hebdo` | dimanche 09:10 | `scripts/qualite/controle-langues.py` | contrôle de conformité aux règles de langue, notification seulement s'il y a de nouveaux défauts |
 | `media-bazarr-profils` | toutes les 30 min | `scripts/bazarr-profil-audio.py` | choisit le profil de sous-titres de Bazarr selon la langue audio réelle |
 | `media-bazarr-prio` | 07:20 et 17:20 | `scripts/bazarr-prioritaires.py` | sous-titres français en priorité pour les séries en cours de visionnage |
@@ -66,7 +69,7 @@ Horaires de l'installation d'origine. « Toutes les N min » correspond à `OnUn
 | `media-collections` | chaque heure à la 23e minute | `scripts/collections-calcul.py` | collections intelligentes pour la page et pour Kodi |
 | `media-reperes` | chaque jour 23:00 | `scripts/reperes/reperes-calcul.py` | calcule les repères « Passer l'intro », « Passer le récap » et générique de fin, la nuit, à très basse priorité |
 | `media-reperes-nouveaux` | 10 min après le démarrage | `scripts/reperes/reperes-calcul.py` | repères des titres importés depuis le dernier passage, en nombre limité |
-| `media-trailarr-ouvrir` / `-fermer` | 01:00 / 04:15 | `scripts/trailarr-fenetre.py` | ouvre puis referme la fenêtre de nuit où Trailarr télécharge les bandes-annonces |
+| `media-trailarr-ouvrir` / `media-trailarr-fermer` | 01:00 / 04:15 | `scripts/trailarr-fenetre.py` | ouvre puis referme la fenêtre de nuit où Trailarr télécharge les bandes-annonces |
 | `media-trailarr-kodi` | 04:20, 14:00, 21:30 | `scripts/trailarr-kodi.py` | relie les bandes-annonces locales aux fiches Kodi |
 | `media-trailers-maj` | dimanche 05:10 | `scripts/trailers-maj.sh` | reconstruit l'image `media-trailers` avec la dernière version de yt-dlp, la teste, puis bascule |
 | `media-seance` | mercredi et jeudi 06:30 | `scripts/seance-semaine.sh` | compose la « séance de la semaine » (bandes-annonces des sorties) |
@@ -77,6 +80,11 @@ Horaires de l'installation d'origine. « Toutes les N min » correspond à `OnUn
 | Minuterie | Quand | Script | Rôle |
 |---|---|---|---|
 | `media-controle-nuit` | chaque jour 06:25 | `scripts/controle-nuit.sh` | contrôle de bout en bout en lecture seule ; une seule notification s'il y a une anomalie, tuile sur Homepage |
+| `media-bilan-matin` | chaque jour 07:30 | `scripts/bilan-matin.py` | bilan du matin : une notification sans son qui résume les 24 dernières heures (arrivées, remplacements, santé, ce qui est à trancher) |
+| `media-arr-ntfy-nuit` | toutes les 30 min | `scripts/arr-ntfy-nuit.py` | heures calmes de Sonarr et Radarr : leurs messages vont au bilan de 23:00 à 07:30 |
+| `media-disques-releve` | chaque jour 06:55 | `scripts/disques-veille.py` | relevé de l'espace libre des disques et tendance (jours avant le seuil) |
+| `media-pwa-garde` | chaque jour 05:45 | `scripts/pwa-garde-nuit.py` | contrôle de la page dans deux navigateurs (tout est touchable, le retour marche), écritures simulées ; notification seulement en cas de défaut |
+| `media-demandes-hote-etat` | toutes les minutes | `scripts/demandes-hote-etat.py` | publie pour la page le budget commun des indexeurs et l'interrupteur des heures calmes |
 | `media-alertes` | chaque jour 09:00 | `scripts/bilan-media.sh` | alertes ciblées (services, disques, sauvegardes) |
 | `media-bilan` | dimanche 10:00 | `scripts/bilan-media.sh` | bilan hebdomadaire par ntfy |
 | `media-resume-hebdo` | dimanche 18:30 | `scripts/resume-hebdo.py` | résumé de la semaine (lecture seule de Radarr, Sonarr et Bazarr, aucune requête vers la box) |
@@ -121,9 +129,10 @@ Les scripts de `scripts/trident/` ne sont pas dans cette copie : ils décrivent 
 
 ## Durcissement des unités
 
-- **Bac à sable** : 41 services ont un dossier `<unité>.service.d/durcissement-20261222.conf` posé par [`scripts/durcir-unite.sh`](../scripts/durcir-unite.sh) : système de fichiers en lecture seule sauf les chemins listés (`ReadWritePaths=`), `/home` et les dossiers d'autres services de la machine inaccessibles, `/tmp` privé, pas de nouveaux privilèges, noyau et cgroups protégés, appels système filtrés, et, sauf pour les unités qui appellent une API publique, réseau limité à la boucle locale, à l'adresse du serveur et au réseau Docker de la pile (`IPAddressAllow=` puis `IPAddressDeny=any`). Le script prend l'unité, les chemins en écriture et le type de réseau en arguments ; le retour consiste à supprimer le fichier puis `systemctl daemon-reload`.
+- **Bac à sable** : 44 services de cette copie ont un fichier `<unité>.service.d/durcissement-*.conf` posé par [`scripts/durcir-unite.sh`](../scripts/durcir-unite.sh) : système de fichiers en lecture seule sauf les chemins listés (`ReadWritePaths=`), `/home` et les dossiers d'autres services de la machine inaccessibles, `/tmp` privé, pas de nouveaux privilèges, noyau et cgroups protégés, appels système filtrés, et, sauf pour les unités qui appellent une API publique, réseau limité à la boucle locale, à l'adresse du serveur et au réseau Docker de la pile (`IPAddressAllow=` puis `IPAddressDeny=any`). Le script prend l'unité, les chemins en écriture et le type de réseau en arguments ; le retour consiste à supprimer le fichier puis `systemctl daemon-reload`.
 - **Délai maximal et arrêts voulus** (fichiers `30-echecs-20261222.conf`) : un service `oneshot` n'a pas de délai par défaut, et un blocage figerait sa minuterie sans alerte : `TimeoutStartSec=` en pose un. Les scripts qui rendent leurs verrous quand systemd les arrête sortent avec le code 143 : `SuccessExitStatus=143` fait qu'un arrêt voulu n'envoie plus d'alerte, alors qu'un dépassement du délai en envoie toujours une.
 - **Journal sobre** : les lignes d'information répétitives ne sont plus écrites dans le journal système ; les contrôles qui en dépendaient lisent désormais le rapport du script.
-- **Vérification** : chaque nouvelle unité a été lancée au moins une fois sous son bac à sable dans l'installation d'origine ; le contrôle du matin compare les unités installées avec celles du dépôt et signale toute unité `media-*` en échec.
+- **Ce qui manque encore** (relevé du 24/12/2026 sur la machine d'origine) : 81 des 82 services tournent en root ; 55 ont un système de fichiers en lecture seule (`ProtectSystem=strict`), les 27 autres pas encore, dont des tâches qui parlent à la box chaque minute. Le passage sous un utilisateur sans droits est prévu, pas fait.
+- **Vérification** : chaque unité durcie a été lancée au moins une fois sous son bac à sable dans l'installation d'origine ; le contrôle du matin compare les unités installées avec celles du dépôt et signale toute unité `media-*` en échec.
 
-Quelques dossiers `.service.d/` (par exemple ceux de `media-kodi-biblio` et `media-kodi-rattrapage`) appartiennent à des unités qui ne sont pas encore dans cette copie.
+Quelques dossiers `.service.d/` (par exemple ceux de `media-kodi-biblio` et `media-kodi-rattrapage`) appartiennent à des unités qui ne sont pas encore dans cette copie (les cinq unités non versionnées citées en haut de page).
