@@ -14,6 +14,14 @@ assemblage ffmpeg sans ré-encodage, mis en cache 6 h sur le disque (plafond de 
 googlevideo lié à l'adresse IP de la station.
 Anti-bot YouTube (« Sign in to confirm you're not a bot ») : plusieurs clients yt-dlp essayés à la suite. Après 3 échecs consécutifs : ntfy.
 Secrets (jeton, clé de signature, clés Radarr/Sonarr, jeton ntfy) : variables d'environnement, jamais journalisés.
+environnement-20261225 (audit E9 : 2 à 15 s, 502 par moments) :
+  - correspondance titre -> vidéo gardée 7 jours (MAP_TTL ; avant 6 h comme les fichiers) : plus de nouvelle recherche YouTube chaque soir ;
+  - fichiers gardés 30 h (CACHE_TTL) et 3 Go (CACHE_MAX_MB) : les titres de l'accueil préparés au petit matin (scripts/trailers-preparer.py,
+    media-trailers-preparer.timer) sont encore là le soir ;
+  - échec retenu (data/echecs.json) : par vidéo et par titre ; 24 h pour une cause définitive (vidéo privée, retirée, indisponible ici) ou un
+    second échec de suite ; 30 min pour un premier échec passager (403 et « format indisponible » sur les six clients : refus en rafale de
+    YouTube, la même vidéo passe en général dans l'heure, constaté le 25/12 sur les 7 échecs de 10:45-10:49). Pendant ce temps : réponse
+    immédiate (502, la page propose alors le lien YouTube) au lieu de six clients essayés à la suite.
 """
 import hashlib, hmac, http.server, json, os, re, socketserver, subprocess, sys, threading, time, unicodedata, urllib.parse, urllib.request
 
@@ -22,8 +30,10 @@ TOKEN = os.environ.get("TRAILERS_TOKEN", "")
 SIGNKEY = os.environ.get("TRAILERS_SIGNKEY", "").encode()
 CACHE = os.environ.get("CACHE_DIR", "/cache")
 DATA = os.environ.get("DATA_DIR", "/data")
-TTL = int(os.environ.get("CACHE_TTL", str(6 * 3600)))
-CACHE_MAX = int(os.environ.get("CACHE_MAX_MB", "800")) * 1024 * 1024
+TTL = int(os.environ.get("CACHE_TTL", str(30 * 3600)))                # environnement-20261225 : 6 h -> 30 h (préparation du matin)
+CACHE_MAX = int(os.environ.get("CACHE_MAX_MB", "3000")) * 1024 * 1024    # environnement-20261225 : 800 -> 3000 Mo (~80 bandes-annonces)
+MAP_TTL = int(os.environ.get("MAP_TTL", str(7 * 86400)))                # environnement-20261225 : correspondance titre -> vidéo, 7 jours
+ECHEC_COURT, ECHEC_LONG = 1800, 86400                                    # environnement-20261225 : échec passager 30 min, définitif ou répété 24 h
 RADARR = os.environ.get("RADARR_URL", "http://radarr:7878"); RADARR_KEY = os.environ.get("RADARR_API_KEY", "")
 SONARR = os.environ.get("SONARR_URL", "http://sonarr:8989"); SONARR_KEY = os.environ.get("SONARR_API_KEY", "")
 NTFY_URL = os.environ.get("NTFY_URL", "http://ntfy:8080"); NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "media"); NTFY_TOKEN = os.environ.get("NTFY_TOKEN", "")
@@ -36,6 +46,8 @@ SEM = threading.Semaphore(2)
 VERROUS, VERROU_G = {}, threading.Lock()
 ETAT_F = os.path.join(DATA, "etat.json")
 MAP_F = os.path.join(DATA, "map.json")
+ECHECS_F = os.path.join(DATA, "echecs.json")
+DEFINITIF = re.compile(r"private video|video unavailable|removed|not available in your country|copyright|aucune bande-annonce", re.I)
 ECHECS_AUTH = {}
 
 
@@ -98,6 +110,33 @@ def enregistrer_resultat(ok, detail=""):
                      "media-trailers : %d echecs consecutifs (derniere cause : %s). yt-dlp est mis a jour chaque semaine (media-trailers-maj.timer) ; "
                      "voir CONFIG-APPLIQUEE.md s. 25." % (e["echecs"], detail[:160]))
         ecrire_json(ETAT_F, e)
+
+
+# ------------------------------------------------------------------ échecs retenus (environnement-20261225)
+def echec_retenu(cle):
+    """Cause retenue pour `cle` (« vid:<id> » ou « titre:<type>.<tmdb> ») si l'échec court encore, sinon None."""
+    e = lire_json(ECHECS_F, {}).get(cle)
+    return e["cause"] if e and time.time() < e.get("jusqua", 0) else None
+
+
+def retenir_echec(cle, cause):
+    """Premier échec passager : 30 min ; cause définitive, ou nouvel échec dans les 24 h qui suivent un échec : 24 h."""
+    with VERROU_G:
+        d = lire_json(ECHECS_F, {})
+        avant = d.get(cle)
+        repete = bool(avant) and time.time() - avant.get("t", 0) < ECHEC_LONG
+        duree = ECHEC_LONG if (DEFINITIF.search(cause or "") or repete) else ECHEC_COURT
+        d[cle] = {"t": time.time(), "jusqua": time.time() + duree, "cause": (cause or "")[:160], "fois": (avant or {}).get("fois", 0) + 1 if repete else 1}
+        d = {k: v for k, v in d.items() if time.time() - v.get("t", 0) < 2 * ECHEC_LONG}
+        ecrire_json(ECHECS_F, d)
+    return duree
+
+
+def oublier_echec(cle):
+    with VERROU_G:
+        d = lire_json(ECHECS_F, {})
+        if d.pop(cle, None) is not None:
+            ecrire_json(ECHECS_F, d)
 
 
 # ------------------------------------------------------------------ signatures
@@ -186,7 +225,7 @@ def trouver_video(tmdb, typ, yt, lang, ignorer_cache=False):
     cle = "%s.%s" % (typ, tmdb)
     cache = lire_json(MAP_F, {})
     c = cache.get(cle)
-    if c and not ignorer_cache and time.time() - c["t"] < TTL and c.get("yt"):
+    if c and not ignorer_cache and time.time() - c["t"] < MAP_TTL and c.get("yt"):
         return c["yt"]
     choix = None
     if yt and lang == "fr":
@@ -212,7 +251,7 @@ def trouver_video(tmdb, typ, yt, lang, ignorer_cache=False):
         choix = yt
     if choix:
         cache[cle] = {"yt": choix, "t": time.time()}
-        cache = {k: v for k, v in cache.items() if time.time() - v["t"] < TTL}
+        cache = {k: v for k, v in cache.items() if time.time() - v["t"] < MAP_TTL}
         ecrire_json(MAP_F, cache)
     return choix
 
@@ -247,6 +286,9 @@ def telecharger(vid):
     dest = fichier_cache(vid)
     if os.path.exists(dest) and time.time() - os.stat(dest).st_mtime < TTL:
         return dest
+    r = echec_retenu("vid:" + vid)
+    if r:
+        raise RuntimeError("échec retenu : " + r)
     with VERROU_G:
         v = VERROUS.setdefault(vid, threading.Lock())
     with v, SEM:
@@ -269,6 +311,8 @@ def telecharger(vid):
             log("yt-dlp %s client=%s : %s" % (vid, client or "défaut", derniere))
             if re.search(r"private video|video unavailable|removed|not available in your country|copyright", derniere, re.I):
                 break                       # inutile d'insister : la vidéo elle-même est indisponible
+        d = retenir_echec("vid:" + vid, derniere)
+        log("yt-dlp %s : échec retenu %d min" % (vid, d // 60))
         raise RuntimeError(derniere or "échec inconnu")
 
 
@@ -337,7 +381,8 @@ class H(http.server.BaseHTTPRequestHandler):
         e = lire_json(ETAT_F, {})
         n = [f for f in os.listdir(CACHE) if f.endswith(".mp4")]
         v = subprocess.run(["yt-dlp", "--version"], capture_output=True, text=True).stdout.strip()
-        e.update(ytdlp=v, en_cache=len(n))
+        ec = lire_json(ECHECS_F, {})
+        e.update(ytdlp=v, en_cache=len(n), echecs_retenus=sum(1 for x in ec.values() if time.time() < x.get("jusqua", 0)))
         return self.rep(200, json.dumps(e), "application/json")
 
     def trailer(self, q):
@@ -347,10 +392,16 @@ class H(http.server.BaseHTTPRequestHandler):
         yt = yt if re.fullmatch(r"[A-Za-z0-9_-]{11}", yt) else ""
         if not (yt or tmdb):
             return self.rep(400, "tmdb ou yt requis")
+        cle_t = "titre:%s.%s" % (typ, tmdb or yt)
+        r = echec_retenu(cle_t)
+        if r:                                         # environnement-20261225 : réponse immédiate, la page propose le lien YouTube
+            log("%s %s : échec retenu (%s)" % (typ, tmdb or yt, r[:60]))
+            return self.rep(404 if DEFINITIF.search(r) and "aucune bande-annonce" in r else 502, "résolution impossible (échec récent)")
         purger()
         vid = trouver_video(tmdb, typ, yt, (q.get("lang") or "").lower()[:2])
         if not vid:
             enregistrer_resultat(False, "aucune bande-annonce trouvée (%s %s)" % (typ, tmdb))
+            retenir_echec(cle_t, "aucune bande-annonce trouvée")
             return self.rep(404, "aucune bande-annonce")
         try:
             try:
@@ -380,11 +431,14 @@ class H(http.server.BaseHTTPRequestHandler):
                     telecharger(vid)
                 c = lire_json(MAP_F, {}); c["%s.%s" % (typ, tmdb)] = {"yt": vid, "t": time.time()}; ecrire_json(MAP_F, c)
         except Exception as e:  # noqa
-            enregistrer_resultat(False, str(e))
+            if not str(e).startswith("échec retenu"):
+                enregistrer_resultat(False, str(e))
+            retenir_echec(cle_t, str(e))
             # le choix mémorisé est invalidé : le prochain essai peut retenir une autre vidéo
             c = lire_json(MAP_F, {}); c.pop("%s.%s" % (typ, tmdb), None); ecrire_json(MAP_F, c)
             return self.rep(502, "résolution impossible")
         enregistrer_resultat(True)
+        oublier_echec(cle_t)
         exp = int(time.time()) + 3600
         self.rep(302, "", extra={"Location": "/v/%s.mp4?e=%d&s=%s" % (vid, exp, signer(vid, exp))})
 

@@ -3,7 +3,7 @@
    réutilise les fonctions ($, esc, j, msg, garder, CARTES, profil, VUE, chargerVue) et enrichit ficheTMDb et les rendus de listes. */
 "use strict";
 (function(){
-const PROV={A:"Lu en streaming depuis AllDebrid",H:"Sur un disque de la maison","A+H":"En partie sur AllDebrid, en partie sur disque dur"};
+const PROV={A:"Lu en streaming",H:"Sur un disque de la maison","A+H":"En partie en streaming, en partie sur le disque"};
 const css=`
 .pv{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 4px;border-radius:6px;font:800 .7rem/1 system-ui,sans-serif;color:#fff;letter-spacing:0;vertical-align:middle;border:1px solid #ffffff55}
 .pv.A{background:#0f6b80}.pv.H{background:#7a5a1e}.pv.AH{background:linear-gradient(90deg,#0f6b80 50%,#7a5a1e 50%)}
@@ -15,22 +15,22 @@ const css=`
 .opt{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px}
 .opt.reco{border-color:var(--accent)}
 .opt h4{margin:0;font-size:1rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.opt h4 small{flex-basis:100%;font-weight:400;color:var(--dim);font-size:.8rem;margin-top:-2px}
+.opt h4 small{flex-basis:100%;font-weight:400;color:var(--dim);font-size:12px;margin-top:-2px}
 .opt .q{font-weight:650;font-variant-numeric:tabular-nums}
-.opt .n{color:var(--dim);font-size:.82rem}
-.opt label{display:flex;gap:8px;align-items:flex-start;font-size:.86rem;padding:6px;border-radius:9px;border:1px solid var(--line);cursor:pointer}
+.opt .n{color:var(--dim);font-size:14px}
+.opt label{display:flex;gap:8px;align-items:flex-start;font-size:14px;padding:6px;border-radius:9px;border:1px solid var(--line);cursor:pointer}
 .opt label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .opt input{margin-top:3px;accent-color:var(--accent)}
 .opt button{width:100%}
 .opt.rien{grid-column:1/-1}
 .eps{margin:6px 0}
 .saisons{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
-.saisons button{flex:none;min-height:36px;padding:4px 12px;border-radius:999px;font-size:.85rem}
+.saisons button{flex:none;min-height:36px;padding:4px 12px;border-radius:999px;font-size:14px}
 .saisons button[aria-pressed="true"]{background:var(--txt);color:var(--bg)}
 .ep{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .ep .no{font-weight:800;color:var(--dim);font-variant-numeric:tabular-nums;min-width:34px}
 .ep .tt{min-width:0;background:none;border:0;padding:0;text-align:left;color:inherit;min-height:0;font:inherit;cursor:pointer}
-.ep-det{color:var(--dim);font-size:.82rem;padding:0 0 8px 44px}
+.ep-det{color:var(--dim);font-size:14px;padding:0 0 8px 44px}
 .ep .tt b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-weight:600;overflow:hidden;overflow-wrap:anywhere}
 .choix{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}@media(max-width:600px){.choix{grid-template-columns:minmax(0,1fr)}}
 .opt{min-width:0}.opt .q,.opt .n,.ep-det{overflow-wrap:anywhere}
@@ -38,25 +38,25 @@ const css=`
 .aud summary .plus-l{color:var(--accent);white-space:nowrap}.aud[open] summary .plus-l{display:none}
 .aud .tout{display:block;margin-top:2px}
 .aud .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.ep .tt span{color:var(--dim);font-size:.8rem}
+.ep .tt span{color:var(--dim);font-size:12px}
 .ep .bt{display:flex;gap:6px}
-.ep .bt button{min-height:40px;min-width:44px;padding:4px 10px;font-size:.85rem}
-.ep .ok{color:var(--ok);font-size:.82rem}
+.ep .bt button{min-height:40px;min-width:44px;padding:4px 10px;font-size:14px}
+.ep .ok{color:var(--ok);font-size:14px}
 /* lot 8 : petit téléphone (360 px) : avec 3 boutons ou plus, les boutons passent sous le titre (avant : titre écrasé, « Lazaru s,… ») */
 @media(max-width:380px){.ep:has(.bt>button:nth-child(3)){grid-template-columns:auto minmax(0,1fr)}.ep:has(.bt>button:nth-child(3)) .bt{grid-column:2;flex-wrap:wrap}}
 .lecture{display:flex;flex-direction:column;gap:8px}
 .lecture .boutons{display:flex;flex-wrap:wrap;gap:8px}.lecture .boutons>*{flex:1 1 auto}
 .vers{border:1px solid var(--line);border-radius:10px;padding:0}.vers>summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:8px 10px;min-height:44px}
-.vers>summary::-webkit-details-marker{display:none}.vers .vers-choix{display:flex;flex-direction:column;gap:2px}.vers .vers-choix .n{font-size:.8rem}
-.vers .vers-plus{color:var(--accent);font-size:.84rem;font-weight:600;display:inline-flex;align-items:center;gap:4px;margin-top:2px}.vers .vers-plus .ic{width:16px;height:16px;transition:transform .15s}
+.vers>summary::-webkit-details-marker{display:none}.vers .vers-choix{display:flex;flex-direction:column;gap:2px}.vers .vers-choix .n{font-size:12px}
+.vers .vers-plus{color:var(--accent);font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:4px;margin-top:2px}.vers .vers-plus .ic{width:16px;height:16px;transition:transform .15s}
 .vers[open] .vers-plus .ic{transform:rotate(180deg)}.vers[open]>summary{border-bottom:1px solid var(--line)}.vers label{margin:6px 8px}.vers label:last-child{margin-bottom:8px}
-.legende-pv{color:var(--dim);font-size:.78rem;display:flex;gap:6px 14px;flex-wrap:wrap;margin:6px 0 10px}.legende-pv>span{display:inline-flex;gap:6px;align-items:center}
+.legende-pv{color:var(--dim);font-size:12px;display:flex;gap:6px 14px;flex-wrap:wrap;margin:6px 0 10px}.legende-pv>span{display:inline-flex;gap:6px;align-items:center}
 `;
 const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 
 const pvBadge=p=>p?`<span class="pv ${p==="A+H"?"AH":p}" title="${esc(PROV[p]||"")}" aria-label="${esc(PROV[p]||"")}" role="img">${p==="A+H"?"A·H":p}</span>`:"";
 window.pvBadge=pvBadge;
-const legende=`<div class="legende-pv" aria-label="Légende de la provenance"><span>${pvBadge("A")} Streaming AllDebrid</span><span>${pvBadge("H")} Disque dur</span></div>`;   // lot 6 : une seule ligne sur téléphone (détail au survol de chaque pastille)
+const legende=`<div class="legende-pv" aria-label="Légende de la provenance"><span>${pvBadge("A")} En streaming</span><span>${pvBadge("H")} Disque dur</span></div>`;   // lot 6 : une seule ligne sur téléphone (détail au survol de chaque pastille)
 let OPT=null,suivi=null;
 window.optFiche=()=>OPT;   // pwa-design-20261223b : état de la fiche, lu par design.js (bouton principal)
 const confirmer=(t,x,b)=>window.confirmerFeuille?window.confirmerFeuille(t,x,b):Promise.resolve(confirm(x));   // pwa-design-20261223b : feuille de la page
@@ -83,8 +83,9 @@ function carteRegarder(o,R){
     ${ops.map((x,i)=>`<label><input type="radio" name="oreg" value="${i}" ${i===0?"checked":""}><span><b>${esc(x.qualite||"?")}</b>${x.recommande?" · meilleure qualité":""}${x.mode==="rapide"?" · démarrage rapide":""}<br><span class="n">${esc(x.langue_txt||"")}${x.estime&&!tousEst?" · estimation":""}</span></span></label>`).join("")}</details>
     ${tousEst?`<div class="n">Tailles et qualités : estimation (vérification de la nuit).</div>`:""}`:
     ops.length?`<div class="q">${esc(ops[0].qualite||"")}</div><div class="n">${esc(ops[0].langue_txt||"")}${ops[0].estime?" · estimation":""}</div>`:`<div class="n">${esc(R.raison||"La meilleure version en cache sera cherchée au clic.")}</div>`;
-  return `<div class="opt reco" id="o-reg"><h4>${ic("play","l")} Regarder en streaming ${pvBadge("A")}<small>depuis AllDebrid, rien n'est copié sur le disque</small></h4>${liste}
-    <button class="prim" data-o="regarder">${ic("play")} Regarder en streaming</button><div class="lecture" id="o-lecture"></div></div>`;
+  return `<div class="opt reco" id="o-reg"><h4>${ic("play","l")} Regarder en streaming ${pvBadge("A")}<small>rien n'est copié sur le disque</small></h4>${liste}
+    ${R.allegees_ecartees?`<div class="n">${+R.allegees_ecartees} version${R.allegees_ecartees>1?"s":""} allégée${R.allegees_ecartees>1?"s":""} écartée${R.allegees_ecartees>1?"s":""} : toujours l'original.</div>`:""}
+    <button class="prim" data-o="regarder">${ic("play")} Regarder en streaming</button><div class="lecture" id="o-lecture"></div></div>`;   /* lot F (A1) */
 }
 /* lot 7 : pistes audio résumées par langue, sans doublons (« Audio : français, anglais, allemand +9 »), détail au toucher */
 const LG={fre:"français",fra:"français",fr:"français",french:"français",eng:"anglais",en:"anglais",english:"anglais",ger:"allemand",deu:"allemand",de:"allemand",german:"allemand",
@@ -138,7 +139,7 @@ function blocSerie(o,d){
     if(e.diffuse)bt+=`<button data-o="regarder-ep" data-e="${e.e}" title="Regarder maintenant (streaming)" aria-label="Regarder l'épisode ${e.e} maintenant">${ic("play")}</button>`;
     if(e.telecharger&&e.telecharger.possible&&!e.telecharger.en_attente)bt+=`<button data-o="telecharger-ep" data-e="${e.e}" title="Demander cet épisode (ajouté à la médiathèque)" aria-label="Demander l'épisode ${e.e}">${ic("plus")}</button>`;
     else if(!e.diffuse&&!e.surveille&&!d.trident)bt+=`<button data-o="telecharger-ep" data-e="${e.e}" title="Surveiller : téléchargement à la diffusion" aria-label="Surveiller l'épisode ${e.e}">${ic("bell")}</button>`;
-    const det=[e.date_fr?(e.diffuse?"Diffusé le ":"Diffusion le ")+esc(e.date_fr):"",f&&f.langues?audioTxt(f.langues,true):"",f&&f.st_alerte?`<b class="st-alerte">${esc(f.st_alerte)}</b>`:"",f&&f.release?`<span style="word-break:break-all">${esc(f.release)}</span>`:"",e.resume?esc(e.resume):""].filter(Boolean).join("<br>");
+    const det=[e.date_fr?(e.diffuse?"Diffusé le ":"Diffusion le ")+esc(e.date_fr):"",f&&f.langues?audioTxt(f.langues,true):"",f&&f.st_alerte?`<b class="st-alerte">${esc(f.st_alerte)}</b>`:"",e.resume?esc(e.resume):""].filter(Boolean).join("<br>");
     return `<div class="ep" data-ep="${e.e}"${f&&e.eid?` data-eid="${+e.eid}"`:""}><span class="no">E${String(e.e).padStart(2,"0")}</span><button type="button" class="tt" data-detail="${e.e}" aria-expanded="false"><b>${esc(e.titre||"Épisode "+e.e)}</b>${etat}</button><span class="bt">${bt}</span></div><div class="ep-det" id="det-${e.e}" hidden>${det||"Pas de détail."}</div><div class="lecture" id="lec-${e.e}"></div>`}).join("");
   const ts=d.telecharger_saison||{};
   const ref=(d.reference_qualite||[])[0];
@@ -186,7 +187,7 @@ function liensLecture(r,cible){
   cible.innerHTML=`<div class="q">${esc(r.qualite||"")} ${pvBadge("A")}</div><div class="n">${esc(r.langue_txt||"")}${r.indication?" · "+esc(r.indication):""} · lien valable ${r.valable_min||40} min</div>
     <div class="boutons"><a class="lien" href="${esc(vlc)}">Ouvrir dans VLC</a><button type="button" data-o="lire-ici">Lire ici</button><button type="button" data-o="copier" data-l="${esc(abs)}">Copier le lien</button></div>
     ${r.alternative_rapide?`<button type="button" data-o="regarder-rapide">Démarrage rapide (fichier plus léger)</button>`:""}
-    <p class="n">Le navigateur ne lit pas toujours les fichiers 4K (MKV, Dolby Vision, TrueHD) : VLC ou Infuse les lisent. Sur la télé, « Lire » dans Kodi utilise la même source.</p>`;
+    <p class="n">Le navigateur ne lit pas toujours les fichiers 4K (MKV, Dolby Vision, TrueHD) : VLC ou Infuse les lisent. Sur la TV, « Lire » utilise la même source.</p>`;
   cible.dataset.lien=r.lien;
 }
 async function regarder(o,s,e,cible,mode){
@@ -223,7 +224,10 @@ document.addEventListener("click",async ev=>{
 });
 
 /* ---------- fiche : le bloc d'options s'ajoute après le rendu de la fiche ---------- */
-window.apresFiche=o=>{OPT=null;clearTimeout(suivi);if($("#fiche").open&&document.getElementById("f-titre"))blocOptions(o)};
+window.apresFiche=o=>{OPT=null;clearTimeout(suivi);if($("#fiche").open&&document.getElementById("f-titre"))blocOptions(o,+o.ouvre_saison||undefined).then(()=>versSaison(o))};
+/* lot Recherche : « harry potter saison 1 » : la fiche s'ouvre sur la saison, à l'épisode demandé */
+function versSaison(o){if(!+o.ouvre_saison)return;setTimeout(()=>{if(!$("#fiche").open||!OPT||+OPT.o.tmdb!==+o.tmdb)return;const z=(+o.ouvre_episode&&document.querySelector(`#f-options .ep[data-ep="${+o.ouvre_episode}"]`))||document.querySelector("#f-options .saisons");
+  if(z)z.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"})},700)}
 // fiche ouverte avant le chargement de ce script (lien profond #fiche/…) : rattrapage
 const rattrape=setInterval(()=>{const f=document.getElementById("f-titre");if(f&&$("#fiche").open&&!document.getElementById("f-options")){const k=[...CARTES.keys()].reverse().find(k=>k.endsWith("|fiche"));if(k){clearInterval(rattrape);blocOptions(CARTES.get(k))}}},800);
 setTimeout(()=>clearInterval(rattrape),15000);

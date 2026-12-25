@@ -430,6 +430,8 @@ def mode_retour(p, rapide=False):
                     try:
                         pg.goto("about:blank")
                         accueil(pg)
+                        if nom == "en-cours":   # pwa-suite-20261224 (barre du bas) : les demandes en cours sont sous Plus › Demandes (préparation, avant l'état de référence)
+                            vue(pg, "demandes")
                         base = etat(pg)
                         ouvrir()
                         ouvert = etat(pg)
@@ -455,6 +457,8 @@ def mode_retour(p, rapide=False):
                         escape_tout(pg)
                         pg.goto("about:blank")   # historique propre : la couche laissée ouverte au 1) avait sa propre entrée
                         accueil(pg)
+                        if nom == "en-cours":   # lot « erreurs et mots » (26/12) : même préparation qu'au 1), sinon le bouton cherché est dans une vue cachée (4 « essai de retour impossible »)
+                            vue(pg, "demandes")
                         ouvrir()
                         escape_tout(pg)
                         pg.evaluate("()=>{const p=document.getElementById('d-annuler');if(p&&p.offsetParent)p.click()}"); attendre(pg, 400)
@@ -464,7 +468,10 @@ def mode_retour(p, rapide=False):
                         pg.go_back(); attendre(pg, 900)
                         e3 = etat(pg)
                         res["echap_puis_retour"] = e3
-                        if e3["url"].startswith(B):
+                        if nom == "en-cours":   # la vue Demandes a sa propre entrée d'historique : après fermeture, le retour ramène à l'accueil (une fois), sans quitter la page
+                            if not e3["url"].startswith(B) or e3["vue"] == "demandes" or e3["dlg"]:
+                                defaut(cfg, nom, "moyenne", "historique désynchronisé : après fermeture, le retour ne ramène pas de Demandes à l'accueil", e3)
+                        elif e3["url"].startswith(B):
                             defaut(cfg, nom, "moyenne", "historique désynchronisé : après fermeture, le retour reste sur la page (il faut appuyer deux fois)", e3)
                     except Exception as ex:
                         if "aucune demande en cours" in str(ex):   # rien à ouvrir ce jour-là : non essayé, pas un défaut

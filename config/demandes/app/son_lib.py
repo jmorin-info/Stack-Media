@@ -89,6 +89,31 @@ def texte(tmdb):
     return t
 
 
+NOMS_LANGUE = {"fre": "VF", "eng": "anglais", "jpn": "japonais", "spa": "espagnol", "ger": "allemand", "ita": "italien", "kor": "coréen"}
+
+
+def langues(tmdb):
+    """Audit E3 : les langues du fichier d'après les pistes MESURÉES (une seule source, la même que la ligne Son) ; "" si pas mesuré."""
+    try:
+        v = _index().get(int(tmdb))
+    except (TypeError, ValueError):
+        return ""
+    if not v:
+        return ""
+    L = []
+    for p in v.get("pistes") or []:
+        if len(p) >= 2 and p[1] and p[1] not in ("und", "zxx") and p[1] not in L:
+            L.append(p[1])
+    if not L:
+        return ""
+    autres = [x for x in L if x != "fre"]
+    if "fre" in L and not autres:
+        regle = str(v.get("regle") or "")
+        return "VF seule" + (" : la VO manque" if regle.startswith("vo") else "")
+    vo = ", ".join(NOMS_LANGUE.get(x, x) for x in autres[:2])
+    return ("VF + VO (%s)" % vo) if "fre" in L else ("VO (%s)" % vo)
+
+
 def badge(tmdb):
     p = piste(tmdb)
     if not p:

@@ -46,9 +46,9 @@ async function choisir(id){
 
 /* ---------- styles (jetons de la direction de design : --s1, --s2, --t1, --laiton…) ---------- */
 const CSS=`
-.pf-av{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-weight:700;flex:none;width:32px;height:32px;font-size:15px;line-height:1}
-.pf-av.pf-l{width:84px;height:84px;font-size:36px;border-radius:50%}   /* revue design (24) : rond partout */
-.pf-av.pf-m{width:40px;height:40px;font-size:18px}
+.pf-av{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-weight:700;flex:none;width:32px;height:32px;font-size:16px;line-height:1}
+.pf-av.pf-l{width:84px;height:84px;font-size:40px;border-radius:50%}   /* revue design (24) : rond partout */
+.pf-av.pf-m{width:40px;height:40px;font-size:20px}
 #qui-regarde{position:fixed;inset:0;z-index:2147483000;background:radial-gradient(120% 80% at 50% 0%,#1a1712 0%,#000 60%);color:#F2EEE6;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;overflow:auto}
 #qui-regarde h2{color:#F2EEE6;font-size:clamp(24px,5vw,34px);font-weight:600;margin:0 0 28px;letter-spacing:-.01em}
 #qui-regarde .pf-grille{display:flex;flex-wrap:wrap;gap:22px 12px;justify-content:center;max-width:640px;list-style:none;margin:0;padding:0}
@@ -57,13 +57,13 @@ const CSS=`
 #qui-regarde .pf-choix:focus-visible{outline:none}
 #qui-regarde .pf-nom{font-size:16px;color:#F2EEE6}
 #qui-regarde .pf-choix:hover .pf-nom,#qui-regarde .pf-choix:focus-visible .pf-nom{color:#FFFFFF}
-#qui-regarde .pf-gerer{margin-top:34px;background:none;border:1px solid #3a3a40;color:#B3ADA2;border-radius:999px;padding:0 20px;min-height:44px;font:inherit;font-size:15px;cursor:pointer}
-#qui-regarde .pf-note{margin:14px 0 0;color:#B3ADA2;font-size:13px;text-align:center;max-width:420px}
+#qui-regarde .pf-gerer{margin-top:34px;background:none;border:1px solid #3a3a40;color:#B3ADA2;border-radius:999px;padding:0 20px;min-height:44px;font:inherit;font-size:16px;cursor:pointer}
+#qui-regarde .pf-note{margin:14px 0 0;color:#B3ADA2;font-size:14px;text-align:center;max-width:420px}
 #d-avatar .d-ini.pf-ini{width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
 .pf-ligne{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 16px;background:transparent;border:0;color:var(--t1);text-align:left;font:inherit;cursor:pointer}
 .pf-ligne+.pf-ligne{box-shadow:inset 0 1px 0 var(--s3)}
 .pf-ligne .pf-lib{flex:1;min-width:0;display:flex;flex-direction:column;font-size:16px}
-.pf-ligne .pf-lib small{color:var(--t2);font-size:13px;margin-top:2px}
+.pf-ligne .pf-lib small{color:var(--t2);font-size:14px;margin-top:2px}
 .pf-ligne .pf-ok svg{width:22px;height:22px;color:var(--laiton)}
 .pf-ligne .pf-chev svg{width:18px;height:18px;color:var(--t3)}
 .pf-ligne:focus-visible{outline:2px solid var(--laiton);outline-offset:-2px}
@@ -72,13 +72,13 @@ const CSS=`
 .pf-coul{display:flex;flex-wrap:wrap;gap:10px}
 .pf-coul button{width:44px;height:44px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
 .pf-coul button[aria-checked=true]{border-color:var(--t1);box-shadow:0 0 0 2px var(--s1) inset}
-.pf-case{display:flex;align-items:center;gap:12px;min-height:44px;margin-top:10px;color:var(--t1);font-size:15px}
+.pf-case{display:flex;align-items:center;gap:12px;min-height:44px;margin-top:10px;color:var(--t1);font-size:16px}
 .pf-case input{width:22px;height:22px;accent-color:var(--laiton)}
 .pf-bts{display:flex;flex-direction:column;gap:10px;margin-top:20px}
 .pf-bts button{min-height:48px;border-radius:12px;border:0;font:inherit;font-weight:600;font-size:16px;cursor:pointer}
 .pf-bts .pf-ok-bt{background:var(--laiton);color:var(--sur-laiton,#15100A)}
 .pf-bts .pf-suppr{background:var(--s2);color:var(--danger,#E5484D)}
-.pf-note2{font-size:13px;color:var(--t2);margin:8px 0 0}
+.pf-note2{font-size:14px;color:var(--t2);margin:8px 0 0}
 `;
 function poserCss(){if(document.getElementById("pf-css"))return;const s=document.createElement("style");s.id="pf-css";s.textContent=CSS;document.head.appendChild(s)}
 

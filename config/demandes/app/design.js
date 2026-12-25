@@ -184,8 +184,9 @@ dialog.d-feuille,dialog.vu-feuille{padding:0;width:100%;max-width:560px;max-heig
   dialog.d-feuille[open],dialog.vu-feuille[open]{animation:d-monte var(--t-l) ease-out}
 }
 @keyframes d-monte{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
-.d-poignee{display:block;width:100%;height:24px;min-height:24px;padding:0;background:transparent!important;border-radius:0;position:relative;cursor:grab;touch-action:none}
-.d-poignee::before{content:"";position:absolute;left:50%;top:8px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--s3)}
+.d-poignee{display:block;width:100%;height:44px;min-height:44px;margin-bottom:0;padding:0;background:transparent!important;border-radius:0;position:relative;cursor:grab;touch-action:none}
+.d-feuille-t h3[tabindex="-1"]:focus{outline:none!important;box-shadow:none!important}
+.d-poignee::before{content:"";position:absolute;left:50%;top:8px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--t3);opacity:.7}
 .d-feuille-t{display:flex;align-items:center;gap:8px;padding:0 8px 8px 16px}
 .d-feuille-t h3{flex:1;margin:0;font-size:20px;font-weight:600}
 .d-feuille-t .fermer{position:static!important}
@@ -223,7 +224,7 @@ dialog.d-feuille,dialog.vu-feuille{padding:0;width:100%;max-width:560px;max-heig
 @media(min-width:900px){
   header{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:16px;padding-top:12px}
   header .haut{display:contents}
-  header h1{grid-column:1;grid-row:1;font-size:22px!important}
+  header h1{grid-column:1;grid-row:1;font-size:20px!important}
   header nav.vues{grid-column:2;grid-row:1;margin:0!important;padding:0!important;max-width:none!important;background:transparent!important;border:0!important;box-shadow:none;justify-content:flex-start}
   header #d-actions{grid-column:3;grid-row:1}
   header .recherche{grid-column:1/-1;grid-row:2;margin-top:8px}
@@ -305,7 +306,7 @@ CSS.push(`
 html body nav.vues #tv-pastille{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:var(--r)!important;opacity:1!important}
 @media(max-width:899px){html body nav.vues #tv-pastille{width:auto!important;min-width:0!important;height:auto!important;padding:0!important;margin:0!important;color:var(--t2)!important}}
 body.d-cherche #d-loupe{display:none}
-.d-poignee::after{content:"";position:absolute;left:0;right:0;top:-10px;bottom:-10px}
+.d-poignee::after{content:"";position:absolute;left:0;right:0;top:0;bottom:0}
 dialog:focus,dialog:focus-visible{outline:none!important}
 #d-profils .profils{display:block!important;background:none!important;border:0!important;padding:0!important;border-radius:0!important}
 #d-profils .profils button{background:transparent!important;color:var(--t1)!important;border-radius:0!important;width:100%;padding:8px 16px!important;min-height:64px!important}
@@ -367,13 +368,52 @@ window.designCouche={pousser,retirer};
 
 /* ---------- feuille du bas générique (poignée, glisser pour fermer, toucher à l'extérieur) ---------- */
 function glisser(dl,poignee){
-  let y0=null,dy=0;
-  poignee.addEventListener("pointerdown",e=>{y0=e.clientY;dy=0;poignee.setPointerCapture(e.pointerId)});
-  poignee.addEventListener("pointermove",e=>{if(y0==null)return;dy=Math.max(0,e.clientY-y0);dl.style.transform=dy?`translateY(${dy}px)`:""});
-  const fin=()=>{if(y0==null)return;y0=null;dl.style.transform="";if(dy>80)dl.close()};
-  poignee.addEventListener("pointerup",fin);poignee.addEventListener("pointercancel",fin);
+  /* pwa-suite-20261224 (lot 3) : la feuille suit le doigt (poignée, en-tête, ou contenu déjà en haut), avec la vitesse du geste :
+     lâchée au-delà d'un tiers de sa hauteur ou lancée vers le bas (> 0,5 px/ms), elle se ferme ; sinon elle revient en place. */
+  if(!poignee||dl._dGlisse)return;dl._dGlisse=1;
+  let y0=null,x0=0,dy=0,v=0,yP=0,tP=0,actif=false,depuisContenu=false;
+  const H=()=>dl.getBoundingClientRect().height||400;
+  const scroller=t=>{for(let n=t;n&&n!==dl;n=n.parentElement){if(n.scrollHeight>n.clientHeight+2&&/(auto|scroll)/.test(getComputedStyle(n).overflowY))return n}return null};
+  const debut=(x,y,t,cible)=>{if(cible.closest("input,textarea,select,[contenteditable]"))return;
+    const tete=cible===poignee||cible.closest(".d-poignee,.d-feuille-t,.vu-t");const sc=tete?null:scroller(cible);
+    if(!tete&&sc&&sc.scrollTop>0)return;if(!tete&&!sc&&!cible.closest(".d-feuille-c,.vu-c"))return;
+    depuisContenu=!tete;y0=y;x0=x;dy=0;v=0;yP=y;tP=t;actif=false};
+  const bouge=(x,y,t,ev)=>{if(y0==null)return false;const d=y-y0;
+    if(!actif){if(Math.abs(d)<8&&Math.abs(x-x0)<8)return false;if(d<=0||Math.abs(x-x0)>Math.abs(d)){y0=null;return false}actif=true;dl.style.transition="none"}
+    dy=Math.max(0,d);const dt=t-tP;if(dt>0)v=.7*((y-yP)/dt)+.3*v;yP=y;tP=t;
+    dl.style.transform=`translateY(${dy}px)`;return true};
+  const fin=()=>{if(y0==null)return;y0=null;if(!actif)return;actif=false;
+    const h=H();dl.style.transition=`transform var(--d-dur,240ms) var(--d-ease,ease)`;
+    if(dy>h/3||v>.5){dl.style.transform=`translateY(${h+40}px)`;setTimeout(()=>{dl.style.transition="";dl.style.transform="";dl._dSansAnim=1;dl.close();dl._dSansAnim=0},200)}
+    else{dl.style.transform="";setTimeout(()=>{if(!actif)dl.style.transition=""},260)}};
+  /* doigt : événements tactiles (le contenu défile normalement tant qu'il n'est pas en haut) */
+  dl.addEventListener("touchstart",e=>{if(e.touches.length!==1)return;const t=e.touches[0];debut(t.clientX,t.clientY,e.timeStamp,e.target)},{passive:true});
+  dl.addEventListener("touchmove",e=>{if(y0==null||e.touches.length!==1)return;const t=e.touches[0];if(bouge(t.clientX,t.clientY,e.timeStamp)&&e.cancelable)e.preventDefault()},{passive:false});
+  dl.addEventListener("touchend",fin);dl.addEventListener("touchcancel",fin);
+  /* souris : la poignée seulement */
+  let souris=false;
+  poignee.addEventListener("pointerdown",e=>{if(e.pointerType!=="mouse")return;souris=true;debut(e.clientX,e.clientY,e.timeStamp,poignee);try{poignee.setPointerCapture(e.pointerId)}catch(x){}});
+  poignee.addEventListener("pointermove",e=>{if(souris)bouge(e.clientX,e.clientY,e.timeStamp)});
+  const finS=()=>{if(souris){souris=false;fin()}};poignee.addEventListener("pointerup",finS);poignee.addEventListener("pointercancel",finS);
   poignee.addEventListener("click",()=>{if(dy<5)dl.close()});
 }
+/* lot 3 : fermeture animée (la feuille redescend, 200 ms) ; un nouvel affichage annule la fermeture en cours ; « réduire les animations » : immédiate */
+{const fermer=HTMLDialogElement.prototype.close,ouvrir=HTMLDialogElement.prototype.showModal;
+ const moins=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+ HTMLDialogElement.prototype.close=function(){
+   const a=arguments,dl=this;
+   if(!dl.open||dl._dSansAnim||moins()||!dl.matches(".d-feuille,.vu-feuille")||document.hidden)return fermer.apply(dl,a);
+   if(dl._dSort)return;
+   dl.classList.add("d-sort");dl._dSort=setTimeout(()=>{dl._dSort=0;dl.classList.remove("d-sort");if(dl.open)fermer.apply(dl,a)},200);
+ };
+ HTMLDialogElement.prototype.showModal=function(){
+   if(this._dSort){clearTimeout(this._dSort);this._dSort=0;this.classList.remove("d-sort");if(this.open)return}
+   return ouvrir.apply(this,arguments);
+ };
+ /* pendant la fermeture animée, la feuille est déjà « fermée » pour le code (if(!x.open)x.showModal() la rouvre) */
+ const po=Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype,"open");
+ if(po&&po.get&&po.configurable)Object.defineProperty(HTMLDialogElement.prototype,"open",{configurable:true,enumerable:po.enumerable,
+   get(){return this._dSort?false:po.get.call(this)},set(v){po.set.call(this,v)}});}
 function feuille(id,titre){
   let dl=document.getElementById(id);
   if(!dl){
@@ -384,6 +424,9 @@ function feuille(id,titre){
     document.body.appendChild(dl);
   }
   dl.querySelector("h3").textContent=titre;
+  /* lot V (ECARTS D1) : à l'ouverture, le focus va sur le titre (pas sur « Fermer ») ; une feuille qui pose elle-même son focus ensuite garde le sien */
+  if(!dl._dFocus){dl._dFocus=1;const h=dl.querySelector("h3");h.tabIndex=-1;h.style.outline="none";const sm=dl.showModal.bind(dl);dl.showModal=function(){sm();try{h.focus({preventScroll:true})}catch(e){}}}
+  if(dl._dSort){clearTimeout(dl._dSort);dl._dSort=0;dl.classList.remove("d-sort")}   /* lot 3 : rouverte pendant sa fermeture animée : elle reste ouverte */
   return dl;
 }
 window.designFeuille=feuille;
@@ -401,10 +444,10 @@ document.body.insertAdjacentHTML("afterbegin",`<svg xmlns="http://www.w3.org/200
 
 /* ---------- en-tête : titre de l'écran, loupe, profil ---------- */
 const haut=$("header .haut"),h1=$("header h1");
-const NOMS={accueil:"Médiathèque",calendrier:"Calendrier","ma-liste":"Ma liste",collections:"Collections",gardes:"Gardés",bilan:"Bilan"};
+const NOMS={accueil:"Médiathèque",calendrier:"Sorties",mediatheque:"Médiathèque",demandes:"Demandes",notifications:"Notifications",nuit:"Cette nuit",gouts:"Tes goûts","ma-liste":"Ma liste",collections:"Collections",gardes:"Gardés",bilan:"Bilan"};
 if(h1&&!h1.querySelector(".d-ecran"))h1.insertAdjacentHTML("afterbegin",`<span class="d-ecran">Médiathèque</span>`);
 function titreEcran(){const e=h1&&h1.querySelector(".d-ecran");if(!e)return;
-  e.textContent=document.body.classList.contains("d-cherche")?"Rechercher":(NOMS[document.body.dataset.vue]||"Médiathèque")}
+  e.textContent=document.body.classList.contains("d-cherche")?"Rechercher":(document.body.classList.contains("enfants")&&(document.body.dataset.vue||"accueil")==="accueil"?"Enfants":NOMS[document.body.dataset.vue]||"Médiathèque")}
 new MutationObserver(titreEcran).observe(document.body,{attributes:true,attributeFilter:["data-vue","class"]});titreEcran();
 let replie=false;
 addEventListener("scroll",()=>{const r=scrollY>24;if(r!==replie){replie=r;document.body.classList.toggle("d-replie",r)}},{passive:true});
@@ -444,7 +487,7 @@ function rangerPlus(){
   [coll,notes,mp.querySelector('a[data-mv="gardes"]'),mp.querySelector('a[data-mv="bilan"]')].forEach(a=>{if(a)g1.appendChild(a)});
   const se=$("#seance"),om=$("#ombi"),ai=$("#b-aide");
   if(se){se.innerHTML=`${ico("clapperboard")}<span>Séance de la semaine<small>Bandes-annonces des sorties</small></span>`;g2.appendChild(se)}
-  if(om){om.innerHTML=`${ico("external-link")}<span>Médiathèque<small>Toute la collection, nouvel onglet</small></span>`;g2.appendChild(om)}
+  if(om){om.innerHTML=`${ico("external-link")}<span>Catalogue complet<small>Tout le catalogue, dans un nouvel onglet</small></span>`;om.setAttribute("aria-label","Catalogue complet, dans un nouvel onglet");g2.appendChild(om)}
   if(ai){ai.innerHTML=`${ico("circle-help")}<span>Aide<small>Comment faire… et quoi de neuf</small></span>`;g3.appendChild(ai)}
   mp.innerHTML=`<button type="button" class="d-poignee" aria-label="Fermer"></button>`;
   mp.append(g1,g2,g3);
@@ -571,7 +614,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-une-i]");i
 une.addEventListener("pointerenter",e=>{if(e.pointerType==="mouse")une.dataset.survol="1"});
 une.addEventListener("pointerleave",()=>{delete une.dataset.survol});
 une.addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){if(e.target.closest("input,textarea"))return;uneI+=e.key==="ArrowRight"?1:-1;unePause=Date.now();rendreUne(true);e.preventDefault()}});
-{let x0=null,y0=0;une.addEventListener("pointerdown",e=>{unePause=Date.now();if(e.pointerType!=="mouse"){x0=e.clientX;y0=e.clientY}},{passive:true});
+{let x0=null,y0=0;une.addEventListener("pointerdown",e=>{unePause=Date.now();une.dataset.arret="1";if(e.pointerType!=="mouse"){x0=e.clientX;y0=e.clientY}},{passive:true});
  une.addEventListener("pointerup",e=>{if(x0==null)return;const dx=e.clientX-x0,dy=e.clientY-y0;x0=null;if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5){uneI+=dx<0?1:-1;rendreUne(true)}},{passive:true});
  une.addEventListener("pointercancel",()=>{x0=null},{passive:true})}
 function uneArretee(){
@@ -582,6 +625,8 @@ function uneArretee(){
 function uneSuivante(){
   clearTimeout(uneMin);
   uneMin=setTimeout(()=>{if(uneArretee())return uneSuivante();uneI++;rendreUne()},9000);
+  /* lot 3 : segment de progression (9 s) relancé à chaque attente ; plein et immobile quand le défilement est arrêté */
+  if(uneArretee())une.dataset.arret="1";else{delete une.dataset.arret;const on=une.querySelector(".d-une-pt.on");if(on){on.classList.remove("on");void on.offsetWidth;on.classList.add("on")}}
 }
 function uneListe(){
   if(UNE_SRV&&UNE_SRV.length)return UNE_SRV;
@@ -598,28 +643,43 @@ function rendreUne(manuel){
   const k=typeof garder==="function"?garder(Object.assign({},o,{_m:"une"})):"";
   const pc=matchMedia("(min-width:700px)").matches;
   const cle=o.type+o.tmdb+(pc?"pc":"")+L.length;   /* pwa-design-20261223b : image large dès l'iPad portrait */if(cle===uneCle&&!une.hidden)return;uneCle=cle;
-  const tech=(o.badges||[]).filter(b=>/4K|Dolby Vision|HDR|Atmos/.test(b)).map(b=>b==="Dolby Vision"?"DV":b).slice(0,3).join(" · ");
-  const fond=urlOk(o.fanart),aff=urlOk(o.poster);
-  const src=pc?(fond?grand(fond):aff):(aff?aff.replace(/\/t\/p\/w\d+\//,"/t/p/w780/"):grand(fond));
+  const tech=(o.badges||[]).filter(b=>/4K|Dolby Vision|HDR|Atmos/.test(b)).map(b=>b).slice(0,3).join(" · ");
+  const loc=o.local&&typeof o.local==="object"?o.local:{};   /* lot Accueil : image en paysage, logo et teinte de la station d'abord */
+  const fond=urlOk(loc.paysage)||urlOk(o.fanart),aff=urlOk(loc.affiche_g)||urlOk(o.poster);
+  const src=pc?(fond?grand(fond):aff):(fond?fond.replace(/\/t\/p\/(w\d+|original)\//,"/t/p/w1280/"):aff);   /* lot C n° 3 : sur téléphone, l'image large recadrée en 4:5 (sans titre imprimé) ; l'affiche en repli */
+  une.classList.toggle("d-une-large",!pc&&!!fond);
   const bt=o.bouton||{libelle:"Détails",action:"fiche"};
   const ico_={tv:"tv",demander:"plus",fiche:"info"}[bt.action]||"info";
   const prim=bt.action==="tv"?`<button type="button" class="prim" id="d-une-tv">${ico("tv")} ${esc(bt.libelle)}</button>`:
     bt.action==="demander"?`<button type="button" class="prim" data-a="demander" data-k="${k}">${ico(ico_)} ${esc(bt.libelle)}</button>`:
     `<button type="button" class="prim" data-a="fiche" data-k="${k}">${ico("info")} ${esc(bt.libelle)}</button>`;
-  const det=bt.action==="fiche"?"":`<button type="button" data-a="fiche" data-k="${k}">${ico("info")} Détails</button>`;
+  let enListe=false;try{enListe=(LISTE.items||[]).some(x=>x.type===o.type&&+x.tmdb===+o.tmdb)}catch(e){}
+  const plus=document.body.classList.contains("enfants")?"":`<button type="button" class="d-rond" data-une-liste data-a="${enListe?"liste_retirer":"liste_ajouter"}" data-k="${k}" aria-pressed="${enListe}" aria-label="${enListe?"Retirer de Ma liste":"Ajouter à Ma liste"}" title="Ma liste">${ico(enListe?"check":"plus")}</button>`;
+  const det=plus+(bt.action==="fiche"?"":`<button type="button" class="d-rond" data-a="fiche" data-k="${k}" aria-label="Détails" title="Détails">${ico("info")}</button>`);
+  const logo=urlOk(loc.logo)&&!(typeof loc.logo_clair==="number"&&loc.logo_clair<.35)?loc.logo:"";   /* logo sombre sur le voile noir : titre en texte */
   une.setAttribute("aria-roledescription","carrousel");
-  une.innerHTML=`<div class="d-une-img"><img src="${esc(src)}" alt="" decoding="async" fetchpriority="high"${pc?' sizes="100vw"':""}></div>
-   <div class="d-une-txt" role="group" aria-roledescription="proposition" aria-label="${uneI+1} sur ${L.length} : ${esc(o.titre)}">${pc&&aff&&fond?`<img class="d-une-aff" src="${esc(aff)}" alt="">`:""}<div class="d-une-sur">${esc(o.raison||"À la une")}</div><h2>${esc(o.titre)}</h2>
+  const ancI=une.querySelector(".d-une-img img:not(.d-une-anc)"),ancSrc=ancI&&!une.hidden?(ancI.currentSrc||ancI.src):"";   /* lot 3 : fondu enchaîné 480 ms */
+  une.innerHTML=`<div class="d-une-img"${loc.couleur?` style="background-color:${esc(loc.couleur)}"`:""}><img src="${esc(src)}" alt="" decoding="async" fetchpriority="high"${pc?' sizes="100vw"':""}></div>
+   <div class="d-une-txt" role="group" aria-roledescription="proposition" aria-label="${uneI+1} sur ${L.length} : ${esc(o.titre)}"><div class="d-une-sur">${esc(o.raison||"À la une")}</div><h2>${logo?`<img class="af-logo" src="${esc(logo)}" alt="" decoding="async"><span class="af-cache">${esc(o.titre)}</span>`:`<span class="d-une-t">${esc(o.titre)}</span>`}</h2>
    <p class="d-une-m">${o.type==="tv"?"Série":"Film"}${o.annee?" · "+(+o.annee||esc(o.annee)):""}${tech?" · "+esc(tech):""}</p>
    <div class="d-une-bt">${prim}${det}</div>
    ${L.length>1?`<div class="d-une-pts" role="group" aria-label="Choisir une proposition">${L.map((x,i)=>`<button type="button" class="d-une-pt${i===uneI?" on":""}" data-une-i="${i}" aria-label="${i+1} : ${esc(x.titre)}"${i===uneI?' aria-current="true"':""}></button>`).join("")}</div>`:""}</div>
    ${L.length>1?`<button type="button" class="d-une-fl d-une-g" data-une-dir="-1" aria-label="Proposition précédente">${ico("chevron-right")}</button><button type="button" class="d-une-fl d-une-d" data-une-dir="1" aria-label="Proposition suivante">${ico("chevron-right")}</button>`:""}
    <p class="d-une-annonce" aria-live="${manuel?"polite":"off"}">${esc(o.titre)}</p>`;
   une.hidden=false;
-  const img=une.querySelector(".d-une-img img");img.onerror=()=>{const r=pc?(aff||fond):(fond||aff);if(r&&img.src!==r)img.src=r};
+  une.querySelectorAll(".d-une-pt").forEach((p,i)=>p.classList.toggle("vu",i<uneI));
+  if(ancSrc&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+    const z=une.querySelector(".d-une-img"),nv=z&&z.querySelector("img");
+    if(z&&nv&&ancSrc!==nv.src){const a=document.createElement("img");a.className="d-une-anc";a.alt="";a.src=ancSrc;nv.style.animation="none";z.appendChild(a);
+      a.addEventListener("animationend",()=>a.remove());setTimeout(()=>a.remove(),900);
+      const tx=une.querySelector(".d-une-txt");if(tx)tx.classList.add("d-entre")}
+  }
+  if(uneArretee())une.dataset.arret="1";
+  const img=une.querySelector(".d-une-img img");img.onerror=()=>{const r=pc?(aff||fond):(aff||fond);if(r&&img.src!==r){une.classList.remove("d-une-large");img.src=r}};
+  {const lg=une.querySelector("h2 .af-logo");if(lg)lg.onerror=()=>{const h=lg.closest("h2");if(h)h.innerHTML=`<span class="d-une-t">${esc(o.titre)}</span>`}}
   const b=une.querySelector("#d-une-tv");if(b)b.addEventListener("click",()=>{if(window.lireTV)window.lireTV(o,bt.s??null,bt.e??null,b)});
   /* image suivante préchargée (pas de flash au changement) */
-  const n=L[(uneI+1)%L.length];if(n&&n!==o){const u=pc?(urlOk(n.fanart)?grand(n.fanart):urlOk(n.poster)):(urlOk(n.poster)?n.poster.replace(/\/t\/p\/w\d+\//,"/t/p/w780/"):grand(urlOk(n.fanart)));if(u){const p=new Image();p.decoding="async";p.src=u}}
+  const n=L[(uneI+1)%L.length];if(n&&n!==o){const nl=n.local&&urlOk(n.local.paysage),u=nl||(urlOk(n.fanart)?grand(n.fanart).replace(pc?/^$/:/\/t\/p\/original\//,"/t/p/w1280/"):urlOk(n.poster));if(n.local&&urlOk(n.local.logo)){const g=new Image();g.decoding="async";g.src=n.local.logo}if(u){const p=new Image();p.decoding="async";p.src=u}}
 }
 
 /* ---------- En cours : une ligne par demande ; détail (étapes, explication, actions) en feuille ---------- */
@@ -652,7 +712,7 @@ function detailDemande(k){
   else if(d.code==="introuvable")pourquoi=d.type==="movie"?AIDE_INTROUVABLE_FILM:"Pas encore trouvé : une nouvelle recherche est faite automatiquement et régulièrement ; rien à faire de ton côté.";
   else if(d.code==="attente")pourquoi="Une version a été trouvée ; la station attend 30 min au cas où une meilleure arrive, puis la prend.";
   else if(d.code==="echec")pourquoi="Le téléchargement a échoué. « Relancer la recherche » essaie une autre version.";
-  else if(d.code==="bloque")pourquoi="L'import est bloqué et demande une intervention dans Radarr ou Sonarr (station).";
+  else if(d.code==="bloque")pourquoi="Cette demande est bloquée. La station a besoin d'un coup de main : préviens l'administrateur.";
   if(d.repli)pourquoi+=(pourquoi?" ":"")+"Version de repli : une meilleure est recherchée ; elle remplacera celle-ci dès qu'elle sera trouvée.";
   let act=`<button type="button" class="ba" data-a="ba" data-k="${k}">${ico("play")} Bande-annonce</button><button type="button" data-a="fiche" data-k="${k}">${ico("info")} Fiche du titre</button>`;
   if(!d.amelioration){act+=`<button type="button" data-a="relancer" data-k="${k}">${ico("rotate-cw")} Relancer la recherche</button>`;
@@ -770,7 +830,7 @@ function ficheReplis(){
   const g=txt.querySelector(".bloc.gerer");if(g&&!g.closest(".d-repli")){
     const a=g.querySelector(".actions"),L=document.createElement("div");L.className="d-liste d-gerer";
     const ordre=[...a.children].sort((x,y)=>(x.dataset.a==="supprimer")-(y.dataset.a==="supprimer"));
-    ordre.forEach(x=>{if(x.tagName==="BUTTON"){x.classList.add("d-ligne");if(x.dataset.a==="supprimer"){x.classList.add("d-destr");x.innerHTML=ico("trash-2")+'<span class="d-lib">Supprimer de la médiathèque<small>Confirmation demandée ; corbeille 30 jours</small></span>'}
+    ordre.forEach(x=>{if(x.tagName==="BUTTON"){x.classList.add("d-ligne");if(x.dataset.a==="supprimer"){x.classList.add("d-destr");x.innerHTML=ico("trash-2")+'<span class="d-lib">Supprimer de la médiathèque<small>Confirmation demandée ; corbeille 14 jours</small></span>'}
       else if(x.dataset.a==="garder")x.innerHTML=ico("archive-x")+'<span class="d-lib">Protéger du ménage<small>Ne sera jamais proposé à la suppression</small></span>';
       else if(x.dataset.a==="ameliorer")x.innerHTML=ico("circle-arrow-up")+'<span class="d-lib">Chercher une meilleure qualité</span>';
       else if(x.dataset.a==="relancer")x.innerHTML=ico("rotate-cw")+'<span class="d-lib">Chercher les épisodes manquants</span>';
@@ -987,7 +1047,7 @@ const CF=[
  {i:"list-checks",q:"Marquer une saison comme vue",p:["Fiche de la série › choisis la saison.","Ligne « Saison N : x/y vus » › « … » › « Saison N : tout marquer vu ».","Un épisode seul : « … » sur sa ligne, ou le rond devant son numéro."]},
  {i:"bookmark",q:"Retrouver ce que j'ai gardé pour plus tard",p:["Onglet Ma liste (barre du bas).","Sur une fiche : « Ma liste » ajoute ou retire le titre."],b:"Ouvrir Ma liste",f:()=>{const a=document.querySelector('nav.vues a[data-v="ma-liste"]');if(a)a.click()}},
  {i:"hourglass",q:"Savoir pourquoi une demande n'arrive pas",p:["Accueil › En cours : touche la ligne de la demande.","La feuille dit l'étape, la raison (« À venir », « Pas encore trouvé »…) et ce que la station fait seule.","« Relancer la recherche » essaie de nouveau tout de suite."]},
- {i:"captions",q:"Changer la langue ou les sous-titres pendant la lecture",p:["Touche TV dans la barre du bas.","Rubriques « Langue » et « Sous-titres » : touche le choix voulu."],b:"Ouvrir la télécommande",f:()=>{const b=document.getElementById("tv-pastille");if(b)b.click()}},
+ {i:"captions",q:"Changer la langue ou les sous-titres pendant la lecture",p:["Touche TV en haut de l'écran, à côté de la loupe.","Rubriques « Langue » et « Sous-titres » : touche le choix voulu."],b:"Ouvrir la télécommande",f:()=>{const b=document.getElementById("tv-pastille");if(b)b.click()}},
  {i:"user-round",q:"Passer en profil Enfants (et revenir)",p:["Touche le rond du profil en haut à droite.","Choisis Enfants ; revenir à Parent se fait de la même façon, sans code."],b:"Changer de profil",f:()=>{const b=document.getElementById("d-avatar");if(b)b.click()}},
  {i:"hard-drive",q:"Garder un titre sur le disque ou le protéger du ménage",p:["Fiche du titre › « Garder sur le disque » copie le fichier sur la station.","« Gérer ce titre » › « Protéger du ménage » : il ne sera jamais proposé à la suppression."]},
 ];
@@ -1071,7 +1131,7 @@ html[data-theme="clair"] .fiche-haut.joue,html[data-theme="clair"] video{backgro
 .d-seg button{flex:1;min-height:44px;background:transparent!important;color:var(--t2);font-size:14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .d-seg button[aria-checked="true"]{background:var(--s1)!important;color:var(--t1);box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .d-seg button svg{width:18px;height:18px}
-.d-reglages .d-note{font-size:13px;color:var(--t2);padding:0 16px 12px;margin:0}
+.d-reglages .d-note{font-size:14px;color:var(--t2);padding:0 16px 12px;margin:0}
 `);
 document.body.insertAdjacentHTML("afterbegin",`<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
 <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
@@ -1177,7 +1237,7 @@ CSS.push(`
   #f-corps>.fiche-in,#f-corps>.fiche-act{grid-column:1}
   #f-corps>.fiche-txt{display:contents}
   #f-corps>.fiche-txt>*{grid-column:1;margin-left:24px!important;margin-right:0!important}
-  #f-corps>.fiche-txt>#f-options{grid-column:2;grid-row:2 / -1;margin:16px 24px 0 0!important;position:sticky;top:0}
+  #f-corps>.fiche-txt>#f-options{grid-column:2;grid-row:2 / -1;margin:16px 24px 0 0!important}   /* pas de « sticky » : plus haute que la fenêtre, le bas de la colonne (boutons) restait hors d'atteinte dès que celle de gauche s'allonge */
   #f-corps>.fiche-in{padding-left:24px}
   #f-corps>.fiche-act{padding-left:24px}
   #f-corps .fiche-in img.aff,#f-corps .fiche-in .aff{display:none}
@@ -1589,11 +1649,11 @@ function suiviColis(d,pourquoi){
 CSS.push(`
 #d-principal{padding:12px 16px 0;display:flex;flex-direction:column;gap:8px}
 #d-principal:empty{display:none}
-#d-principal .d-pr-bt{width:100%;min-height:52px;border-radius:var(--r);background:var(--laiton-fond)!important;color:var(--sur-laiton)!important;border:0!important;font-weight:600;font-size:17px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+#d-principal .d-pr-bt{width:100%;min-height:52px;border-radius:var(--r);background:var(--laiton-fond)!important;color:var(--sur-laiton)!important;border:0!important;font-weight:600;font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 #d-principal .d-pr-bt:disabled{opacity:.6}
 #d-principal .d-pr-sec{width:100%;min-height:48px;border-radius:var(--r);background:var(--s2)!important;color:var(--t1)!important;border:0!important;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 #d-principal .d-pr-sous{margin:0;font-size:14px;color:var(--t2);text-align:center}
-#d-principal .d-pr-etat{margin:0;display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.45;color:var(--t1);background:var(--s1);border-radius:var(--r);padding:12px 14px}
+#d-principal .d-pr-etat{margin:0;display:flex;gap:10px;align-items:flex-start;font-size:16px;line-height:1.45;color:var(--t1);background:var(--s1);border-radius:var(--r);padding:12px 14px}
 #d-principal .d-pr-etat svg{flex:none;width:20px;height:20px;margin-top:1px;color:var(--laiton-txt)}
 #d-principal .d-pr-etat b{font-weight:600}
 #f-corps .d-masque{display:none!important}
@@ -1639,7 +1699,7 @@ window.confirmerPage=function(x){const s=String(x??"");const i=s.indexOf("\n");l
 /* ---------- F1 à F5 : la fiche ---------- */
 const AV=/^(Pas encore sorti|Au cinéma|Surveillé)/;
 const nomPropre=t=>String(t||"").replace(/\s*\((Radarr|Sonarr)\)/g,"").replace(/Radarr\/Sonarr|Radarr|Sonarr/g,"la médiathèque")
-  .replace(/en cache AllDebrid|en cache/g,"en streaming").replace(/AllDebrid/g,"le service de streaming").replace(/\bMKV\b/g,"vidéo")
+  .replace(/en cache AllDebrid|en cache/g,"en streaming").replace(/AllDebrid/g,"le service de streaming").replace(/\bdans Kodi\b/g,"sur la box").replace(/\bKodi\b/g,"la box").replace(/\bMKV\b/g,"vidéo")
   .replace(/téléchargement automatique/g,"demande automatique").replace(/télécharge chaque épisode/g,"demande chaque épisode").replace(/se télécharge tout seul/g,"est demandé tout seul");
 function masquer(el,oui){if(el)el.classList.toggle("d-masque",!!oui)}
 function zonePrincipale(){
@@ -1730,7 +1790,7 @@ function ficheEssentiel(){
     else if(!avec&&!d.trident&&(d.saisons||[]).length&&((d.telecharger_saison||{}).possible||(d.episodes||[]).some(e=>e.telecharger&&e.telecharger.possible)))cle="serie";
     else cle="rien";
     if(cle==="rien"&&!avec&&(d.episodes||[]).length&&!(d.episodes||[]).some(e=>e.diffuse))cle="avenir-serie";
-    if(p&&avec&&+d.saison!==+p.s&&SAUT_SAISON!==window.ficheN+":"+o.tmdb){SAUT_SAISON=window.ficheN+":"+o.tmdb;if(window.blocOptions){window.blocOptions(o,p.s);return}}
+    if(p&&avec&&!+o.ouvre_saison&&+d.saison!==+p.s&&SAUT_SAISON!==window.ficheN+":"+o.tmdb){SAUT_SAISON=window.ficheN+":"+o.tmdb;if(window.blocOptions){window.blocOptions(o,p.s);return}}
   }
   cle+=enf?":e":"";
   /* masquages et rangement (à chaque rendu : les modules redessinent #f-options) */
@@ -1783,12 +1843,20 @@ function ficheEssentiel(){
   /* les boutons d'origine sont relus au toucher (les modules redessinent la carte) ; leur présence fait partie de la clé */
   const vise=q=>()=>{const b=$("#f-options "+q);if(b)b.click()};
   const telB=tel&&tel.querySelector('[data-t="ici-orig"],[data-t="vlc"]');
-  const cle2=cle+"|"+(tv?"t":"")+(telB?"p":"")+(el.querySelector('[data-o="telecharger"]')?"d":"")+(el.querySelector('[data-o="prevenir"]')?"m":"");
+  const VG=o.type==="movie"&&d.versions_gardees&&(d.versions_gardees.versions||[]).length?d.versions_gardees:null;   /* lot E : deux versions gardées */
+  const cle2=cle+"|"+(tv?"t":"")+(telB?"p":"")+(el.querySelector('[data-o="telecharger"]')?"d":"")+(el.querySelector('[data-o="prevenir"]')?"m":"")+(VG?"|"+VG.principale+VG.versions.map(v=>v.id).join(","):"");
   if(z.dataset.k===cle2)return;
   z.dataset.k=cle2;z.innerHTML="";
   if(cle.startsWith("lire")){
-    if(tv)prBouton(z,"tv","Lire sur la TV","",vise(".tv-bt.tv-lire"));
-    else if(!enf&&telB)prBouton(z,"play","Regarder","Sur ce téléphone, fichier original",vise('#tel-film [data-t="ici-orig"],#tel-film [data-t="vlc"]'));
+    /* lot E : Enfants ou règle de langue VF : la version avec piste française devient le bouton principal ; l'autre passe en seconde entrée */
+    const P=VG&&VG.principale?VG.versions.find(v=>v.id===VG.principale):null,vg=v=>()=>{if(window.versionGardee)window.versionGardee(o,v)};
+    if(P){
+      if(tv)prBouton(z,"tv","Lire sur la TV",P.libelle,b=>{if(window.lireTV)window.lireTV(Object.assign({},o,{version:P.id}),null,null,b)});
+      else prBouton(z,"play","Regarder",P.libelle,vg(P));
+      if(tv||telB)prBouton(z,"film","Meilleure version","Image et son les meilleurs ; langue selon le fichier",tv?vise(".tv-bt.tv-lire"):vise('#tel-film [data-t="ici-orig"],#tel-film [data-t="vlc"]'),true);
+    }else if(tv)prBouton(z,"tv","Lire sur la TV",VG?"Meilleure version":"",vise(".tv-bt.tv-lire"));
+    else if(!enf&&telB)prBouton(z,"play","Regarder",VG?"Meilleure version · sur ce téléphone, fichier original":"Sur ce téléphone, fichier original",vise('#tel-film [data-t="ici-orig"],#tel-film [data-t="vlc"]'));
+    if(VG)VG.versions.filter(v=>v!==P).forEach(v=>prBouton(z,"film",v.libelle,"Gardée à côté : lire cette version",vg(v),true));
   }else if(cle.startsWith("demander")){
     const x=(T.options||[])[0];
     const dv=$("#f-corps .fiche-in .d-version");
@@ -1861,9 +1929,185 @@ function appareil(){
 }
 {const prev=window.ficheReplisApres;window.ficheReplisApres=function(){if(prev)prev();try{appareil()}catch(e){}}}
 
+/* ---------- pwa-suite-20261224 (lot 3, mouvement) : jetons, feuilles, « À la une », affiche → fiche, « réduire les animations » ---------- */
+CSS.push(`
+/* jetons de la revue design (plan/design-revue-20261224/REVUE.md § 3.1) ; --t et --t-l deviennent des alias */
+:root:root{--m-vite:120ms;--m-base:200ms;--m-ample:320ms;--m-lent:480ms;
+  --c-arrivee:cubic-bezier(.2,.8,.2,1);--c-depart:cubic-bezier(.4,0,1,1);--c-passage:cubic-bezier(.4,0,.2,1);--c-ressort:cubic-bezier(.3,1.3,.5,1);
+  --t:var(--m-vite);--t-l:var(--m-base);
+  --d-dur-c:var(--m-base);--d-dur:var(--m-ample);--d-dur-l:var(--m-lent);--d-ease:var(--c-arrivee);--d-ease-in:var(--c-depart);--d-ease-out:var(--c-arrivee)}
+/* feuilles : montée depuis le bord bas, 320 ms */
+dialog.d-feuille[open],dialog.vu-feuille[open]{animation:d-monte-bas var(--m-ample) var(--c-arrivee)}
+@keyframes d-monte-bas{from{transform:translateY(100%)}to{transform:none}}
+/* retour tactile (revue § 2) : l'appui répond tout de suite, le relâchement est adouci */
+button,.tuile .vis,.d-ligne,nav.vues a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:active:not(:disabled){transform:scale(.97);transition-duration:0s}
+button.prim:active:not(:disabled){transform:scale(.98)}
+.tuile .vis{transition:transform var(--m-base) var(--c-arrivee)}
+.tuile .vis:active{transform:scale(.96);transition-duration:0s}
+.d-ligne,.rg-entree{transition:background-color var(--m-ample) var(--c-passage)}
+.d-ligne:active,.rg-entree:active{background-color:var(--s3)!important;transform:none!important;transition-duration:0s}
+nav.vues a svg{transition:transform var(--m-base) var(--c-ressort)}
+nav.vues a:active svg{transform:scale(.86);transition-duration:0s}
+/* changement d'onglet : fondu seul, 200 ms (revue § 3) */
+.vue:not([hidden]){animation:m-fondu var(--m-base) var(--c-passage) both}
+@keyframes m-fondu{from{opacity:0}to{opacity:1}}
+/* rails : aimantation « proximity » (revue § 7) */
+.rangee,.ar-rangee,.af-top{scroll-snap-type:x proximity}
+/* squelettes : respiration d'opacité (revue § 9) ; replis : le contenu se fond, la hauteur n'est pas animée (§ 10 e) */
+.squelette,.sq-ligne{animation:m-respire 1.4s ease-in-out infinite}
+@keyframes m-respire{0%,100%{opacity:1}50%{opacity:.5}}
+details.d-repli[open]>:not(summary){animation:m-fondu var(--m-base) var(--c-arrivee) both}
+/* lot C (revue n° 16) : Ma liste et la note se jouent une fois, au moment du choix (classe .m-vient posée par le script, retirée à la fin) */
+button.liste.m-vient svg{animation:m-coche var(--m-ample) var(--c-ressort) both}
+@keyframes m-coche{from{opacity:0;transform:scale(.5) rotate(-45deg)}to{opacity:1;transform:none}}
+.nt-rang button.m-vient svg{animation:m-pouls var(--m-ample) var(--c-ressort) both}
+@keyframes m-pouls{0%{transform:scale(1)}45%{transform:scale(1.12)}100%{transform:scale(1)}}
+/* lot C (revue n° 17, première partie) : chiffres alignés et titres équilibrés */
+.meta,.d-une-m,.rg-v,.kpi b,.jauge em,.d-seg-n{font-variant-numeric:tabular-nums}
+#f-titre,#d-une h2,.vide b{text-wrap:balance}
+.d-aux .d-note{font-size:14px;color:var(--t2);padding:0 16px 12px;margin:0}   /* lot 5 : feuilles « Ton guide », « Pour le voyage » */
+dialog.d-feuille.d-sort,dialog.vu-feuille.d-sort{transform:translateY(100%)!important;opacity:.6;transition:transform 200ms var(--d-ease-in),opacity 200ms var(--d-ease-in)!important}
+dialog.d-feuille.d-sort::backdrop,dialog.vu-feuille.d-sort::backdrop{opacity:0;transition:opacity 200ms}
+.d-poignee{touch-action:none}
+#d-une .d-une-img{position:relative}
+#d-une .d-une-img img.d-une-anc{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;animation:d-fondu var(--d-dur-l) var(--d-ease-out) forwards}
+@keyframes d-fondu{from{opacity:1}to{opacity:0}}
+#d-une .d-une-txt.d-entre{animation:d-txt var(--m-ample) var(--c-arrivee)}
+#d-une .d-une-txt.d-entre .d-une-bt{animation:d-txt var(--m-ample) var(--c-arrivee) 60ms both}
+@keyframes d-txt{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#d-une .d-une-pts{gap:6px;margin:6px 0 0;align-items:center;max-width:320px}
+#d-une .d-une-pt{flex:1 1 0;width:auto;min-width:24px;height:44px;place-items:center stretch}
+#d-une .d-une-pt::after{width:100%;height:3px;border-radius:2px;transform:none!important;background:rgba(242,238,230,.3)}
+#d-une .d-une-pt.vu::after{background:rgba(242,238,230,.75)}
+#d-une .d-une-pt.on::after{background:linear-gradient(#F2EEE6,#F2EEE6) 0 0/0% 100% no-repeat,rgba(242,238,230,.3);animation:d-seg 9s linear forwards}
+#d-une[data-arret] .d-une-pt.on::after{animation:none;background:#F2EEE6}
+@keyframes d-seg{to{background-size:100% 100%,auto}}
+::view-transition-group(vt-affiche){animation-duration:var(--d-dur-l);animation-timing-function:var(--d-ease)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:var(--d-dur)}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  #d-une .d-une-pt.on::after{animation:none;background:#F2EEE6}
+  button:active:not(:disabled),.tuile .vis:active,nav.vues a:active svg{transform:none!important}
+  button.liste.m-vient svg,.nt-rang button.m-vient svg{animation:none}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+}
+`);
+document.addEventListener("touchstart",()=>{},{passive:true});
+new MutationObserver(l=>{for(const m of l){const b=m.target;if(m.oldValue==="true"||b.getAttribute("aria-pressed")!=="true")continue;
+  if(b.matches("button.liste,.nt-rang button")&&b.isConnected){b.classList.remove("m-vient");void b.offsetWidth;b.classList.add("m-vient");setTimeout(()=>b.classList.remove("m-vient"),400)}}})
+  .observe(document.body,{subtree:true,attributes:true,attributeFilter:["aria-pressed"],attributeOldValue:true});   /* lot C n° 16 : seulement au passage à « choisi » */   /* revue § 2 : sans écouteur, Safari iOS peut ne jamais montrer :active */
+/* affiche → fiche : transition de vue (l'affiche touchée devient l'en-tête de la fiche) ; sans prise en charge, ou « réduire les animations » : ouverture habituelle */
+{let DERN=null;
+ document.addEventListener("click",e=>{const v=e.target.closest(".tuile .vis,.d-aff,.rg-cl");DERN=v?{img:v.querySelector("img"),t:Date.now()}:null},true);
+ const of=window.ouvrirFiche;
+ if(typeof of==="function"&&typeof document.startViewTransition==="function")window.ouvrirFiche=function(o){
+   const d=DERN;DERN=null;const fi=document.getElementById("fiche");
+   if(!d||!d.img||Date.now()-d.t>600||!d.img.complete||!d.img.naturalWidth||(fi&&fi.open)||matchMedia("(prefers-reduced-motion: reduce)").matches)return of.apply(this,arguments);
+   let r;const self=this,a=arguments;
+   try{
+     d.img.style.viewTransitionName="vt-affiche";
+     const t=document.startViewTransition(()=>{d.img.style.viewTransitionName="";r=of.apply(self,a);const h=document.querySelector("#f-corps .fiche-haut");if(h)h.style.viewTransitionName="vt-affiche"});
+     const net=()=>{d.img.style.viewTransitionName="";const h=document.querySelector("#f-corps .fiche-haut");if(h)h.style.viewTransitionName=""};
+     t.finished.then(net,net);
+   }catch(x){d.img.style.viewTransitionName="";if(r===undefined)r=of.apply(self,a)}
+   return r;
+ };}
+
+/* ======================================================================================================================
+   pwa-suite-20261224, lot C de la revue design (plan/design-revue-20261224/REVUE.md n° 3, 10 à 13, 17, 18, 20)
+   ==================================================================================================================== */
+/* n° 10 et 11 : teinte stable tirée du titre ; les images se fondent depuis elle (480 ms), jamais depuis un gris plat */
+const teinte=t=>{let h=0;for(const c of String(t||""))h=(h*31+c.codePointAt(0))>>>0;return h%360};
+window.designTeinte=teinte;
+
+function teinter(el,t){if(el&&!el.style.getPropertyValue("--m-h")){el.style.setProperty("--m-h",teinte(t));el.dataset.mT="1"}}
+{const f0=fondu;fondu=function(im){const v=im.closest&&im.closest(".tuile .vis");if(v){const tu=v.closest(".tuile");teinter(v,(tu&&(tu.querySelector("h3")||{}).textContent)||im.alt||im.src)}return f0(im)}}
+$$(".tuile .vis img").forEach(im=>{const v=im.closest(".tuile .vis"),tu=v&&v.closest(".tuile");if(v)teinter(v,(tu&&(tu.querySelector("h3")||{}).textContent)||im.alt||im.src)});
+/* n° 12 : places de chargement (mêmes dimensions que le contenu final) à la place des mots « Chargement… » et des roulettes */
+const SQ_TXT=`<span class="m-sq t"></span><span class="m-sq l"></span><span class="m-sq l c"></span><span class="m-sq bouton"></span>`;
+function places(r){
+  for(const p of (r.querySelectorAll?r.querySelectorAll("p.f-charge,p.vide,p.mn-vide,p.tv-etat,p.d-note,p.rg-pied"):[])){
+    if(p.dataset.mSq)continue;const t=p.textContent.trim();
+    if(p.matches(".rg-pied")&&/Lecture des versions/.test(t)){p.dataset.mSq="1";p.outerHTML=`<div class="m-sq-bloc" role="status" aria-label="Lecture des versions"><span class="m-sq bouton"></span><span class="m-sq carte"></span><span class="m-sq carte"></span><span class="m-sq carte"></span></div>`;continue}
+    if(t!=="Chargement…")continue;p.dataset.mSq="1";
+    p.outerHTML=`<div class="m-sq-bloc" role="status" aria-label="Chargement">${p.matches(".f-charge")?SQ_TXT:`<span class="m-sq l"></span><span class="m-sq l c"></span>`}</div>`;
+  }
+}
+new MutationObserver(ms=>{for(const m of ms)m.addedNodes.forEach(n=>{if(n.nodeType===1){if(n.matches&&n.matches("p"))places(n.parentNode||n);else places(n)}})})
+  .observe(document.body,{childList:true,subtree:true});
+places(document.body);
+/* n° 12 : accueil sans réponse : la une ne respire plus sans fin, un état d'erreur calme la remplace */
+{const e0=window.echecChargement;if(typeof e0==="function")window.echecChargement=function(){const r=e0.apply(this,arguments);
+  const z=document.querySelector("#d-une .d-une-attente");if(z){const u=z.parentNode;u.innerHTML=`<div class="m-vide m-vide-une" role="status">${ico("wifi-off-d")}<b>Pas de connexion à la maison</b><p>La page se remettra à jour toute seule dès que la station répond.</p><button type="button" data-reessayer>Réessayer</button></div>`}
+  return r}}
+/* n° 13 : états vides soignés (icône 40 px, titre, une phrase, un bouton) */
+function videSoigne(el,icone,titre,phrase,bouton){
+  if(!el||el.dataset.mV===titre)return;el.dataset.mV=titre;el.dataset.d="1";el.classList.add("m-vide");
+  el.innerHTML=`${ico(icone)}<b>${esc(titre)}</b>${phrase?`<p>${esc(phrase)}</p>`:""}${bouton||""}`;
+}
+function videsLotC(){
+  videSoigne(document.querySelector("#l-liste>.vide"),"bookmark","Ta liste est vide","Ouvre la fiche d'un titre et touche « Ma liste » : il t'attendra ici.",`<button type="button" data-d-go="rech">${ico("search")} Chercher un titre</button>`);
+  const R=document.querySelector("#l-recherche>p.vide");
+  if(R&&/Aucun titre/.test(R.textContent)&&!R.dataset.dEnf){const t=R.dataset.mV||R.textContent.trim();
+    videSoigne(R,"search",t,"Vérifie l'orthographe, essaie le titre original, ou décris le film à l'assistant (« le film avec … »).")}
+  for(const p of document.querySelectorAll("p.vide.injoignable:not([data-m-v])")){const t=p.textContent.trim();videSoigne(p,"wifi-off-d","Rien à afficher pour l'instant",t)}
+  const s=document.getElementById("s-recherche");if(s)s.classList.toggle("m-rien",!!document.querySelector("#l-recherche>.m-vide"));
+  const sl=document.querySelector("#l-liste");if(sl&&sl.closest("section"))sl.closest("section").classList.toggle("m-rien",!!sl.querySelector(":scope>.m-vide"));
+}
+new MutationObserver(()=>{clearTimeout(videsLotC.t);videsLotC.t=setTimeout(videsLotC,60)}).observe(document.querySelector("main")||document.body,{childList:true,subtree:true});
+{const fh=()=>{const el=document.querySelector("#f-corps .fiche-haut:not([data-m-t])");if(el){const t=document.querySelector("#f-titre, #f-corps .fiche-in h3");teinter(el,t&&t.textContent)}};
+ new MutationObserver(fh).observe(document.getElementById("fiche")||document.body,{childList:true,subtree:true})}
+/* n° 18 : le repli « Version et pistes » ouvre la même feuille que la ligne « Versions et qualité » (une seule façon de voir la qualité) */
+document.addEventListener("click",e=>{const sm=e.target.closest("#f-corps details.d-repli>summary");if(!sm||!/^Version et pistes/.test(sm.textContent.trim()))return;
+  const b=document.querySelector("#f-corps .rg-entree");if(!b)return;e.preventDefault();e.stopPropagation();b.click()},true);
+/* hors ligne : le bandeau dit la même chose que l'état d'erreur */
+{const h=document.getElementById("hors");if(h)h.classList.add("m-hors")}
+CSS.push(`
+/* n° 10-11 */
+.tuile .vis[data-m-t]{background-color:hsl(var(--m-h,40) 22% 13%)}
+html[data-theme="clair"] .tuile .vis[data-m-t]{background-color:hsl(var(--m-h,40) 24% 82%)}
+.tuile .vis img{transition:opacity var(--m-lent) var(--c-passage)!important}
+#f-corps .fiche-haut{background-color:hsl(var(--m-h,40) 22% 13%);animation:m-fondu var(--m-lent) var(--c-passage) both}
+/* n° 3 : « À la une » sur téléphone : image large recadrée 4:5 ; dégradé opaque plus tôt : le texte ne se pose jamais sur un titre ni un visage du bas */
+@media(max-width:899px){
+  #d-une.d-une-large .d-une-img img{object-fit:cover;object-position:50% 20%}
+  #d-une .d-une-img::after{height:62%;background:linear-gradient(to bottom,transparent 0,color-mix(in srgb,var(--s0) 72%,transparent) 38%,var(--s0) 62%)}
+}
+/* n° 20 : grand écran : largeur maximale, rails plus riches (affiches plus grandes, une rangée de plus visible) */
+@media(min-width:1200px){main{max-width:1680px;margin-inline:auto}.rangee{grid-auto-columns:196px!important;gap:16px!important}}
+@media(min-width:1600px){.rangee{grid-auto-columns:216px!important}}
+@media(min-width:1200px){.rangee>.tuile .txt .m,.rangee>.tuile .txt .r{-webkit-line-clamp:3}}
+/* n° 12 : places de chargement et points qui respirent à la place des roulettes */
+.m-sq-bloc{display:block;padding:4px 0}
+.m-sq{display:block;background:var(--s2);border-radius:var(--r-s,8px);animation:m-respire 1.4s ease-in-out infinite}
+.m-sq.t{height:20px;width:55%;margin:4px 0 10px}.m-sq.l{height:14px;width:90%;margin:8px 0}.m-sq.l.c{width:60%}
+.m-sq.carte{height:132px;border-radius:var(--r,12px);margin:0 0 12px}.m-sq.bouton{height:48px;border-radius:var(--r,12px);margin:12px 0}
+.roue,.vx-etat .roue{width:26px!important;height:8px!important;border:0!important;border-radius:0!important;flex:none;display:inline-block;vertical-align:middle;
+  background:radial-gradient(circle,currentColor 3px,transparent 3.5px) 0 50%/9px 8px repeat-x!important;color:var(--t2);animation:m-respire 1.2s ease-in-out infinite!important;margin:0 8px 0 0}
+.attente>.roue,.attente>div>.roue{display:block;margin:0 auto 12px!important}
+svg.ic:has(use[href="#i-loader-circle"]){display:none}
+p:has(>svg.ic use[href="#i-loader-circle"]),.n:has(>svg.ic use[href="#i-loader-circle"]){animation:m-respire 1.4s ease-in-out infinite}
+/* n° 13 : états vides et erreurs */
+.m-vide{display:flex!important;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:56px 24px 32px!important;color:var(--t2);background:none!important;border:0!important}
+.m-vide>svg{width:40px;height:40px;color:var(--t3);stroke-width:1.5;animation:m-monte var(--m-ample) var(--c-arrivee) both}
+.m-vide>b{font-size:20px;font-weight:600;color:var(--t1);text-wrap:balance;animation:m-monte var(--m-ample) var(--c-arrivee) 40ms both}
+.m-vide>p{font-size:14px;line-height:1.45;margin:0;max-width:30ch;animation:m-monte var(--m-ample) var(--c-arrivee) 80ms both}
+.m-vide>button{margin-top:12px;min-height:44px;animation:m-monte var(--m-ample) var(--c-arrivee) 120ms both}
+@keyframes m-monte{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.m-vide-une{min-height:0;aspect-ratio:auto}
+section.m-rien h2 .n,section.m-rien h2 .d-aide,#s-recherche.m-rien>.sous{display:none!important}
+.d-etat-v svg{width:40px;height:40px}.d-etat-v b{font-size:20px}
+/* n° 17 : six tailles (12, 14, 16, 20, 28, 40), deux graisses, chiffres alignés */
+small{font-size:14px}
+.tuile small,.tl small,.m small,.r small,nav small,.d-une-m small{font-size:12px}
+h4,strong,b{font-weight:600}
+.n,.bd,.tl,.meta,.d-une-m,.rg-v,.kpi b,.jauge em,.tel .n,.vg-t small,[id^="c-"]{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion: reduce){.m-vide>*{animation:m-fondu var(--m-base) linear both}.m-sq,.roue,p:has(>svg.ic use[href="#i-loader-circle"]){animation:none!important}}
+`);
 /* ---------- injection du style, toujours en dernier dans <head> ---------- */
 const st=document.createElement("style");st.id="design-20261222";
-function poser(){st.textContent=CSS.join("\n");if(document.head.lastElementChild!==st)document.head.appendChild(st)}
+function poser(){st.textContent=CSS.join("\n");if(document.head.lastElementChild!==st)document.head.appendChild(st);const p=document.getElementById("d-pre");if(p)p.remove()}
 poser();
 new MutationObserver(()=>{if(document.head.lastElementChild!==st)document.head.appendChild(st)}).observe(document.head,{childList:true});
 window.designCSS=c=>{CSS.push(c);poser()};

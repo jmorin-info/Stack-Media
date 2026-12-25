@@ -1,0 +1,15 @@
+[Unit]
+Description=Notifications de l'application sur le téléphone : une passe d'envoi (file, regroupement, heures calmes, abonnements morts) (push-20261225)
+Documentation=file:///srv/media-stack/plan/ia-autour-20261225/push/NOTES.md
+After=media-stack.service network-online.target
+# sans clé d'envoi, aucun abonnement n'est possible : la passe est sautée sans bruit
+ConditionPathExists=/srv/media-stack/secrets/push-vapid.json
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+LoadCredential=push-vapid.json:/srv/media-stack/secrets/push-vapid.json
+Environment=PUSH_SECRET=%d/push-vapid.json
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/push/push-envoi.py --appliquer
+Nice=10
+TimeoutStartSec=3min

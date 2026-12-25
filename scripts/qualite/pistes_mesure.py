@@ -42,7 +42,7 @@ def analyser(sortie):
         p = re.search(r'Profile:\s*(\d+)(?:\s*\((FEL|MEL)\))?', txt)
         cm = re.search(r'CM v([\d.]+)', txt)
         rpu[int(i.strip() or -1)] = {'profil': p.group(1), 'couche': p.group(2), 'cm': cm.group(1) if cm else None} if p else None
-    video, audio = [], []
+    video, audio, sous_titres = [], [], []
     for x in d.get('streams') or []:
         tags = {k.lower(): v for k, v in (x.get('tags') or {}).items()}
         if x.get('codec_type') == 'video' and x.get('codec_name') not in ('mjpeg', 'png'):
@@ -50,11 +50,13 @@ def analyser(sortie):
             video.append({'index': x.get('index'), 'w': int(x.get('width') or 0), 'h': int(x.get('height') or 0), 'codec': x.get('codec_name'),
                           'transfert': x.get('color_transfer'), 'dv_conf': conf[0].get('dv_profile') if conf else None,
                           'rpu': rpu.get(x.get('index'))})
+        elif x.get('codec_type') == 'subtitle':
+            sous_titres.append((tags.get('language') or 'und').lower())
         elif x.get('codec_type') == 'audio':
             audio.append({'codec': x.get('codec_name'), 'profil': x.get('profile') or '', 'canaux': int(x.get('channels') or 0),
                           'langue': (tags.get('language') or 'und').lower(), 'titre': tags.get('title') or ''})
     f = d.get('format') or {}
-    return {'erreur': None, 'duree': float(f.get('duration') or 0), 'taille': int(f.get('size') or 0), 'video': video, 'audio': audio}
+    return {'erreur': None, 'duree': float(f.get('duration') or 0), 'taille': int(f.get('size') or 0), 'video': video, 'audio': audio, 'sous_titres': sous_titres}
 
 
 def dolby_vision(m):
@@ -113,7 +115,12 @@ def promesses(nom):
     if 'ATMOS' in t: p['atmos'] = True
     if 'TRUEHD' in t: p['truehd'] = True
     if re.search(r'DTS[.\-]?X\b|DTS[.:]X', t): p['dtsx'] = True
-    elif re.search(r'DTS[.\-]?HD', t): p['dtshd'] = True
+    elif re.search(r'DTS[.\-]?HD', t):
+        p['dtshd'] = True
+        if re.search(r'DTS[.\-]?HD[.\-]?MA\b', t):
+            p['dtsma'] = True                    # lexique-equipes-20261225 : « DTS-HD MA » (sans perte), pas seulement « DTS-HD »
+    if re.search(r'(^|[.\-\[(])VF2([.\-\])]|$)', t):
+        p['vf2'] = True                          # lexique-equipes-20261225 : VF2 = deux doublages français (France et Québec)
     r = re.search(r'\b(2160|1080|720)P\b', t.replace('.', ' '))
     if r: p['res'] = int(r.group(1))
     if 'REMUX' in t: p['remux'] = True
@@ -141,6 +148,13 @@ def comparer(p, m, vo=None):
         e.append('DTS:X annoncé, aucune piste DTS:X')
     if p.get('dtshd') and not ('dts' in codecs and ('hd ma' in codecs or 'hd hra' in codecs or 'dts-hd' in codecs)):
         e.append('DTS-HD annoncé, aucune piste DTS-HD')
+    if p.get('dtsma') and 'dts' in codecs and not re.search(r'hd[ .\-]?ma\b|dts-hd ma', codecs):
+        autres = sorted({a['profil'] or a['codec'] for a in m.get('audio') or [] if 'dts' in (a['codec'] or '').lower()})
+        e.append('DTS-HD MA annoncé, autre son mesuré (%s)' % ', '.join(autres)[:60])
+    if p.get('vf2'):
+        fr = [a for a in m.get('audio') or [] if (a.get('langue') or '').lower() in ('fre', 'fra', 'fr', 'french')]
+        if len(fr) < 2:
+            e.append('VF2 annoncé, %d piste française mesurée' % len(fr) if len(fr) <= 1 else '')
     if p.get('res') and v and v[0]['h'] and v[0]['w'] < {2160: 3000, 1080: 1700, 720: 1200}[p['res']]:
         e.append('%dp annoncé, image de %dx%d' % (p['res'], v[0]['w'], v[0]['h']))
     return e

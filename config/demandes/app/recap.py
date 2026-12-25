@@ -105,8 +105,11 @@ def profil_spectateur(d):
         t, s = "Marathonien des séries", "%d épisodes : un de plus, toujours un de plus." % ne
     elif nf >= 3 and nf >= ne:
         t, s = "Cinéphile du salon", "%d films : la séance, c'est à la maison." % nf
-    else:
+    elif nf and ne:
         t, s = "Spectateur éclectique", "Des films et des séries, à doses égales."
+    else:                                                   # lot Cohérence (1.5) : pas de phrase de répartition quand l'un des deux est à zéro
+        n, q = (nf, "film") if nf else (ne, "épisode")
+        t, s = "Début de collection", "%d %s%s pour l'instant." % (n, q, "s" if n > 1 else "")
     if k4 >= 50:
         s += " Plus de la moitié du temps en 4K."
     if g:
@@ -213,7 +216,11 @@ def route(h, meth, chemin):
         if not h.exiger_web():
             return True
         lg = index_logos()
-        h.envoyer(200, {"ba": sorted(index_ba()), "logos": sorted("%s:%d" % k for k in lg),
+        ba, F = sorted(index_ba()), sys.modules.get("filtre_enfants")
+        if F and F.actif(h):                    # numéros nus : le filtre commun ne les reconnaît pas
+            M = F._marques()
+            ba = [i for i in ba if M.get(("movie", i))]
+        h.envoyer(200, {"ba": ba, "logos": sorted("%s:%d" % k for k in lg),
                           "noms": {"%s:%d" % k: NOMS_LOGO.get(k, "") for k in lg}})   # revue design 24/12 : logo seulement si son titre est celui affiché
         return True
     ml = re.fullmatch(r"/w/medias/logo/(movie|tv)/(\d{1,9})\.png", chemin)

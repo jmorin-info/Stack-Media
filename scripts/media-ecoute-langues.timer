@@ -1,5 +1,5 @@
 [Unit]
-Description=Écoute des pistes audio peu fiables : chaque jour à 13:40 (nouveaux fichiers d'abord, 45 min au plus)
+Description=Écoute des pistes audio peu fiables : chaque jour à 13:40 (nouveaux fichiers d'abord, 120 min au plus)
 
 [Timer]
 OnCalendar=*-*-* 13:40:00

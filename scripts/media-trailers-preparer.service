@@ -1,0 +1,32 @@
+[Unit]
+Description=Bandes-annonces des premiers titres de l'accueil préparées au petit matin (environnement-20261225, audit E9)
+Documentation=file:///srv/media-stack/scripts/trailers-preparer.py
+After=media-stack.service docker.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/trailers-preparer.py --appliquer
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=35min
+StateDirectory=media-trailers-preparer
+StandardOutput=null
+StandardError=journal
+SyslogLevel=notice
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=/etc/autre-service /srv/autre-service-secrets /srv/autre-service-kb /srv/autre-service-app /root
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressAllow=localhost
+IPAddressDeny=any
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+LockPersonality=yes

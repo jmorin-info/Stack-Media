@@ -1,0 +1,10 @@
+[Unit]
+Description=Mesures de l'assistant : toutes les heures à :22 (le journal de la page ne garde que quelques heures)
+
+[Timer]
+OnCalendar=*-*-* *:22:00
+RandomizedDelaySec=60
+Persistent=false
+
+[Install]
+WantedBy=timers.target

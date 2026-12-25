@@ -15,16 +15,16 @@ const css=`
 .tvlg{display:grid;grid-template-columns:1fr auto 48px;gap:8px;align-items:center;background:var(--s1,#0E0E10);border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 14px}
 .tvlg .e{min-width:0}.tvlg .l{display:flex;align-items:center;gap:8px;font-weight:600}
 .tvlg .l i{width:8px;height:8px;border-radius:50%;background:var(--t3,#96918A);flex:none}.tvlg.on .l i{background:var(--ok)}
-.tvlg .s{color:var(--dim);font-size:.8rem;line-height:1.25;margin-top:2px}
+.tvlg .s{color:var(--dim);font-size:12px;line-height:1.25;margin-top:2px}
 .tvlg button{min-height:44px;display:inline-flex;align-items:center;gap:6px;padding:0 14px;border-radius:12px}
 .tvlg button .ic,.tvlg-f .ic{width:18px;height:18px}
 .tvlg .plus{padding:0;justify-content:center}
 .tvlg button[aria-busy="true"] .ic{animation:tvlg-r 1s linear infinite}@keyframes tvlg-r{to{transform:rotate(360deg)}}
 .tvlg-f .grp{display:grid;gap:8px;margin:4px 0 14px}.tvlg-f .grp button{justify-content:flex-start;text-align:left;width:100%}
-.tvlg-f h4{margin:8px 0 6px;font-size:.78rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.tvlg-f h4{margin:8px 0 6px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
 .tvlg-f label.bascule{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--s2,#1A1A1D);border-radius:12px;padding:12px 14px;min-height:48px}
 .tvlg-f input[type=checkbox]{width:44px;height:26px;accent-color:#D4A54A;flex:none}
-.tvlg-f p{color:var(--dim);font-size:.84rem;margin:6px 2px}
+.tvlg-f p{color:var(--dim);font-size:14px;margin:6px 2px}
 `;
 const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 const haut=D.querySelector(".rc-haut");

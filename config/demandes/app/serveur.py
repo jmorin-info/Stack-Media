@@ -41,8 +41,25 @@ import une     # pwa-suite-20261224 : « À la une » multiple et automatique (/
 import journal   # pwa-suite-20261224 : erreurs JavaScript de la page -> journal local (/w/journal-erreur)
 import son_lib   # pwa-suite-20261224 : une seule source pour le son (pistes-audio.json)
 import monde   # pwa-suite-20261224 : dates mondiales, « Vient de sortir »
+import masque   # pwa-suite-20261224 (lot D) : clés d'indexeur masquées ({secret:?})
+import gardees   # pwa-suite-20261224 (lot E) : deux versions gardées (versions-gardees.json)
+import facon   # pwa-suite-20261224 (lot 5) : « Ma façon de regarder » (réglage par profil)
+import intelligence   # pwa-suite-20261224 (lot 2) : « Pourquoi cette version », la suite est prête, journal des décisions, recherche locale
 import retour   # pwa-suite-20261224 : « À ton retour » (réglages et essais, cases mémorisées)
 import arte   # pwa-suite-20261224 : « Documentaires ARTE » (/w/arte*, lecture des fichiers de la station, demandes déposées)
+import images_loc    # pwa-suite-20261224 (lot Accueil) : images locales (/w/img/<nom>.webp, lecture seule), affiches locales
+import push      # push-20261225 : notifications de l'application (abonnement par profil et par appareil, préférences) : /w/push/*
+import vues    # pwa-suite-20261224 (lot Cohérence) : ce que chaque profil a vu, une seule donnée pour tous les écrans
+import memesaga    # pwa-suite-20261224 (lot Recherche) : « Dans la même saga » (/w/meme-saga, lecture seule)
+import titres    # pwa-suite-20261224 (lot Recherche) : un titre de la médiathèque est reconnu avant une personne
+import filtre_enfants    # pwa-suite-20261224 (lot Cohérence) : filtre commun du profil Enfants sur toute réponse de lecture
+import dejavu    # pwa-suite-20261224 (lot Déjà vu) : « Déjà vu » en lot sur une saga (/w/deja-vu)
+import gestes    # pwa-suite-20261224 (lot Goûts) : « Pas pour moi », « Tes goûts » (/w/gouts*)
+import notifs    # pwa-suite-20261224 (lot Notifications) : centre et « Cette nuit » (/w/notifications, /w/nuit)
+import accueil   # pwa-suite-20261224 (lot Accueil) : rayons de l'accueil (/w/accueil, lecture seule)
+import sorties_cal   # pwa-suite-20261224 (lot 2) : Sorties (/w/sorties, /w/sorties/agenda.ics, lecture seule)
+import mediatheque   # pwa-suite-20261224 (lot 1) : vue « Médiathèque » (/w/mediatheque, lecture seule)
+import serie   # pwa-suite-20261224 (lot A) : fiche d'une série, qualité par saison (/w/serie/saisons, lecture seule)
 import regarder   # pwa-suite-20261224 : « Regarder » et « Versions et qualité » d'un film (/w/regarder/versions, lecture seule)
 import recap   # pwa-suite-20261224 : récap « Ton année » (/w/recap, /w/recap/ba/<tmdb>.mp4 : bandes-annonces locales par plages, /recap.js)
 import foyer   # pwa-suite-20261224 : profils du foyer (titulaire, second adulte, Enfants…) et profil actif de la TV : /w/profils, /w/tv/profil, /api/tv/profil
@@ -145,10 +162,24 @@ STATIQUES["/mobile.js"] = ("mobile.js", "text/javascript")   # lot 4 pwa-2026122
 STATIQUES["/design.js"] = ("design.js", "text/javascript")
 STATIQUES["/profils.js"] = ("profils.js", "text/javascript")
 STATIQUES["/affiche.js"] = ("affiche.js", "text/javascript")
-STATIQUES["/regarder.js"] = ("regarder.js", "text/javascript")   # pwa-suite-20261224 : « Versions et qualité »
+STATIQUES["/regarder.js"] = ("regarder.js", "text/javascript")
+STATIQUES["/sorties.js"] = ("sorties.js", "text/javascript")   # pwa-suite-20261224 (lot 2) : Sorties, agenda et mois
+STATIQUES["/push.js"] = ("push.js", "text/javascript")   # push-20261225 : Réglages › Notifications
+STATIQUES["/memesaga.js"] = ("memesaga.js", "text/javascript")   # pwa-suite-20261224 (lot Recherche)
+STATIQUES["/dejavu.js"] = ("dejavu.js", "text/javascript")   # pwa-suite-20261224 (lot Déjà vu)
+STATIQUES["/gestes.js"] = ("gestes.js", "text/javascript")   # pwa-suite-20261224 (lot Goûts)
+STATIQUES["/notifs.js"] = ("notifs.js", "text/javascript")   # pwa-suite-20261224 (lot Notifications)
+STATIQUES["/accueil.js"] = ("accueil.js", "text/javascript")   # pwa-suite-20261224 (lot Accueil)
+STATIQUES["/navigation.js"] = ("navigation.js", "text/javascript")   # pwa-suite-20261224 (lot 1) : barre du bas à cinq entrées, Médiathèque, Demandes
+STATIQUES["/serie.js"] = ("serie.js", "text/javascript")   # pwa-suite-20261224 (lot A) : fiche d'une série   # pwa-suite-20261224 : « Versions et qualité »
 STATIQUES["/arte.js"] = ("arte.js", "text/javascript")   # pwa-suite-20261224 : « Documentaires ARTE »
 STATIQUES["/retour.js"] = ("retour.js", "text/javascript")   # pwa-suite-20261224 : « À ton retour »
-STATIQUES["/vitrine.js"] = ("vitrine.js", "text/javascript")   # pwa-suite-20261224 : accueil vitrine
+STATIQUES["/vitrine.js"] = ("vitrine.js", "text/javascript")
+STATIQUES["/facon.js"] = ("facon.js", "text/javascript")   # pwa-suite-20261224 (lot 5)
+STATIQUES["/voyage.js"] = ("voyage.js", "text/javascript")   # pwa-suite-20261224 (lot 5) : « Pour le voyage »
+STATIQUES["/guide.js"] = ("guide.js", "text/javascript")   # pwa-suite-20261224 (lot 5) : « Ton guide », un par personne
+STATIQUES["/intel.js"] = ("intel.js", "text/javascript")   # pwa-suite-20261224 (lot 2) : intelligence de la station   # pwa-suite-20261224 : accueil vitrine
+STATIQUES["/paquet_suite.js"] = ("paquet_suite.js", "text/javascript")   # pwa-suite-20261224 (lot 4) : scripts chargés après l'ouverture (mémoire)
 STATIQUES["/paquet.js"] = ("paquet.js", "text/javascript")   # revue fluidité (1) : servi depuis la mémoire (_versions)   # pwa-suite-20261224 : affichage « cinéma »   # pwa-suite-20261224 : profils du foyer côté page   # design-20261222 : couche de design de la page
 
 
@@ -168,6 +199,15 @@ def _hotes():
 
 
 HOTES_OK = _hotes()
+
+
+def nom_distant(supp=None):
+    """Nom complet de la station par Tailscale, d'après DEMANDES_HOTES_SUPP (jamais écrit dans le code : le dépôt est publié) ; "" si absent."""
+    for x in (E.get("DEMANDES_HOTES_SUPP", "") if supp is None else supp).split(","):
+        n = x.strip().lower().rsplit(":", 1)[0]
+        if re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+\.ts\.net", n):
+            return n
+    return ""
 
 
 def log(m):
@@ -241,7 +281,73 @@ def verifier(action, jeton):
 
 # ---------------------------------------------------------------- Radarr / Sonarr
 class Erreur(Exception):
-    pass
+    """Lot « erreurs et mots » (G1) : une erreur interne porte un CODE DE CAUSE (station, tv, tv_absente, lien, demande, releve, delai) ;
+    le texte (code d'état, chemin, nom d'outil) ne sert qu'au journal. Rien de ce texte n'est envoyé au navigateur (dire_erreur)."""
+    def __init__(self, message="", cause=""):
+        super().__init__(message)
+        self.cause = cause
+
+
+# phrases de plan/maquettes-interface-20261226/etats.html (dictionnaire des phrases d'erreur) : une par cause
+CAUSES = {"station": "La médiathèque ne répond pas. Elle redémarre peut-être.",
+          "tv": "La lecture n'a pas démarré. La TV est peut-être éteinte.",
+          "tv_absente": "La TV du salon est en pause pour l'instant.",
+          "lien": "Ce titre ne se lit pas pour l'instant. Il est en cours de réparation.",
+          "demande": "La demande n'est pas partie. Rien n'a été enregistré.",
+          "releve": "Ce détail n'est pas encore relevé pour ce titre.",
+          "delai": "C'est plus long que d'habitude."}
+# filet de sécurité : texte qui trahit l'intérieur (code d'état, chemin, nom d'outil, nom d'exception, adresse)
+_TECHNIQUE = re.compile(r"HTTP \d|HTTP/|/api/|Kodi|Radarr|Sonarr|Bazarr|Prowlarr|Ombi|AllDebrid|d[ée]brideur|indexeur|release|injoignable \(|illisible sur|"
+                        r"[A-Za-z]+(Error|Exception)\b|Errno|\b\d{1,3}(\.\d{1,3}){3}\b|Traceback|://", re.I)
+
+
+def cause_de(texte):
+    """[pur] texte d'une erreur interne -> code de cause, ou "" si le texte est une phrase de la maison (affichable telle quelle)."""
+    t = str(texte or "")
+    if not _TECHNIQUE.search(t):
+        return ""
+    if re.search(r"pause d'absence", t):
+        return "tv_absente"
+    if re.search(r"Kodi|\bTV\b|\bbox\b", t, re.I):
+        return "tv"
+    if re.search(r"AllDebrid|d[ée]brideur|stream", t, re.I):
+        return "lien"
+    if re.search(r"timed? ?out|Timeout|délai", t, re.I):
+        return "delai"
+    return "station"
+
+
+def dire_erreur(e, ou="", defaut=""):
+    """-> (cause, phrase). Le détail part au journal ; l'écran reçoit la phrase de la cause. Une phrase de la maison (sans mot technique) passe telle quelle."""
+    cause = getattr(e, "cause", "") or cause_de(e) or defaut
+    if not cause:
+        return "", str(e)
+    log("erreur dite « %s »%s : %s" % (cause, (" sur " + ou) if ou else "", str(e)[:300]))
+    return cause, CAUSES.get(cause, CAUSES["station"])
+
+
+def reponse_erreur(e, ou="", defaut="", cle="message"):
+    cause, phrase = dire_erreur(e, ou, defaut)
+    r = {"ok": False, cle: phrase}
+    if cause:
+        r["cause"] = cause
+    return r
+
+
+def propre_sortie(corps):
+    """Dernier filet (toutes les routes, tous les modules) : un « message » ou une « erreur » au premier niveau d'une réponse qui porte un mot
+    technique est remplacé par la phrase de sa cause ; le texte d'origine va au journal."""
+    if not isinstance(corps, dict) or not (corps.get("ok") is False or "erreur" in corps):
+        return corps          # seules les réponses d'échec sont relues (un message de réussite peut citer une adresse)
+    for k in ("message", "erreur"):
+        v = corps.get(k)
+        if isinstance(v, str) and v:
+            c = cause_de(v)
+            if c:
+                log("réponse nettoyée (%s) : %s" % (c, v[:300]))
+                corps = dict(corps, **{k: CAUSES[c]})
+                corps.setdefault("cause", c)
+    return corps
 
 
 class CorpsInvalide(ValueError):
@@ -258,11 +364,11 @@ def http(base, chemin, methode="GET", corps=None, entetes=None, delai=30):
             t = f.read()
             return json.loads(t) if t else None
     except urllib.error.HTTPError as e:
-        raise Erreur("HTTP %s sur %s %s" % (e.code, methode, chemin.split("?")[0]))
+        raise Erreur("HTTP %s sur %s %s" % (e.code, methode, chemin.split("?")[0]), "station")
     except (urllib.error.URLError, OSError) as e:
-        raise Erreur("service injoignable (%s)" % getattr(e, "reason", e))
+        raise Erreur("service injoignable (%s)" % getattr(e, "reason", e), "delai" if isinstance(getattr(e, "reason", e), TimeoutError) else "station")
     except (ValueError, HTTPException) as e:   # pwa-bugs-20261222 : page d'erreur HTML d'un service qui redémarre, réponse tronquée (avant : 500)
-        raise Erreur("réponse illisible sur %s %s (%s)" % (methode, chemin.split("?")[0], type(e).__name__))
+        raise Erreur("réponse illisible sur %s %s (%s)" % (methode, chemin.split("?")[0], type(e).__name__), "station")
 
 
 def arr(genre, chemin, methode="GET", corps=None):
@@ -297,7 +403,7 @@ def protection(genre, t):
     racine = BIB + ("/movies/" if genre == "movie" else "/tv/")
     chemin = os.path.normpath(t.get("path", "")) + "/"
     if ".." in t.get("path", "") or not chemin.startswith(racine):
-        return False, "ce titre n'est pas dans le pool AllDebrid (disque Trident, disque USB ou autre) : suppression refusée"
+        return False, "ce titre n'est pas un titre en streaming (il est sur un disque) : suppression refusée"
     if re.search(r"trident|/var/media", chemin, re.I):
         return False, "chemin Trident ou USB : suppression refusée"
     nom = profils(genre).get(t.get("qualityProfileId"), "")
@@ -306,12 +412,12 @@ def protection(genre, t):
     for p in fichiers_titre(genre, t):
         pn = os.path.normpath(p)
         if not pn.startswith(racine) or re.search(r"trident|/var/media", pn, re.I):
-            return False, "un fichier est hors du pool AllDebrid : suppression refusée"
+            return False, "un fichier n'est pas en streaming : suppression refusée"
         if not os.path.islink(pn):
-            return False, "un fichier n'est pas un lien AllDebrid (fichier réel) : suppression refusée"
+            return False, "un fichier n'est pas un lien de lecture (fichier réel) : suppression refusée"
         cible = os.readlink(pn)
         if not cible.startswith("/mnt/debrid/") or re.search(r"trident|/var/media", cible, re.I):
-            return False, "un fichier ne pointe pas vers AllDebrid : suppression refusée"
+            return False, "un fichier ne pointe pas vers le service de lecture : suppression refusée"
     return True, ""
 
 
@@ -343,7 +449,7 @@ def affiche(t, large=False):
 # ---------------------------------------------------------------- Kodi
 def kodi(methode, params=None):
     if os.path.exists(os.environ.get("BOX_ABSENTE", "/data/box-absente.json")):   # pwa-suite-20261224 : pause d'absence de la box (socle)
-        raise Erreur("Kodi injoignable (box en pause d'absence)")
+        raise Erreur("Kodi injoignable (box en pause d'absence)", "tv_absente")
     auth = "Basic " + base64.b64encode(("%s:%s" % (KODI_USER, KODI_PASS)).encode()).decode()
     derniere = None
     for h in KODI_HOTES:
@@ -353,11 +459,11 @@ def kodi(methode, params=None):
             with urllib.request.urlopen(r, timeout=8) as f:
                 d = json.loads(f.read())
             if "error" in d:
-                raise Erreur("Kodi : %s" % d["error"].get("message", "erreur"))
+                raise Erreur("Kodi : %s" % d["error"].get("message", "erreur"), "tv")
             return d.get("result")
         except (urllib.error.URLError, OSError) as e:
             derniere = e
-    raise Erreur("Kodi injoignable (%s)" % derniere)
+    raise Erreur("Kodi injoignable (%s)" % derniere, "tv")
 
 
 def kodi_en_lecture():
@@ -407,7 +513,10 @@ def ntfy(titre, message, genre_tags, poster="", actions=None, priorite=3, clic="
     if clic:
         corps["click"] = clic
     try:
-        http(NTFY_URL, "/", "POST", corps, {"Authorization": "Bearer " + NTFY_TOKEN}, 15)
+        # ia-autour-20261225 : sujets sans téléphone abonné (nuit, essais) : aucun réveil relayé vers ntfy.sh (17 refus « 429 » le 23/12) ;
+        # le message reste sur le serveur, à l'identique, pour le bilan du matin. Même règle que lib_commun.entetes_sans_reveil().
+        sans_reveil = {"X-UnifiedPush": "1"} if corps["topic"] in ("media-nuit", "media-essai") else {}
+        http(NTFY_URL, "/", "POST", corps, dict({"Authorization": "Bearer " + NTFY_TOKEN}, **sans_reveil), 15)
     except Erreur as e:
         log("ntfy : échec (%s)" % e)
 
@@ -511,12 +620,12 @@ def supprimer(genre, t, source, avec_kodi=True):
     if avec_kodi:
         try:
             n = kodi_retirer(genre, t)
-            suite = " Fiche Kodi retirée." if n else " (aucune fiche Kodi à retirer)"
+            suite = " Fiche retirée de la box." if n else " (aucune fiche à retirer de la box)"
         except Erreur as e:
-            suite = " Kodi n'a pas pu être mis à jour (%s) : la fiche disparaîtra au prochain nettoyage." % e
+            suite = " La box n'a pas pu être mise à jour (%s) : la fiche disparaîtra au prochain nettoyage." % e
     journaliser(source, genre, nom, "supprimé")
     notes.enregistrer_suppression(genre, t.get("tmdbId"), t.get("title") or nom, t.get("year"), affiche(t), source)   # notes-20261222 : « Supprimé le JJ/MM » + « Le remettre »
-    return True, "« %s » supprimé de Radarr/Sonarr.%s" % (nom, suite)
+    return True, "« %s » supprimé de la médiathèque.%s" % (nom, suite)
 
 
 def file_attente(genre):
@@ -526,7 +635,7 @@ def file_attente(genre):
 def relancer(genre, t):
     racine = BIB + ("/movies/" if genre == "movie" else "/tv/")
     if not (os.path.normpath(t.get("path", "")) + "/").startswith(racine):
-        return False, "Titre hors du pool AllDebrid : non géré ici."
+        return False, "Ce titre n'est pas en streaming : il ne se gère pas ici."
     cmd = {"name": "MoviesSearch", "movieIds": [t["id"]]} if genre == "movie" else {"name": "SeriesSearch", "seriesId": t["id"]}
     arr(genre, "command", "POST", cmd)
     return True, "Recherche relancée pour « %s »." % libelle(t)
@@ -536,7 +645,7 @@ def annuler(genre, t, source="TV"):
     racine = BIB + ("/movies/" if genre == "movie" else "/tv/")
     nom = libelle(t)
     if not (os.path.normpath(t.get("path", "")) + "/").startswith(racine):
-        return False, "Titre hors du pool AllDebrid : refusé."
+        return False, "Ce titre n'est pas en streaming : refusé."
     if genre == "movie" and t.get("hasFile"):
         return False, "« %s » est déjà disponible : utilisez « Supprimer »." % nom
     if genre == "tv" and (t.get("statistics", {}).get("episodeFileCount") or 0) > 0:
@@ -576,6 +685,12 @@ def amel_lire():
             try:
                 with open(os.path.join(AMEL, n), encoding="utf-8") as f:
                     d = json.load(f)
+                for k in ("maj", "debut"):   # 25/12 : des tickets portent l'heure en texte (« 1798197612 ») : /w/vue et /w/demandes tombaient en 500
+                    if isinstance(d.get(k), str):
+                        try:
+                            d[k] = float(d[k])
+                        except ValueError:
+                            d[k] = 0
                 sortie[(d.get("genre"), int(d.get("id")))] = d
             except (OSError, ValueError, TypeError):
                 continue
@@ -614,15 +729,26 @@ def amel_item(genre, t, d, queue, commandes, maintenant):
     etat = d.get("etat")
     if etat == "termine":
         return ("disponible", d.get("message") or "Meilleure qualité disponible", 100) if maintenant - d.get("maj", 0) < AMEL_RECENT else None
+    if etat == "echec":   # pwa-suite-20261224 (cohérence, constat 8) : l'échec vient de la station, dit en mots simples (48 h)
+        if maintenant - d.get("maj", 0) > 48 * 3600:
+            return None
+        m = re.search(r"(\d+) prises? marqu", d.get("message") or "")
+        cause = ("%s essais refusés : la version n'était pas disponible chez le fournisseur" % m.group(1)) if m else "la version n'a pas pu être récupérée"
+        suite = " Nouvel essai plus tard, une saison à la fois." if genre == "tv" else " Nouvel essai plus tard."
+        return "echec", "Meilleure qualité : échec (%s).%s Ta version actuelle reste en place." % (cause, suite), 0
     if etat not in AMEL_ACTIFS:
         return None
     if etat == "quota":
-        return "attente", "Attente d'un créneau (limite des indexeurs)", 0
+        return "attente", "Attente d'un créneau de recherche", 0
     if etat == "envoye":
         if [q for q in queue if q.get("movieId" if genre == "movie" else "seriesId") == t["id"]]:
             code, texte, p = etat_titre(genre, t, queue, commandes, maintenant)
             return code, "Meilleure qualité : " + texte, p
-        return "attente", "Meilleure version envoyée : attente (délai 30 min)", 0
+        envoi = d.get("maj") or d.get("debut") or maintenant
+        h = time.strftime("%H:%M", time.localtime(envoi))
+        if maintenant - envoi > 2 * 3600:
+            return "attente", "Meilleure qualité : demandée à %s, rien reçu depuis plus de 2 h" % h, 0
+        return "attente", "Meilleure qualité : demandée à %s, en attente du téléchargement" % h, 0
     return "recherche", "Recherche d'une meilleure qualité…", 0
 
 
@@ -689,7 +815,7 @@ def etat_titre(genre, t, queue, commandes, maintenant):
         if st in ("failed",) or ts in ("failed", "failedPending"):
             return "echec", "Téléchargement en échec", 0
         if ts == "importBlocked" or st == "warning":
-            return "bloque", "Import bloqué : à traiter dans Radarr/Sonarr", 0
+            return "bloque", "Bloqué : la station a besoin d'un coup de main", 0
         if st == "downloadClientUnavailable":
             return "echec", "Client de téléchargement indisponible", 0
         if ts in ("importPending", "importing") or st == "completed":
@@ -718,7 +844,15 @@ def etat_titre(genre, t, queue, commandes, maintenant):
     return "introuvable", "Pas encore trouvé", 0   # design-20261222 : texte court ; l'explication (essais 12 h / repli 24 h) est derrière le (i) de la page
 
 
-ETAPES = ["Recherche", "Attente meilleure version", "Envoi AllDebrid", "Disponible"]
+def _meta_fr(genre, t):
+    """Audit E10 : titre et résumé français de la fiche (cache de dispo seulement, aucune requête) ; {} sinon."""
+    try:
+        return dispo.lire("meta", "%s:%d" % ("movie" if genre == "movie" else "tv", int(t.get("tmdbId") or 0)), 30 * 86400) or {}
+    except Exception:
+        return {}
+
+
+ETAPES = ["Recherche", "Attente meilleure version", "En route vers chez toi", "Disponible"]   # lot II (maquette, choix 7)
 ETAPE_DE = {"recherche": 0, "introuvable": 0, "pause": 0, "attente": 1, "telechargement": 2, "import": 2, "echec": 2, "bloque": 2, "disponible": 3, "partiel": 3}
 _VIT = {}          # (genre, id de file) -> (instant, sizeleft, vitesse lissée o/s)
 _PROT = {}         # (genre, id, nb fichiers) -> (instant, résultat)
@@ -897,11 +1031,11 @@ def demandes():
                     detail.append("reste %s" % duree(reste))
             etape = ETAPE_DE.get(code, 0)
             ligne = " > ".join(("[B]%s[/B]" % n if i == etape else n) for i, n in enumerate(ETAPES))
-            sortie.append({"type": genre, "id": t["id"], "titre": t.get("title", "?"), "annee": t.get("year"),
+            sortie.append({"type": genre, "id": t["id"], "titre": _meta_fr(genre, t).get("titre") or t.get("title", "?"), "annee": t.get("year"),
                            "etat": texte + (" · " + " · ".join(detail) if detail else ""), "code": code, "progres": p, "etape": etape,
                            "etapes": ETAPES, "etapes_txt": ligne, "vitesse": round(vit / 1048576, 2), "reste_s": None if reste is None else int(reste),
                            "tmdb": t.get("tmdbId"), "tvdb": t.get("tvdbId"), "poster": affiche(t), "fanart": affiche(t, True),
-                           "resume": (t.get("overview") or "")[:400], "ajoute": ajoute,
+                           "resume": (_meta_fr(genre, t).get("resume") or t.get("overview") or "")[:400], "ajoute": ajoute,
                            "supprimable": code in ("disponible", "partiel") and supprimable(genre, t),
                            "garde": (genre, t["id"]) in gard, "amelioration": bool(amel_res),
                            # design-20261222 : « À venir » (pas encore sorti en vidéo / au cinéma) distinct de « Pas encore trouvé » ;
@@ -1006,7 +1140,7 @@ def profil_auto(genre, id_, source, grab=False):
                 return "profil Local : inchangé"
             racine = BIB + ("/movies/" if genre == "movie" else "/tv/")
             if not (os.path.normpath(t.get("path", "")) + "/").startswith(racine):
-                return "hors du pool AllDebrid : inchangé"
+                return "pas en streaming : inchangé"
             cible = profil_cible(genre, t)
             if cible == PROFIL_ANIME[genre] and origine_enfants(genre, t):
                 cible = PROFIL_ANIMATION      # animé japonais demandé par le profil Enfants : on garde la VF (MULTi), pas « Anime VO »
@@ -1078,7 +1212,7 @@ def sur_webhook(genre, d):
             det = ", ".join("S%02dE%02d" % (e.get("seasonNumber", 0), e.get("episodeNumber", 0)) for e in eps[:4]) + (" …" if len(eps) > 4 else "")
         ligne = ("%s%s" % (det, " (%s)" % q if q else "")).strip()   # design-20261222 : regroupé par titre (une notification mise à jour)
         ntfy_regroupe("Version choisie", genre, t["id"], nom, ligne,   # pwa-design-20261223b : ex-« Téléchargement lancé » ; « Télécharger » = sur ce téléphone seulement (glossaire), mot de la frise de suivi
-                      ["inbox_tray"], poster, clic=PUBLIC_ARR(genre), tmdb=complet.get("tmdbId"))
+                      ["inbox_tray"], poster, clic=lien_fiche(genre, complet.get("tmdbId")), tmdb=complet.get("tmdbId"))
         return "grab notifié"
     if (genre == "movie" and ev == "Download") or (genre == "tv" and ev == "ImportComplete"):
         if d.get("isUpgrade"):
@@ -1089,9 +1223,9 @@ def sur_webhook(genre, d):
             det = ", ".join("S%02dE%02d" % (e.get("seasonNumber", 0), e.get("episodeNumber", 0)) for e in eps[:4]) + (" …" if len(eps) > 4 else "")
         ok, _ = protection(genre, complet)
         acts = (actions_disponible(genre, complet) if ok else []) + action_tv(genre, complet, d.get("episodes") if genre == "tv" else None)   # registre-20261219
-        ntfy_regroupe("Disponible", genre, t["id"], nom, det, ["white_check_mark"], poster, acts or None, clic=PUBLIC_ARR(genre), tmdb=complet.get("tmdbId"))   # design-20261222 : regroupé
+        ntfy_regroupe("Disponible", genre, t["id"], nom, det, ["white_check_mark"], poster, acts or None, clic=lien_fiche(genre, complet.get("tmdbId")), tmdb=complet.get("tmdbId"))   # design-20261222 : regroupé
         kodi_toast("Disponible", nom, poster)
-        return "import notifié" + ("" if ok else " (sans boutons : hors pool AllDebrid)")
+        return "import notifié" + ("" if ok else " (sans boutons : titre sur un disque)")
     return "ignoré"
 
 
@@ -1201,8 +1335,10 @@ def signaler_v104(c):
 # ---------------------------------------------------------------- V1-04:fin
 
 
-def PUBLIC_ARR(genre):
-    return "http://10.0.0.10:7878" if genre == "movie" else "http://10.0.0.10:8989"
+def lien_fiche(genre, tmdb):
+    """Notification touchée : la fiche du titre dans la page (jamais un outil d'administration) ; sans numéro connu : l'accueil."""
+    t = str(tmdb or "")
+    return PUBLIC + ("/#fiche/%s/%s" % ("movie" if genre == "movie" else "tv", t) if re.fullmatch(r"[1-9]\d{0,8}", t) else "/")
 
 
 # ---------------------------------------------------------------- HTTP
@@ -1269,6 +1405,7 @@ def _versions():
         if _VERS["cle"] == cle:
             return _VERS
         page = open(os.path.join(APP, "page.html"), encoding="utf-8").read()
+        page = page.replace('<meta name="nom-distant" content="">', '<meta name="nom-distant" content="%s">' % nom_distant(), 1)   # liens-20261226
 
         def rv(m):
             try:
@@ -1295,15 +1432,40 @@ def _versions():
                     if morceaux:
                         paquet = b"\n;\n".join(morceaux)
                         page = page[:ms[0].start()] + '<script src="/paquet.js?v=%s"></script><!-- %s -->' % (empreinte(paquet), " ".join(m.group(1) for m in ms)) + page[ms[-1].end():]
+        suite = b""
+        if E.get("DEMANDES_PAQUET", "1") == "1":
+            # pwa-suite-20261224 (lot 4) : ce qui n'est pas la vitrine (Bilan, récap, assistant, ARTE, « À ton retour ») arrive après
+            # l'ouverture : un second fichier chargé une fois la page affichée, même ordre ; sans le paquet, les balises restent normales
+            ms = list(re.finditer(r'<script data-plus-tard src="/([a-z_]+\.js)\?v=[^"]*"></script>', page))
+            morceaux = []
+            for m in ms:
+                try:
+                    morceaux.append(open(os.path.join(APP, m.group(1)), "rb").read())
+                except OSError:
+                    morceaux = []
+                    break
+            if morceaux:
+                suite = b"\n;\n".join(morceaux)
+                for m in reversed(ms):
+                    page = page[:m.start()] + page[m.end():]
+                i = page.rfind("</body>")
+                charge = ('<script>(function(){function go(){var s=document.createElement("script");s.src="/paquet_suite.js?v=%s";document.body.appendChild(s)}'
+                          'if(document.readyState==="complete")setTimeout(go,0);else addEventListener("load",function(){setTimeout(go,0)})})()</script><!-- %s -->'
+                          % (empreinte(suite), " ".join(m.group(1) for m in ms)))
+                page = page[:i] + charge + page[i:] if i >= 0 else page + charge
         page = page.encode()
         sw = open(os.path.join(APP, "sw.js"), encoding="utf-8").read()
         sw = re.sub(r'const CACHE = "([a-z0-9-]+)"', lambda m: 'const CACHE = "%s-%s"' % (m.group(1), empreinte(page)), sw, count=1).encode()
-        _VERS.update(cle=cle, page=page, sw=sw, paquet=paquet)
+        _VERS.update(cle=cle, page=page, sw=sw, paquet=paquet, suite=suite)
         return _VERS
 
 
 def paquet_scripts():
     return _versions().get("paquet") or b""
+
+
+def paquet_suite():
+    return _versions().get("suite") or b""
 
 
 _STAT = {}
@@ -1375,6 +1537,11 @@ class H(BaseHTTPRequestHandler):
             if v and v == empreinte(corps):   # pwa-suite-20261224 : URL à empreinte = contenu figé : cache long et immuable
                 cache = "public, max-age=31536000, immutable"
         """pwa-20261222 : gzip (texte > 1 Ko), ETag + 304 pour la page, les scripts, le manifeste et les images ; les données (JSON) restent no-store."""
+        if type_ == "application/json" and not isinstance(corps, bytes):
+            if self.command == "GET" and self.path.startswith("/w/"):
+                corps = filtre_enfants.filtrer(self, corps)
+                corps = images_loc.localiser(corps)   # lot Accueil : affiches et fonds LOCAUX partout où la station les a (repli : adresse d'origine)
+            corps = propre_sortie(masque.masquer(corps))   # pwa-suite-20261224 (lot D) : aucune valeur de clé dans une réponse ; lot « erreurs et mots » : aucun texte technique
         b = corps if isinstance(corps, bytes) else (json.dumps(corps, ensure_ascii=False).encode() if type_ == "application/json" else corps.encode())
         statique = code == 200 and self.command == "GET" and type_ in ("text/html", "text/javascript", "application/manifest+json", "image/png")
         if cache is None:
@@ -1422,7 +1589,7 @@ class H(BaseHTTPRequestHandler):
     def page(self, code, titre, texte, bouton=""):
         self.envoyer(code, PAGE % (titre, texte, bouton), "text/html")
 
-    def corps_json(self, brut=False):
+    def corps_json(self, brut=False, maxi=65536):
         if hasattr(self, "_corps"):
             c = self._corps
         else:
@@ -1430,7 +1597,7 @@ class H(BaseHTTPRequestHandler):
                 n = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 raise CorpsInvalide("longueur")
-            if n < 0 or n > 65536:      # audit-securite 22/12/2026 : une longueur négative faisait lire jusqu'à la fin du flux
+            if n < 0 or n > maxi:      # audit-securite 22/12/2026 : une longueur négative faisait lire jusqu'à la fin du flux
                 raise CorpsInvalide("longueur")
             try:
                 c = json.loads(self.rfile.read(n) or b"{}") if n else {}
@@ -1600,6 +1767,8 @@ class H(BaseHTTPRequestHandler):
                 return self.route_profil()
             self.imposer_get()
             chemin = self.path.split("?")[0]
+            if filtre_enfants.garde(self, chemin):   # lot Cohérence : un titre refusé au profil Enfants s'arrête ici, quelle que soit la route
+                return
             if foyer.route(self, "GET", chemin):   # pwa-suite-20261224 : /w/profils, /w/tv/profil, /api/tv/profil
                 return
             if recap.route(self, "GET", chemin):   # pwa-suite-20261224 : récap
@@ -1608,11 +1777,27 @@ class H(BaseHTTPRequestHandler):
                 return
             if homecinema.route(self, "GET", chemin):   # pwa-suite-20261224 : « Ma chaîne home cinéma », ligne « Son »
                 return
+            if sorties_cal.route(self, "GET", chemin):   # pwa-suite-20261224 (lot 2) : Sorties
+                return
+            if push.route(self, "GET", chemin) or notifs.route(self, "GET", chemin) or gestes.route(self, "GET", chemin) or memesaga.route(self, "GET", chemin) or dejavu.route(self, "GET", chemin):   # push-20261225, lot Notifications
+                return
+            if accueil.route(self, "GET", chemin):   # pwa-suite-20261224 (lot Accueil) : Reprendre, Nouveau chez toi, Pour toi, Collections
+                return
+            if images_loc.route(self, "GET", chemin):   # pwa-suite-20261224 (lot Accueil) : images locales en lecture seule
+                return
+            if mediatheque.route(self, "GET", chemin):   # pwa-suite-20261224 (lot 1) : vue « Médiathèque »
+                return
+            if serie.route(self, "GET", chemin):   # pwa-suite-20261224 (lot A) : qualité par saison
+                return
             if regarder.route(self, "GET", chemin):   # pwa-suite-20261224 : feuille « Versions et qualité »
                 return
             if arte.route(self, "GET", chemin):   # pwa-suite-20261224 : « Documentaires ARTE »
                 return
             if retour.route(self, "GET", chemin):   # pwa-suite-20261224 : « À ton retour »
+                return
+            if facon.route(self, "GET", chemin):   # pwa-suite-20261224 (lot 5) : « Ma façon de regarder »
+                return
+            if intelligence.route(self, "GET", chemin):   # pwa-suite-20261224 (lot 2) : /w/intel/*
                 return
             if monde.route(self, "GET", chemin):   # pwa-suite-20261224 : « Vient de sortir »
                 return
@@ -1622,6 +1807,8 @@ class H(BaseHTTPRequestHandler):
                 f, ct = STATIQUES[chemin]
                 if chemin == "/paquet.js":
                     return self.envoyer(200, paquet_scripts(), ct)
+                if chemin == "/paquet_suite.js":
+                    return self.envoyer(200, paquet_suite(), ct)
                 if chemin == "/sw.js":   # pwa-suite-20261224 : nom du cache dérivé de l'empreinte de la page et de ses scripts
                     return self.envoyer(200, sw_versionne(), ct)
                 return self.envoyer(200, lire_statique(f), ct)
@@ -1704,7 +1891,7 @@ class H(BaseHTTPRequestHandler):
             if getattr(self, "_coupe", False) or isinstance(e, (BrokenPipeError, ConnectionResetError)):   # pwa-bugs-20261222 : client parti
                 return
             log("GET erreur : %r" % (e,))
-            return self.envoyer(500, {"erreur": "erreur interne"})
+            return self.envoyer(500, {"erreur": CAUSES["station"], "cause": "station"})
 
     def do_HEAD(self):
         """Lot 4 : VLC / Infuse / iOS sondent parfois le fichier par HEAD avant de lire (seules les routes du fichier répondent)."""
@@ -1725,7 +1912,7 @@ class H(BaseHTTPRequestHandler):
             if getattr(self, "_coupe", False) or isinstance(e, (BrokenPipeError, ConnectionResetError)):
                 return
             log("HEAD erreur : %r" % (e,))
-            return self.envoyer(500, {"erreur": "erreur interne"})
+            return self.envoyer(500, {"erreur": CAUSES["station"], "cause": "station"})
 
     def do_POST(self):
         dispo._ESSAI.oui = self.headers.get("X-Essai-Navigateur") == "1"   # pwa-qualite-20261223 : essai : aucune recherche d'indexeur lancée
@@ -1743,6 +1930,8 @@ class H(BaseHTTPRequestHandler):
                 return
             if regarder.route_choix(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224 : décision « À choisir »
                 return
+            if facon.route(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224 (lot 5) : « Ma façon de regarder »
+                return
             if journal.route(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224 : erreurs de la page (local seulement)
                 return
             oublier_titres()   # pwa-suite-20261224 : une action ou un webhook peut changer la liste « En cours »
@@ -1752,6 +1941,8 @@ class H(BaseHTTPRequestHandler):
             if reperes.route(self, "POST", self.path.split("?")[0]):   # reperes-20261219 : POST /api/reperes/signaler (jeton)
                 return
             if assistant.route(self, "POST", self.path.split("?")[0]):   # assistant-20261219
+                return
+            if push.route(self, "POST", self.path.split("?")[0]) or notifs.route(self, "POST", self.path.split("?")[0]) or gestes.route(self, "POST", self.path.split("?")[0]) or dejavu.route(self, "POST", self.path.split("?")[0]):   # push-20261225, lot Notifications
                 return
             if vus.route(self, "POST", self.path.split("?")[0]):   # pwa-vus-20261222 : /w/vus/marquer, /w/vus/annuler, /w/vus/masquer
                 return
@@ -1771,7 +1962,7 @@ class H(BaseHTTPRequestHandler):
             if m:
                 if not self.autorise_webhook():
                     return self.envoyer(401, {"erreur": "non autorisé"})
-                return self.envoyer(200, {"resultat": sur_webhook("movie" if m.group(1) == "radarr" else "tv", self.corps_json())})
+                return self.envoyer(200, {"resultat": sur_webhook("movie" if m.group(1) == "radarr" else "tv", self.corps_json(maxi=4 << 20))})   # une saison entière importée dépasse 64 Ko (400 des 25/12 12:20 et 16:32) ; jeton vérifié avant la lecture
             if self.path == "/api/ma-liste":   # FINITIONS-KODI 19/12 : « + Ma liste » / retrait depuis Kodi
                 if not self.autorise_api():
                     return self.envoyer(401, {"erreur": "non autorisé"})
@@ -1782,7 +1973,7 @@ class H(BaseHTTPRequestHandler):
                 except (TypeError, ValueError):
                     tmdb = 0
                 if genre not in ("movie", "tv") or tmdb <= 0 or profil not in ("parent", "enfants") or c.get("action") not in ("ajouter", "retirer"):
-                    return self.envoyer(400, {"ok": False, "message": "requête invalide"})
+                    return self.envoyer(400, {"ok": False, "message": "Cette demande n'a pas été comprise."})
                 portail.liste_modifier(profil, genre, tmdb, c["action"] == "ajouter")
                 return self.envoyer(200, {"ok": True, "dans_liste": c["action"] == "ajouter"})
             if self.path == "/w/action":
@@ -1815,15 +2006,15 @@ class H(BaseHTTPRequestHandler):
                 return
             return self.envoyer(404, {"erreur": "inconnu"})
         except Erreur as e:
-            return self.envoyer(502, {"ok": False, "message": "Erreur : %s" % e})
+            return self.envoyer(502, reponse_erreur(e, "POST " + self.path.split("?")[0][:60], "station"))
         except (ValueError, TypeError) as e:     # pwa-bugs-20261222 : corps non JSON ou pas un objet (CorpsInvalide), champ de mauvais type (avant : 500)
             log("POST %s : requête invalide (%r)" % (self.path.split("?")[0][:40], e))
-            return self.envoyer(400, {"ok": False, "message": "requête invalide"})
+            return self.envoyer(400, {"ok": False, "message": "Cette demande n'a pas été comprise."})
         except Exception as e:
             if getattr(self, "_coupe", False) or isinstance(e, (BrokenPipeError, ConnectionResetError)):
                 return
             log("POST erreur : %r" % (e,))
-            return self.envoyer(500, {"ok": False, "message": "Erreur interne"})
+            return self.envoyer(500, {"ok": False, "cause": "station", "message": CAUSES["station"]})
 
     def bouton(self, action, jeton):
         d, err = verifier(action, jeton)
@@ -1837,19 +2028,20 @@ class H(BaseHTTPRequestHandler):
         try:
             t = titre_par_id(d["g"], d["i"])
             if t is None:
-                ok, msg = False, "« %s » n'existe plus dans Radarr/Sonarr." % d["t"]
+                ok, msg = False, "« %s » n'existe plus dans la médiathèque." % d["t"]
             else:
                 ok, msg = supprimer(d["g"], t, "ntfy")
         except Erreur as e:
             liberer(d["n"])
-            ok, msg = False, "Échec temporaire (%s), le lien reste utilisable." % e
+            log("bouton %s : %s" % (action, e))
+            ok, msg = False, "La médiathèque ne répond pas pour l'instant : le lien reste utilisable."
         ntfy("Supprimé" if ok else "Suppression refusée", msg, ["wastebasket"] if ok else ["no_entry"])
         return self.page(200 if ok else 422, "Supprimé" if ok else "Refusé", msg.replace("<", "&lt;"))
 
     def action_web(self, c):
         genre, action = c.get("type"), c.get("action")
         if genre not in ("movie", "tv") or action not in ("relancer", "annuler", "supprimer", "garder", "ameliorer"):
-            return self.envoyer(400, {"ok": False, "message": "requête invalide"})
+            return self.envoyer(400, {"ok": False, "message": "Cette demande n'a pas été comprise."})
         t = titre_par_id(genre, c.get("id"))
         if t is None:
             return self.envoyer(200, {"ok": False, "message": "Ce titre n'existe plus."})
@@ -1874,7 +2066,7 @@ class H(BaseHTTPRequestHandler):
         try:
             return 200, api_chemin(genre, un("tmdb"), int(un("s")) if un("s") else None, int(un("e")) if un("e") else None)
         except Erreur as e:
-            return 502, {"ok": False, "erreur": str(e)}
+            return 502, reponse_erreur(e, "chemin", "station", "erreur")
 
     def api_dispo(self, chemin, q):
         un = lambda k, d="": (q.get(k) or [d])[0]
@@ -1894,7 +2086,7 @@ class H(BaseHTTPRequestHandler):
             s = dispo.statut(genre, int(un("tmdb")), min(int(un("attendre", "0") or 0), 60), un("approfondi") == "1", un("forcer") == "1")
             return self.envoyer(200, s)
         except (dispo.Erreur, Erreur) as e:
-            return self.envoyer(502, {"erreur": str(e)})
+            return self.envoyer(502, reponse_erreur(e, chemin, "", "erreur"))
 
     def api_dispo_post(self, chemin, c):
         try:
@@ -1925,7 +2117,7 @@ class H(BaseHTTPRequestHandler):
             return self.envoyer(400, {"ok": False, "message": "type invalide"})
         t = trouver(genre, c.get("tmdb_id") or None, c.get("tvdb_id") or None, c.get("imdb_id") or None, c.get("id"))
         if t is None:
-            return self.envoyer(200, {"ok": False, "refuse": True, "message": "Titre introuvable dans Radarr/Sonarr (disque USB de la box ou hors pile) : suppression refusée."})
+            return self.envoyer(200, {"ok": False, "refuse": True, "message": "Titre introuvable dans la médiathèque : suppression refusée."})
         if action == "supprimer":
             ok, msg = supprimer(genre, t, "TV", avec_kodi=c.get("kodi", True) is not False)
             return self.envoyer(200, {"ok": ok, "refuse": not ok, "message": msg, "titre": libelle(t)})
@@ -1947,6 +2139,7 @@ def main():
     dispo.init({"log": log, "arr": arr, "Erreur": Erreur, "affiche": affiche, "etat_titre": etat_titre, "liste_titres": titres_demandes,
                 "file_attente": file_attente, "kodi": kodi})
     gouts.init({"log": log, "arr": arr, "kodi": kodi, "ntfy": ntfy_gouts, "fabriquer": fabriquer, "verifier": verifier, "consommer": consommer})
+    memesaga.init({"arr": arr, "dispo": dispo, "portail": portail})
     portail.init({"log": log, "arr": arr, "Erreur": Erreur, "dispo": dispo, "demandes": demandes, "profils": profils, "journaliser": journaliser,
                   "API_TOKEN": API_TOKEN, "vider_cache": lambda: _CACHE.update(t=0)})
     options.init({"log": log, "arr": arr, "Erreur": Erreur, "dispo": dispo, "demandes": demandes, "profils": profils, "journaliser": journaliser,
@@ -1960,7 +2153,10 @@ def main():
     telecommande.init({"log": log})   # pwa-20261222
     mobile.init({"log": log, "arr": arr, "Erreur": Erreur, "journaliser": journaliser})   # pwa-20261222 lot 4
     https_ = tls.demarrer(H, log)   # assistant-20261219 : HTTPS (8484 sur la station ; certificat de l'autorité de la maison)   # pwa-flux-20261223 : serveur gardé pour l'arrêt propre
-    reperes.init({"log": log, "arr": arr, "dispo": dispo})   # reperes-20261219
+    reperes.init({"log": log, "arr": arr, "dispo": dispo})
+    sorties_cal.init({})   # pwa-suite-20261224 (lot 2)
+    mediatheque.init({"titres": titres_demandes})   # pwa-suite-20261224 (lot 1)
+    serie.init({"log": log, "dispo": dispo})   # pwa-suite-20261224 (lot A)   # reperes-20261219
     for m_ in (collec, retro):   # collections-20261219 (lecture seule)
         if m_:
             m_.init({"log": log, "dispo": dispo})

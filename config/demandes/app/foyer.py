@@ -528,13 +528,13 @@ def semaine(cle=None):
     out = {}
     for e in retro.evenements()[0]:
         iy, iw, _ = e["date"].isocalendar()
-        if (iy, iw) != (y, w):
+        if (iy, iw) != (y, w) or e.get("marque"):       # un marquage n'est pas une séance (contrat « vus »)
             continue
         q = e.get("qui") or "parent"
         c = out.setdefault(q, {"minutes": 0, "episodes": 0, "films": 0})
         c["minutes"] += round(e["min"])
-        c["episodes"] += 1 if e["type"] == "episode" else 0
-        c["films"] += 1 if e["type"] == "movie" else 0
+        c["episodes"] += 1 if e["type"] == "episode" and e.get("compte", True) else 0
+        c["films"] += 1 if e["type"] == "movie" and e.get("compte", True) else 0
     return {"semaine": cle, "profils": out}
 
 

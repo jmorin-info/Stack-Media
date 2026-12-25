@@ -103,7 +103,7 @@ bh = B.composer_profil(faits(), "camille", "parent", SUJETS)
 print("--- Parent ---\n%s\n%s\n--- Camille ---\n%s\n%s\n---" % (bj["titre"], bj["texte"], bh["titre"], bh["texte"]))
 tj, th = bj["texte"], bh["texte"]
 verifier("Parent : la première ligne dit l'essentiel (« 2 nouveautés pour toi, rien à faire. »)", tj.splitlines()[0] == "2 nouveautés pour toi, rien à faire.")
-verifier("Parent : sa demande d'avant les profils est à lui ; la demande d'Camille ne l'est pas", "Ta demande est arrivée : Premier Contact (2016)." in tj and "Mariage" not in tj.split("Foyer")[0])
+verifier("Parent : sa demande d'avant les profils est à lui ; la demande de Camille ne l'est pas", "Ta demande est arrivée : Premier Contact (2016)." in tj and "Mariage" not in tj.split("Foyer")[0])
 verifier("Parent : nouveaux épisodes de la série qu'il a en cours, pas ceux de Série exemple", "Nouveaux épisodes de tes séries : Nocturne (saison 1, épisodes 9 et 10)." in tj and "Série exemple" not in tj.split("Foyer")[0])
 verifier("Parent : « Ce soir » (épisodes attendus de sa liste, sortie prévue, séance de la semaine)",
          "Ce soir : Harry Potter (saison 1, épisodes 1 et 2, attendu vers 14 h) ; Aquaman (sortie prévue aujourd'hui) ; la séance de la semaine est prête." in tj)
@@ -114,7 +114,7 @@ verifier("Camille : un seul nouvel épisode, dit simplement", "Nouvel épisode :
 verifier("Camille : ni santé, ni point à regarder, ni point sans urgence", not re.search(r"Santé|À regarder|À voir|Déjà signalé|Aussi|fichiers à vérifier|quota", th))
 verifier("Camille : la séance de la semaine dans « Ce soir », pas l'épisode de Parent", "Ce soir : la séance de la semaine est prête." in th)
 verifier("ligne Foyer courte, pour les deux, sans redire ce qui est déjà dit au profil",
-         "Foyer : 3 films et 23 épisodes arrivés" in tj and "Foyer : 3 films et 23 épisodes arrivés" in th and "1 film et 2 épisodes remplacés par une meilleure version" in th
+         re.search(r"Foyer : 3 films( \([^)]*\))? et 23 épisodes( \([^)]*\))? arrivés", tj) and re.search(r"Foyer : 3 films( \([^)]*\))? et 23 épisodes( \([^)]*\))? arrivés", th) and "1 film et 2 épisodes remplacés par une meilleure version" in th
          and "Nocturne" not in tj.split("Foyer : ")[1].splitlines()[0])
 verifier("administrateur : santé en une ligne quand tout va bien", "Santé : tout va bien (tests, sauvegarde, disques)." in tj)
 verifier("défaut du 24/12 corrigé : « budgets des indexeurs » n'est plus « À regarder » (dit une fois, sans urgence, en mots simples)",
@@ -193,19 +193,20 @@ verifier("journée chargée : 10 lignes au plus, l'action et les nouveautés gar
 
 # ------------------------------------------------------------------ 5. plan d'envoi, interrupteur, dimanche
 plan = B.plan_envoi(faits(), ETAT)
-verifier("personne n'a changé d'abonnement : le sujet commun garde le bilan de l'administrateur, chaque adulte a le sien sur son sujet",
-         [(x["profil"], x["sujet"]) for x in plan] == [("parent", "media-parent"), ("parent", None), ("camille", "media-camille")])
+# ia-autour-20261225 : une seule publication par adulte (avant : l'administrateur non abonné avait aussi son sujet, mot pour mot)
+verifier("personne n'a changé d'abonnement : le sujet commun garde le bilan de l'administrateur (une seule fois), chaque autre adulte a le sien sur son sujet",
+         [(x["profil"], x["sujet"]) for x in plan] == [("parent", None), ("camille", "media-camille")])
 verifier("aucun bilan pour le profil Enfants", "enfants" not in [x["profil"] for x in plan])
 e2 = copy.deepcopy(ETAT)
 e2["profils"]["parent"]["abonne"] = True
 verifier("administrateur déclaré abonné : son bilan quitte le sujet commun (pas de doublon)",
          [(x["profil"], x["sujet"]) for x in B.plan_envoi(faits(), e2)] == [("parent", "media-parent"), ("camille", "media-camille")])
 e3 = {"actif": True, "admin": "parent", "profils": {"parent": {"sujet": "media-parent", "abonne": False}}}
-verifier("profil adulte sans sujet déclaré : pas d'envoi pour lui, le reste inchangé", [(x["profil"], x["sujet"]) for x in B.plan_envoi(faits(), e3)] == [("parent", "media-parent"), ("parent", None)])
+verifier("profil adulte sans sujet déclaré : pas d'envoi pour lui, le reste inchangé", [(x["profil"], x["sujet"]) for x in B.plan_envoi(faits(), e3)] == [("parent", None)])   # ia-autour-20261225 : une seule fois
 dim = B.plan_envoi(dict(faits(), fin=FIN + 3 * 86400, debut=FIN + 2 * 86400), ETAT, {"camille": [{"nouveautes": 2, "demandes": 1, "episodes": 6, "foyer_films": 5, "foyer_episodes": 15}]})
 sem = [x for x in dim if x["sorte"] == "semaine" and x["profil"] == "camille"]
 print("--- Ta semaine (Camille) ---\n%s\n%s\n---" % (sem[0]["bilan"]["titre"], sem[0]["bilan"]["texte"]) if sem else "pas de bilan de la semaine")
-verifier("dimanche : un bilan de la semaine par profil, en plus du bilan du matin", len([x for x in dim if x["sorte"] == "semaine"]) == 3 and len(sem) == 1)
+verifier("dimanche : un bilan de la semaine par profil, en plus du bilan du matin", len([x for x in dim if x["sorte"] == "semaine"]) == 2 and len(sem) == 1)   # ia-autour-20261225 : un par adulte (3 avant : doublon de l'administrateur)
 verifier("« Ta semaine » : trois chiffres additionnés et la semaine suivante",
          bool(sem) and sem[0]["bilan"]["texte"].splitlines()[0] == "Cette semaine : 5 nouveautés pour toi, 7 nouveaux épisodes de tes séries, 8 films et 38 épisodes pour tout le foyer."
          and sem[0]["bilan"]["titre"] == "Ta semaine : 5 nouveautés pour toi" and "Semaine prochaine : " in sem[0]["bilan"]["texte"]
@@ -229,7 +230,7 @@ open(par, "w").write('{"t":1,"type":"movie","tmdb":11,"profil":"parent","titre":
                      '{"t":3,"type":"movie","tmdb":13,"profil":"parent","titre":"y"}\n{"t":4,"type":"tv","tmdb":14,"profil":"enfants","titre":"z"}\n')
 JOUR, NUIT = datetime.datetime(2026, 12, 25, 14, 0), datetime.datetime(2026, 12, 25, 2, 0)
 verifier("demandeur lu dans « demandé par » (la dernière demande l'emporte, ligne abîmée ignorée)", nc.demandeur("movie", 11) == "camille" and nc.demandeur("movie", 99) is None and nc.demandeur("x", "y") is None)
-verifier("« Disponible » d'une demande d'Camille, le jour : son sujet sonne (pas le sujet commun)", nc.sujet_demande("Disponible", "movie", 11, JOUR) == "media-camille")
+verifier("« Disponible » d'une demande de Camille, le jour : son sujet sonne (pas le sujet commun)", nc.sujet_demande("Disponible", "movie", 11, JOUR) == "media-camille")
 verifier("« Disponible » d'une demande de Parent, pas encore déclaré abonné : sujet commun, comme avant", nc.sujet_demande("Disponible", "movie", 13, JOUR) is None)
 verifier("demandeur inconnu ou profil enfant : repli sur le sujet commun", nc.sujet_demande("Disponible", "movie", 99, JOUR) is None and nc.sujet_demande("Disponible", "tv", 14, JOUR) is None
          and nc.sujet_demande("Disponible", None, None, JOUR) is None)
@@ -299,7 +300,7 @@ def envoyer(*a, **k):
 
 
 ok, m = envoyer("Nouvel épisode : Série exemple S23E07", "Série exemple S23E07 est disponible dans Kodi (1 h après sa sortie).", 3, ["tv"], categorie="ajout", fiche=("tv", 90001))
-verifier("nouvel épisode d'une série d'Camille (abonnée) : son sujet sonne, pas le sujet commun ; texte simple",
+verifier("nouvel épisode d'une série de Camille (abonnée) : son sujet sonne, pas le sujet commun ; texte simple",
          ok and [(x["topic"], x["priority"]) for x in m] == [("media-camille", 3)] and m[0]["title"] == "Série exemple : nouvel épisode" and "Kodi" not in m[0]["message"])
 ok, m = envoyer("Nouvel épisode : Série exemple S23E07", "Série exemple S23E07 est disponible dans Kodi (2 h après sa sortie).", 3, ["tv"], categorie="ajout", fiche=("tv", 90001))
 verifier("même épisode une 2e fois : aucune nouvelle sonnerie sur son sujet", ok and m == [])
@@ -352,12 +353,13 @@ json.dump(ETAT, open(etat_f, "w"))
 n = len(MSG)
 code = B.main(["--envoyer"])
 env = MSG[n:]
-verifier("envoi réel simulé : 3 messages (Parent sur son sujet et sur le sujet commun, Camille sur le sien), tous sans son",
-         code == 0 and sorted(x["topic"] for x in env) == ["media", "media-camille", "media-parent"] and all(x["priority"] == 2 for x in env))
-verifier("le sujet commun et le sujet de Parent portent le même bilan ; celui d'Camille est le sien",
-         len({x["message"] for x in env if x["topic"] != "media-camille"}) == 1 and "Série exemple" in next(x["message"] for x in env if x["topic"] == "media-camille"))
+# ia-autour-20261225 : 2 messages (avant 3 : le bilan de Parent partait aussi, mot pour mot, sur son sujet auquel il n'est pas abonné)
+verifier("envoi réel simulé : 2 messages (Parent sur le sujet commun seulement, Camille sur le sien), tous sans son",
+         code == 0 and sorted(x["topic"] for x in env) == ["media", "media-camille"] and all(x["priority"] == 2 for x in env))
+verifier("le bilan de Parent n'est publié qu'une fois ; celui de Camille est le sien",
+         len([x for x in env if x["topic"] != "media-camille"]) == 1 and "Série exemple" in next(x["message"] for x in env if x["topic"] == "media-camille"))
 h = [json.loads(l) for l in open(tmp + "/etat/historique.jsonl", encoding="utf-8")]
-verifier("historique : un passage, le détail par profil, les chiffres du jour", len(h) == 1 and h[0]["envoye"] and len(h[0]["profils"]) == 3 and h[0]["profils"][-1]["chiffres"]["episodes"] == 1
+verifier("historique : un passage, le détail par profil, les chiffres du jour", len(h) == 1 and h[0]["envoye"] and len(h[0]["profils"]) == 2 and h[0]["profils"][-1]["chiffres"]["episodes"] == 1
          and "### camille, sujet media-camille" in open(tmp + "/etat/historique.md", encoding="utf-8").read())
 verifier("mémoire des points écrite après un envoi réussi", os.path.exists(tmp + "/etat/points.json") and any("quota" in k for k in json.load(open(tmp + "/etat/points.json"))))
 n = len(MSG)

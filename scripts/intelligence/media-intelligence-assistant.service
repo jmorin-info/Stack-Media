@@ -1,0 +1,11 @@
+[Unit]
+Description=Assistant de la page : mesures par jour (sans texte des demandes) et catalogue du moteur de critères (recherche par phrase) (ia-autour-20261225)
+Documentation=file:///srv/media-stack/plan/ia-autour-20261225/AMELIORATION-2.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/intelligence/assistant_mesures.py --appliquer
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/intelligence/criteres.py --appliquer
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=2min

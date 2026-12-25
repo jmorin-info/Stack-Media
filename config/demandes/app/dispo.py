@@ -16,6 +16,7 @@ Aucun secret n'est journalisé."""
 import datetime, hashlib, json, os, queue, re, sqlite3, threading, time, unicodedata
 import urllib.error, urllib.parse, urllib.request
 import monde   # pwa-suite-20261224 : dates de sortie mondiales (/data/sorties/monde.json)
+import versions_lib   # pwa-suite-20261224 (lot F) : versions allégées écartées, étiquette de langue lue après le titre
 
 E = os.environ
 CTX = {}
@@ -305,12 +306,12 @@ def categorie(m):
 
 
 def langue_release(nom):
-    n = " " + norm(nom) + " "
+    n = " " + norm(versions_lib.partie_etiquettes(nom)) + " "   # lot F (A2) : « The French Dispatch » en VO n'est pas une VF
     if " multi " in n:
         return "multi"
-    if re.search(r" (vostfr|subfrench|vost|stfr|st fr|sub fr|subfr) ", n):
+    if re.search(r" (vostfr|subfrench|vost|stfr|st fr|sub fr|subfr|fastsub|fansub|french subs?) ", n):   # lot II (A4, A6)
         return "vostfr"
-    if re.search(r" (vff|vf2|vfi|vfq|vqf|vf|truefrench|french|fr) ", n):
+    if re.search(r" (vff|vf2|vfi|vfq|vqf|vof|voq|vfb|vf|truefrench|french|fr) ", n):   # lot II (A5)
         return "vf"
     return "vo"
 
@@ -368,7 +369,7 @@ def candidats(releases, m, genre, s, e):
     cat, res, vus = categorie(m), [], set()
     for r in releases:
         nom = r.get("title") or ""
-        if REJET.search(nom):
+        if REJET.search(nom) or versions_lib.est_allegee(nom):   # lot F (A1) : jamais de version allégée (règle de jmorin)
             continue
         ok, kind = correspond(nom, m, genre, s, e)
         if not ok:
@@ -384,8 +385,10 @@ def candidats(releases, m, genre, s, e):
             continue
         vus.add(cle)
         dernier = 1 if (lg == "vf" and cat != "fr") else 0
+        # lot II (A3) : à langue égale, les MULTi se départagent par le doublage : VF2, puis VFF, puis VFQ (puis le reste)
+        dbl = {"VF2": 3, "VFF": 2, "VFQ": 1}.get(versions_lib.langues_nom(nom).get("vf_type") or "", 0) if lg in ("multi", "vf") else 0
         res.append({"r": r, "nom": nom, "kind": kind, "lang": lg, "hash": h, "tier": a["tier"],
-                    "cle": (-dernier, a["tier"], SCORE_LANGUE[cat][lg], 1 if kind != "pack" else 0, r.get("seeders") or 0)})
+                    "cle": (-dernier, a["tier"], SCORE_LANGUE[cat][lg], dbl, 1 if kind != "pack" else 0, r.get("seeders") or 0)})
     res.sort(key=lambda x: x["cle"], reverse=True)
     return res
 
@@ -549,6 +552,7 @@ def verifier(genre, tmdb, m, approfondi=False):
                 x = ok_lot[0]
                 # 19/12/2026 (portails) : taille et autres versions prêtes du même lot, pour le choix « Regarder / Télécharger » (aucune requête en plus)
                 return {"ok": True, "release": x["nom"][:120], "langue": x["lang"], "indexeur": nom_idx, "nb": nb, "approfondi": approfondi,
+                        "allegees_ecartees": sum(1 for r in pool if versions_lib.est_allegee(r.get("title"))),
                         "taille": x["r"].get("size") or 0,
                         "options": [{"release": y["nom"][:160], "taille": y["r"].get("size") or 0, "langue": y["lang"]} for y in ok_lot[:3]]}
         return None
@@ -597,6 +601,19 @@ def kodi_tmdb(genre):
     return memo("kodi:" + genre, 300, f) or set()
 
 
+def episodes_txt(t):
+    """Audit E4 : « 49 épisodes sur 293 » : le dénominateur compte TOUS les épisodes des saisons (hors spéciaux), pas seulement les suivis."""
+    st = t.get("statistics") or {}
+    n = st.get("episodeFileCount") or 0
+    tot = sum(((x.get("statistics") or {}).get("totalEpisodeCount") or 0) for x in t.get("seasons") or [] if (x.get("seasonNumber") or 0) > 0)
+    if not t.get("seasons"):
+        tot = st.get("totalEpisodeCount") or 0
+    tot = max(tot, n)
+    if not tot:
+        return "%d épisode%s" % (n, "s" if n > 1 else "")
+    return ("%d épisodes sur %d" % (n, tot)) if n < tot else ("les %d épisodes" % tot if tot > 1 else "1 épisode")
+
+
 def local(genre, tmdb):
     """-> dict {code: 'bib'|'encours', ...} ou None."""
     t = next((x for x in titres_arr(genre) if x.get("tmdbId") == tmdb), None)
@@ -606,7 +623,7 @@ def local(genre, tmdb):
         if a_fichier:
             det = ""
             if genre == "tv" and stats.get("episodeCount"):
-                det = "%d/%d épisodes" % (stats.get("episodeFileCount", 0), stats.get("episodeCount", 0))
+                det = episodes_txt(t)   # audit E4
             return {"code": "bib", "detail": det}
         code, texte, p = CTX["etat_titre"](genre, t, file_arr(genre), [], time.time())
         if code in ("disponible", "partiel"):
@@ -720,8 +737,8 @@ def composer(genre, tmdb, m, loc, vf):
     ver = datetime.datetime.fromtimestamp(vf["maj"]).strftime("%d/%m %H:%M") if vf.get("maj") else None
     if vf.get("ok"):
         lg = {"multi": "VO + VF", "vostfr": "VO sous-titrée", "vo": "VO", "vf": "VF seule"}.get(vf.get("langue"), "")
-        det = "Disponible maintenant" + (" (%s)" % lg if lg else "")
-        return dict(base, code="dispo", badge="Dispo", detail=det, langue=vf.get("langue"), verifie=vf.get("maj"), release=vf.get("release"), indexeur=vf.get("indexeur"),
+        det = "Trouvable tout de suite" + (" (%s)" % lg if lg else "")   # pwa-suite-20261224 (cohérence, constat 19) : « disponible » = chez toi
+        return dict(base, code="dispo", badge="Trouvable", detail=det, langue=vf.get("langue"), verifie=vf.get("maj"), release=vf.get("release"), indexeur=vf.get("indexeur"),
                     taille=vf.get("taille"), options=vf.get("options"))
     extra = ""
     if genre == "movie" and cin and cin <= a and not (jour(m.get("vid_monde")) and jour(m["vid_monde"]) <= a):

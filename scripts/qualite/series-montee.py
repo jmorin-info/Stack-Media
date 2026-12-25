@@ -2,11 +2,11 @@
 """series-montee.py : montee de qualite des SERIES, progressive et bornee (22/12/2026, decision de jmorin : « go pour tout »).
 
 Trois usages, tous par le mecanisme existant (ameliorer.traiter_serie : packs de saison UNIQUE, release en cache AllDebrid, langues
-conformes, aucune piste VF/VO perdue, ancien fichier en corbeille Sonarr 30 j) :
+conformes, aucune piste VF/VO perdue, ancien fichier en corbeille Sonarr, Q.corbeille_jours() : 14 j) :
   --recentes   saisons recentes surveillees dont les episodes ne l'etaient pas (House of the Dragon S3, The Last of Us S2, Black Mirror S7,
                The Terror S3) : profil « 2160p Remux/WEB VO (series recentes) » (HotD, TLoU) ou « 1080p VO (series SD, montee progressive) »,
                episodes de CETTE saison surveilles, recherche etalee (une serie par passage, budget de fond).
-  --episodes   episodes illisibles / tronques (DBZ S05E26, Naruto Shippuden S13E10, Breaking Bad S04E08 et E09) : ancien fichier mis a la
+  --episodes   episodes illisibles / tronques (DBZ S05E26, Naruto Shippuden S13E10, cas réel de deux épisodes) : ancien fichier mis a la
                corbeille Sonarr (jamais supprime), puis UNE recherche ciblee de l'episode (release en cache, langues conformes).
   --appliquer  passage nocturne : au plus N series SD (defaut 2) de la liste, dans l'ordre, sous 3 gardes : budget de fond <= 150 req/h,
                <= 2 series « en cours » (envoyees, pas encore importees), espace Trident (croissance estimee + reserve 350 Go).
@@ -23,8 +23,14 @@ Etat : config/qualite/series-montee.json. Retour : --retour remet le profil « L
 import collections, fcntl, glob, json, os, re, shutil, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qualite_lib as Q
+import image_origine as IO
 import choix_manuel
 import ameliorer as A
+try:                                                             # ia-autour-20261225 : la décision est DITE (journal de nuit), jamais devinée
+    sys.path.append('/srv/media-stack/scripts/intelligence'); import journal_ecrire as JE
+except Exception:                                                # le journal ne doit jamais empêcher la tâche de tourner
+    class JE:
+        decision = staticmethod(lambda *a, **k: False)
 
 ETAT = Q.DONNEES + '/series-montee.json'
 JOURNAL = Q.DONNEES + '/series-montee.log'
@@ -46,6 +52,16 @@ GO_PAR_MIN_1080 = 0.0676              # mesure du 24/12 : mediane de 580 episode
 ALLEGEE = re.compile(r'(?i)(\bhd[ ._-]?light\b|\b4k[ ._-]?light\b|\bmhd\b|\bmini[ ._-]?hd\b|\bhdlite\b)')   # jamais de version allegee
 
 def L(m): Q.log(m, JOURNAL)
+
+def dire(sid, titre, etat, msg, saison=None, abime=False):
+    """ia-autour-20261225 : décision dite au journal de nuit ; ne lève jamais, ne change aucune règle. « refuse » (choix de jmorin) : rien à dire."""
+    bas = (msg or '').lower()
+    d = {'envoye': ('demande', 'entretien', 'le fichier était abîmé') if abime else ('demande', 'qualite', 'une meilleure version existait'),
+         'termine': ('ameliore', 'qualite', 'une meilleure version existait'), 'espace': ('laisse', 'place', 'il ne restait pas assez de place sur les disques'),
+         'aucune': ('laisse', 'pas_pret', "aucune version meilleure n'était prête") if re.search('rien de mieux prêt|en cache', bas) else ('laisse', 'pas_mieux', "aucune version meilleure n'a été trouvée"),
+         'quota': ('laisse', 'plafond', 'le nombre prévu pour la nuit était atteint') if 'plafond' in bas else ('laisse', 'budget', 'le nombre de recherches permises était atteint') if re.search('budget|limite|créneau', bas)
+         else ('laisse', 'echec', "la recherche n'a pas abouti"), 'echec': ('laisse', 'echec', "l'essai n'a pas abouti")}.get(etat)
+    if d: JE.decision('qualite/series', *d, 'serie-s%s' % sid, titre=titre, saison=saison, classe='defaut' if abime else None, detail=msg)
 
 def charger():
     try: return json.load(open(ETAT))
@@ -130,18 +146,31 @@ def recentes(simuler):
         ecrire(d)
     print('profils et surveillance poses' if not simuler else '[simulation]')
 
+def plafond_avant_recherche(titre, classe=None):
+    """erreurs-optimisation-20261225 : le plafond de nuit est contrôlé AVANT toute requête aux indexeurs (cas réel :
+    9 requêtes pour deux saisons, puis refus). Nuit pleine -> aucune recherche. Contrôle pur (taille 0 : rien
+    n'est compté) ; le contrôle avec la taille réelle reste fait par ameliorer.traiter_serie avant l'envoi."""
+    return Q.plafond_autoriser('series-montee', 'saison', 0, classe, titre=titre)
+
+
 def recherche_recente(simuler, sid):
     """Une recherche (traiter_serie sur la saison) pour la serie recente `sid` : appele passage par passage (etale)."""
     sonarr, radarr, prowlarr = Q.Arr('sonarr'), Q.Arr('radarr'), A.Prowlarr(); db = A.init_db(); d = charger()
     saison, _, estime = RECENTES[sid]; rec = d['recentes'][str(sid)]
     if espace_trident() - estime < RESERVE_RECENTE:
         L(f"{rec['titre']} S{saison:02d} : espace Trident insuffisant ({espace_trident()/1e9:.0f} Go libres, +{estime/1e9:.0f} estimes) : reporte"); return 'espace', 'espace'
+    if not simuler:
+        okc, rc = plafond_avant_recherche('%s S%02d' % (rec['titre'], saison), (rec.get('ticket') or {}).get('classe'))
+        if not okc:
+            dire(sid, rec['titre'], 'quota', rc, saison)
+            L(f"recente {rec['titre']} S{saison:02d} : {rc} : aucune recherche, reporte"); return 'quota', rc
     entree = {'id': sid, 'saison': saison, 'ticket': rec.get('ticket')}
     installer_profil_wrapper('recent')
     t, etat, msg = traiter(sonarr, radarr, prowlarr, db, entree, simuler, 'recent')
     L(f"recente {rec['titre']} S{saison:02d} : {etat} : {msg}")
     if not simuler:
         rec.update(etat=etat, message=msg, ticket=t, dernier=Q.horodatage())
+        dire(sid, rec['titre'], etat, msg, saison)
         if etat == 'envoye': t['etat'], t['message'] = etat, msg; A.ecrire_ticket(t)
         ecrire(d)
     return etat, msg
@@ -154,15 +183,16 @@ def episodes(simuler):
         if not eps: L(f'{titre} S{sai}E{num} : episode introuvable'); continue
         e = eps[0]
         if cle in d['episodes'] and d['episodes'][cle].get('etat') in ('envoye', 'termine'): continue
-        L(f"{'SIM ' if simuler else ''}{titre} S{sai:02d}E{num:02d} (episode {e['id']}, fichier {e.get('episodeFileId')}) : fichier defectueux -> corbeille Sonarr puis recherche ciblee")
+        L(f"{'SIM ' if simuler else ''}{titre} S{sai:02d}E{num:02d} (episode {e['id']}, fichier {e.get('episodeFileId')}) : fichier defectueux -> recherche ciblee ; l'ancien fichier reste en place jusqu'a l'import controle du remplacant")
         if simuler: continue
-        okc, rc = Q.plafond_autoriser('series-montee', 'saison', 0, 'defaut', titre='%s S%02d' % (titre, sai))   # socle-suite-20261224 (constat 6) : plafond commun de la nuit : AVANT la mise en corbeille
+        okc, rc = Q.plafond_autoriser('series-montee', 'saison', 0, 'defaut', titre='%s S%02d' % (titre, sai))   # socle-suite-20261224 (constat 6) : plafond commun de la nuit
         if not okc: L(f'{titre} S{sai:02d}E{num:02d} : {rc} : reporte'); break
         ep = d['episodes'].setdefault(cle, {'titre': titre, 'episode_id': e['id'], 'fichier_id': e.get('episodeFileId')})
+        # erreurs-optimisation-20261225 : JAMAIS de mise en corbeille avant l'import du remplaçant (cas réel : deux épisodes
+        # retirés sans remplaçant). L'ancien fichier part en corbeille par Sonarr AU MOMENT de l'import (remplaçant)
+        # ou par l'import manuel de suivre_episodes(), jamais avant.
         if e.get('episodeFileId'):
             f = sonarr('GET', f"/episodefile/{e['episodeFileId']}"); ep['ancien_chemin'] = f['path']; ep['ancienne_taille'] = f['size']
-            sonarr('DELETE', f"/episodefile/{e['episodeFileId']}")             # Sonarr : fichier vers la corbeille (recycleBin) : jamais supprime
-            ep['mis_en_corbeille'] = Q.horodatage()
         ecrire(d)
         if not e['monitored']: sonarr('PUT', '/episode/monitor', {'episodeIds': [e['id']], 'monitored': True})
         ok, det = Q.budget_requetes(max(6, Q.cout_recherche_sonarr(s, saison=sai, episode=True)), fond=True)   # anime-20261223 : cout reel
@@ -176,20 +206,76 @@ def episodes(simuler):
             if r.get('protocol') != 'torrent' or not r.get('infoHash') or r.get('fullSeason'): continue
             if any('Unknown Series' in x or 'smaller than' in x or 'larger than' in x for x in r.get('rejections', [])): continue
             if r['quality']['quality']['name'] in ('Unknown', 'BR-DISK', 'Raw-HD', 'DVD-R', 'HDTV-2160p'): continue
-            if any(c['name'] in Q.PROSCRITS for c in r.get('customFormats', [])): continue
+            if Q.proscrite(r, s.get('runtime')): continue   # image-origine-20261225 : allégée prouvée par le débit
+            if IO.refus_nom(r.get('title'), s.get('id'), e.get('absoluteEpisodeNumber')): continue   # image-origine-20261225
             if not A.langue_ok_serie(s, {'fre', orig} if A.est_anime_ja(s) else {orig}, r)[0]: continue
             cands.append(r)
         cands.sort(key=lambda r: (r['quality']['quality'].get('resolution', 0), r.get('customFormatScore', 0), r.get('seeders', 0)), reverse=True)
         for r in cands[:6]:
             if Q.en_cache_alldebrid(r['infoHash'].lower()): choix = r; break
         if not choix:
-            ep.update(etat='aucune', message='aucune release conforme en cache : nouvel essai plus tard'); L(f"  {titre} S{sai:02d}E{num:02d} : {ep['message']}"); ecrire(d); continue
+            ep.update(etat='aucune', message='aucune release conforme en cache : nouvel essai plus tard'); L(f"  {titre} S{sai:02d}E{num:02d} : {ep['message']}"); dire(s['id'], titre, 'aucune', ep['message'], sai, True); ecrire(d); continue
         ok, g = A.quota_ok(Q.Arr('radarr'), sonarr, choix['indexer'])
         if not ok: ep.update(etat='attente', message=f'creneau indexeur ({g} grabs/h)'); ecrire(d); continue
-        try: sonarr('POST', '/release', choix); ep.update(etat='envoye', release=choix['title'][:90], date=Q.horodatage(), message='envoye'); Q.plafond_noter('series-montee', 'saison', choix.get('size', 0), '%s S%02d' % (titre, sai), 'defaut')
+        try: sonarr('POST', '/release', choix); ep.update(etat='envoye', release=choix['title'][:90], date=Q.horodatage(), message='envoye', hash=choix['infoHash'].upper()); Q.plafond_noter('series-montee', 'saison', choix.get('size', 0), '%s S%02d' % (titre, sai), 'defaut')
         except Exception as ex: ep.update(etat='attente', message='envoi en echec ' + type(ex).__name__)
         L(f"  {titre} S{sai:02d}E{num:02d} : {ep['etat']} {ep.get('release', '')}")
+        dire(s['id'], titre, 'envoye' if ep['etat'] == 'envoye' else 'echec', ep.get('message'), sai, True)
         ecrire(d); time.sleep(30)
+
+def suivre_episodes(sonarr, d, simuler=False, mesurer=None):
+    """erreurs-optimisation-20261225 : suivi d'un épisode défectueux envoyé. Le remplaçant est importé par Sonarr (l'ancien part en
+    corbeille À l'import) ; si Sonarr bloque l'import (« pas une montée » : même qualité que le fichier abîmé), import manuel du seul
+    épisode visé. Puis mesure du nouveau fichier : lisible -> « termine » ; illisible -> « alerte » (l'ancien est en corbeille Q.corbeille_jours() jours)."""
+    import pistes_mesure as P
+    mesurer = mesurer or P.mesurer
+    for cle, ep in d['episodes'].items():
+        if ep.get('etat') not in ('envoye', 'import') or not ep.get('hash'):
+            continue
+        sid = int(cle.split('-')[0])
+        q = [x for x in (sonarr('GET', '/queue?pageSize=500') or {}).get('records', []) if (x.get('downloadId') or '').upper() == ep['hash']]
+        if q:
+            x = q[0]
+            if (x.get('trackedDownloadState') or '').lower() in ('importblocked', 'importpending') and not ep.get('import_manuel') and not simuler:
+                items = sonarr('GET', '/manualimport?downloadId=%s&seriesId=%d&filterExistingFiles=false' % (ep['hash'], sid)) or []
+                files = [{'path': i['path'], 'seriesId': sid, 'episodeIds': [ep['episode_id']], 'quality': i.get('quality'), 'languages': i.get('languages') or [],
+                          'releaseGroup': i.get('releaseGroup') or '', 'downloadId': ep['hash'], 'indexerFlags': i.get('indexerFlags') or 0,
+                          'releaseType': 'singleEpisode'}
+                         for i in items if ep['episode_id'] in [e_['id'] for e_ in (i.get('episodes') or [])]]
+                if files:
+                    sonarr('POST', '/command', {'name': 'ManualImport', 'importMode': 'auto', 'files': files[:1]})
+                    ep.update(etat='import', import_manuel=True, message='import du remplaçant (l\'ancien fichier part en corbeille à ce moment-là)')
+            continue
+        e = sonarr('GET', '/episode/%d' % ep['episode_id'])
+        if not e.get('hasFile') or e.get('episodeFileId') == ep.get('fichier_id'):
+            continue                                   # pas encore importé : rien n'a été retiré
+        f = sonarr('GET', '/episodefile/%d' % e['episodeFileId'])
+        m = mesurer(f['path'], 25)
+        lisible = bool(m and not m.get('erreur') and m.get('video'))
+        ep.update(etat='termine' if lisible else 'alerte', nouveau_fichier=f['id'], mesure='lisible' if lisible else 'illisible : ' + str((m or {}).get('erreur'))[:80],
+                  message='remplaçant importé et lu' if lisible else 'remplaçant importé mais illisible : l\'ancien est en %s' % Q.corbeille_texte())
+    return d
+
+
+ESSAIS_MAX = 3      # series-nouveautes-20261225 (A6) : une série en échec est reprise au plus 3 fois (packs déjà essayés jamais renvoyés : tentatives)
+
+
+def suivre_fin(x, tj):
+    """A6 : la série prend l'état ET la phrase du ticket de suivi (plus d'« Envoyé » sur une série en échec) ; un échec devient « nouvel
+    essai » (état attente) tant que ESSAIS_MAX n'est pas atteint."""
+    msg = tj.get('message') or ''
+    if tj['etat'] == 'termine':
+        x['etat'], x['message'] = 'termine', msg
+    else:
+        x['essais'] = int(x.get('essais') or 0) + 1
+        if x['essais'] < ESSAIS_MAX:
+            x['etat'], x['message'] = 'attente', 'Échec, nouvel essai (%d sur %d) : %s' % (x['essais'] + 1, ESSAIS_MAX, msg)
+        else:
+            x['etat'], x['message'] = 'echec', 'Échec après %d essais : %s' % (x['essais'], msg)
+    if isinstance(x.get('ticket'), dict):
+        x['ticket'].update(etat=tj['etat'], message=msg)
+    return x
+
 
 def en_cours(sonarr, d):
     return [x for x in d['series'] if x['etat'] == 'envoye']
@@ -198,24 +284,37 @@ def appliquer(simuler, n):
     sonarr, radarr, prowlarr = Q.Arr('sonarr'), Q.Arr('radarr'), A.Prowlarr(); db = A.init_db(); d = charger()
     if not d['series']: d['series'] = liste_sd(sonarr); ecrire(d); L(f"liste construite : {len(d['series'])} series")
     # suivi : une serie « envoyee » devient « terminee » quand le ticket de suivi l'est (media-ameliorer l'ecrit)
+    finis = []
     for x in en_cours(sonarr, d):
         tk = os.path.join(A.TICKETS, f"tv-{x['id']}.json")
         for f in sorted(os.listdir(A.TICKETS)) if os.path.isdir(A.TICKETS) else []:
             tj = A.lire_ticket(os.path.join(A.TICKETS, f))
-            if tj and tj.get('genre') == 'tv' and str(tj.get('id')) == str(x['id']) and tj.get('etat') in ('termine', 'echec'): x['etat'] = 'termine' if tj['etat'] == 'termine' else 'echec'
+            if tj and tj.get('genre') == 'tv' and str(tj.get('id')) == str(x['id']) and tj.get('etat') in ('termine', 'echec'):
+                suivre_fin(x, tj); finis.append((x['id'], x['titre'], tj['etat'], tj.get('message')))
     if not simuler:
         if A.tickets_actifs() and len(A.tickets_actifs()) > 3: L('trop de tickets actifs : report'); return
     ecrire(d) if not simuler else None
+    for f in finis if not simuler else ():
+        dire(*f)
     faits = 0
     installer_profil_wrapper('sd')
+    if not simuler and not any(x['etat'] in ('attente', 'espace', 'quota') for x in d['series']):
+        Q.plafond_rendre('series-montee')         # option A : aucune série à monter cette nuit : la part garantie revient aux autres
     for x in d['series']:
         if faits >= n: break
+        if x['etat'] == 'aucune' and str(x.get('message', '')).startswith('Rien de mieux prêt') and \
+                time.time() - time.mktime(time.strptime(x.get('dernier', '2000-01-01 00:00:00'), '%Y-%m-%d %H:%M:%S')) >= A.DELAI_REESSAI_J * 86400:
+            x['etat'] = 'attente'                 # series-nouveautes-20261225 (A8) : « nouvel essai le … » tenu
         if x['etat'] not in ('attente', 'espace', 'quota'): continue
         if len(en_cours(sonarr, d)) >= EN_COURS_MAX and not simuler: L('deja 2 series en cours : arret du passage'); break
         libre = espace_trident(); croiss = est_croissance(x)
         if libre - croiss < RESERVE_TRIDENT:
+            if not simuler and x['etat'] != 'espace': dire(x['id'], x['titre'], 'espace', f"{libre/1e9:.0f} Go libres, +{croiss/1e9:.0f} Go estimes")     # dit une fois, pas chaque nuit
             x['etat'] = 'espace'; x['message'] = f"espace Trident insuffisant ({libre/1e9:.0f} Go libres, +{croiss/1e9:.0f} Go estimes, reserve {RESERVE_TRIDENT/1e9:.0f})"
             L(f"{x['titre']} : {x['message']}"); continue
+        if not simuler:
+            okc, rc = plafond_avant_recherche(x['titre'], (x.get('ticket') or {}).get('classe'))
+            if not okc: dire(x['id'], x['titre'], 'quota', rc); L(f"{x['titre']} : {rc} : aucune recherche, arret du passage"); break
         ok, det = Q.budget_requetes(12, fond=True)
         if not ok: L(f'budget de fond depasse ({det}) : arret'); break
         t, etat, msg = traiter(sonarr, radarr, prowlarr, db, x, simuler, 'sd')
@@ -223,6 +322,7 @@ def appliquer(simuler, n):
         faits += 1
         if simuler: continue
         x['ticket'] = t; x['message'] = msg; x['dernier'] = Q.horodatage()
+        dire(x['id'], x['titre'], etat, msg)
         if etat == 'envoye': x['etat'] = 'envoye'; t['etat'], t['message'] = etat, msg; A.ecrire_ticket(t)
         elif etat == 'aucune': x['etat'] = 'aucune'
         elif etat in ('refuse',): x['etat'] = 'refuse'
@@ -233,6 +333,10 @@ def appliquer(simuler, n):
 def nuit():
     """Passage nocturne : episodes defectueux en attente, UNE recherche de saison recente, puis N series SD."""
     d = charger()
+    try:
+        suivre_episodes(Q.Arr('sonarr'), d); ecrire(d)       # erreurs-optimisation-20261225 : import contrôlé des remplaçants envoyés
+    except Exception as ex:
+        L(f'suivi des episodes : {type(ex).__name__}')
     if any(e.get('etat') in ('attente', None) or (e.get('etat') == 'aucune' and time.time() - time.mktime(time.strptime(e.get('date', Q.horodatage()), '%Y-%m-%d %H:%M:%S')) > 7 * 86400) for e in d['episodes'].values()):
         for k, e in d['episodes'].items():
             if e.get('etat') in ('attente', 'aucune'): e['etat'] = 'attente'

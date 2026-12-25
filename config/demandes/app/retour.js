@@ -10,17 +10,17 @@ document.head.insertAdjacentHTML("beforeend",`<style id="retour-style">
 #retour-carte .rt-bt{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:12px 14px;border-radius:12px;border:1px solid var(--s3);background:var(--s1);color:var(--t1);font:inherit;text-align:left;cursor:pointer}
 #retour-carte .rt-bt>svg{color:var(--laiton);flex:none}
 #retour-carte .rt-bt span{flex:1;display:flex;flex-direction:column;gap:2px}
-#retour-carte .rt-bt b{font-size:16px;font-weight:600}#retour-carte .rt-bt small{color:var(--t2);font-size:13px}
+#retour-carte .rt-bt b{font-size:16px;font-weight:600}#retour-carte .rt-bt small{color:var(--t2);font-size:14px}
 #rt-feuille details{border-top:1px solid var(--s3)}
 #rt-feuille summary{min-height:48px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px;cursor:pointer;list-style:none}
 #rt-feuille summary::-webkit-details-marker{display:none}
-#rt-feuille summary small{margin-left:auto;color:var(--t2);font-weight:400;font-size:13px}
+#rt-feuille summary small{margin-left:auto;color:var(--t2);font-weight:400;font-size:14px}
 .rt-l{padding:10px 0 12px;border-top:1px solid color-mix(in srgb,var(--s3) 50%,transparent)}
 .rt-l p{margin:2px 0;font-size:14px;line-height:1.45}
-.rt-l .rt-t{font-size:15px;font-weight:600}.rt-l .rt-id{color:var(--t2);font-weight:400;margin-right:6px}
+.rt-l .rt-t{font-size:16px;font-weight:600}.rt-l .rt-id{color:var(--t2);font-weight:400;margin-right:6px}
 .rt-l .rt-v{color:var(--laiton)}.rt-l .rt-s{color:var(--t2)}
 .rt-c{display:flex;gap:8px;margin-top:8px}
-.rt-c button{min-height:44px;min-width:96px;padding:0 14px;border-radius:999px;border:1px solid var(--s3);background:transparent;color:var(--t1);font:inherit;font-size:15px}
+.rt-c button{min-height:44px;min-width:96px;padding:0 14px;border-radius:999px;border:1px solid var(--s3);background:transparent;color:var(--t1);font:inherit;font-size:16px}
 .rt-c button[aria-pressed="true"][data-e="vu"]{background:var(--laiton-fond,#D4A54A);border-color:var(--laiton-fond,#D4A54A);color:var(--sur-laiton,#15100A);font-weight:600}
 .rt-c button[aria-pressed="true"][data-e="pas-bon"]{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:600}
 </style>`);
@@ -33,7 +33,7 @@ async function charger(){
   if(!d||!d.ok||!d.disponible){if(c)c.remove();return}
   D=d;
   if(!c){c=document.createElement("section");c.id="retour-carte";c.setAttribute("aria-label","À ton retour");
-    const b=document.getElementById("box-retour");if(b)b.after(c);else acc.prepend(c)}
+    acc.appendChild(c)}   // lot 3 (n° 9) : posée directement à sa place (dernière), sans déplacement après coup
   const reste=d.total-d.vus;
   c.innerHTML=`<button type="button" class="rt-bt" data-rt-ouvrir>${IC("tv")}<span><b>À ton retour : réglages et essais</b><small>${d.vus} sur ${d.total} vus${d.pas_bons?" · "+d.pas_bons+" pas bon"+(d.pas_bons>1?"s":""):""}${reste?"":" · tout est vu"}</small></span>${IC("chevron-right")}</button>`;
   const f=document.getElementById("rt-feuille");if(f&&f.open)rendre(f);

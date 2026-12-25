@@ -24,6 +24,14 @@ st.textContent=`
 .vx-puce{min-height:36px;padding:0 14px;border-radius:999px;background:var(--s2,#1A1A1D);color:var(--t1,#F2EEE6);font-size:14px;font-weight:400;border:0}
 .vx-puce[aria-pressed="true"]{background:var(--t1,#F2EEE6);color:var(--sur-t1,#15100A);font-weight:600}   /* pwa-vlc-20261222 : jeton (avant : noir en dur, noir sur noir en mode clair) */
 .vx-sep{flex-basis:100%;height:0}
+.vx-fbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.vx-fb{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--s2,#1A1A1D);color:var(--t2,#B3ADA2)}
+.vx-dbl{display:block;font-size:12px;color:var(--t2,#B3ADA2);margin-top:2px}
+.vx-pq{display:block;margin-top:2px;font-size:12px;color:var(--t2,#B3ADA2)}.vx-g-ed{font-weight:400;color:var(--t2,#B3ADA2)}
+.vx-autres{margin:4px 0 8px}.vx-autres>summary{min-height:44px;display:flex;align-items:center;padding:0 4px;font-size:14px;font-weight:600;color:var(--t2,#B3ADA2);cursor:pointer}
+.vx-detail{margin:12px 0 0}.vx-detail>summary{min-height:44px;display:flex;align-items:center;padding:0 4px;font-size:14px;font-weight:600;cursor:pointer}
+.vx-perd{display:flex;gap:8px;align-items:flex-start;margin:0 4px 12px;font-size:14px;line-height:1.4;color:var(--t2,#B3ADA2)}
+.vx-perd>svg{flex:none;width:18px;height:18px;margin-top:1px}.vx-perd.vx-perd-oui{color:var(--t1,#F2EEE6);font-weight:600}.vx-perd.vx-perd-oui>svg{color:var(--warn,#E0A03C)}
+.vx-perd-l{display:block;margin-top:2px;font-size:12px;font-weight:600;color:var(--warn,#E0A03C)}
 .vx-etat{font-size:14px;color:var(--t2,#B3ADA2);margin:0 4px 12px;display:flex;gap:8px;align-items:center}
 .vx-etat .roue{width:16px;height:16px;border:2px solid var(--s3,#26262A);border-top-color:var(--t1,#F2EEE6);border-radius:50%;animation:vx-tour 1s linear infinite;flex:none}
 @keyframes vx-tour{to{transform:rotate(360deg)}}
@@ -62,7 +70,7 @@ document.head.appendChild(st);
 const feuille=(id,t)=>window.designFeuille?window.designFeuille(id,t):null;
 async function post(chemin,corps){
   try{const r=await fetch(chemin,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Requested-With":"demandes"},body:JSON.stringify(corps)});
-    return await r.json()}catch(e){return {ok:false,message:"Service injoignable"}}
+    return await r.json()}catch(e){return {ok:false,cause:"station",message:"La médiathèque ne répond pas. Elle redémarre peut-être."}}
 }
 
 /* ---------------------------------------------------------------- points d'entrée dans la fiche */
@@ -106,8 +114,8 @@ document.addEventListener("click",ev=>{
 const TRIS=[["recommandee","Recommandée"],["taille","Plus grosse"],["qualite","Meilleure qualité"]];
 const FILTRES=[["k4","4K"],["dv","Dolby Vision"],["vf","Avec VF"]];
 function ouvrir(c){
-  if(enfants()){say("Profil Enfants : le choix de version est réservé au profil Parent.","err");return}
-  VU={...c,tri:"recommandee",filtres:{},donnees:null,n:0};
+  if(enfants()){say("Réservé aux profils adultes.","err");return}
+  VU={...c,tri:"recommandee",filtres:lireAdresse(),donnees:null,n:0};
   const f=feuille("d-vx","Choisir la version");if(!f)return;
   f.querySelector(".d-feuille-c").innerHTML=`<p class="vx-expl">${E(c.titre||"")}${c.type==="tv"?` · saison ${c.s}${c.e?", épisode "+c.e:""}`:""}</p><div class="vx-etat"><span class="roue"></span>Recherche des versions…</div>`;
   f.querySelector(".d-feuille-c").onclick=clicVue;
@@ -117,14 +125,20 @@ function ouvrir(c){
 function url(raf){return `/w/versions?type=${VU.type}&tmdb=${VU.tmdb}${VU.type==="tv"?`&s=${VU.s}${VU.e?`&e=${VU.e}`:""}`:""}${raf?"&rafraichir=1":""}`}
 async function charger(raf){
   const n=++VU.n,v=VU;let d;
-  try{const r=await fetch(url(raf),{cache:"no-store",credentials:"same-origin"});d=await r.json()}catch(e){d={ok:false,message:"Service injoignable"}}
+  try{const r=await fetch(url(raf),{cache:"no-store",credentials:"same-origin"});d=await r.json()}catch(e){d={ok:false,cause:"station",message:"La médiathèque ne répond pas. Elle redémarre peut-être."}}
   if(VU!==v||n!==v.n)return;
   v.donnees=d;rendre();
   if(d.ok&&d.etat==="recherche"&&(v.essais=(v.essais||0)+1)<80)setTimeout(()=>{if(VU===v&&$("#d-vx")&&$("#d-vx").open)charger(false)},2500);
 }
+/* lot II (C5) : filtres et tri mémorisés dans l'adresse (?vx=k4.dv&vxt=taille), retirés à la fermeture */
+function lireAdresse(){const f={};try{const q=new URLSearchParams(location.search);String(q.get("vx")||"").split(".").forEach(k=>{if(FILTRES.some(x=>x[0]===k))f[k]=true})}catch(e){}return f}
+function ecrireAdresse(){try{const q=new URLSearchParams(location.search),k=VU?Object.keys(VU.filtres).filter(x=>VU.filtres[x]):[];
+  if(k.length)q.set("vx",k.join("."));else q.delete("vx");if(VU&&VU.tri!=="recommandee")q.set("vxt",VU.tri);else q.delete("vxt");
+  const s=q.toString();history.replaceState(history.state,"",location.pathname+(s?"?"+s:"")+location.hash)}catch(e){}}
+const AF={k4:v=>v.res>=2160,dv:v=>!!v.dv,vf:v=>!!v.vf};
 function filtrees(){
   const L=(VU.donnees.versions||[]).slice(),f=VU.filtres;
-  let x=L.filter(v=>(!f.k4||v.res>=2160)&&(!f.dv||v.dv)&&(!f.vf||v.vf));
+  let x=L.filter(v=>v.actuelle||((!f.k4||v.res>=2160)&&(!f.dv||v.dv)&&(!f.vf||v.vf)));   /* lot II (C2) : ta version reste toujours visible */
   const cq=v=>[v.tier||0,v.audio_rang||0,v.score||0,v.taille||0];
   if(VU.tri==="taille")x.sort((a,b)=>(b.taille||0)-(a.taille||0));
   else if(VU.tri==="qualite")x.sort((a,b)=>{const A=cq(a),B=cq(b);for(let i=0;i<4;i++)if(A[i]!==B[i])return B[i]-A[i];return 0});
@@ -136,35 +150,70 @@ function pastilleCache(v){
   if(v.cache==="non")return `<span class="vx-p non">Pas prête</span>`;
   return `<span class="vx-p non">À vérifier</span>`;
 }
+/* pwa-suite-20261224 (lot I) : doublage en clair (n° 3) et fiabilité en mots (n° 6) ; textes dans lexique_textes.js */
+function dbl(v){const D=window.DOUBLAGE||{},F=window.FIABILITE||{};if(v.vostfr&&!v.vf)return F.sans_vf||"";const t=v.vf_type&&D[v.vf_type];return t||""}
+function fiab(v){const F=window.FIABILITE||{};return (v.fiab||[]).slice(0,3).map(f=>{const t=String(F[f.k]||"").replace("{age}",f.age||"").replace("{date}",f.date||"");return t?`<span class="vx-fb">${E(t)}</span>`:""}).join("")}
+/* lot II (n° 10) : « Pourquoi pas celle-ci », une phrase, pour une version ni actuelle ni recommandée ; « Non retenue » par défaut */
+/* lot II (maquette, choix 4) : version écartée = pas d'action, la raison et la fiche seulement */
+function ecartee(v){return !v.actuelle&&(v.source==="light"||v.langue_niveau==="hors"||(v.compat&&v.compat.niveau==="non")||(v.rejets||[]).length>0)}
+function pq(v){
+  if(v.actuelle||v.recommandee)return "";
+  const A=(VU&&VU.donnees&&VU.donnees.versions||[]).find(x=>x.actuelle);
+  let t="";
+  if(v.source==="light")t="Version allégée : la maison prend toujours l'original.";
+  else if(v.compat&&v.compat.niveau==="non")t="Pas lisible par la box.";
+  else if(v.langue_niveau==="hors")t="Hors de tes règles de langue"+(v.vostfr&&!v.vf?" : pas de piste française.":".");
+  else if(v.cache==="non")t="Pas prête tout de suite : la maison ne peut pas la prendre maintenant.";
+  else if((v.rejets||[]).length)t=String(v.rejets[0]).replace(/\.?$/,".");
+  else if(A&&(v.tier||0)<(A.tier||0))t="Moins bonne que ta version.";
+  else if(A&&(v.tier||0)===(A.tier||0))t="Au même niveau que ta version.";
+  else t="Non retenue.";
+  return "Pourquoi pas celle-ci : "+t+(v.ad?" Contient une piste d'audiodescription.":"");
+}
+/* lot II (n° 8) : versions regroupées par famille ; la meilleure de chaque famille visible, les autres repliées ; les allégées comptées, pas proposées */
+const FAMILLES=[["disque","Copie intégrale du disque",v=>v.source==="remux"],["recompresse","Disque recompressé",v=>v.source==="bluray"||v.source==="dvd"],
+  ["streaming","Streaming",v=>v.source==="web"||v.source==="webrip"],["autre","Autres",v=>v.source!=="light"]];
+function groupes(L){
+  const pris=new Set();let h="";
+  FAMILLES.forEach(([k,t,f])=>{const G=L.filter(v=>!pris.has(v)&&f(v));G.forEach(v=>pris.add(v));if(!G.length)return;
+    const eds=[...new Set(G.map(v=>v.edition).filter(Boolean))];
+    h+=`<div class="d-groupe-t">${E(t)}${eds.length?` <small class="vx-g-ed">${E(eds.join(", "))}</small>`:""}</div><div class="d-liste">${ligne(G[0])}</div>`
+      +(G.length>1?`<details class="vx-autres"><summary>${G.length-1} autre${G.length>2?"s":""}</summary><div class="d-liste">${G.slice(1).map(ligne).join("")}</div></details>`:"")});
+  const n=L.filter(v=>v.source==="light").length;
+  if(n)h+=`<p class="vx-expl">${n} version${n>1?"s":""} allégée${n>1?"s":""} non proposée${n>1?"s":""} : la maison prend toujours l'original.</p>`;
+  return h;
+}
 function ligne(v){
-  const sous=[v.langues,v.debit_txt,v.groupe||v.indexeur].filter(Boolean).map(E).join(" · ");
-  const marques=[v.actuelle?`<span class="vx-p">${I("circle-check")} Actuelle</span>`:"",v.recommandee?`<span class="vx-p">${I("star")} Recommandée</span>`:"",
+  const sous=[v.langues,v.service?"de "+v.service:"",v.debit_txt].filter(Boolean).map(E).join(" · ");   /* lot II (C4) : plateforme d'origine en clair */
+  const marques=[v.actuelle?`<span class="vx-p">${I("circle-check")} Ta version</span>`:"",v.recommandee?`<span class="vx-p vx-cons">${I("star")} Conseillée</span>`:ecartee(v)?`<span class="vx-p non">Écartée</span>`:"",
     v.langue_niveau==="hors"?`<span class="vx-p non">Hors de tes règles de langue</span>`:"",
     v.compat&&v.compat.niveau==="non"?`<span class="vx-p non vx-refus">${I("triangle-alert")} Pas lisible par la box</span>`:v.compat&&v.compat.niveau==="attention"?`<span class="vx-p non vx-alerte">${I("triangle-alert")} Lecture délicate</span>`:""].filter(Boolean).join("");
   const grise=v.cache==="non"||(v.compat&&v.compat.niveau==="non");
-  return `<button type="button" class="d-ligne d-chev vx-l${grise?" vx-grise":""}" data-vx-v="${E(v.id)}"><span class="d-lib"><b>${E(v.titre_court)}</b><small>${sous}</small>${marques?`<span class="vx-marques">${marques}</span>`:""}</span><span class="d-val"><span class="vx-go">${E(v.taille_txt||"?")}</span>${pastilleCache(v)}</span></button>`;
+  const perd=v.perte&&v.perte.elements&&v.perte.elements.length?`<span class="vx-perd-l">${E(v.perte.ligne.replace(/ Pas encore comparé.*$/,""))}</span>`:"";   /* lot D */
+  return `<button type="button" class="d-ligne d-chev vx-l${grise?" vx-grise":""}" data-vx-v="${E(v.id)}"><span class="d-lib"><b>${E(v.titre_court)}</b><small>${sous}</small>${pq(v)?`<span class="vx-pq">${E(pq(v))}</span>`:""}${perd}${fiab(v)?`<span class="vx-fbs">${fiab(v)}</span>`:""}${marques?`<span class="vx-marques">${marques}</span>`:""}</span><span class="d-val"><span class="vx-go">${E(v.taille_txt||"?")}</span>${pastilleCache(v)}</span></button>`;
 }
 function rendre(){
   const f=$("#d-vx");if(!f||!VU)return;const d=VU.donnees||{},c=f.querySelector(".d-feuille-c");
   if(!d.ok){c.innerHTML=`<p class="vx-expl">${E(d.message||"Indisponible pour l'instant.")}</p>`;return}
   const L=filtrees(),act=L.filter(v=>v.actuelle),aut=L.filter(v=>!v.actuelle);
-  const etat=d.etat==="recherche"?`<div class="vx-etat"><span class="roue"></span>Recherche des versions chez les indexeurs… (jusqu'à une minute)</div>`:
+  const etat=d.etat==="recherche"?`<div class="vx-etat"><span class="roue"></span>Recherche des versions… (jusqu'à une minute)</div>`:
     d.etat==="limite"||d.etat==="erreur"?`<div class="vx-etat">${I("info")} ${E(d.message)}</div>`:
     `<div class="vx-etat">${d.nb} version${d.nb>1?"s":""}, ${d.nb_cache} prête${d.nb_cache>1?"s":""} tout de suite${d.maj?` · ${new Date(d.maj*1000).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}`:""}</div>`;
-  const barre=`<div class="vx-barre" role="group" aria-label="Trier">${TRIS.map(([k,l])=>`<button type="button" class="vx-puce" data-vx-tri="${k}" aria-pressed="${VU.tri===k}">${l}</button>`).join("")}<span class="vx-sep"></span>${FILTRES.map(([k,l])=>`<button type="button" class="vx-puce" data-vx-f="${k}" aria-pressed="${!!VU.filtres[k]}">${l}</button>`).join("")}</div>`;
+  const barre=`<div class="vx-barre" role="group" aria-label="Trier">${TRIS.map(([k,l])=>`<button type="button" class="vx-puce" data-vx-tri="${k}" aria-pressed="${VU.tri===k}">${l}</button>`).join("")}<span class="vx-sep"></span>${FILTRES.filter(([k])=>VU.filtres[k]||(d.versions||[]).some(v=>!v.actuelle&&AF[k](v))).map(([k,l])=>`<button type="button" class="vx-puce" data-vx-f="${k}" aria-pressed="${!!VU.filtres[k]}">${l}</button>`).join("")}</div>`;   /* lot II (C2) : un filtre sans valeur n'est pas proposé */
   const pack=d.pack_saison?`<p class="vx-expl">Ici, des versions de la saison entière : en prendre une remplace tous les épisodes de la saison d'un coup. Pour un seul épisode, ouvre l'épisode puis « Choisir la version de cet épisode ».</p>`:"";
   const garder=d.dans_mediatheque?`<div class="d-groupe-t">Réglage</div><div class="d-liste"><label class="d-ligne" style="cursor:pointer">${I("bookmark")}<span class="d-lib">Garder mon choix<small>La recherche automatique de meilleure qualité ne remplace plus cette version</small></span><input type="checkbox" data-vx-garder ${d.garder?"checked":""} style="width:22px;height:22px;accent-color:var(--laiton)"></label></div>`:"";
   const tickets=(d.tickets||[]).filter(t=>t.action==="prendre").map(t=>`<div class="vx-etat">${I(t.etat==="fini"?"circle-check":t.etat==="echec"||t.etat==="alerte"?"triangle-alert":"hourglass")} ${E(t.titre_court||"Changement de version")} : ${E(t.message||t.etat)}</div>`).join("");
   c.innerHTML=`<p class="vx-expl">${E(d.titre||VU.titre||"")}${VU.type==="tv"?` · saison ${VU.s}${VU.e?", épisode "+VU.e:""}`:""} · ${E((d.regles||""))}</p>${tickets}${etat}${barre}${pack}
     ${act.length?`<div class="d-groupe-t">Dans ta médiathèque</div><div class="d-liste">${act.map(ligne).join("")}</div>`:""}
-    ${aut.length?`<div class="d-groupe-t">Autres versions</div><div class="d-liste">${aut.map(ligne).join("")}</div>`:(d.etat==="pret"&&!act.length?`<p class="vx-expl">Aucune version trouvée${Object.keys(VU.filtres).some(k=>VU.filtres[k])?" avec ces filtres":""}.</p>`:"")}
+    ${aut.length?groupes(aut):(d.etat==="pret"&&!act.length?`<p class="vx-expl">Aucune version trouvée${Object.keys(VU.filtres).some(k=>VU.filtres[k])?" avec ces filtres":""}.</p>`:"")}
+    ${d.allegees?`<p class="vx-expl">${+d.allegees} version${d.allegees>1?"s":""} allégée${d.allegees>1?"s":""} écartée${d.allegees>1?"s":""} : la maison prend toujours l'original.</p>`:""}
     ${garder}
     <p class="vx-expl">${E((d.explication||{}).cache||"")}</p>
-    ${d.etat!=="recherche"?`<div class="d-liste"><button type="button" class="d-ligne" data-vx-raf>${I("rotate-cw")}<span class="d-lib">Chercher de nouveau<small>Au plus une fois toutes les 5 minutes (limite des indexeurs)</small></span></button></div>`:""}`;
+    ${d.etat!=="recherche"?`<div class="d-liste"><button type="button" class="d-ligne" data-vx-raf>${I("rotate-cw")}<span class="d-lib">Chercher de nouveau<small>Au plus une fois toutes les 5 minutes</small></span></button></div>`:""}`;
 }
 async function clicVue(ev){
-  const t=ev.target.closest("[data-vx-tri]");if(t){VU.tri=t.dataset.vxTri;rendre();return}
-  const f=ev.target.closest("[data-vx-f]");if(f){const k=f.dataset.vxF;VU.filtres[k]=!VU.filtres[k];rendre();return}
+  const t=ev.target.closest("[data-vx-tri]");if(t){VU.tri=t.dataset.vxTri;ecrireAdresse();rendre();return}
+  const f=ev.target.closest("[data-vx-f]");if(f){const k=f.dataset.vxF;VU.filtres[k]=!VU.filtres[k];ecrireAdresse();rendre();return}
   if(ev.target.closest("[data-vx-raf]")){VU.essais=0;charger(true);return}
   const g=ev.target.closest("[data-vx-garder]");if(g){const r=await post("/w/versions/garder",{cle:VU.donnees.cle,garder:g.checked});say(r.message||"",r.ok?"ok":"err");if(!r.ok)g.checked=!g.checked;else VU.donnees.garder=g.checked;return}
   const l=ev.target.closest("[data-vx-v]");if(l){const v=(VU.donnees.versions||[]).find(x=>x.id===l.dataset.vxV);if(v)detail(v)}
@@ -179,6 +228,8 @@ function detail(v){
   let act="";
   if(v.actuelle){
     act=`<p class="vx-expl">C'est la version de ta médiathèque${v.provenance_txt?" ("+E(v.provenance_txt.toLowerCase())+")":""}. Pour la lire : « Lire sur la TV » ou « Regarder ici » dans la fiche.</p>`;
+  }else if(ecartee(v)){
+    act=`<p class="vx-expl vx-pq">${E(pq(v))}</p>`;   /* lot II (maquette, choix 4) : écartée, aucune action */
   }else if(v.cache==="oui"){
     act=`<div class="vx-act">${pack?"":`<button type="button" class="vx-prim" data-vx-a="tv">${I("tv")} Regarder maintenant sur la TV</button><button type="button" class="vx-sec" data-vx-a="tel">${I("smartphone")} Regarder sur ce téléphone</button>`}
       ${d.dans_mediatheque?`<button type="button" class="vx-sec" data-vx-a="prendre">${I("download")} Prendre pour ma médiathèque</button><label class="vx-coche"><input type="checkbox" data-vx-g checked> Garder mon choix ensuite</label>`:`<p class="vx-expl">Ce titre n'est pas encore dans ta médiathèque : demande-le d'abord pour pouvoir y garder une version.</p>`}</div>
@@ -186,21 +237,21 @@ function detail(v){
   }else if(v.cache==="non"){
     act=`<div class="vx-act"><button type="button" class="vx-sec" disabled>${I("play")} Regarder maintenant</button>${d.dans_mediatheque?`<button type="button" class="vx-sec" disabled>${I("download")} Prendre pour ma médiathèque</button>`:""}
       <button type="button" class="vx-sec" data-vx-a="prevenir">${I("bell")} Me prévenir si elle devient prête</button></div>
-      <p class="vx-expl">Pas prête : le débrideur ne l'a pas. La maison ne télécharge jamais une version absente du débrideur, elle ne peut donc être ni lue ni prise pour l'instant. Une version demandée par beaucoup de monde finit souvent par y arriver.</p>`;
+      <p class="vx-expl">Pas prête : le service de streaming ne l'a pas. La maison ne télécharge jamais une version qui n'est pas prête, elle ne peut donc être ni lue ni prise pour l'instant. Une version demandée par beaucoup de monde finit souvent par y arriver.</p>`;
   }else{
     act=`<div class="vx-act"><button type="button" class="vx-sec" data-vx-a="verifier">${I("rotate-cw")} Vérifier si elle est prête</button></div>
-      <p class="vx-expl">Cet indexeur ne donne pas l'empreinte de ses versions : pour savoir si elle est prête, la station doit récupérer son petit fichier .torrent (2 vérifications par heure au plus).</p>`;
+      <p class="vx-expl">Cette source ne donne pas l'empreinte de ses versions : pour savoir si elle est prête, la station doit lire sa petite fiche de description (2 vérifications par heure au plus).</p>`;
   }
   const res=[v.res_txt==="4K"?"4K (2160p)":v.res_txt,v.source_long].filter(Boolean).join(" · ");
   const hdr=v.hdr_txt+(v.dv&&/FEL/.test(v.hdr_txt)?" (double couche : le plus haut niveau)":"");
   const notes=(cp.notes||[]).map(n=>`<div>${E(n)}</div>`).join("");
   c.innerHTML=`<div class="vx-tete"><div class="vx-go">${E(v.taille_txt||"?")}</div><p>${E(v.langues)}${v.debit_txt?" · "+E(v.debit_txt)+" en moyenne":""}</p><div class="vx-marques" style="justify-content:center">${pastilleCache(v)}${v.recommandee?`<span class="vx-p">${I("star")} Recommandée</span>`:""}${v.actuelle?`<span class="vx-p">${I("circle-check")} Actuelle</span>`:""}</div></div>
-    ${act}
-    <div class="d-groupe-t">Image</div><div class="d-liste">${kv("Définition",E(res))}${kv("Couleurs",E(hdr))}${kv("Codec",E([v.codec,v.bits?v.bits+" bits":""].filter(Boolean).join(" ")))}</div>
-    <div class="d-groupe-t">Son et langues</div><div class="d-liste">${kv("Son",E([v.audio,v.canaux].filter(Boolean).join(" ")||"non indiqué"))}${kv("Langues audio",E(v.langues))}${kv("Sous-titres",E(v.sous_titres_txt))}${kv("Tes règles",`<span class="${v.langue_niveau==="hors"?"vx-alerte":""}">${E(v.langue_txt)}</span>`)}${v.ad?kv("Audiodescription","oui"):""}</div>
+    ${act}${v.perte?`<p class="vx-perd${v.perte.elements&&v.perte.elements.length?" vx-perd-oui":""}">${I("triangle-alert")}<span>${E(v.perte.ligne)}</span></p>`:""}
+    <div class="d-groupe-t">Fiche technique</div><div class="d-liste">${kv("Image",E(res)+`<small class="vx-dbl">${E(hdr)}</small>`)}${kv("Son",E([v.audio,v.canaux].filter(Boolean).join(" ")||"non indiqué"))}${kv("Langues",E(v.langues||"non indiquées")+(dbl(v)?`<small class="vx-dbl">${E(dbl(v))}</small>`:""))}${kv("Sous-titres",E(v.sous_titres_txt||"non annoncés"))}${kv("Taille et débit",E(v.taille_txt||"?")+(v.debit_txt?`<small class="vx-dbl">${E(v.debit_txt)} en moyenne</small>`:""))}</div>
+    ${fiab(v)?`<div class="vx-fbs" style="margin:8px 4px 0">${fiab(v)}</div>`:""}${pq(v)?`<p class="vx-expl">${E(pq(v))}</p>`:""}
     <div class="d-groupe-t">Sur la box et la TV</div><div class="d-liste">${kv("Lecture",`<span class="${cp.niveau==="non"?"vx-refus":cp.niveau==="attention"?"vx-alerte":""}">${E(cp.court||"")}</span>`)}${notes?`<div class="vx-kv"><span>Détail</span><span>${notes}</span></div>`:""}</div>
-    <div class="d-groupe-t">Fichier</div><div class="d-liste">${kv("Taille",E(v.taille_txt))}${kv("Débit moyen",E(v.debit_txt))}${kv("Groupe",E(v.groupe))}${kv("Édition",E(v.edition))}${kv("Plateforme",E(v.service))}${kv("Indexeur",E(v.indexeur))}${v.seeders!=null?kv("Sources",E(v.seeders)):""}${kv("Score de la maison",v.score!=null?E(v.score):"")}${(v.rejets||[]).length?kv("Avis de la médiathèque",E(v.rejets.join(" ; "))):""}${kv("Provenance",E(v.provenance_txt))}</div>
-    <div class="d-liste"><div class="vx-nom">${E(v.nom)}</div></div>`;
+    <details class="vx-detail"><summary>Tout le détail</summary><div class="d-liste">${kv("Codec",E([v.codec,v.bits?v.bits+" bits":""].filter(Boolean).join(" ")))}${kv("Tes règles",`<span class="${v.langue_niveau==="hors"?"vx-alerte":""}">${E(v.langue_txt||"")}</span>`)}${kv("Équipe",E(v.groupe))}${kv("Édition",E(v.edition))}${kv("Plateforme",E(v.service))}${kv("Score de la maison",v.score!=null?E(v.score):"")}${(v.rejets||[]).length?kv("Avis de la médiathèque",E(v.rejets.join(" "))):""}${kv("Provenance",E(v.provenance_txt))}</div>
+    <div class="d-liste"><div class="vx-nom">${E(v.nom)}</div></div></details>`;
   c.onclick=ev=>{const b=ev.target.closest("[data-vx-a]");if(b)action(b.dataset.vxA,v,f,b)};
   c.scrollTop=0;if(!f.open)f.showModal();
 }
@@ -212,8 +263,8 @@ async function action(a,v,f,b){
     if(r.confirmer&&await confirmerPage(r.message))r=await post("/w/versions/regarder",{cle,vid:v.id,ou:"tv",confirmer:true});
     b.disabled=false;b.innerHTML=old;
     if(r.perime){say(r.message,"err");return}
-    if(!r.ok){say(r.message||"Lecture impossible","err");return}
-    if(a==="tv"){say(r.message||"Lancé sur la TV","ok");return}
+    if(!r.ok){say(r.message||"La lecture n'a pas démarré.","err");return}
+    if(a==="tv"){say(r.message||"C'est lancé sur la TV.","ok");return}
     const abs=(window.absVlc?window.absVlc(r.lien):location.origin+r.lien),ios=/iPhone|iPad|iPod/.test(navigator.userAgent);   // pwa-vlc-20261222 : https de la maison -> http 8480 pour VLC / Infuse
     if(box)box.innerHTML=`<div class="vx-act">${ios?`<a class="vx-sec" href="vlc-x-callback://x-callback-url/stream?url=${encodeURIComponent(abs)}">${I("play")} Ouvrir dans VLC</a><a class="vx-sec" href="infuse://x-callback-url/play?url=${encodeURIComponent(abs)}">${I("play")} Ouvrir dans Infuse</a>`:`<a class="vx-sec" href="${E(r.lien)}" target="_blank" rel="noopener">${I("play")} Ouvrir le flux</a>`}<button type="button" class="vx-sec" data-vx-copier="${E(abs)}">Copier le lien</button></div><p class="vx-expl">Lien valable ${(r.valable_min||40)>=120?Math.round(r.valable_min/60)+" h":(r.valable_min||40)+" min"}${r.taille_txt?" · "+E(r.taille_txt):""} ; s'il ne s'ouvre pas : « Pourquoi ça n'a pas marché ? » dans « Sur ce téléphone ». Le navigateur ne lit pas toujours le 4K (MKV, Dolby Vision, TrueHD) : VLC ou Infuse le lisent.</p>`;
     box.onclick=ev=>{const c=ev.target.closest("[data-vx-copier]");if(c){navigator.clipboard&&navigator.clipboard.writeText(c.dataset.vxCopier);say("Lien copié","ok")}};
@@ -221,7 +272,7 @@ async function action(a,v,f,b){
   }
   if(a==="prendre"){
     const garder=!!(f.querySelector("[data-vx-g]")||{}).checked;
-    if(!await confirmerPage(`Prendre « ${v.titre_court} » (${v.taille_txt}) pour ta médiathèque ? L'ancienne version reste en place jusqu'à l'arrivée et la vérification de la nouvelle.`))return;
+    if(!await confirmerPage(`${v.perte&&v.perte.ligne?v.perte.ligne+"\n":"Ce que tu perdrais face à ta version n'est pas connu.\n"}Prendre « ${v.titre_court} » (${v.taille_txt}) pour ta médiathèque ? L'ancienne version reste en place jusqu'à l'arrivée et la vérification de la nouvelle.`))return;
     let r=await post("/w/versions/prendre",{cle,vid:v.id,garder});
     if(r.confirmer_disque){if(!await confirmerPage(r.message))return;r=await post("/w/versions/prendre",{cle,vid:v.id,garder,confirme_disque:true})}
     say(r.message||"",r.ok?"ok":"err");if(r.ok){f.close();charger(false)}return;

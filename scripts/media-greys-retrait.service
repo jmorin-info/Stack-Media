@@ -1,8 +1,0 @@
-[Unit]
-Description=Retrait de media-greys-saisons (désactive, retire de /etc, archive dans scripts/archives, ntfy) puis de cette unité elle-même
-OnFailure=media-notifier-echec@%n.service
-
-[Service]
-Type=oneshot
-ExecStart=/srv/media-stack/scripts/retrait-unite-echue.sh --appliquer media-greys-saisons "2026-12-25 01:30" media-greys-retrait
-TimeoutStartSec=3h

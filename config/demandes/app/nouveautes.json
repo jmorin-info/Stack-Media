@@ -1,0 +1,85 @@
+{
+ "entrees": [
+  {
+   "id": "2026-12-26-profils",
+   "date": "2026-12-26",
+   "date_fr": "26 décembre 2026",
+   "titre": "Un Bilan pour chacun",
+   "texte": "Le Bilan montre maintenant ce que toi tu as regardé, sans compter deux fois un épisode. Un titre marqué « vu » d'un geste ne gonfle plus les heures.",
+   "ou": "Plus, Bilan"
+  },
+  {
+   "id": "2026-12-26-saga",
+   "date": "2026-12-26",
+   "date_fr": "26 décembre 2026",
+   "titre": "Dans la même saga",
+   "texte": "En bas de la fiche d'un film, les autres films de la saga dans l'ordre de sortie, avec ce que tu as déjà et ce que tu as vu.",
+   "ou": "Fiche d'un film"
+  },
+  {
+   "id": "2026-12-26-saison",
+   "date": "2026-12-26",
+   "date_fr": "26 décembre 2026",
+   "titre": "Chercher une saison",
+   "texte": "Écris « Harry Potter saison 1 » ou « Breaking Bad s04e02 » : la série s'ouvre au bon endroit.",
+   "ou": "Recherche et assistant"
+  },
+  {
+   "id": "2026-12-26-dejavu",
+   "date": "2026-12-26",
+   "date_fr": "26 décembre 2026",
+   "titre": "Déjà vu, plusieurs films d'un coup",
+   "texte": "Sur une saga ouverte, coche les films que tu as déjà vus. Chaque choix s'annule.",
+   "ou": "Collections, une saga"
+  },
+  {
+   "id": "2026-12-26-gouts",
+   "date": "2026-12-26",
+   "date_fr": "26 décembre 2026",
+   "titre": "Pas pour moi",
+   "texte": "Garde le doigt sur une affiche pour écarter un titre, un genre ou un acteur de tes suggestions. Rien n'est supprimé, et tout se retrouve dans « Tes goûts ».",
+   "ou": "Appui long sur une affiche ; Plus, Tes goûts"
+  },
+  {
+   "id": "2026-12-26-notifs",
+   "date": "2026-12-26",
+   "date_fr": "26 décembre 2026",
+   "titre": "Notifications sur le téléphone",
+   "texte": "La cloche garde tout ce qui s'est passé. Tu choisis ce qui sonne, ce qui attend le résumé du jour et ce qui se tait.",
+   "ou": "Cloche ; Plus, Réglages, Notifications"
+  },
+  {
+   "id": "2026-12-25-accueil",
+   "date": "2026-12-25",
+   "date_fr": "25 décembre 2026",
+   "titre": "Nouvel accueil",
+   "texte": "Reprendre, ce qui vient d'arriver chez toi, puis des idées avec leur raison. La Médiathèque et les Sorties ont leur entrée dans la barre du bas.",
+   "ou": "Accueil"
+  },
+  {
+   "id": "2026-12-25-versions",
+   "date": "2026-12-25",
+   "date_fr": "25 décembre 2026",
+   "titre": "Versions et qualité",
+   "texte": "Pour chaque film, ce que tu as en image, en son et en langues, dit simplement.",
+   "ou": "Fiche d'un film, Version et pistes"
+  },
+  {
+   "id": "2026-12-19-tv",
+   "date": "2026-12-19",
+   "date_fr": "19 décembre 2026",
+   "titre": "Lire sur la télé et télécommande",
+   "texte": "Depuis une fiche, « Lire sur la TV » lance le film ou l'épisode au salon, là où tu t'étais arrêté. Une lecture en cours n'est jamais remplacée sans ton accord.",
+   "ou": "Fiche d'un titre ; bouton TV en haut"
+  },
+  {
+   "id": "2026-12-19-bilan",
+   "date": "2026-12-19",
+   "date_fr": "19 décembre 2026",
+   "titre": "Faire de la place",
+   "texte": "Les titres déjà vus que tu pourrais supprimer. Rien ne part sans ton accord, et la corbeille garde tout 14 jours.",
+   "ou": "Plus, Bilan"
+  }
+ ],
+ "maj": "26/12/2026"
+}

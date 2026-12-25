@@ -1,0 +1,10 @@
+[Unit]
+Description=Sonarr : recréation unique pour la limite de mémoire 4g, nuit du 26/12/2026 à 02:00 (environnement-20261225)
+
+[Timer]
+OnCalendar=2026-12-26 02:00:00
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

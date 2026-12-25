@@ -1178,7 +1178,7 @@ COMPLET = {   # unité : condition
     "media-controle-nuit.timer": "box", "media-bilan-matin.timer": "box",
     "media-ombi-enfants.timer": "ombi", "media-trailers-maj.timer": "trailers", "media-trailarr-kodi.timer": "box+trailarr",
     "media-integrite.timer": "gros", "media-reperes.timer": "gros", "media-reperes-nouveaux.timer": "gros",
-    "media-mobile-worker.service": "gros", "media-remux-file.timer": "gros", "media-restauration-essai.timer": "gros",
+    "media-remux-file.timer": "gros", "media-restauration-essai.timer": "gros",
     "media-tv-lg.path": "tv", "media-tv-veille.timer": "tv",
     # kit-suite-20261224 : relevés home cinéma, lecture seule (exposition au DTS, Dolby Vision perdu à la lecture, profil de décodage) ;
     # lit le journal de visionnage de la box : sans box, rien à relever
@@ -1236,15 +1236,30 @@ PROPRES_STATION = {
     "media-box-sonde.timer": "sonde de retour de la pause d'absence de la box (box-absence-20261224) : compare la clé SSH de la box à config/kodi-ssh/known_hosts, que le kit de la box ne remplit pas (il garde la sienne) ; ailleurs elle garderait la pause et alerterait. La pause elle-même (drop-ins ExecCondition) suit les unités posées et se lève à la main (scripts/box-absence.py --retour)",
     "media-qualite-a-choisir.timer": "versions « à choisir » (audit-expert-integration-20261224) : bâtie sur le relevé des versions réelles et l'audit qualité, eux-mêmes propres à la station",
     "media-qualite-a-choisir-decisions.path": "décisions « à choisir » de la page (audit-expert-integration-20261224) : va avec media-qualite-a-choisir",
+    "media-versions-retour@.service": "retour d'une version prise, décidé dans la page (coherence-20261225) : lancé par media-qualite-a-choisir-decisions, va avec lui",
+    "media-garder-les-deux@.service": "garder l'ancienne version À CÔTÉ de la nouvelle, décidé dans la page (garder-les-deux-20261225) : lancé par media-qualite-a-choisir, va avec lui",
     "media-bazarr-films-vo.timer": "sous-titres français des films en VO (coherence-20261225) : rattrapage du stock de la station (Ma liste, anticiper), pas encore essayé ailleurs",
+    "media-bazarr-series-vo.timer": "sous-titres français des épisodes en VO (qualite-lot-20261225, accord jmorin du 25/12 : 30 par jour) : rattrapage du stock de la station, écarte les sous-titres recalés à la main (journal propre à la station), pas encore essayé ailleurs",
     "media-qualite-controle-arrivee.timer": "contrôle après arrivée (coherence-20261225) : sonde Dolby Vision dovi_tool x86-64 non publiée, file des remux et base qualité propres à la station, pas encore essayé ailleurs",
     "media-sorties-monde.timer": "dates de sortie mondiales (sorties-monde-20261224) : unités rangées sous scripts/sorties/ (le kit ne pose que scripts/media-*), passe par Ombi (facultatif dans le kit), pas encore essayé ailleurs ; premier candidat à porter dans le kit",
     "media-veille-nouveautes.timer": "veille des nouveautés des indexeurs (sorties-monde-20261224) : branchée sur les gardes de remplacement de la station (plafond de nuit, garde d'espace, budget des indexeurs de qualite_lib), pas encore essayé ailleurs",
+    "media-sorties-dates.timer": "veille des dates de sortie (ia-autour-20261225) : unités rangées sous scripts/sorties/, bâtie sur le cache des dates mondiales, Radarr, Sonarr et le calendrier de la station ; seconde source en ligne des séries accordée par jmorin pour sa station seulement, pas encore essayé ailleurs",
     "media-versions-reelles.timer": "relevé des versions chez les indexeurs (versions-reelles-20261224) : budget d'indexeurs de la station, pas encore essayé ailleurs",
+    "media-intelligence-notifications.timer": "centre de notifications (ia-autour-20261225) : unités sous scripts/intelligence/, journal par profil bâti sur les données des fonctions et le cache ntfy de la station, rien n'est envoyé, pas encore essayé ailleurs",
+    "media-intelligence-notifications.path": "centre de notifications (ia-autour-20261225) : décisions « lu » et préférences écrites par la page, va avec media-intelligence-notifications.timer",
+    "media-intelligence-gouts.path": "goûts corrigeables par profil (ia-autour-20261225) : unités sous scripts/intelligence/, relit les gestes « pas pour moi » et « plus comme ça » que la page dépose sous data/intelligence/gouts/decisions/, pas encore essayé ailleurs",
+    "media-intelligence-assistant.timer": "mesures de l'assistant (ia-autour-20261225) : unités sous scripts/intelligence/, lit le journal du conteneur de la page et les compteurs du relais du modèle local, propres à la station, pas encore essayé ailleurs",
     "media-intelligence-decisions.timer": "journal des décisions (intelligence-20261224) : unités rangées sous scripts/intelligence/, relit les traces de la file de qualité (scripts/qualite) propre à la station, pas encore essayé ailleurs",
     "media-intelligence-jour.timer": "goûts, habitudes, anticipation et recherche locale (intelligence-20261224) : unités sous scripts/intelligence/, bâties sur le relevé Kodi, les versions réelles et les disques de la station, pas encore essayé ailleurs",
     "media-intelligence-superviseur.timer": "superviseur de cohérence (intelligence-20261224) : unités sous scripts/intelligence/, rejoue les invariants des minuteries et réglages de la station d'origine, pas encore essayé ailleurs",
+    "media-erreurs-unites.timer": "journal des échecs des unités media-* pour le bilan du matin (environnement-20261225) : causes connues écrites pour la station d'origine (scripts/journal-erreurs-causes.json), pas encore essayé ailleurs",
+    "media-sonarr-memoire.timer": "passage UNIQUE de la nuit du 26/12/2026 (environnement-20261225) : recrée media-sonarr pour la limite de mémoire 4g, puis se désactive ; propre à cette station et à cette date",
+    "media-trailers-preparer.timer": "bandes-annonces de l'accueil préparées à 06:45 par la page elle-même (environnement-20261225) : pas encore essayé ailleurs",
     "media-preparer-suite.timer": "préparer la suite de ce qu'on regarde (intelligence-20261224) : unités sous scripts/intelligence/, branchée sur les gardes de la station (budget des indexeurs de qualite_lib, plafond de nuit, échelle d'espace), pas encore essayé ailleurs",
+    "media-saison-suivante.timer": "saison suivante d'une série suivie (ia-autour-20261225) : unités sous scripts/intelligence/, INACTIVE (propositions et simulation seulement), branchée sur le plafond de nuit, le budget des indexeurs et la base Sonarr de la station d'origine, pas encore portée dans le kit",
+    "media-fonctions-calcul.timer": "données des fonctions de la page (fonctions-20261225) : unités sous scripts/fonctions/, bâties sur les relevés de la station (qualité, intelligence, veille des liens, dates mondiales), pas encore essayé ailleurs",
+    "media-fonctions-ensemble.path": "« À voir ensemble » et « Déjà vu » en lot (fonctions-20261225) : relance media-fonctions-calcul dès que la page dépose une décision sous data/ensemble/decisions/ ou data/vus-lot/decisions/, pas encore essayé ailleurs",
+    "media-push-envoi.timer": "notifications de l'application sur le téléphone (push-20261225) : unités sous scripts/push/, clé d'envoi et abonnements propres à la station, journal du centre de notifications (scripts/intelligence) pas encore essayé ailleurs", "media-push-envoi.path": "essai de notification demandé depuis la page (push-20261225) : va avec media-push-envoi.timer",
 }
 UNITE_CONTROLE = """[Unit]
 Description=Pile media : auto-controle de nuit du kit d'installation (installer.sh --verifier)
@@ -1358,7 +1373,7 @@ def cmd_minuteries():
                 sh("systemctl", "disable", "--now", u, verifier=False); info("désactivée (hors du jeu « %s ») : %s" % (P["minuteries"], u))
     actives = []
     for u in unites:
-        if u.endswith((".timer", ".path")) or u == "media-mobile-worker.service":
+        if u.endswith((".timer", ".path")):   # environnement-20261225 : media-mobile-worker retirée (conversion allégée, accord jmorin 25/12)
             if sh("systemctl", "enable", "--now", u, verifier=False).returncode == 0:
                 actives.append(u)
             else:

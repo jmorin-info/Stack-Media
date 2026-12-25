@@ -12,7 +12,7 @@ francais ; aucune piste locale perdue : une VOSTFR seule, qui perdrait la VF, n'
 gains de langue des films de PRIORITE_LANGUE (pilote VF clos le 18/12), puis autres gains de langue, puis gains de qualite.
 Ces films (profil 10 « Local », non surveilles) sont examines en tete de chaque passage ; le profil adapte n'est pose qu'au grab.
 Remplacement : meme methode que le remplacement VF (profil Radarr adapte pose au moment du grab, release choisie envoyee a Radarr,
-ancien fichier -> corbeille Radarr 30 jours, verification apres import par qualite-dv-file.py).
+ancien fichier -> corbeille Radarr (Q.corbeille_jours() : 14 jours), verification apres import par qualite-dv-file.py).
 
 usage : python3 -I qualite-audit.py --simuler | --appliquer [options]
   --max-recherches N     films examines par passage (defaut 400 ; ~25 s par film : les moins recemment examines d'abord)
@@ -28,6 +28,11 @@ import json, os, re, sys, time, datetime, glob
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qualite_lib as Q
 import choix_manuel as CM   # pwa-versions-20261222
+try:                                                             # ia-autour-20261225 : la décision est DITE (journal de nuit), jamais devinée
+    sys.path.append('/srv/media-stack/scripts/intelligence'); import journal_ecrire as JE
+except Exception:                                                # le journal ne doit jamais empêcher la tâche de tourner
+    class JE:
+        decision = staticmethod(lambda *a, **k: False)
 
 JOURNAL = Q.DONNEES + '/audit.log'
 PAUSE_RECHERCHE = 25
@@ -45,6 +50,11 @@ except (OSError, ValueError, KeyError, TypeError):
 PILOTE_CAND = '/srv/media-stack/plan/trident/remplacement-vf-etat/cand2.json'   # films du pilote VF (termine le 15/12/2026 : pilote_actif() renvoie toujours False)
 
 def L(m): Q.log(m, JOURNAL)
+
+def dire(film, effet, raison, pourquoi, **plus):
+    """ia-autour-20261225 : décision dite au journal de nuit ; jamais en simulation."""
+    if '--appliquer' in sys.argv:
+        JE.decision('qualite/audit', effet, raison, pourquoi, 'film-%s' % film['tmdbId'] if film.get('tmdbId') else 'film-r%s' % film['id'], titre=film.get('title'), **plus)
 
 def ids_pilote():
     if not Q.pilote_actif():
@@ -156,6 +166,8 @@ def phase_enquete(radarr, db, films, args):
                         continue
                     meilleur = c; motif = 'qualite'; break
         verdict = ('gain de langue' if motif == 'langue' else 'meilleure') if meilleur else ('aucune meilleure en cache' if any(Q.meilleur_que(c, etat) for c in cands) else 'a jour')
+        if verdict == 'aucune meilleure en cache':
+            dire(film, 'laisse', 'pas_pret', "la meilleure version n'était pas disponible tout de suite")
         db.execute('INSERT OR REPLACE INTO audit VALUES (?,?,?,?,?)', (film['id'], Q.horodatage(), etat['tier'] + etat['audio'] / 10,
                    json.dumps({'titre': meilleur['rel']['title'], 'tier': meilleur['tier'], 'dv': meilleur['dv'], 'motif': motif}) if meilleur else None, verdict))
         db.commit()
@@ -232,14 +244,20 @@ def phase_application(radarr, db, props, args):
     L(f"application : {len(props)} propositions, plafond restant {restant} (nuit {Q.remplacements_nuit(db)}/{Q.rythme()['par_nuit']}, 7 j {remplacements_7j(db)}/{args['max_remplacements']})")
     faits = []
     fin = time.time() + args['duree_max'] * 3600
+    def reste_dit(p, raison, pourquoi):                    # le passage s'arrête à p : p et les propositions suivantes sont laissées
+        for x in props[props.index(p):]:
+            dire(x['film'], 'laisse', raison, pourquoi, go=round((x['cand']['rel'].get('size') or 0) / 1e9, 1))
     for p in props:
         if restant <= 0:
+            reste_dit(p, 'plafond', 'le nombre prévu pour la nuit ou la semaine était atteint')
             L('plafond atteint (nuit ou 7 jours)'); break
         ok_esp, libre, seuil = Q.garde_espace_remplacement('qualite-audit')
         if not ok_esp:
+            reste_dit(p, 'place', 'il ne restait pas assez de place sur les disques')
             L(f'garde d espace : disque des corbeilles (pool) {libre:.0f} Go libres < {seuil} Go : aucun remplacement'); break
         okc, rc = Q.plafond_autoriser('qualite-audit', 'film', p['cand']['rel'].get('size', 0))   # socle-suite-20261224 (constat 6) : plafond commun de la nuit
         if not okc:
+            reste_dit(p, 'plafond_go' if ' Go' in rc else 'plafond', 'la place ou le nombre prévus pour la nuit étaient atteints')
             L(rc + ' : fin du passage'); break
         while True:
             if time.time() > fin:
@@ -251,6 +269,9 @@ def phase_application(radarr, db, props, args):
             time.sleep(300)
         ok, detail = lancer_remplacement(radarr, db, p, seuil)
         L(f"  {'LANCE' if ok else 'ECARTE'} {p['film']['title']} : {detail}")
+        dire(p['film'], 'demande' if ok else 'laisse', ('langue' if p['motif'] == 'langue' else 'qualite') if ok else 'echec',
+             ('il manquait une langue' if p['motif'] == 'langue' else 'une meilleure version existait') if ok else "l'envoi n'a pas abouti",
+             go=round((p['cand']['rel'].get('size') or 0) / 1e9, 1), detail=detail)
         if ok:
             faits.append(p); restant -= 1
             time.sleep(60)
@@ -292,7 +313,7 @@ def retour(radarr, db, rid):
     print(f"profil {r['profil_avant']} et surveillance {r['monitored_avant']} remis pour « {r['titre']} ».")
     nom = os.path.basename(r['ancien_chemin'])
     trouve = glob.glob('/srv/media/library/.corbeille/radarr/**/' + glob.escape(nom), recursive=True)
-    print('ancien fichier en corbeille Radarr :' , trouve[0] if trouve else 'introuvable (purge de 30 jours passee ?)')
+    print('ancien fichier en corbeille Radarr :' , trouve[0] if trouve else 'introuvable (purge de %d jours passee ?)' % Q.corbeille_jours())
     if trouve:
         print('pour le remettre :  mv', repr(trouve[0]), repr(r['ancien_chemin'].replace('/data/trident/films', '/srv/media/trident/Films').replace('/data/library', '/srv/media/library')), '  puis Radarr > Film > Actualiser et scanner')
     print('(le nouveau fichier reste en place tant que vous ne le supprimez pas dans Radarr)')
@@ -342,7 +363,7 @@ def main():
         resume = ', '.join(f"{v} en {('DV ' + k.replace('7-', 'P7 ')) if k not in ('aucun',) else 'HDR10/SDR'}" for k, v in par.items())
         nl = sum(1 for p in faits if p['motif'] == 'langue')
         if nl: resume += f" ; dont {nl} pour gain de langue (VF seule -> MULTi)"
-        Q.ntfy('Meilleure qualité : remplacements lancés', f"{len(faits)} films remplaces ({resume}). L'ancien fichier est en corbeille Radarr 30 jours. Detail : python3 -I scripts/qualite/qualite-audit.py --etat", 3, 'sparkles')
+        Q.ntfy('Meilleure qualité : remplacements lancés', f"{len(faits)} films remplaces ({resume}). L'ancien fichier est en {Q.corbeille_texte()} de Radarr. Detail : python3 -I scripts/qualite/qualite-audit.py --etat", 3, 'sparkles')
     L(f"fin : {len(faits)} remplacements lances")
 
 if __name__ == '__main__':

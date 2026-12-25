@@ -156,7 +156,7 @@ services:
         source: "/srv/media/trident/Séries"
         target: /data/trident/series
         bind: { create_host_path: false }
-    mem_limit: 3g   # B2-07 (registre-20261219) : 2 Gio trop juste (4 300 épisodes, analyses de fichiers)
+    mem_limit: 4g   # environnement-20261225 : 3g -> 4g (OOM du 24-25/12 : tas .NET plafonné à 75 % de la limite = 2,25 Gio, évaluation épisode par épisode des animes) ; avant : B2-07, 2 Gio trop juste
     ports: [ "${LAN_IP}:8989:8989", "127.0.0.1:8989:8989" ]
     healthcheck:                           # B2-07 / B3-17 (registre-20261219) : sonde de l'API (sans clé)
       test: [ "CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8989/ping || exit 1" ]
@@ -220,6 +220,7 @@ services:
     user: "${PUID}:${PGID}"
     env_file: [ ./secrets/trailers.env ]
     environment:
+      NTFY_TOPIC: "media-nuit"   # accord jmorin 25/12 : au bilan, jamais une sonnerie
       TZ: ${TZ}
       NTFY_URL: http://ntfy:8080
     volumes:
@@ -434,6 +435,7 @@ services:
       DISPO_NUIT_MAX: "350"
       # 22/12/2026 : accès depuis Tailscale (tailscale serve https :8484 -> 127.0.0.1:8480), noms autorisés en plus de la liste blanche C-1.
       DEMANDES_HOTES_SUPP: "station.exemple.ts.net:8484,station:8484,station.exemple.ts.net:8480,station:8480"
+      DEMANDES_URL_PUBLIQUE: "https://station.exemple.ts.net:8484"   # liens et boutons des notifications (accord jmorin 25/12)
     volumes:
       - ./config/demandes/app:/app:ro
       - ./config/demandes/data:/data
@@ -607,6 +609,7 @@ services:
     command: [ "serve" ]
     user: "${PUID}:${PGID}"
     environment:
+      DIUN_NOTIF_NTFY_TOPIC: "media-nuit"   # accord jmorin 25/12 : au bilan, jamais une sonnerie
       TZ: ${TZ}
       LOG_LEVEL: info
       DIUN_WATCH_WORKERS: "3"

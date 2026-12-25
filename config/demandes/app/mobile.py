@@ -134,6 +134,23 @@ def _resoudre(genre, ident):
         return {"genre": "ep", "id": ident, "chemin": f["path"], "titre": "%s S%02dE%02d" % (s.get("title") or "", e.get("seasonNumber") or 0, e.get("episodeNumber") or 0),
                 "nom": nom_propre(nom.rstrip(" -")), "langue": ((s.get("originalLanguage") or {}).get("name") or ""), "tmdb": s.get("tmdbId") or 0,
                 "taille": int(f.get("size") or 0), "duree_s": _duree_info(f, e), "anime": "anim" in " ".join(s.get("genres") or []).lower()}
+    if genre == "mv":   # pwa-suite-20261224 (lot E) : version gardée à côté (versions-gardees.json) ; le chemin vient du fichier de la station
+        g = sys.modules.get("gardees")
+        x = g.par_ident(ident) if g else None
+        if not x:
+            raise Refus("version introuvable")
+        tmdb = ident // 100
+        t = arr("movie", "movie/%d" % int(x.get("radarr_id") or 0)) if x.get("radarr_id") else None
+        if not t or t.get("tmdbId") != tmdb:
+            raise Refus("version introuvable")
+        nom = "%s (%s) - %s" % (t.get("title") or "film", t.get("year") or "", x.get("version") or "autre")
+        try:
+            taille = os.path.getsize(chemin_sur(x["fichier"]))
+        except (OSError, Refus):
+            taille = int(float(x.get("taille_go") or 0) * 1e9)
+        return {"genre": "mv", "id": ident, "chemin": x["fichier"], "titre": "%s (%s)" % (t.get("title") or "", x.get("libelle") or ""),
+                "nom": nom_propre(nom), "langue": ((t.get("originalLanguage") or {}).get("name") or ""), "tmdb": tmdb, "taille": taille,
+                "duree_s": int(t.get("runtime") or 0) * 60, "anime": "anim" in " ".join(t.get("genres") or []).lower(), "version": x["id"]}
     raise Refus("type inconnu")
 
 
@@ -153,7 +170,7 @@ def verifie_profil(h, r):
     """Profil Enfants imposé (cookie) : seulement les titres autorisés pour ce profil, comme la fiche."""
     if h.profil_impose() == "enfants":
         o = sys.modules["options"]
-        if not r.get("tmdb") or not o.ok_enfants_complet("movie" if r["genre"] == "movie" else "tv", r["tmdb"]):
+        if not r.get("tmdb") or not o.ok_enfants_complet("movie" if r["genre"] in ("movie", "mv") else "tv", r["tmdb"]):
             raise Refus("Profil Enfants : titre réservé au profil Parent.")
 
 
@@ -173,7 +190,7 @@ def lire_jeton(t):
         if not hmac.compare_digest(s.encode(), signer(p).encode()):
             raise ValueError
         d = json.loads(base64.urlsafe_b64decode(p + "=" * (-len(p) % 4)))
-        if d["g"] not in ("movie", "ep") or not isinstance(d["i"], int) or d["x"] < time.time():
+        if d["g"] not in ("movie", "ep", "mv") or not isinstance(d["i"], int) or d["x"] < time.time():
             raise ValueError
         return d["g"], d["i"]
     except (ValueError, KeyError, TypeError, AttributeError):
@@ -300,7 +317,23 @@ def info(h, genre, ident):
             "ici": ici, "original": {"taille": r["taille"], "taille_txt": taille_txt(r["taille"]), "ext": ext.lstrip("."),
                                      "debit_mbps": sys.modules["vlc"].debit_fichier(r, s),   # pwa-vlc-20261222 : poids et débit sur la ligne VLC
                                      "lien": "/w/mobile/f/%s/%s" % (jeton(genre, ident), sys.modules["vlc"].nom_url(r["nom"] + ext))},   # pwa-vlc-20261222 : nom ASCII (double décodage, apostrophes, « & »)
-            "mobile": mob}
+            "mobile": mob, **_srt_voyage(r, genre, ident)}
+
+
+def _srt_voyage(r, genre, ident):
+    """pwa-suite-20261224 (lot C) : pour « Pour le voyage » : le .srt français de même nom (s'il est posé à côté du fichier) et si la règle
+    de la maison veut des sous-titres (piste servie hors VF). Même calcul que /w/mobile/verifier, sans test de lecture."""
+    out = {"srt": "", "st_fr_voulus": False}
+    try:
+        v = sys.modules["vlc"]
+        if v.srt_fr(r["chemin"]):
+            out["srt"] = "/w/mobile/st/%s/%s" % (jeton(genre, ident), v.nom_url(r["nom"] + ".fr.srt"))
+        sl = sys.modules.get("son_lib")
+        p = sl.piste(r.get("tmdb")) if sl and r.get("genre") == "movie" else None
+        out["st_fr_voulus"] = (p["langue"] != "fre") if p else (r.get("langue") or "") not in ("French", "")
+    except Exception:
+        pass
+    return out
 
 
 def en_tete_nom(nom):
@@ -561,7 +594,7 @@ def route(h, meth, chemin):
                 h.envoyer(200, saison_info(h, ids_saison(q.get("ids", ""))))
                 return True
             if chemin == "/w/mobile/info":
-                genre = {"movie": "movie", "ep": "ep"}.get(q.get("type"))
+                genre = {"movie": "movie", "ep": "ep", "mv": "mv"}.get(q.get("type"))   # lot E : « mv » = version gardée (info et fichier original seulement)
                 if not genre:
                     raise Refus("type inconnu")
                 h.envoyer(200, info(h, genre, entier(q.get("id"))))

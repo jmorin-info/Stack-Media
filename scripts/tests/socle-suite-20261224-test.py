@@ -86,8 +86,18 @@ def essai_crochets(t):
         ok(s.count("plafond_autoriser(") >= n_aut, "%s : appel avant l'envoi" % f)
         ok(f == "file-remux" or "plafond_noter(" in s, "%s : compté après l'envoi" % f)
     s = open(PILE + "/scripts/qualite/series-montee.py", encoding="utf-8").read()
-    i, j = s.find("plafond_autoriser('series-montee'"), s.find("sonarr('DELETE', f\"/episodefile/")
-    ok(0 < i < j, "series-montee : plafond vérifié AVANT la mise en corbeille de l'épisode")
+    # erreurs-optimisation-20261225 : plus aucune mise en corbeille avant l'import (l'ancien fichier part chez Sonarr à l'import du
+    # remplaçant) ; le plafond reste vérifié AVANT toute requête aux indexeurs, sur les trois voies de series-montee.
+    ok("sonarr('DELETE'" not in s and "/episodefile/{" not in s.replace("GET', f\"/episodefile/{", ""),
+       "series-montee : aucune mise en corbeille avant l'import du remplaçant")
+    ep = s[s.find("def episodes("):s.find("def suivre_episodes(")]
+    i, j = ep.find("plafond_autoriser('series-montee'"), ep.find("/release?episodeId=")
+    ok(0 < i < j and i < ep.find("budget_requetes("), "series-montee (épisodes) : plafond vérifié AVANT la recherche et le budget")
+    rr = s[s.find("def recherche_recente("):s.find("def episodes(")]
+    ok(0 < rr.find("plafond_avant_recherche(") < rr.find("traiter("), "series-montee (récentes) : plafond vérifié AVANT la recherche")
+    ap = s[s.find("def appliquer("):s.find("def nuit(")]
+    ok(0 < ap.find("plafond_avant_recherche(") < ap.find("budget_requetes(") < ap.find("traiter("),
+       "series-montee (séries SD) : plafond vérifié AVANT le budget et la recherche")
     c = json.load(open(PILE + "/config/plafond-nuit.json"))
     ok((c["films"], c["saisons"], c["go"]) == (8, 3, 400), "valeurs de départ : 8 films, 3 saisons, 400 Go")
 

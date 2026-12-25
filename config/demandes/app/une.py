@@ -29,6 +29,17 @@ NOEL = re.compile(r"no[eë]l|christmas|xmas|grinch|f[eê]tes de fin d|r[ée]veil
 HALLOWEEN = re.compile(r"halloween|citrouille|sorci[eè]re|fant[oô]me", re.I)
 
 
+def arrive_txt(t, maintenant):
+    """Jour d'arrivée par jour CALENDAIRE (pwa-suite-20261224, lot Notifications : « aujourd'hui » contredisait « Hier » du rayon « Nouveau chez toi »)."""
+    if t <= 0:
+        return "Arrivé récemment"
+    a, b = time.localtime(t), time.localtime(maintenant)
+    n = round((time.mktime((b.tm_year, b.tm_mon, b.tm_mday, 12, 0, 0, 0, 0, -1)) - time.mktime((a.tm_year, a.tm_mon, a.tm_mday, 12, 0, 0, 0, 0, -1))) / 86400)
+    if n <= 0:
+        return "Arrivé cette nuit" if a.tm_hour < 7 else "Arrivé aujourd'hui"
+    return "Arrivé hier" if n == 1 else "Arrivé il y a %d jours" % n if n < 7 else "Arrivé récemment"
+
+
 def mod(n):
     return sys.modules.get(n)
 
@@ -164,9 +175,27 @@ def candidats(profil, pid, maintenant=None):
                      "poster": x.get("poster") or "", "fanart": fa(g, t, x.get("fanart") or ""), "raison": raison, "bouton": bouton,
                      "lisible": lisible, "poids": poids, "badges": x.get("badges") or [], "enfants": x.get("enfants")}, **plus)
 
-    # reprise
+    # reprise : reprises.json (une seule source avec le rayon « Reprendre ») ; à défaut, l'ancienne liste de la page
+    ac = mod("accueil")
+    faites = bool(ac and ac.d_(ac.lire("reprises.json").get("profils")))      # fichier lu : lui seul fait foi, même vide pour ce profil
     try:
-        for x in (p.reprendre(profil) or {}).get("items") or []:
+        for i, x in enumerate(ac.reprises(pid, profil == "enfants") if ac else []):
+            if x["suite"] and not x["pret"]:
+                continue
+            s, e = x["s"], x["e"]
+            if x["type"] == "tv" and s is not None:
+                r = "Il te reste %d min" % x["reste"] if x["pct"] and x["reste"] else "Épisode %d de la saison %d" % (e, s) if x["pct"] else "La suite est prête"
+                bt = {"libelle": ("Reprendre S%d É%d" if x["pct"] else "Lire S%d É%d") % (s, e), "action": "tv", "s": s, "e": e}
+            else:
+                r = "Il te reste %d min" % x["reste"] if x["reste"] else "Tu l'as commencé"
+                bt = {"libelle": "Reprendre", "action": "tv"}
+            c = base(x, "reprise", r, bt, True, poids=100 - 10 * min(i, 5))      # la plus récente d'abord
+            if c:
+                out.append(c)
+    except Exception:
+        pass
+    try:
+        for x in ([] if faites else (p.reprendre(profil) or {}).get("items") or []):
             s, e = _se(x.get("sous"))
             pct = int(x.get("pct") or 0)
             if x.get("type") == "tv" and s:
@@ -195,8 +224,7 @@ def candidats(profil, pid, maintenant=None):
             if x.get("section") != "recents":
                 continue
             age = maintenant - float(x.get("ajoute") or 0)
-            quand = "Arrivé cette nuit" if age < 18 * 3600 and time.localtime(float(x.get("ajoute") or 0)).tm_hour < 7 else \
-                "Arrivé aujourd'hui" if age < 20 * 3600 else "Arrivé hier" if age < 44 * 3600 else ("Arrivé le " + x["demande_le"]) if x.get("demande_le") else "Arrivé récemment"
+            quand = arrive_txt(float(x.get("ajoute") or 0), maintenant)
             g = x.get("type")
             bt = {"libelle": "Lire sur la TV", "action": "tv"} if g == "movie" else {"libelle": "Lire sur la TV", "action": "tv"}
             k = (g, int(x.get("tmdb") or 0))
@@ -369,7 +397,11 @@ def route(h, meth, chemin):
     pid = (f_.qui() if f_ else None) or "parent"
     enf = h.profil_impose() == "enfants" or q.get("profil") == "enfants" or bool(f_ and f_.enfant(pid))
     try:
-        h.envoyer(200, selection("enfants" if enf else "parent", pid))
+        v = selection("enfants" if enf else "parent", pid)
+        if chemin == "/w/une":      # lot Accueil : image en paysage, logo et teinte LOCAUX (la box garde ses adresses complètes)
+            im = mod("images_loc")
+            v = dict(v, items=[dict(x, local=im.titre(x["type"], x["tmdb"])) for x in v["items"]]) if im else v
+        h.envoyer(200, v)
     except Exception as e:
         h.envoyer(200, {"ok": False, "items": [], "message": type(e).__name__})
     return True

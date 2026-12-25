@@ -11,14 +11,20 @@ Modes
   --etat                        liste les tickets
 
 Garde-fous (identiques a l'audit hebdomadaire des films) : release STRICTEMENT meilleure ET conforme aux langues (aucune piste VF/VO locale
-perdue ; film francais = VF ; dessin anime = MULTi ; anime = japonais) ET en cache AllDebrid ; ancien fichier -> corbeille 30 jours (Radarr/Sonarr) ;
+perdue ; film francais = VF ; dessin anime = MULTi ; anime = japonais) ET en cache AllDebrid ; ancien fichier -> corbeille Radarr/Sonarr (Q.corbeille_jours() : 14 jours) ;
 <= 7 grabs/h/indexeur prives (C411, TorrentLeech) tous services confondus (limite 9, pilote inclus) ; 1 recherche toutes les 25 s ;
 packs multi-saisons refuses ; verrou fichier (un seul traitement a la fois).
 """
 import base64, collections, datetime, fcntl, glob, json, os, re, sys, time, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qualite_lib as Q
+import image_origine as IO
 import choix_manuel as CM   # pwa-versions-20261222
+try:                                                             # ia-autour-20261225 : la décision est DITE (journal de nuit), jamais devinée
+    sys.path.append('/srv/media-stack/scripts/intelligence'); import journal_ecrire as JE
+except Exception:                                                # le journal ne doit jamais empêcher la tâche de tourner
+    class JE:
+        decision = staticmethod(lambda *a, **k: False)
 
 TICKETS = Q.RACINE + '/config/demandes/data/ameliorations'
 JOURNAL = Q.DONNEES + '/ameliorer.log'
@@ -143,6 +149,9 @@ def lire_ticket(f):
 def ecrire_ticket(t):
     os.makedirs(TICKETS, exist_ok=True)
     t['maj'] = int(time.time())
+    err = Q.valider_ticket(t)                     # tickets-maj-20261225 : jamais un ticket que la page ne saurait pas lire
+    if err:
+        print('ticket %s-%s invalide, non écrit : %s' % (t.get('genre'), t.get('id'), ' ; '.join(err))); return
     f = f"{TICKETS}/{t['genre']}-{t['id']}.json"
     tmp = f + '.tmp'
     with open(tmp, 'w') as h: json.dump(t, h, ensure_ascii=False)
@@ -239,17 +248,21 @@ def traiter_film(radarr, sonarr, db, t, simuler):
         if ach:
             c, motif = ach[0]; qq = c['rel']['quality']['quality']
             return 'aucune', f"Une version est à choisir ({lib_q(qq['name'], qq.get('resolution'), c['dv'])}) : {motif} ; rien n'est pris automatiquement."
+        if etat.get('allegee'):            # erreurs-optimisation-20261225 (F2) : une allégée n'est jamais « la meilleure »
+            return 'aucune', f"Ta version est un encodage allégé ({t['avant']}) : rien de complet prêt tout de suite, nouvel essai le {date_reessai()}."
         return 'aucune', f"Déjà la meilleure version disponible ({t['avant']}) : rien ne change."
     c = meilleur; r = c['rel']; qq = r['quality']['quality']
     t['apres_attendu'] = lib_q(qq['name'], qq.get('resolution'), c['dv'])
     profil = Q.profil_cible(film, r)
     if simuler:
-        return 'simule', f"SIMULATION : {t['avant']} -> {t['apres_attendu']} ({r['indexer'].split(' ')[0]}) {r['title'][:80]} ; profil posé {profil} ; ancien fichier en corbeille 30 jours."
+        return 'simule', f"SIMULATION : {t['avant']} -> {t['apres_attendu']} ({r['indexer'].split(' ')[0]}) {r['title'][:80]} ; profil posé {profil} ; ancien fichier en {Q.corbeille_texte()}."
     ok, g = quota_ok(radarr, sonarr, r['indexer'])
     if not ok:
         return 'quota', f"Attente d'un créneau : limite des indexeurs ({g} grabs/h sur {r['indexer'].split(' ')[0]})."
     okc, rc = Q.plafond_autoriser(t.get('origine') or 'ameliorer', 'film', r.get('size', 0), t.get('classe'))   # socle-suite-20261224 (constat 6) : plafond commun de la nuit
     if not okc:
+        JE.decision('qualite/ameliorer', 'laisse', 'plafond_go' if ' Go' in rc else 'plafond', 'la place ou le nombre prévus pour la nuit étaient atteints',
+                    'film-%s' % film.get('tmdbId'), titre=film.get('title'), go=round(r.get('size', 0) / 1e9, 1), classe=t.get('classe'), detail=rc)
         return 'quota', rc[:1].upper() + rc[1:] + ' : nouvel essai plus tard.'
     avant = (film['qualityProfileId'], int(film['monitored']))
     film['qualityProfileId'] = profil; film['monitored'] = True
@@ -263,6 +276,9 @@ def traiter_film(radarr, sonarr, db, t, simuler):
         if frais[0]['rejected']: revenir(); return 'echec', 'Refusée par Radarr : ' + '; '.join(frais[0]['rejections'])[:140]
         db.execute('INSERT INTO tentatives VALUES (?,?,?,?)', (film['id'], r['infoHash'], Q.horodatage(), 'envoyee'))
         radarr('POST', '/release', frais[0])
+        JE.decision('qualite/ameliorer', 'demande', 'demande' if t.get('classe') == 'manuel' else 'qualite',
+                    "tu l'avais demandé" if t.get('classe') == 'manuel' else 'une meilleure version existait', 'film-%s' % film.get('tmdbId'),
+                    titre=film.get('title'), go=round(frais[0].get('size', 0) / 1e9, 1), classe=t.get('classe'), detail=(r.get('title') or '')[:200])
         Q.plafond_noter(t.get('origine') or 'ameliorer', 'film', frais[0].get('size', 0), film.get('title', ''), t.get('classe'))   # socle-suite-20261224 (constat 6) : plafond commun de la nuit
         cur = db.execute('''INSERT INTO remplacements(film_id,titre,date,statut,ancien_fichier_id,ancien_chemin,ancien_rang,ancien_langues,ancien_dv,release,release_rang,attendu_dv,
                       profil_avant,monitored_avant,profil_pose,indexeur) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
@@ -296,18 +312,24 @@ def etat_saison(sonarr, s, num, eps=None, fichiers=None):
     fichiers = fichiers if fichiers is not None else {f['id']: f for f in sonarr('GET', f"/episodefile?seriesId={s['id']}")}
     aujourd = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
     tiers, locales, ids, manquants, labels, sans_st_fr = [], set(), set(), 0, [], 0
+    inconnus, tiers_eps, a_venir = 0, [], 0
     for e in eps:
         if e['seasonNumber'] != num: continue
+        if (e.get('airDateUtc') or '9')[:10] >= aujourd: a_venir += 1
         if e.get('episodeFileId') and e['episodeFileId'] in fichiers:
             f = fichiers[e['episodeFileId']]; q = f['quality']['quality']
             tiers.append(tier_ep(q['name'], q.get('resolution'), f.get('mediaInfo')))
+            tiers_eps.append(tiers[-1])
             locales |= Q.codes_fichier((f.get('mediaInfo') or {}).get('audioLanguages')); ids.add(f['id'])
-            labels.append((tiers[-1], lib_q(q['name'], q.get('resolution'))))
+            hmi = str((f.get('mediaInfo') or {}).get('resolution') or '')
+            labels.append((tiers[-1], ('SD %sp (mesuré)' % hmi.split('x')[-1]) if q['name'] == 'Unknown' and 'x' in hmi else lib_q(q['name'], q.get('resolution'))))
+            inconnus += (q['name'] == 'Unknown' and not ((f.get('mediaInfo') or {}).get('resolution')))   # series-nouveautes-20261225 (A8)
             if 'fre' not in Q.codes_fichier((f.get('mediaInfo') or {}).get('subtitles')): sans_st_fr += 1
         elif e.get('monitored', True) and (e.get('airDateUtc') or '9')[:10] < aujourd:
             manquants += 1
     return {'min': min(tiers) if tiers else -1.0, 'max': max(tiers) if tiers else -1.0, 'n': len(tiers), 'manquants': manquants, 'locales': locales, 'ids': ids,
-            'libelle': min(labels)[1] if labels else 'aucun fichier', 'sans_st_fr': sans_st_fr,
+            'libelle': min(labels)[1] if labels else 'aucun fichier', 'sans_st_fr': sans_st_fr, 'inconnus': inconnus,
+            'tiers': tiers_eps, 'finie': a_venir == 0,
             'nb_eps': sum(1 for e in eps if e['seasonNumber'] == num)}
 
 def langue_ok_serie(s, locales, r):
@@ -357,14 +379,16 @@ def candidats_serie(s, num, releases, etat_s):
         if r.get('seriesId') and r['seriesId'] != s['id']: continue
         if RX_MULTI_SAISON.search(r['title']) or any('Multi-Season' in c['name'] for c in r.get('customFormats', [])): continue
         if any(('smaller than' in x or 'larger than' in x) for x in r.get('rejections', [])): continue
-        if any(c['name'] in Q.PROSCRITS for c in r.get('customFormats', [])): continue
+        if Q.proscrite(r, (s.get('runtime') or 0) * len(etat_s.get('ids') or [])): continue   # image-origine-20261225 : allégée prouvée par le débit
+        if IO.refus_nom(r.get('title'), s.get('id')): continue   # image-origine-20261225 : œuvre 4:3, sortie recadrée ou retouchée annoncée
         qn = r['quality']['quality']['name']
         if qn in ('Unknown', 'BR-DISK', 'Raw-HD', 'DVD-R', 'HDTV-2160p'): continue
         if not langue_ok_serie(s, etat_s['locales'], r)[0]: continue
         dv = Q.dv_annonce(r['title']); dv = '8' if dv == 'dv?' else dv
         hdr = 'HDR10' if Q.RX_HDR.search(r['title']) else 'SDR'
         sortie.append({'rel': r, 'tier': Q.tier_fichier(r['quality']['quality'].get('resolution', 0), qn, dv, hdr), 'dv': dv, 'score': r.get('customFormatScore', 0), 'push': False})
-    sortie.sort(key=lambda c: (c['tier'], c['score'], c['rel'].get('seeders', 0)), reverse=True)
+    o43 = IO.origine(s.get('id')).get('format') == '4:3'      # image-origine-20261225 : œuvre 4:3 : la source disque non retouchée AVANT la résolution
+    sortie.sort(key=lambda c: ((IO.rang_source(c['rel']['title']) if o43 else 0), c['tier'], c['score'], c['rel'].get('seeders', 0)), reverse=True)
     return sortie
 
 def noms_recherche(s):
@@ -433,20 +457,26 @@ def candidats_prowlarr(sonarr, prowlarr, s, nums, indexeurs, etats, tentes, fond
                     continue
                 num = saison_couverte(pe, p, s, nums, etats)
                 if num is None: continue
-                url = (x.get('downloadUrl') or x.get('magnetUrl') or '').replace('http://127.0.0.1:9696', 'http://prowlarr:9696')
+                url = lien_sans_cle(h, x['title'])    # erreurs-optimisation-20261225 (F4) : jamais l'adresse Prowlarr (clé en clair dans le journal de Sonarr)
                 r = {'title': x['title'], 'infoHash': h, 'protocol': 'torrent', 'indexer': (x.get('indexer') or ix) + ' (Prowlarr)', 'seeders': x.get('seeders', 0),
                      'languages': p.get('languages', []), 'quality': p.get('quality') or pe.get('quality') or {'quality': {'name': 'Unknown', 'resolution': 0}},
-                     'customFormats': p.get('customFormats', []), 'customFormatScore': p.get('customFormatScore', 0), 'rejections': [], 'seasonNumber': num,
+                     'customFormats': p.get('customFormats', []), 'customFormatScore': p.get('customFormatScore', 0), 'rejections': [], 'seasonNumber': num, 'size': x.get('size') or 0,
                      'fullSeason': True, 'seriesId': s['id'],
                      '_push': {'title': x['title'], 'downloadUrl': url, 'protocol': 'torrent', 'indexer': (x.get('indexer') or ix) + ' (Prowlarr)',
                                'publishDate': x.get('publishDate') or datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}}
                 qn = r['quality']['quality']['name']
-                if qn in ('Unknown', 'BR-DISK', 'Raw-HD', 'DVD-R', 'HDTV-2160p') or any(c['name'] in Q.PROSCRITS for c in r['customFormats']): continue
+                if qn in ('Unknown', 'BR-DISK', 'Raw-HD', 'DVD-R', 'HDTV-2160p') or Q.proscrite(r, (s.get('runtime') or 0) * len(etats[num].get('ids') or [])) or IO.refus_nom(x['title'], s.get('id')): continue
                 if not langue_ok_serie(s, etats[num]['locales'], r)[0]: continue
                 dv = Q.dv_annonce(x['title']); dv = '8' if dv == 'dv?' else dv
                 tier = Q.tier_fichier(r['quality']['quality'].get('resolution', 0), qn, dv, 'HDR10' if Q.RX_HDR.search(x['title']) else 'SDR')
                 out[num].append({'rel': r, 'tier': tier, 'dv': dv, 'score': r['customFormatScore'], 'push': True, 'st_fr': st_fr_release(x['title'])})
     return out
+
+def lien_sans_cle(h, titre):
+    """erreurs-optimisation-20261225 (F4) : lien poussé à Sonarr = aimant construit sur le seul hash (ni clé de Prowlarr, ni passkey de
+    tracker : Sonarr écrit le lien dans son journal « Release pushed »). Suffit au débrideur : on ne pousse qu'une version déjà en cache."""
+    return 'magnet:?xt=urn:btih:%s&dn=%s' % (h.lower(), urllib.parse.quote(titre or '', safe=''))
+
 
 def pousser_release(sonarr, s, n, r):
     """anime-20261223 : POST /release/push d'un pack trouve par Prowlarr. Sonarr juge une release poussee comme une release du RSS : la regle
@@ -456,7 +486,11 @@ def pousser_release(sonarr, s, n, r):
     a_surveiller = [e['id'] for e in sonarr('GET', f"/episode?seriesId={s['id']}") if e['seasonNumber'] == n and not e['monitored']]
     if a_surveiller: sonarr('PUT', '/episode/monitor', {'episodeIds': a_surveiller, 'monitored': True})
     try:
-        res = sonarr('POST', '/release/push', r['_push'])
+        corps = dict(r['_push'])
+        if re.search(r'apikey|passkey|https?://', json.dumps(corps), re.I):      # F4 : garde, jamais de clé dans ce que Sonarr journalise
+            corps['downloadUrl'] = lien_sans_cle(r.get('infoHash') or '', corps.get('title'))
+        corps['magnetUrl'] = corps['downloadUrl']
+        res = sonarr('POST', '/release/push', corps)
     finally:
         if a_surveiller: sonarr('PUT', '/episode/monitor', {'episodeIds': a_surveiller, 'monitored': False})
     lst = [x for x in (res if isinstance(res, list) else [res]) if x]
@@ -479,6 +513,86 @@ def preparer_serie(sonarr, s, profil_vo):
     sonarr('PUT', f"/series/{s['id']}", s)
     return cible
 
+# series-nouveautes-20261225 (A8) : ne plus dire « déjà au mieux » quand on ne sait pas. Trois phrases, et seulement trois :
+DEJA_MEILLEUR = 'Déjà au meilleur niveau connu'
+RIEN_DE_PRET = 'Rien de mieux prêt tout de suite : nouvel essai le %s'
+QUALITE_INCONNUE = 'Qualité de ton fichier inconnue : mesure à faire'
+DELAI_REESSAI_J = 7
+
+
+def date_reessai(maintenant=None, jours=DELAI_REESSAI_J):
+    d = (maintenant or datetime.datetime.now()) + datetime.timedelta(days=jours)
+    return '%s %d %s' % (('lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche')[d.weekday()], d.day,
+                         ('janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre')[d.month - 1])
+
+
+def phrase_sans_prise(e, cands, essais, maintenant=None):
+    """Saison sans prise -> une des trois phrases. « Meilleur niveau connu » seulement si la qualité locale est connue ET qu'au moins une
+    version a été vue sans être meilleure ; une version meilleure vue mais pas en cache (ou rien vu du tout) -> nouvel essai daté."""
+    if e.get('inconnus') and e['inconnus'] * 2 >= max(e.get('n') or 0, 1):
+        return '%s (%d épisode(s) sur %d)' % (QUALITE_INCONNUE, e['inconnus'], e.get('n') or 0)
+    meilleurs = [c for c in cands if c['tier'] > e['min'] and c['tier'] >= e['max']]   # jamais sous le meilleur épisode possédé
+    if not cands or meilleurs:
+        return '%s (%s ; %s)' % (RIEN_DE_PRET % date_reessai(maintenant), e['libelle'],
+                                 'aucune version trouvée' if not cands else '%d version(s) meilleure(s) vue(s), pas prête(s)' % len(meilleurs))
+    return '%s (%s ; %d version(s) vue(s), aucune meilleure)' % (DEJA_MEILLEUR, e['libelle'], len(cands))
+
+
+def relance_due(t, maintenant=None):
+    """A8 : un ticket « Rien de mieux prêt tout de suite » repart après DELAI_REESSAI_J jours (la date dite dans le ticket est tenue)."""
+    return (t.get('etat') == 'aucune' and str(t.get('message', '')).startswith('Rien de mieux prêt')
+            and (maintenant or time.time()) - t.get('maj', 0) >= DELAI_REESSAI_J * 86400)
+
+
+def relancer_sans_prise(maxi=2):
+    n = 0
+    for f in sorted(glob.glob(TICKETS + '/*.json')):
+        t = lire_ticket(f)
+        if t and relance_due(t) and n < maxi:
+            t['etat'], t['message'], t['faits'] = 'demande', 'Nouvel essai prévu : recherche d\'une meilleure qualité…', []
+            ecrire_ticket(t); n += 1
+    return n
+
+
+def apporte_vf(c, e):
+    """Le pack apporte une piste française absente des fichiers (langue manquante) ?"""
+    if 'fre' in (e.get('locales') or set()):
+        return False
+    cand, _ = Q.langues_candidat(c['rel'])
+    return 'fre' in cand
+
+
+def regle_pack(e, tier, langue_manquante=False):
+    """series-nouveautes-20261225 (A4, A7), règle écrite pack ou épisodes -> (pris ?, raison) :
+    1. jamais sous le meilleur épisode possédé (un pack remplace TOUTE la saison : cas réel de deux épisodes) ;
+    2. aucun pack sans gain d'image, sauf langue manquante (et alors le ticket le dit) ;
+    3. pack si la saison est finie et qu'au moins la moitié de ses épisodes possédés est à améliorer (ou s'il manque des épisodes) ;
+       sinon épisode par épisode (le pack ne sert pas à remplacer une saison presque déjà bonne)."""
+    if tier < e['max']:
+        return False, 'sous le meilleur épisode possédé'
+    a_ameliorer = sum(1 for x in e.get('tiers') or [] if x < tier)
+    if not a_ameliorer and not e.get('manquants'):
+        if langue_manquante:
+            return True, 'pris pour le français, pas de gain d\'image'
+        return False, 'aucun gain'
+    if not e.get('finie', True):
+        return False, 'épisode par épisode : saison en cours de diffusion'
+    n = len(e.get('tiers') or [])
+    if e.get('manquants') or a_ameliorer * 2 >= n:
+        return True, ''
+    return False, 'épisode par épisode : %d épisode(s) sur %d à améliorer, moins de la moitié' % (a_ameliorer, n)
+
+
+def tete_sans_prise(notes):
+    """Phrase de tête du ticket : la moins rassurante l'emporte (inconnue, puis pas prête, puis meilleur connu)."""
+    txt = ' '.join(notes)
+    if QUALITE_INCONNUE in txt:
+        return QUALITE_INCONNUE + ' :'
+    if 'Rien de mieux prêt' in txt or 'rien de mieux en cache' in txt or 'recherche en échec' in txt or 'envoi en échec' in txt:
+        return 'Rien de mieux prêt tout de suite :'
+    return DEJA_MEILLEUR + ' : rien ne change.' if txt else DEJA_MEILLEUR + ' : rien ne change.'
+
+
 def traiter_serie(radarr, sonarr, prowlarr, db, t, simuler, complement=False, fond=False):
     """Pour chaque saison concernee : meilleure release conforme, strictement meilleure et en cache -> envoi. -> (etat_ticket, message)."""
     s = sonarr('GET', f"/series/{t['id']}")
@@ -499,7 +613,7 @@ def traiter_serie(radarr, sonarr, prowlarr, db, t, simuler, complement=False, fo
         # anime-20261223 : une saison sans sous-titres francais est aussi une cible (jmorin : anime = audio japonais + ST francais)
         cibles = [n for n in cibles if etats[n]['min'] < 25 or etats[n]['manquants'] or (anime and etats[n]['sans_st_fr'] * 2 > etats[n]['n'])]
     if not cibles:
-        return 'aucune', 'Déjà la meilleure version disponible : rien ne change.'
+        return 'aucune', 'Déjà au meilleur niveau connu : rien ne change.'
     tentes = {r[0] for r in db.execute("SELECT release FROM tentatives WHERE film_id=? AND resultat LIKE 'serie%'", (-s['id'],))}
     pris, notes, sup_pistes = list(t.get('faits_detail', [])), [], []
     fond = fond or simuler                     # une simulation ne consomme jamais la reserve interactive
@@ -552,16 +666,20 @@ def traiter_serie(radarr, sonarr, prowlarr, db, t, simuler, complement=False, fo
         cands = candidats_serie(s, n, rel, e) + prow.get(n, [])
         for c in cands: c.setdefault('st_fr', st_fr_release(c['rel']['title']))
         if anime and e['sans_st_fr'] < e['n']: cands = [c for c in cands if c['st_fr']]      # ne jamais perdre les ST francais deja presents
-        cands.sort(key=lambda c: ((c['st_fr'] if veut_st_fr else 0), c['tier'], c['score'], c['rel'].get('seeders', 0)), reverse=True)
+        o43 = IO.origine(s.get('id')).get('format') == '4:3'      # image-origine-20261225 : format d'origine avant la résolution
+        cands.sort(key=lambda c: ((c['st_fr'] if veut_st_fr else 0), (IO.rang_source(c['rel']['title']) if o43 else 0), c['tier'], c['score'], c['rel'].get('seeders', 0)), reverse=True)
         def admissible(c):
             if anime:      # jamais en dessous du meilleur episode actuel ; gain de qualite OU apport des ST francais
                 return c['tier'] >= e['max'] and (c['tier'] > e['min'] or (veut_st_fr and c['st_fr']) or e['manquants'] > 0)
-            return c['tier'] >= e['max'] and (c['tier'] > e['min'] or e['manquants'] > 0)   # coherence-20261225 (constat 15) : un pack ne baisse jamais un épisode (cas réel : deux épisodes d'une série)
+            ok_, raison_ = regle_pack(e, c['tier'], apporte_vf(c, e))     # series-nouveautes-20261225 (A4, A7) : règle écrite pack ou épisodes
+            if ok_ and raison_: c['raison_pack'] = raison_
+            elif not ok_: refus_regle.append(raison_)
+            return ok_
+        refus_regle = []
         choisi, essais, indet, poussees, refus = None, 0, False, 0, []
         for c in cands:
             if not admissible(c):
-                if anime: continue
-                break
+                continue                    # A7 : une version de même niveau qui apporte le français peut suivre (les essais ne comptent que l'admissible)
             h = c['rel']['infoHash'].lower()
             if h in tentes: continue
             essais += 1
@@ -619,18 +737,23 @@ def traiter_serie(radarr, sonarr, prowlarr, db, t, simuler, complement=False, fo
         if not choisi:
             if refus:
                 notes.append(f"S{n:02d} : refusée par Sonarr ({refus[0]})"); continue
+            if refus_regle and any(r_.startswith('épisode par épisode') for r_ in refus_regle) and not anime:
+                notes.append(f"S{n:02d} : pas de pack : {next(r_ for r_ in refus_regle if r_.startswith('épisode par épisode'))}"); continue
             susp = indexeurs_indisponibles(sonarr)
             if (susp or indet) and not simuler:
                 t['faits_detail'] = pris
                 return 'quota', ("Indexeur suspendu (" + ', '.join(sorted(susp)) + ") : nouvel essai automatique." if susp else "Cache AllDebrid indéterminé : nouvel essai automatique.")
             sans = candidats_serie(s, n, rel, dict(e, locales={Q.code_langue((s.get('originalLanguage') or {}).get('name'))}))
             if any(c['tier'] > e['min'] for c in sans) and not any(c['tier'] > e['min'] for c in cands): sup_pistes.append(f"S{n:02d}")
-            notes.append(f"S{n:02d} : rien de mieux en cache ({e['libelle']}{', sans ST FR' if veut_st_fr else ''} ; {len(cands)} pack(s) vu(s))" if anime else f"S{n:02d} : déjà au mieux ({e['libelle']})"); continue
+            if anime:
+                notes.append(f"S{n:02d} : rien de mieux en cache ({e['libelle']}{', sans ST FR' if veut_st_fr else ''} ; {len(cands)} pack(s) vu(s))"); continue
+            notes.append(f"S{n:02d} : " + phrase_sans_prise(e, cands, essais)); continue
         r = choisi['rel']; qq = r['quality']['quality']
         apres = lib_q(qq['name'], qq.get('resolution'), choisi['dv']) + (' + ST FR' if veut_st_fr and choisi['st_fr'] else '')
         if simuler:
             notes.append(f"S{n:02d} : SIMULATION {e['libelle']} -> {apres} ({r['indexer'].split(' ')[0]}{', texte' if choisi['push'] else ''}) {r['title'][:70]}")
             pris.append({'saison': n, 'avant': e['libelle'], 'apres': apres, 'simule': True}); continue
+        if choisi.get('raison_pack'): apres += ' (' + choisi['raison_pack'] + ')'
         pris.append({'saison': n, 'avant': e['libelle'], 'apres': apres, 'tier_avant': e['min'], 'sans_st_fr_avant': e['sans_st_fr'], 'indexeur': r['indexer'], 'titre': r['title'][:90]})
         t.setdefault('faits', []).append(n)
         L(f"  S{n:02d} envoye : {e['libelle']} -> {apres} ({r['indexer'].split(' ')[0]}) {r['title'][:80]}")
@@ -642,7 +765,7 @@ def traiter_serie(radarr, sonarr, prowlarr, db, t, simuler, complement=False, fo
         return 'simule', ' ; '.join(notes)
     if sup_pistes:
         return 'aucune', f"Une version meilleure existe pour {', '.join(sup_pistes)} mais sans toutes les pistes de langue actuelles : fichiers conservés."
-    return 'aucune', ('Déjà la meilleure version disponible : rien ne change. ' + ' ; '.join(notes))[:200]
+    return 'aucune', (tete_sans_prise(notes) + ' ' + ' ; '.join(notes))[:240]
 
 def suivre_serie(sonarr, t):
     s = sonarr('GET', f"/series/{t['id']}")
@@ -671,33 +794,53 @@ ECHECS_SERIE_MAX = 3            # prises marquées en échec depuis l'envoi (dé
 DELAI_SANS_PRISE_S = 1800       # 30 min après l'envoi sans aucune prise ni file : Sonarr n'a rien pris
 
 
-def verdict_envois(sonarr, t, maintenant=None):
-    """Ticket série sans rien en file : 'echec' avec la cause si Sonarr a vu >= 3 prises échouer depuis l'envoi, ou n'a rien pris en 30 min.
-    -> message ou None. Les dates Sonarr sont en UTC ('...Z')."""
+def sort_des_prises(historique, debut):
+    """series-nouveautes-20261225 (A6) : sort de chaque PRISE faite depuis `debut` (epoch), suivie par son downloadId dans l'historique Sonarr.
+    -> {'importees', 'echouees', 'en_cours', 'faux_echecs'} (nombres de prises). Une prise marquée en échec dont un épisode a quand même été
+    importé (même downloadId) n'est PAS un échec : c'est un faux échec, ignoré. Pure."""
     import datetime as _dt
+    def ts(x):
+        try:
+            return _dt.datetime.fromisoformat(str(x.get('date')).replace('Z', '+00:00')).timestamp()
+        except ValueError:
+            return 0
+    ev = {}
+    for x in historique or []:
+        did, typ = x.get('downloadId'), str(x.get('eventType'))
+        if not did:
+            continue
+        e = ev.setdefault(did, set())
+        if typ in ('grabbed', '1') and ts(x) >= debut - 60:
+            e.add('pris')
+        elif typ in ('downloadFolderImported', '3'):
+            e.add('importe')
+        elif typ in ('downloadFailed', '4'):
+            e.add('echec')
+    prises = {d: e for d, e in ev.items() if 'pris' in e}
+    return {'importees': sum(1 for e in prises.values() if 'importe' in e),
+            'echouees': sum(1 for e in prises.values() if 'echec' in e and 'importe' not in e),
+            'en_cours': sum(1 for e in prises.values() if not ({'importe', 'echec'} & e)),
+            'faux_echecs': sum(1 for e in prises.values() if {'echec', 'importe'} <= e)}
+
+
+def verdict_envois(sonarr, t, maintenant=None):
+    """Ticket série sans rien en file : -> message d'échec ou None. A6 : lu PRISE PAR PRISE (downloadId) ; un vrai échec (aucun import pour
+    cette prise) est dit dès que plus rien n'est en cours, dans l'heure ; un faux échec (épisode importé) est ignoré."""
     debut = t.get('debut') or 0
     maintenant = maintenant or time.time()
-    def depuis(evt):
-        try:
-            h = sonarr('GET', f"/history/series?seriesId={t['id']}&eventType={evt}") or []
-        except Exception:
-            return None
-        n = 0
-        for x in h:
-            try:
-                if _dt.datetime.fromisoformat(str(x.get('date')).replace('Z', '+00:00')).timestamp() >= debut - 60:
-                    n += 1
-            except ValueError:
-                pass
-        return n
-    echecs = depuis(4)
-    if echecs is not None and echecs >= ECHECS_SERIE_MAX:
-        return (f"{echecs} prises marquées en échec depuis l'envoi (marquées par le client du débrideur, en général : version absente de son cache) : arrêté. "
-                "Nouvel essai par la file habituelle, une saison à la fois, sous le budget des indexeurs.")
-    if maintenant - debut > DELAI_SANS_PRISE_S:
-        grabs = depuis(1)
-        if grabs == 0:
-            return "Sonarr n'a rien pris depuis l'envoi (aucune prise, rien en file) : demande close, rien n'a changé."
+    try:
+        h = sonarr('GET', f"/history/series?seriesId={t['id']}") or []
+    except Exception:
+        return None
+    s = sort_des_prises(h, debut)
+    if s['echouees'] and not s['en_cours']:
+        if s['importees']:
+            return (f"{s['importees']} prise(s) importée(s), {s['echouees']} en échec (en général : version absente du cache du débrideur) : "
+                    "échec partiel, nouvel essai des saisons restantes par la file habituelle, une saison à la fois.")
+        return (f"{s['echouees']} prise(s) en échec, aucune importée (en général : version absente du cache du débrideur) : "
+                "échec, nouvel essai par la file habituelle, une saison à la fois, sous le budget des indexeurs.")
+    if maintenant - debut > DELAI_SANS_PRISE_S and not (s['importees'] or s['echouees'] or s['en_cours']):
+        return "Sonarr n'a rien pris depuis l'envoi (aucune prise, rien en file) : demande close, rien n'a changé."
     return None
 
 # ----------------------------------------------------------------------------- cycle
@@ -766,7 +909,13 @@ def anime(simuler, attendre=True):
     lignes, debut, d = [], time.time(), lire_etat_anime()
     suivies = [s for s in sonarr('GET', '/series') if est_anime_ja(s) and s.get('monitored') and noms_profils.get(s['qualityProfileId'], '').startswith('Anime')]
     suivies.sort(key=lambda s: d['series'].get(str(s['id']), {}).get('dernier', ''))
+    try:
+        bloques = json.load(open(Q.DONNEES + '/anime-packs-bloques.json')).get('series') or {}
+    except (OSError, ValueError):
+        bloques = {}
     for s in suivies:
+        if str(s['id']) in bloques:      # erreurs-optimisation-20261225 : packs non importables (numérotation) : plus de pack poussé
+            L(f"anime « {s['title']} » : packs non importables ({bloques[str(s['id'])].get('pourquoi', '')[:80]}) : ignorée"); continue
         if simuler and any(q.get('seriesId') == s['id'] for q in sonarr('GET', '/queue?pageSize=500')['records']): continue
         if s['seriesType'] != 'anime' and not simuler:
             s['seriesType'] = 'anime'; sonarr('PUT', f"/series/{s['id']}", s); L(f"« {s['title']} » : type de série -> anime")
@@ -806,6 +955,7 @@ def main():
     try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError: print('un autre traitement est en cours'); return
     if a[0] == '--cycle':
+        relancer_sans_prise()                     # series-nouveautes-20261225 (A8) : « nouvel essai le … » tenu
         if tickets_actifs(): cycle()
     elif a[0] == '--simuler' and len(a) > 1 and a[1] != '--anime': lancer_ticket(a[1], True)
     elif a[0] == '--demander' and len(a) > 1: lancer_ticket(a[1], False)

@@ -8,7 +8,7 @@ PCM, FLAC) ou au moins nettement meilleure (DD+ Atmos contre DD 5.1), sans rien 
 sous-titres français intégrés, ni durée (même montage). Jamais de version allégée, jamais de réencodage.
 
 Mécanique : celle de remplacements-langue.py, importée telle quelle (lecture chez le débrideur, prise de LA release, import, corbeille de
-30 jours, retour par film). Ordre strict :
+qualite_lib.corbeille_jours() : 14 jours, retour par film). Ordre strict :
   1. une recherche Radarr PAR FILM (jamais par lot), au budget de fond des indexeurs (qualite_lib.budget_requetes : 150/h, 100/h de 17 h à 23 h) ;
   2. candidats : qualite_lib.candidats (refus, garde d'édition), MULTi VF + VO, palier d'image au moins égal ; ordonnés par les INDICES du
      nom (VFF / VF2 / TRUEFRENCH + TrueHD / DTS-HD MA, groupes connus, taille d'un remux à deux pistes sans perte) ;
@@ -305,7 +305,7 @@ def preparer(appliquer):
           '> piste du fichier : %d. Groupes : %s.' % (len(liste), ', '.join('%s %d' % kv for kv in sorted(c.items()))), '',
           '## À chercher : %d films, ordre de passage (%d par nuit au plus : %d nuits au plus)' % (len(a), FILMS_PAR_NUIT, nuits), '',
           'Volume estimé si TOUS trouvaient une version prouvée meilleure : ≈ %.0f Go (remux MULTi à deux pistes sans perte ; lien vers le débrideur,'
-          ' l\'ancien fichier reste 30 jours dans la corbeille). En pratique, une partie sera « pas mieux trouvé » (aucune VF sans perte publiée).' % go, '',
+          ' l\'ancien fichier reste %d jours dans la corbeille). En pratique, une partie sera « pas mieux trouvé » (aucune VF sans perte publiée).' % (go, Q.corbeille_jours()), '',
           '| # | Film | Fichier | VF servie (Enfants) | VO (Parent) | Lectures | Enfants | ≈ Go |', '|---|---|---|---|---|---|---|---|']
     for i, x in enumerate(a, 1):
         L_.append('| %d | %s | %s | %s | %s | %d | %s | %.0f |' % (i, x['titre'], x['qualite'], x['vf'], x['vo_piste'], x['vus'], 'oui' if x['enfants'] else 'non', x['estimation_go']))
@@ -596,20 +596,27 @@ def passage(appliquer, nuit, n_films, ids=None):
                 if ex['statut'] != 'pret':
                     etat['titres'][p['cle']] = {'statut': ex['statut'], 'message': ex['message'][:300], 'quand': int(time.time())}
                     bilan['pas_mieux' if ex['statut'] == 'pas-mieux' else 'ecartes'].append(rec)
+                    if ex['statut'] in ('pas-mieux', 'attente'):       # ia-autour-20261225 : la décision est DITE (journal de nuit)
+                        RL.dire(p, ex, 'laisse', *(('pas_mieux', "aucun meilleur son n'a été trouvé") if ex['statut'] == 'pas-mieux' else
+                                                   ('echec', "la recherche n'a pas abouti")), source='qualite/son')
                     RL.ecrire_json(RL.ETAT, etat)
                     continue
                 okp, msgp = prendre(radarr, db, p, ex, mes_prises)
             finally:
                 verrou.rendre()
             if okp is None:
+                RL.dire(p, ex, 'laisse', *RL.raison_prise(msgp), msgp, 'qualite/son')
                 raise RL.Arret(msgp)
             if not okp:
                 etat['titres'][p['cle']] = {'statut': 'echec', 'message': msgp[:300], 'quand': int(time.time())}
                 bilan['echecs'].append(dict(rec, message=msgp))
+                RL.dire(p, ex, 'laisse', 'echec', "l'envoi n'a pas abouti", msgp, 'qualite/son')
                 RL.ecrire_json(RL.ETAT, etat)
                 continue
             st, msg, entree = remplacer(radarr, db, p, ex, nuit)
             L('    -> %s : %s' % (st, msg[:200]))
+            RL.dire(p, ex, *(('ameliore', 'qualite', 'un meilleur son existait') if st == 'fait' else ('demande', 'qualite', 'un meilleur son existait') if st == 'suivi' else
+                             ('laisse', 'echec', "la nouvelle version n'est pas arrivée ou n'était pas meilleure")), msg, 'qualite/son')
             etat['titres'][p['cle']] = {'statut': {'fait': 'fait', 'echec-verif': 'pas-mieux', 'suivi': 'suivi'}.get(st, 'echec'),
                                         'message': msg[:300], 'quand': int(time.time())}
             if st == 'fait':

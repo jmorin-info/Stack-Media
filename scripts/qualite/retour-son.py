@@ -3,7 +3,7 @@
 
 qualite-dv-file.py (contrôle après arrivée, interrupteur c1_son_controle_apres = actif) note une demande dans
 config/qualite/retours-son/demandes.json quand le nouveau fichier a perdu le son servi d'avant (sans perte -> avec perte, objets -> sans objets)
-ou n'a pas le son promis par le nom. Ce script remet l'ancienne version tant qu'elle est dans la corbeille Radarr (30 jours depuis le 24/12), avec le
+ou n'a pas le son promis par le nom. Ce script remet l'ancienne version tant qu'elle est dans la corbeille Radarr (qualite_lib.corbeille_jours() : 14 jours depuis le 25/12), avec le
 mécanisme de retour déjà éprouvé de remplacements-langue.py (retour_entree), et remet le profil et la surveillance d'avant (comme
 qualite-audit.py --retour) pour que Radarr ne reprenne pas la même version.
 

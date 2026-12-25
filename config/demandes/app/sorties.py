@@ -20,7 +20,12 @@ import datetime, json, os, re, sys, threading, time
 E = os.environ
 CTX = {}
 ETAT = os.path.join(os.path.dirname(E.get("DEMANDES_ETAT", "/data/etat.db")), "sorties-etat.json")
-JOURS_WEB_APRES_CINE = int(E.get("SORTIES_JOURS_WEB_APRES_CINE", "60"))   # estimation quand aucune date numérique n'est connue (fenêtre US observée : 35 à 60 j)
+# ia-autour-20261225 (dates) : la page n'estime plus rien elle-même. LA seule estimation est celle de la veille des dates de la station
+# (/data/sorties/dates.json, scripts/sorties/dates-veille.py, contrat plan/ia-autour-20261225/dates/CONTRAT.md) : délai mesuré sur les
+# films de la médiathèque, avec sa fourchette. « salle + 60 jours » ne sert plus que si ce fichier est absent (retour arrière).
+JOURS_WEB_APRES_CINE = int(E.get("SORTIES_JOURS_WEB_APRES_CINE", "60"))
+VEILLE = os.path.join(os.path.dirname(E.get("DEMANDES_ETAT", "/data/etat.db")), "sorties", "dates.json")
+_VEILLE = {"m": None, "d": None}
 JOURS_REMUX_APRES_WEB = int(E.get("SORTIES_JOURS_REMUX_APRES_WEB", "28"))
 AUTO_MAX, VERIF_MAX, FETCH_MAX = 3, 5, 40
 PAYS = {"FR": "France", "US": "États-Unis", "GB": "Royaume-Uni", "DE": "Allemagne", "CA": "Canada", "AU": "Australie", "BE": "Belgique", "JP": "Japon"}
@@ -56,6 +61,33 @@ def court(d):
 
 def iso(d):
     return d.isoformat() if d else None
+
+
+def veille():
+    """Fichier de la veille des dates, relu quand il change. -> dict (titres, regle) ou None s'il est absent ou illisible."""
+    try:
+        m = os.stat(VEILLE).st_mtime
+    except OSError:
+        _VEILLE.update(m=None, d=None)
+        return None
+    if _VEILLE["m"] != m:
+        try:
+            with open(VEILLE, encoding="utf-8") as f:
+                d = json.load(f)
+            _VEILLE.update(m=m, d=d if isinstance(d, dict) and isinstance(d.get("titres"), dict) else None)
+        except (OSError, ValueError):
+            _VEILLE.update(m=m, d=None)
+    return _VEILLE["d"]
+
+
+def de_ep(t):
+    """Epoch (nombre) -> date ; tout autre type -> None, jamais d'exception."""
+    if isinstance(t, bool) or not isinstance(t, (int, float)):
+        return None
+    try:
+        return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).date()
+    except (OverflowError, OSError, ValueError):
+        return None
 
 
 # ---------------------------------------------------------------- dates détaillées d'un film
@@ -158,17 +190,39 @@ def jalons(genre, tmdb, cache_seul=False, profil="parent"):
         web_est = False
         web = num
         base = cmo or cfr
-        if not web and base:
-            web, web_est = base + datetime.timedelta(days=JOURS_WEB_APRES_CINE), True
+        V = veille()
+        vt = ((V or {}).get("titres") or {}).get("film-%d" % tmdb)
+        vt = vt if isinstance(vt, dict) else {}
+        vv = vt.get("video") if isinstance(vt.get("video"), dict) else {}
+        four = None
+        if not web:
+            if V is None:                        # veille des dates absente (retour arrière) : ancien calcul, au jugé
+                if base:
+                    web, web_est = base + datetime.timedelta(days=JOURS_WEB_APRES_CINE), True
+            elif vv.get("estimee") is True and de_ep(vv.get("t")):
+                web, web_est = de_ep(vv["t"]), True
+                if de_ep(vv.get("t_min")) and de_ep(vv.get("t_max")):
+                    four = (de_ep(vv["t_min"]), de_ep(vv["t_max"]))
         remux, remux_est = pmo, False
         if not remux and web:
-            remux, remux_est = web + datetime.timedelta(days=JOURS_REMUX_APRES_WEB), True
+            nj = (((V or {}).get("regle") or {}).get("num_vers_physique") or {}).get("mediane")   # délai numérique -> disque mesuré lui aussi
+            nj = nj if isinstance(nj, int) and not isinstance(nj, bool) and 0 < nj < 400 else JOURS_REMUX_APRES_WEB
+            remux, remux_est = web + datetime.timedelta(days=nj), True
         st = None
         try:
             st = dispo.statut_cache("movie", tmdb)
         except Exception:
             st = None
-        sortie["bonne"] = bonne_version(st, web, web_est, remux, remux_est, profil)
+        sortie["bonne"] = bonne_version(st, web, web_est, remux, remux_est, profil, four)
+        if sortie["bonne"] and web_est:
+            sortie["bonne"].update(t=vv.get("t") if four else None, t_min=vv.get("t_min") if four else None, t_max=vv.get("t_max") if four else None)
+        rp = vt.get("repousse") if isinstance(vt.get("repousse"), dict) else {}
+        if isinstance(rp.get("libelle"), str) and isinstance(rp.get("detail"), str):
+            sortie["repousse"] = {"sens": "avance" if rp.get("sens") == "avance" else "repousse", "libelle": rp["libelle"], "detail": rp["detail"],
+                                  "apres": rp.get("apres") if isinstance(rp.get("apres"), int) else None,
+                                  "avant": rp.get("avant") if isinstance(rp.get("avant"), int) else None}
+        if vv.get("confiance") in ("confirmee", "une_source", "constatee", "estimee", "inconnue"):
+            sortie["confiance"] = vv["confiance"]
     else:
         try:
             m = dispo.lire("meta", "tv:%d" % tmdb, 0) if cache_seul else dispo.meta("tv", tmdb)
@@ -187,7 +241,7 @@ def jalons(genre, tmdb, cache_seul=False, profil="parent"):
     return sortie
 
 
-def bonne_version(st, web, web_est, remux, remux_est, profil):
+def bonne_version(st, web, web_est, remux, remux_est, profil, four=None):
     """Pastille « bonne version attendue vers … » (WEB-DL 2160p DV, puis remux UHD) ou état réel si une version a été vérifiée."""
     a = datetime.date.today()
     st = st or {}
@@ -195,17 +249,19 @@ def bonne_version(st, web, web_est, remux, remux_est, profil):
         return None                              # dans la médiathèque : le bloc « Qualité et langue » de la fiche suffit
     if st.get("code") == "dispo" and st.get("release"):
         q = CTX["tech"](0, "", "", "", st.get("release") or "")
-        return {"etat": "dispo", "texte": "Disponible maintenant : %s" % (" · ".join(q) if q else "version conforme vérifiée"), "court": " · ".join(q) or "Dispo",
+        return {"etat": "dispo", "texte": "Trouvable tout de suite : %s" % (" · ".join(q) if q else "version conforme vérifiée"), "court": " · ".join(q) or "Trouvable",
                 "qualite": q}
     vis = "WEB-DL 4K" if profil != "enfants" else "Version numérique"
     if web and web > a:
         t = ("%s attendue vers le %s" if web_est else "%s attendue le %s") % (vis, court(web))
+        if web_est:                              # ia-autour-20261225 (dates) : toujours dite « date estimée », avec sa fourchette quand elle existe
+            t += " (date estimée, entre le %s et le %s)" % (court(four[0]), court(four[1])) if four else " (date estimée)"
         if remux and profil != "enfants":
             t += " ; remux UHD vers le %s" % court(remux)
-        return {"etat": "attendu", "date": iso(web), "texte": t + (" (estimation)" if web_est else ""), "court": "4K %s %s" % ("vers" if web_est else "le", court(web)),
+        return {"etat": "attendu", "date": iso(web), "texte": t, "court": "4K %s %s" % ("vers" if web_est else "le", court(web)),
                 "estime": web_est}
     if web and remux and remux > a:
-        return {"etat": "attendu", "date": iso(remux), "texte": "Sorti en numérique le %s ; remux UHD attendu vers le %s%s" % (court(web), court(remux), " (estimation)" if remux_est else "")
+        return {"etat": "attendu", "date": iso(remux), "texte": "Sorti en numérique le %s ; remux UHD attendu vers le %s%s" % (court(web), court(remux), " (date estimée)" if remux_est else "")
                 + (". Pas encore repéré en cache AllDebrid (vérification la nuit)" if st.get("code") == "indispo" else ""),
                 "court": "remux vers %s" % court(remux), "estime": remux_est}
     if web:
@@ -304,10 +360,29 @@ def sagas(profil):
 
 
 # ---------------------------------------------------------------- fil de fond (toutes les heures)
-def _ntfy(titre, message, poster="", clic="", tags=None):
+# ia-autour-20261225 : « Sortie numérique : demande lancée » a sonné le 25/12 à 00:26 : cet envoi passait à côté des heures calmes et de la
+# politique (lib_commun.POLITIQUE : « demande lancée » = journal, « … est sorti en 4K » et un échec de demande automatique = bilan du matin).
+# Aucune de ces trois notifications ne sonne : sujet du bilan (media-nuit, sans abonnement, relu par le bilan de 07:30), priorité 2.
+# Politique coupée (fichier notifs-politique.off, NOTIFS_POLITIQUE=0) : heures calmes seulement, comme les autres envois de la page.
+def _sujet_ntfy(sorte):
+    nc = sys.modules.get("nuit_calme")               # importé par serveur.py depuis /opt/media-lib ; absent : sujet habituel
+    if nc is None:
+        return None
+    try:
+        if sorte == "Demande lancée":
+            return nc.sujet_page(sorte)               # « journal » de jour comme de nuit
+        if os.environ.get("NOTIFS_POLITIQUE") == "0" or os.path.exists(getattr(nc, "INTERRUPTEUR_POLITIQUE", "")):
+            return nc.sujet(urgent=False)
+        return nc.SUJET_NUIT                          # classe B : bilan du matin
+    except Exception:
+        return None
+
+
+def _ntfy(titre, message, poster="", clic="", tags=None, sorte="bilan"):
     n = CTX.get("ntfy")
     if n:
-        n(titre, message, tags or ["calendar"], poster, None, 3, clic)
+        topic = _sujet_ntfy(sorte)
+        n(titre, message, tags or ["calendar"], poster, None, 2 if topic else 3, clic, topic=topic)
 
 
 def passe():
@@ -395,7 +470,8 @@ def passe():
                 faits += 1
                 log("demande automatique %s : %s" % (ka, msg))
                 _ntfy("Sortie numérique : demande lancée" if ok else "Demande automatique impossible",
-                      "« %s » : %s" % (titre, msg), m.get("poster") or "", "%s/#fiche/%s/%d" % (public, genre, tmdb), ["calendar", "inbox_tray"] if ok else ["warning"])
+                      "« %s » : %s" % (titre, msg), m.get("poster") or "", "%s/#fiche/%s/%d" % (public, genre, tmdb), ["calendar", "inbox_tray"] if ok else ["warning"],
+                      sorte="Demande lancée" if ok else "bilan")
                 continue
             # alerte « bonne version disponible » (films de Ma liste non demandés)
             if genre == "movie" and sorti_num and profil == "parent":

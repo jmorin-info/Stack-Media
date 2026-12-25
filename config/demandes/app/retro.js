@@ -6,31 +6,31 @@
   const bilan=document.getElementById("vue-bilan");if(!bilan)return;
   const css=`
   .wr-hero{border-radius:18px;padding:18px;color:#fff;background:linear-gradient(135deg,#5b2bd1 0%,#c2185b 55%,#ff8f00 100%);box-shadow:var(--ombre);margin:6px 0 12px}
-  .wr-hero .p{font-size:.85rem;opacity:.9;text-transform:uppercase;letter-spacing:.08em}
-  .wr-hero .h{font-size:2.6rem;font-weight:800;line-height:1.05;margin:6px 0;font-variant-numeric:tabular-nums}
-  .wr-hero .l{font-size:.95rem;opacity:.95}
+  .wr-hero .p{font-size:14px;opacity:.9;text-transform:uppercase;letter-spacing:.08em}
+  .wr-hero .h{font-size:40px;font-weight:800;line-height:1.05;margin:6px 0;font-variant-numeric:tabular-nums}
+  .wr-hero .l{font-size:16px;opacity:.95}
   .wr-cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
   .wr-c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
-  .wr-c h4{margin:0 0 8px;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
+  .wr-c h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
   .wr-c ol{margin:0;padding-left:1.3em}.wr-c li{margin:3px 0}.wr-c li small{color:var(--dim)}
-  .wr-aff{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}.wr-aff figure{margin:0;flex:none;width:74px;text-align:center;font-size:.72rem;color:var(--dim)}
+  .wr-aff{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}.wr-aff figure{margin:0;flex:none;width:74px;text-align:center;font-size:12px;color:var(--dim)}
   .wr-aff img,.wr-aff .vide-a{width:74px;height:111px;object-fit:cover;border-radius:8px;display:block;background:var(--card2)}
   .wr-aff .vide-a.m-teinte{background:hsl(var(--h) 22% 13%);color:#F2EEE6;display:flex;align-items:flex-end;padding:6px;box-sizing:border-box}
   .wr-aff .vide-a.m-teinte b{font-size:12px;font-weight:600;line-height:1.2;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
   html[data-theme="clair"] .wr-aff .vide-a.m-teinte{background:hsl(var(--h) 24% 82%);color:#15100A}
   .wr-aff figcaption{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
-  .wr-gros{font-size:1.6rem;font-weight:800}
-  .wr-src{font-size:.82rem;color:var(--dim);margin:10px 0 0}.wr-src b{color:var(--txt)}
+  .wr-gros{font-size:28px;font-weight:800}
+  .wr-src{font-size:14px;color:var(--dim);margin:10px 0 0}.wr-src b{color:var(--txt)}
   .wr-barre{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 8px}
   .wr-barre select{font:inherit;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);padding:4px 10px}
   .sf-prog{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:6px 0}.sf-prog b{display:block;height:100%;background:var(--ok)}
-  .sf-cpt{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.sf-cpt span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:.84rem}
+  .sf-cpt{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.sf-cpt span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:14px}
   .sf-cpt span.z{color:var(--dim)}.sf-cpt b{font-variant-numeric:tabular-nums}
   .sf-p{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:10px;padding:8px 10px;margin:8px 0;display:flex;gap:10px;align-items:flex-start}
   .sf-p.g1{border-left-color:var(--bad)}.sf-p.g3{border-left-color:var(--info)}
-  .sf-p .c{flex:1;min-width:0}.sf-p .t{font-weight:700;overflow-wrap:anywhere}.sf-p .s{color:var(--dim);font-size:.86rem;overflow-wrap:anywhere}.sf-p .pr{font-size:.86rem;margin-top:3px}
-  .wr-qui{margin:0;padding:3px;flex:none}.wr-qui button{min-height:40px;padding:0 14px}.wr-perso{color:var(--t2,var(--dim));font-size:.9rem;margin:6px 0 12px}
-  .sf-nv{background:var(--accent);color:var(--accent-txt);border-radius:6px;font-size:.7rem;font-weight:800;padding:1px 6px;margin-left:6px}`;
+  .sf-p .c{flex:1;min-width:0}.sf-p .t{font-weight:700;overflow-wrap:anywhere}.sf-p .s{color:var(--dim);font-size:14px;overflow-wrap:anywhere}.sf-p .pr{font-size:14px;margin-top:3px}
+  .wr-qui{margin:0;padding:3px;flex:none}.wr-qui button{min-height:40px;padding:0 14px}.wr-perso{color:var(--t2,var(--dim));font-size:14px;margin:6px 0 12px}
+  .sf-nv{background:var(--accent);color:var(--accent-txt);border-radius:6px;font-size:12px;font-weight:800;padding:1px 6px;margin-left:6px}`;
   const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 
   const s1=document.createElement("section");s1.id="s-retro";
@@ -80,17 +80,19 @@
     if(!SF||SF.absent){s2.hidden=true;return}s2.hidden=false;
     if(!SF.pret&&!SF.progression){C.innerHTML=`<p class="vide">${esc(SF.message||"Pas encore de contrôle.")}</p>`;return}
     const p=SF.progression||{},dn=p.derniere_nuit||{},pb=SF.problemes||[];
-    $("#c-sf").textContent=pb.length?" "+pb.length:"";   /* pwa-suite-20261224 (cohérence, constat 9) : le même nombre que « Voir les N signalements » */
+    const nT=Number.isFinite(SF.n_a_traiter)?SF.n_a_traiter:pb.filter(x=>x.niveau==="a-traiter").length,nS=Number.isFinite(SF.n_signalements)?SF.n_signalements:pb.length;
+    $("#c-sf").textContent=nT?" "+nT:"";   /* lot Cohérence (2.8) : ce qui est à traiter ; la liste est plafonnée, le total est dit */
     const vis=TOUT_SF?pb:pb.slice(0,12);
-    C.innerHTML=`<p class="sous">Chaque nuit, la station vérifie un lot de fichiers : lisibles (liens AllDebrid, début, milieu, fin), durée comparée à TMDb, pistes audio et sous-titres selon tes règles, sous-titres décalés, doublons. Rien n'est jamais corrigé tout seul.</p>
+    C.innerHTML=`<p class="sous">Chaque nuit, la station vérifie un lot de fichiers : lisibles (liens de lecture, début, milieu, fin), durée comparée à la fiche du film, pistes audio et sous-titres selon tes règles, sous-titres décalés, doublons. Rien n'est jamais corrigé tout seul.</p>
       <div class="detail">${+p.controles} / ${+p.total} fichiers contrôlés (${+p.pct} %)${dn.debut_txt?" · dernière nuit : "+(+dn.fichiers)+" fichier(s), "+String(dn.go_lus||0).replace(".",",")+" Go lus, "+esc(dn.arret||""):""}</div>
       <div class="sf-prog" role="progressbar" aria-valuenow="${+p.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progression du contrôle"><b style="width:${+p.pct}%"></b></div>
+      ${nS?`<p class="detail"><b>${nT} à traiter</b>, ${Math.max(0,nS-nT)} pour information : ${nS} signalements en tout.</p>`:""}
       <div class="sf-cpt">${(SF.compteurs||[]).map(c=>`<span class="${c.n?"":"z"}">${esc(c.txt)} <b>${+c.n}</b></span>`).join("")}</div>
       ${vis.length?vis.map(x=>{const k=x.tmdb?garder({type:x.type==="movie"?"movie":"tv",tmdb:+x.tmdb,titre:(x.titre||"").replace(/ S\d+E\d+$/,""),_m:"sante"}):"";
         return `<div class="sf-p ${CAT_G[x.gravite]||""}"><div class="c"><div class="t">${esc(x.titre||"")}${x.nouveau?`<span class="sf-nv">nouveau</span>`:""}</div><div class="s">${esc(x.cat_txt)} : ${esc(x.texte)}</div>${x.proposition?`<div class="pr">Proposition : ${esc(x.proposition)}</div>`:""}${x.fichier?`<div class="s">${esc(x.fichier)}</div>`:""}</div>${k?`<button data-a="fiche" data-k="${k}">Fiche</button>`:""}</div>`}).join("")
-        +(pb.length>12&&!TOUT_SF?`<button type="button" class="puce" id="sf-tout">Voir les ${pb.length} signalements</button>`:"")
+        +(pb.length>12&&!TOUT_SF?`<button type="button" class="puce" id="sf-tout">${nS>pb.length?`Voir les ${pb.length} premiers sur ${nS}`:`Voir les ${pb.length} signalements`}</button>`:"")
         :`<p class="vide">${p.controles?"Aucun problème trouvé dans les fichiers contrôlés.":"Premier contrôle la nuit prochaine (01:15)."}</p>`}
-      <p class="detail">${esc(SF.regles||"")}. ${esc(SF.garde_fous||"")} Sous-titres : la synchronisation automatique de Bazarr est activée pour les nouveaux téléchargements ; pour un sous-titre signalé, Bazarr > le titre > « Synchroniser ».</p>`;
+      <p class="detail">${esc(SF.regles||"")}. ${esc(SF.garde_fous||"")} Sous-titres : la synchronisation automatique des sous-titres est activée pour les nouveaux téléchargements ; un sous-titre signalé décalé se resynchronise depuis le gestionnaire de sous-titres de la station (bouton « Synchroniser » du titre).</p>`;
   }
   async function chargerW(){
     try{W=await j("/w/retro?profil="+profil+(PER?"&periode="+encodeURIComponent(PER):"")+(VUE_W==="foyer"?"&vue=foyer":""))}catch(e){$("#wr-corps").innerHTML=`<p class="vide">Rétrospective indisponible pour l'instant.</p>`;return}

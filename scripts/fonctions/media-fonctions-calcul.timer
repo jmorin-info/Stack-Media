@@ -1,0 +1,13 @@
+[Unit]
+Description=Fonctions de la page : 06:35 (après l'intelligence de 06:05 et la suite de 06:20) et 17:25 (avant la soirée)
+
+[Timer]
+OnCalendar=*-*-* 06:35:00
+OnCalendar=*-*-* 12:40:00
+OnCalendar=*-*-* 17:25:00
+OnCalendar=*-*-* 21:40:00
+RandomizedDelaySec=60
+Persistent=false
+
+[Install]
+WantedBy=timers.target

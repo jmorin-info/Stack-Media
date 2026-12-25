@@ -12,7 +12,7 @@ Ce que le relais accepte (et rien d'autre) :
   POST /chat  {messages:[{role,content}], schema:{…}, max_jetons} -> {ok, contenu, duree_s, charge_s, jetons} | 503 {ok:false, occupe}
   POST /chauffe -> charge le modèle (prompt vide, même keep_alive court) si le GPU est libre ; sans effet sinon
 Il impose : le modèle (ASSISTANT_MODELE), think=false, sortie JSON contrainte par le schéma, num_ctx court, keep_alive COURT
-(ASSISTANT_KEEP_ALIVE, défaut 90 s : la VRAM est rendue après usage), une seule requête à la fois, un délai maximal.
+(ASSISTANT_KEEP_ALIVE, défaut 30 s : la VRAM est rendue après usage), une seule requête à la fois, un délai maximal.
 Il n'expose AUCUNE autre route d'Ollama (pas de pull, delete, create, copy, show…) : le conteneur ne peut ni installer ni supprimer de modèle.
 
 Priorité au travail de la station : la requête est REFUSÉE (503, l'assistant répond alors par la recherche classique) si
@@ -21,6 +21,9 @@ Priorité au travail de la station : la requête est REFUSÉE (503, l'assistant 
   - la mémoire vidéo libre est insuffisante pour charger le modèle ;
   - le GPU est déjà fortement occupé.
 Journal : durées et décisions seulement, jamais le texte des demandes ni des réponses.
+Mesures (ia-autour-20261225) : la sortie normale de l'unité est coupée (StandardOutput=null, 24/12) ; le relais tient donc son PROPRE journal
+borné (ASSISTANT_MESURES/relais.log, 512 Kio, 3 fichiers au plus) et un compteur par jour (compteurs.json : appels, réussites, refus par raison,
+délais dépassés, démarrages à froid, durées), relu par scripts/intelligence/assistant_mesures.py. Aucun texte de demande ni de réponse.
 Lancement : unité systemd media-assistant.service (utilisateur media)."""
 import json, os, socket, socketserver, sys, threading, time, urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler
@@ -39,10 +42,77 @@ GPU_OCCUPE_PCT = int(E.get("ASSISTANT_GPU_OCCUPE_PCT", "70"))
 UN_SEUL = threading.Lock()
 CHAUFFE = threading.Lock()          # préchauffage en cours : une vraie demande l'attend (10 s au plus) au lieu d'être refusée
 DERNIER = {"t": 0.0}
+MESURES = E.get("ASSISTANT_MESURES", "/var/lib/media-assistant")     # StateDirectory de l'unité
+JOURNAL_MAX, JOURNAL_FICHIERS = 512 * 1024, 3
+FROID_S = 1.0                       # chargement du modèle de plus d'une seconde = démarrage à froid
+DUREES_MAX, JOURS_GARDES = 3000, 40
+_MES = threading.Lock()
+
+
+def _journal_fichier(ligne):
+    """Journal borné du relais : rotation à JOURNAL_MAX, JOURNAL_FICHIERS fichiers au plus. Jamais d'exception."""
+    try:
+        f = os.path.join(MESURES, "relais.log")
+        if os.path.exists(f) and os.path.getsize(f) > JOURNAL_MAX:
+            for i in range(JOURNAL_FICHIERS - 1, 0, -1):
+                a = f + ("" if i == 1 else ".%d" % (i - 1))
+                if os.path.exists(a):
+                    os.replace(a, "%s.%d" % (f, i))
+        with open(f, "a", encoding="utf-8") as h:
+            h.write(ligne + "\n")
+    except OSError:
+        pass
 
 
 def log(m):
-    print(time.strftime("%Y-%m-%d %H:%M:%S ") + m, flush=True)
+    ligne = time.strftime("%Y-%m-%d %H:%M:%S ") + m
+    print(ligne, flush=True)
+    with _MES:
+        _journal_fichier(ligne)
+
+
+def compter(evenement, duree=None, charge=None, raison=None):
+    """Compteur du jour (compteurs.json) : evenement = ok | refus | delai | echec | chauffe. Dates en nombre (epoch de minuit)."""
+    with _MES:
+        f = os.path.join(MESURES, "compteurs.json")
+        try:
+            with open(f, encoding="utf-8") as h:
+                d = json.load(h)
+        except (OSError, ValueError):
+            d = {}
+        jours = d.get("jours") if isinstance(d.get("jours"), dict) else {}
+        t = time.localtime()
+        minuit = int(time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 0, 0, 0, 0, 0, -1)))
+        j = jours.setdefault(str(minuit), {"appels": 0, "ok": 0, "refus": {}, "delais": 0, "echecs": 0, "froids": 0, "chauffes": 0,
+                                           "durees": [], "charges": []})
+        if evenement == "chauffe":
+            j["chauffes"] += 1
+        else:
+            j["appels"] += 1
+            if evenement == "ok":
+                j["ok"] += 1
+                if duree is not None and len(j["durees"]) < DUREES_MAX:
+                    j["durees"].append(round(duree, 2))
+                if charge is not None and charge > FROID_S:
+                    j["froids"] += 1
+                    if len(j["charges"]) < DUREES_MAX:
+                        j["charges"].append(round(charge, 2))
+            elif evenement == "refus":
+                j["refus"][raison or "?"] = j["refus"].get(raison or "?", 0) + 1
+            elif evenement == "delai":
+                j["delais"] += 1
+            else:
+                j["echecs"] += 1
+        garder = sorted(jours, key=int)[-JOURS_GARDES:]
+        d = {"forme": "jours{epoch minuit: {appels, ok, refus{raison: n}, delais, echecs, froids, chauffes, durees[s], charges[s]}}",
+             "maj": int(time.time()), "modele": MODELE, "jours": {k: jours[k] for k in garder}}
+        try:
+            tmp = f + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as h:
+                json.dump(d, h, separators=(",", ":"))
+            os.replace(tmp, f)
+        except OSError:
+            pass
 
 
 def keep_s():
@@ -230,8 +300,10 @@ class H(BaseHTTPRequestHandler):
                     chauffer()
                 except (urllib.error.URLError, socket.timeout, TimeoutError, OSError):
                     log("préchauffage : échec")
+                    compter("echec")
                     return self.envoyer(200, {"ok": False})
                 log("préchauffage : modèle chargé en %.1f s" % (time.time() - t))
+                compter("chauffe")
                 return self.envoyer(200, {"ok": True})
             finally:
                 CHAUFFE.release()
@@ -249,18 +321,23 @@ class H(BaseHTTPRequestHandler):
             time.sleep(0.1)
         if not UN_SEUL.acquire(blocking=False):
             log("refus : une demande est déjà en cours")
+            compter("refus", raison="une demande est déjà en cours")
             return self.envoyer(503, {"ok": False, "occupe": "une demande est déjà en cours"})
         try:
             pret, raison, _ = etat()
             if not pret:
                 log("refus : %s" % raison)
+                compter("refus", raison=raison)
                 return self.envoyer(503, {"ok": False, "occupe": raison})
             try:
                 r = chat(ms, sch, mx)
             except (urllib.error.URLError, socket.timeout, TimeoutError, OSError) as e:
                 log("échec : %s" % type(e).__name__)
+                delai = isinstance(e, (socket.timeout, TimeoutError)) or isinstance(getattr(e, "reason", None), (socket.timeout, TimeoutError))
+                compter("delai" if delai else "echec")
                 return self.envoyer(503, {"ok": False, "occupe": "délai dépassé ou modèle indisponible"})
             log("ok : %.2f s (chargement %.2f s, %d jetons)" % (r["duree_s"], r["charge_s"], r["jetons"]))
+            compter("ok", r["duree_s"], r["charge_s"])
             return self.envoyer(200, r)
         finally:
             UN_SEUL.release()

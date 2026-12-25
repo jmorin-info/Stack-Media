@@ -159,6 +159,8 @@ def admissible(film, r, niveau):
     noms = {c['name'] for c in r.get('customFormats', [])}
     if noms & PROSCRITS:
         return False, 'format proscrit (%s)' % ', '.join(sorted(noms & PROSCRITS))
+    if Q.est_allegee(r.get('title') or '') or 'Version allegee (HDLight, 4KLight, mHD)' in noms:   # reprises-indexeur-20261225 : jamais, même en repli
+        return False, 'version allégée'
     for x in r.get('rejections') or []:
         if not any(t in x for t in REJETS_TOLERES):
             return False, 'refus non tolere : %s' % x[:80]

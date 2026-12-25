@@ -251,14 +251,16 @@ def badges_tech_film(t):
 
 
 def tech(res, res_mi, hdr, audio, nom):
+    # audit E5 : le badge vient de la MESURE du fichier ; le nom ne sert qu'en repli, quand rien n'est mesuré
     sortie = []
     try:
-        h = int((res_mi or "0x0").split("x")[-1])
+        w, h = [int(x) for x in (res_mi or "0x0").split("x")[:2]]
     except ValueError:
-        h = 0
-    if res >= 2160 or h >= 1600 or re.search(r"2160p|\b4k\b|\buhd\b", nom, re.I):
+        w, h = 0, 0
+    mesure = bool(w or h)
+    if (w >= 3200 or h >= 1800) if mesure else (res >= 2160 or re.search(r"2160p|\b4k\b|\buhd\b", nom, re.I)):
         sortie.append("4K")
-    dv = "DV" in (hdr or "").split() or re.search(r"\b(dv|dovi|dolby[ ._-]?vision)\b", nom, re.I)
+    dv = "DV" in (hdr or "").split() if (mesure or hdr) else re.search(r"\b(dv|dovi|dolby[ ._-]?vision)\b", nom, re.I)
     if dv:
         if re.search(r"\b(fel|full[ ._-]?enhancement)\b", nom, re.I):
             sortie.append("DV FEL")
@@ -270,9 +272,9 @@ def tech(res, res_mi, hdr, audio, nom):
         sortie.append("HDR10+")
     elif "HDR" in (hdr or ""):
         sortie.append("HDR10")
-    if "atmos" in (audio or "").lower() or re.search(r"\batmos\b", nom, re.I):
+    if "atmos" in (audio or "").lower() or (not audio and re.search(r"\batmos\b", nom, re.I)):
         sortie.append("Atmos")
-    elif "DTS-X" in (audio or "") or re.search(r"dts[ ._-]?x\b", nom, re.I):
+    elif "DTS-X" in (audio or "") or (not audio and re.search(r"dts[ ._-]?x\b", nom, re.I)):
         sortie.append("DTS:X")
     return sortie
 
@@ -380,9 +382,9 @@ def vue(profil):
                 d["raison"] = (s.get("detail") or "").rstrip(".") + ". Surveillé : téléchargement automatique dès la sortie (aucune recherche avant), notification à l'arrivée."
             elif d["code"] == "introuvable":
                 h, iv = rss.get(d["type"]) or ("", 0)
-                d["raison"] = ("Aucune version conforme (%s) en cache AllDebrid pour l'instant. " % d["langue_prevue"]
+                d["raison"] = ("Aucune version conforme (%s) prête en streaming pour l'instant. " % d["langue_prevue"]
                                + ("Prochaine vérification automatique vers %s%s." % (h, " (puis toutes les %d min)" % iv if iv else "") if h
-                                  else "Vérification automatique régulière (flux RSS des indexeurs).")
+                                  else "Vérification automatique régulière.")
                                + " « Relancer » force une recherche complète (au plus une fois par 15 min).")
         if profil == "enfants":
             d["supprimable"] = False
@@ -608,7 +610,62 @@ def fiche(genre, tmdb, profil):
     return c
 
 
+def chercher_phrase(q, profil):
+    """ia-autour-20261225 (amélioration 3) : une PHRASE comprise par le moteur de critères (assistant.repondre_criteres, même moteur que
+    l'assistant) est servie depuis la médiathèque et les titres connus, sans rien envoyer à la base en ligne. -> réponse de /w/chercher
+    enrichie de « compris » (pastilles), « non_compris », « n_total », « bloquant » ; None si la phrase n'est pas entièrement comprise
+    (recherche par titre, comme avant)."""
+    a_ = sys.modules.get("assistant")
+    if not a_ or not getattr(a_, "CRIT", None) or len(q.split()) < 2:
+        return None
+    cat = a_.catalogue_criteres()
+    if not cat:
+        return None
+    r = a_.CRIT.chercher(q, cat["items"], cat["lexique"], profil, a_._adultes(cat), n_max=20, gouts=a_._fiche_gouts(profil))
+    c = r["criteres"]
+    if r["repli_titre"] or r["non_compris"] or not r["compris"] or c["action"] != "aucune" or c["intention"] != "recherche" or c["source"] in ("streaming", "a_venir"):
+        return None
+    items = []
+    for it in r["items"]:
+        num = it["cle"].rsplit("-", 1)[1]
+        if num.isdigit():
+            g = it["type"]
+            items.append({"type": g, "tmdb": int(num), "titre": it["titre"] or "?", "annee": it.get("annee"), "poster": _poster_tmdb(g, int(num)), "resume": ""})
+    out = _decorer(items, profil)
+    out.update(compris=r["compris"], non_compris=[], n_total=r["n"], bloquant=r.get("bloquant"), phrase=True)
+    return out
+
+
+def chercher_titre(q, profil):
+    """pwa-suite-20261224 (lot Recherche) : « harry potter saison 1 », « harry potter la série » : le titre déjà chez soi, série ouverte sur la bonne
+    saison, puis les films du même nom. None si la phrase n'a pas de mots de service ou si le titre n'est pas là : recherche habituelle."""
+    T = sys.modules.get("titres")
+    if not T:
+        return None
+    c = T.comprendre(q)
+    if c["saison"] is None and not c["genre"]:
+        return None
+    r = T.trouver(q, profil)
+    if not r:
+        return None
+    return dict(_decorer([dict(x, poster=_poster_tmdb(x["type"], x["tmdb"]), resume="") for x in r["items"]], profil), corrige=None)
+
+
 def chercher(q, profil):
+    try:
+        rt = chercher_titre(" ".join((q or "").split())[:200], profil)
+    except Exception as e:
+        log("chercher (titre) : %s" % type(e).__name__)
+        rt = None
+    if rt is not None:
+        return rt
+    try:
+        rp = chercher_phrase(" ".join((q or "").split())[:200], profil)
+    except Exception as e:
+        log("chercher (phrase) : %s" % type(e).__name__)
+        rp = None
+    if rp is not None:
+        return rp
     q = " ".join((q or "").split())[:60]
     if len(q) < 2:
         return {"items": []}
@@ -658,6 +715,14 @@ def _chercher_suite(q, profil, f):
     if profil == "enfants":     # contrôle 18/12/2026 : la recherche du profil Enfants n'affiche que l'animation / le familial non adulte
         items = memo("cherche-enf:" + norm(q), 600, lambda: [x for x in items if ok_enfants(x["type"], x["tmdb"])])
         items = [x for x in items if not exclu(x["type"], x["tmdb"], x.get("titre"))]     # liste manuelle : appliquée hors cache (effet immédiat)
+    ms = sys.modules.get("memesaga")
+    return dict(_decorer(ms.grouper(items) if ms else items, profil), corrige=corrige)      # lot Recherche : une saga reste groupée, dans l'ordre de sortie
+
+
+def _decorer(items, profil):
+    """Statut local de chaque résultat (« Dans ta médiathèque », « Demandé », date…), Ma liste. (ia-autour-20261225 : sorti de _chercher_suite)."""
+    if profil == "enfants":
+        items = [x for x in items if not exclu(x["type"], x["tmdb"], x.get("titre"))]
     dispo = CTX["dispo"]
     sortie = []
     for x in items:
@@ -681,7 +746,7 @@ def _chercher_suite(q, profil, f):
             c["badge"] = "%d %%" % int(loc.get("pct") or 0)
         c["dans_liste"] = dans_liste(profil, x["type"], x["tmdb"])
         sortie.append(c)
-    return {"items": sortie, "corrige": corrige}
+    return {"items": sortie}
 
 
 # ---------------------------------------------------------------- bandes-annonces (relais vers media-trailers ; le jeton ne quitte pas le serveur)
@@ -818,7 +883,7 @@ def ajouter(genre, tmdb, mode, profil):
         return False, "Titre introuvable (TMDb %d)." % tmdb
     nom = "%s (%s)" % (t["title"], t["year"]) if t.get("year") else t["title"]
     if t.get("id"):
-        return False, "« %s » est déjà dans %s." % (nom, "Radarr" if genre == "movie" else "Sonarr")
+        return False, "« %s » est déjà dans la médiathèque." % nom
     if profil == "enfants" and exclu(genre, tmdb, t.get("title"), t.get("originalTitle")):
         return False, "Profil Enfants : « %s » est dans la liste des titres réservés aux grands." % nom
     if profil == "enfants" and (not pour_enfants(t.get("genres") or [], t.get("certification")) or not ok_enfants(genre, tmdb)):
@@ -866,7 +931,7 @@ def action(c):
     if a == "liste_auto":                                # sorties-20261219 : demande automatique à la sortie numérique (option par titre)
         genre, so = c.get("type"), sys.modules.get("sorties")
         if genre not in ("movie", "tv") or not str(c.get("tmdb", "")).isdigit() or not so:
-            return {"ok": False, "message": "requête invalide"}
+            return {"ok": False, "message": "Cette demande n'a pas été comprise."}
         tmdb = int(c["tmdb"])
         if profil == "enfants" and not ok_enfants(genre, tmdb):
             return {"ok": False, "refuse": True, "message": "Profil Enfants : seuls les dessins animés et les titres familiaux vont dans la liste."}
@@ -874,7 +939,7 @@ def action(c):
     if a in ("liste_ajouter", "liste_retirer"):          # « Ma liste » (19/12) : rien n'est téléchargé
         genre = c.get("type")
         if genre not in ("movie", "tv") or not str(c.get("tmdb", "")).isdigit():
-            return {"ok": False, "message": "requête invalide"}
+            return {"ok": False, "message": "Cette demande n'a pas été comprise."}
         tmdb = int(c["tmdb"])
         if a == "liste_ajouter" and profil == "enfants" and not ok_enfants(genre, tmdb):
             return {"ok": False, "refuse": True, "message": "Profil Enfants : seuls les dessins animés et les titres familiaux vont dans la liste."}
@@ -890,11 +955,12 @@ def action(c):
     if a in ("demander", "prevenir"):
         genre = c.get("type")
         if genre not in ("movie", "tv") or not str(c.get("tmdb", "")).isdigit():
-            return {"ok": False, "message": "requête invalide"}
+            return {"ok": False, "message": "Cette demande n'a pas été comprise."}
         try:
             ok, msg = ajouter(genre, int(c["tmdb"]), a, profil)
         except (CTX["Erreur"], CTX["dispo"].Erreur) as e:
-            ok, msg = False, "Échec : %s" % e
+            log("ajouter %s %s : %s" % (genre, c.get("tmdb"), e))   # lot « erreurs et mots » : détail au journal
+            return {"ok": False, "refuse": True, "cause": "demande", "message": "La demande n'est pas partie. Rien n'a été enregistré."}
         return {"ok": ok, "refuse": not ok, "message": msg}
     if profil == "enfants" and a in ("supprimer", "annuler", "ameliorer", "garder"):   # pwa-bugs-20261222 : « Protéger du ménage » aussi (bouton masqué, route ouverte)
         return {"ok": False, "refuse": True, "message": "Profil Enfants : action réservée au profil Parent."}
@@ -903,7 +969,7 @@ def action(c):
         dern = _RELANCE.get(cle, 0)
         if time.time() - dern < ANTI_RELANCE:
             reste = int((ANTI_RELANCE - (time.time() - dern)) / 60) + 1
-            return {"ok": False, "refuse": True, "message": "Recherche déjà relancée il y a peu : nouvel essai possible dans %d min (limites des indexeurs)." % reste}
+            return {"ok": False, "refuse": True, "message": "Recherche déjà relancée il y a peu : nouvel essai possible dans %d min." % reste}
         _RELANCE[cle] = time.time()
         for k in [k for k, v in _RELANCE.items() if time.time() - v > ANTI_RELANCE]:
             _RELANCE.pop(k, None)
@@ -938,7 +1004,18 @@ def get(h, chemin, requete):
                                         for d in r_.get("demandes") or []])
             return h.envoyer(200, r_)
         if chemin == "/w/vitrine":
-            return h.envoyer(200, vitrine(profil))
+            v_ = vitrine(profil)
+            in_ = sys.modules.get("intelligence")     # pwa-suite-20261224 (lot 2) : la vraie raison du score (usage/scores-<profil>.json)
+            if in_ and profil != "enfants" and v_.get("pour_toi"):
+                try:
+                    f_ = sys.modules.get("foyer")
+                    rs = in_.raisons((f_.qui() if f_ else None) or "parent")
+                    if rs:
+                        v_ = dict(v_, pour_toi=[dict(x, raison=rs[(x.get("type"), x.get("tmdb"))]) if (x.get("type"), x.get("tmdb")) in rs else x
+                                                for x in v_["pour_toi"]])
+                except Exception as e:
+                    log("raisons : %s" % type(e).__name__)
+            return h.envoyer(200, v_)
         if chemin == "/w/chercher":
             return h.envoyer(200, chercher(q.get("q", ""), profil))
         if chemin == "/w/calendrier":
@@ -949,7 +1026,7 @@ def get(h, chemin, requete):
             return h.envoyer(200, ma_liste(profil))
         if chemin in ("/w/bilan", "/w/menage") and sys.modules.get("biblio"):     # BILAN-20261219
             b_ = sys.modules["biblio"]
-            return h.envoyer(200, b_.bilan(profil) if chemin == "/w/bilan" else b_.menage_page(profil))
+            return h.envoyer(200, b_.bilan(q.get("profil") or profil) if chemin == "/w/bilan" else b_.menage_page(profil))
         if chemin == "/w/sagas" and sys.modules.get("sorties"):
             return h.envoyer(200, sys.modules["sorties"].sagas(profil))
         if chemin in ("/w/fiche", "/w/bande-annonce"):
@@ -1014,6 +1091,13 @@ def enrichir_fiche(genre, tmdb, s, profil):
         if t:
             q = badges_tech_film(t) if genre == "movie" else badges_tech_serie(t)
             sortie["qualite_source"] = "mediatheque"
+            if genre == "movie":   # pwa-suite-20261224 (cohérence, constat 18) : la durée du fichier possédé, plus celle de TMDb
+                try:
+                    h_, m_, s2 = [int(float(x)) for x in str((((t.get("movieFile") or {}).get("mediaInfo")) or {}).get("runTime") or "").split(":")]
+                    if h_ * 60 + m_ > 20:
+                        sortie["duree"] = h_ * 60 + m_ + (1 if s2 >= 30 else 0)
+                except (ValueError, TypeError):
+                    pass
     sortie["qualite"] = q
     sortie["dans_liste"] = dans_liste(profil, genre, tmdb)
     so = sys.modules.get("sorties")          # sorties-20261219 : jalons de sortie, bonne version attendue, option auto

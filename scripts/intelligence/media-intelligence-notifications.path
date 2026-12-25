@@ -1,0 +1,10 @@
+[Unit]
+Description=Centre de notifications : recalcul dès qu'une décision « lu » ou une préférence est écrite par la page
+
+[Path]
+PathChanged=/srv/media-stack/config/demandes/data/intelligence/notifications/decisions
+PathChanged=/srv/media-stack/config/demandes/data/intelligence/notifications/preferences
+Unit=media-intelligence-notifications.service
+
+[Install]
+WantedBy=paths.target

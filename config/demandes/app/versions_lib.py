@@ -23,7 +23,9 @@ RX_REJET = re.compile(r"(?<![a-z0-9])(cam|hdcam|camrip|telesync|hdts|tsrip|telec
                       r"bdmv|iso|br-?disk|bd25|bd50|full[ ._-]?bluray|complete[ ._-]?bluray|upscaled?|ai[ ._-]?upscale)(?![a-z0-9])", re.I)
 SERVICES = [("ATVP", "Apple TV+"), ("iT", "iTunes"), ("AMZN", "Amazon"), ("NF", "Netflix"), ("DSNP", "Disney+"), ("HMAX", "Max"), ("MAX", "Max"),
             ("PCOK", "Peacock"), ("PMTP", "Paramount+"), ("HULU", "Hulu"), ("CRAV", "Crave"), ("CR", "Crunchyroll"), ("ADN", "ADN"),
-            ("MYCANAL", "Canal+"), ("CANAL", "Canal+"), ("TF1", "TF1+"), ("FRTV", "France TV"), ("ARTE", "Arte")]
+            ("MYCANAL", "Canal+"), ("CANAL", "Canal+"), ("TF1", "TF1+"), ("FRTV", "France TV"), ("ARTE", "Arte"),
+            ("NOW", "Now"), ("SKST", "SkyShowtime"), ("STAN", "Stan"), ("MUBI", "MUBI"), ("RKTN", "Rakuten TV"), ("CRIT", "Criterion Channel"),
+            ("SHO", "Showtime"), ("STZ", "Starz"), ("AMC", "AMC+"), ("VDL", "Videoland"), ("VIAP", "Viaplay")]   # lot II (C4) : plateforme en clair
 EDITIONS = [(r"extended|version[ ._-]?longue|ultimate[ ._-]?(?:cut|edition)|uncut", "Version longue"), (r"director'?s[ ._-]?cut|dc(?![a-z0-9])", "Director's Cut"),
             (r"final[ ._-]?cut", "Final Cut"), (r"unrated", "Non censurée"),
             (r"imax", "IMAX"), (r"theatrical", "Cinéma"), (r"remastered", "Remasterisée"), (r"criterion", "Criterion"), (r"open[ ._-]?matte", "Open Matte")]
@@ -56,6 +58,32 @@ def _mots(nom):
     return " " + re.sub(r"[\[\]()._\-+,]", " ", nom or "") + " "
 
 
+# pwa-suite-20261224 (lot F, étude source-indexeur A1) : version allégée (HDLight, 4KLight, mHD et variantes) : jamais proposée (règle de jmorin)
+RX_LIGHT = re.compile(r"(?<![a-z0-9])(?:ultra[ ._-]?)?(?:hd|4k|uhd|fhd)[ ._-]?light(?![a-z0-9])|(?<![a-z0-9])m[ ._-]?hd(?![a-z0-9])|"
+                      r"(?<![a-z0-9])(?:2160|1080|720)p[ ._-]?light(?![a-z0-9])", re.I)
+
+
+def est_allegee(nom):
+    return bool(RX_LIGHT.search(str(nom or "")))
+
+
+# lot F (A2) : l'étiquette de langue se lit APRÈS le titre et l'année (ou SxxEyy) : « The French Dispatch » en VO n'est pas une VF
+RX_REPERE = re.compile(r"(?<![A-Za-z0-9])(?:(?:19|20)\d\d|S\d{1,2}(?:E\d{1,3})?)(?![A-Za-z0-9])")
+RX_TECH = re.compile(r"(?i)(?<![a-z0-9])(?:2160p|1080[pi]|720p|480p|4k|uhd|web(?:-?dl|rip)?|blu-?ray|bdrip|remux|hdtv|multi|vostfr|vff|vfq|vf2|vfi|truefrench)(?![a-z0-9])")
+
+
+def partie_etiquettes(nom):
+    """Partie du nom qui suit le titre : après la dernière année ou SxxEyy placée avant la première étiquette technique ; sinon à partir de
+    la première étiquette technique ; sinon le nom entier (rien n'est deviné)."""
+    n = str(nom or "")
+    t = RX_TECH.search(n)
+    fin = t.start() if t else len(n)
+    rep = [m for m in RX_REPERE.finditer(n) if m.start() < fin]
+    if rep:
+        return n[rep[-1].end():]
+    return n[t.start():] if t else n
+
+
 # ---------------------------------------------------------------- analyse d'un nom de release
 def analyser(nom, taille=0, duree_min=0, langues_arr=None, qualite_arr=None):
     """nom de release (ou de fichier) -> dict des caractéristiques. langues_arr : liste de noms Radarr/Sonarr (« English », « French »…) ;
@@ -79,7 +107,7 @@ def analyser(nom, taille=0, duree_min=0, langues_arr=None, qualite_arr=None):
     qn = (qa.get("name") or "").lower()
     if re.search(r"remux", lo) or "remux" in qn:
         src = "remux"
-    elif re.search(r"4k[ ._-]?light|hd[ ._-]?light|(?<![a-z0-9])(1080p|720p|2160p)[ ._-]?light(?![a-z0-9])", lo):
+    elif RX_LIGHT.search(lo):
         src = "light"
     elif re.search(r"blu-?ray|bdrip|brrip|(?<![a-z0-9])bd(?![a-z0-9])|(?<![a-z0-9])uhd(?![a-z0-9])", lo) or qn.startswith("bluray"):
         src = "bluray"
@@ -157,7 +185,8 @@ def analyser(nom, taille=0, duree_min=0, langues_arr=None, qualite_arr=None):
     if groupe.lower() in ("dl", "rip", "hd", "web", "x264", "x265", "h264", "h265", "hevc", "avc"):
         groupe = ""
     edition = next((lib for rx, lib in EDITIONS if re.search(r"(?<![a-z0-9])(?:%s)(?![a-z0-9])" % rx, lo)), "")
-    service = next((lib for code, lib in SERVICES if re.search(r"(?<![A-Za-z0-9])%s(?![A-Za-z0-9])" % re.escape(code), n)), "")
+    _tags = partie_etiquettes(n)   # lot II : la plateforme se lit après le titre (« Now You See Me » n'est pas Now)
+    service = next((lib for code, lib in SERVICES if re.search(r"(?<![A-Za-z0-9])%s(?![A-Za-z0-9])" % re.escape(code), _tags)), "")
     ad = bool(re.search(r"(?<![A-Za-z0-9])(AD|audiodescription|audio[ ._-]?desc)(?![A-Za-z0-9])", n))
     debit = debit_mbits(taille, duree_min)
     a = {"res": res, "source": src, "dv": dv, "dv_eff": dv_eff, "hdr10p": hdr10p, "hdr10": hdr10, "hlg": hlg, "codec": vc, "bits": bits,
@@ -206,19 +235,20 @@ def rang_audio(a):
 
 def langues_nom(nom):
     """Langues audio et sous-titres annoncés par le nom. -> {audio:[codes], multi, vf_type, vostfr, st_fr, vo_probable}"""
-    m = _mots(nom)
+    m = _mots(partie_etiquettes(nom))   # lot F (A2) : le titre n'est jamais lu comme une langue
     up = m.upper()
     audio, vf = [], None
     multi = bool(re.search(r" MULTI(?! ?SUBS?)", up))
-    vostfr = bool(re.search(r" (VOSTFR|SUBFRENCH|VOST|STFR|SUBFR|FASTSUB|SUBFORCED) ", up))
-    for t, lib in (("VFF", "VFF"), ("TRUEFRENCH", "VFF"), ("VFQ", "VFQ"), ("VQF", "VFQ"), ("VF2", "VF2"), ("VFI", "VFI"), ("VOF", "VOF"), ("VFB", "VFB"), ("VF", "VF")):
+    vostfr = bool(re.search(r" (VOSTFR|SUBFRENCH|VOST|STFR|SUBFR|FASTSUB|FANSUB|SUBFORCED) ", up) or re.search(r" FRENCH SUBS? ", up))   # lot II (A4, A6)
+    muet = bool(re.search(r" MUET ", up))   # lot II (A8) : film muet : aucune piste de langue à exiger
+    for t, lib in (("VFF", "VFF"), ("TRUEFRENCH", "VFF"), ("VFQ", "VFQ"), ("VQF", "VFQ"), ("VF2", "VF2"), ("VFI", "VFI"), ("VOF", "VOF"), ("VOQ", "VOQ"), ("VFB", "VFB"), ("VF", "VF")):
         if re.search(r" %s " % t, up):
             vf = vf or lib
-    if not vf and re.search(r" FRENCH ", up) and not vostfr:
+    if not vf and re.search(r" FRENCH (?!SUBS? )", up) and not vostfr:
         vf = "VF"
     if vf or multi:
         audio.append("fre")
-    if vostfr and "fre" in audio and not multi and vf != "VOF":
+    if vostfr and "fre" in audio and not multi and vf not in ("VOF", "VOQ"):
         audio.remove("fre")
     if re.search(r" (JAP|JAPANESE|JPN) ", up):
         audio.append("jpn")
@@ -229,7 +259,7 @@ def langues_nom(nom):
     if re.search(r" (GER|GERMAN) ", up):
         audio.append("ger")
     vo_probable = multi or vostfr or not vf
-    return {"audio": audio, "multi": multi, "vf_type": vf, "vostfr": vostfr, "st_fr": True if vostfr else None, "vo_probable": vo_probable}
+    return {"audio": audio, "multi": multi, "vf_type": vf, "vostfr": vostfr, "st_fr": True if vostfr else None, "vo_probable": vo_probable, "muet": muet}
 
 
 def debit_mbits(taille, duree_min):
@@ -308,6 +338,8 @@ def taille_txt(o):
 
 def langues_txt(L, orig=""):
     """-> texte court : « VF + VO », « VO + ST FR », « VF seule », « VO (anglais) »…"""
+    if L.get("muet") and not L.get("audio"):
+        return "Film muet"
     au = [x for x in L.get("audio", []) if x not in ("und",)]
     vf = "fre" in au
     autres = [x for x in au if x not in ("fre",)]
@@ -356,7 +388,7 @@ def langue_regle(a, orig, genres):
         if L.get("multi") or L.get("vostfr"):
             return "conforme", "Japonais avec sous-titres FR (ou VF en plus) : conforme à tes règles"
         if vo:
-            return "acceptable", "Japonais seul : sous-titres FR ajoutés ensuite par Bazarr"
+            return "acceptable", "Japonais seul : sous-titres français ajoutés ensuite tout seuls"
         return "hors", "VF seule : dernier recours pour un animé japonais"
     if cat == "dessin_anime":
         if L.get("multi") or (vf and vo):
@@ -367,7 +399,7 @@ def langue_regle(a, orig, genres):
     if L.get("multi") or L.get("vostfr"):
         return "conforme", "VO avec sous-titres FR possibles : conforme à tes règles"
     if vo:
-        return "conforme", "VO : sous-titres FR ajoutés par Bazarr si absents"
+        return "conforme", "VO : sous-titres français ajoutés tout seuls s'ils manquent"
     return "hors", "VF seule : dernier recours pour un titre étranger"
 
 
@@ -448,12 +480,13 @@ def trier(versions, ordre="recommandee"):
                                            rang_lang.get(v.get("langue_niveau"), 1), tuple(-x for x in cle_qualite(v))))
 
 
-REJETS_FR = [(r"not enough seeders", "Peu de sources sur l'indexeur"), (r"is not wanted in profile", "Qualité hors profil"),
-             (r"below .*minimum", "Score trop bas pour le profil"), (r"not an upgrade|existing file", "Pas meilleure que l'actuelle selon le profil"),
-             (r"larger than|maximum size", "Plus grosse que la limite du profil"), (r"smaller than|minimum size", "Plus petite que la limite du profil"),
-             (r"ignored terms|must not contain", "Écartée par une règle (ex. hors cache 48 h)"), (r"blocklist", "Écartée (liste noire)"),
-             (r"already in queue|in queue", "Déjà en téléchargement"), (r"unknown movie|unknown series|wrong", "Titre mal reconnu"),
-             (r"language", "Langue hors règles du profil")]
+# lot « erreurs et mots » (G4) : phrases simples, sans jargon
+REJETS_FR = [(r"not enough seeders", "Trop rare pour arriver vite."), (r"is not wanted in profile", "Pas dans la qualité voulue."),
+             (r"below .*minimum", "Moins bien notée que les autres."), (r"not an upgrade|existing file", "Pas meilleure que la tienne."),
+             (r"larger than|maximum size", "Trop grosse pour la maison."), (r"smaller than|minimum size", "Trop petite pour être de bonne qualité."),
+             (r"ignored terms|must not contain", "Écartée par les règles de la maison."), (r"blocklist", "Déjà essayée, elle n'a pas marché."),
+             (r"already in queue|in queue", "Déjà en route."), (r"unknown movie|unknown series|wrong", "Titre mal reconnu."),
+             (r"language", "Pas dans une langue de la maison.")]
 
 
 def rejets_fr(rejections):

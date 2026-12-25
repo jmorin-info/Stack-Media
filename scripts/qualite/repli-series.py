@@ -251,7 +251,7 @@ def langues_release(s, r):
         cand = cand | {orig, 'fre'}
     elif vost:
         cand = (cand - {'fre'}) | ({orig} if orig != 'fre' else set()) or {'und'}   # VOSTFR : VO etrangere + sous-titres FR
-    elif RX_VF.search(t) and orig != 'fre':
+    elif Q.etiquettes_nom(t)['vf'] and orig != 'fre':      # reprises-indexeur-20261225 : lu après le titre (« French » d'un titre n'est pas une VF)
         cand = {'fre'}                            # « VFF » sans MULTi : VF seule (Sonarr l'analyse parfois en anglais)
     return cand, vost
 
@@ -318,6 +318,8 @@ def evaluer(s, r, eps, cibles, suivis):
     noms = {c['name'] for c in r.get('customFormats') or []}
     if noms & PROSCRITS or 'Multi-season' in ' '.join(r.get('rejections') or []):
         res['motif'] = 'format proscrit (%s)' % (', '.join(sorted(noms & PROSCRITS)) or 'pack multi-saisons'); return res
+    if Q.est_allegee(r.get('title') or '') or 'Version allegee (HDLight, 4KLight, mHD)' in noms:   # reprises-indexeur-20261225 : jamais, même en repli
+        res['motif'] = 'version allégée'; return res
     qn = r['quality']['quality']['name']
     niv = min([cibles[i] for i in couv if i in cibles] or [-1])
     res['niveau'] = niv

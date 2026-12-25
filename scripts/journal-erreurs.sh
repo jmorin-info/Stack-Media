@@ -8,9 +8,9 @@
 #   StandardError=journal     la sortie d'erreur va au journal…
 #   SyslogLevel=notice        …au niveau « notice », que LogLevelMax=notice laisse passer (tracebacks Python, messages « >&2 » des scripts)
 # Les lignes « Starting / Finished » de systemd restent écartées (niveau info).
-# Exclues par défaut : les unités dont un ExecCondition/ExecStart écrit des lignes « <N> » sur la SORTIE STANDARD (garde des disques,
+# (Jusqu'au 25/12, exclues : les unités dont un ExecCondition/ExecStart écrivait des lignes « <N> » sur la SORTIE STANDARD (garde des disques,
 # 40-disques-20261223.conf : « <5>garde … tâche sautée ») : StandardOutput=null les ferait disparaître. Les y ajouter seulement après avoir
-# fait écrire ces lignes sur la sortie d'erreur (disques-veille.py).
+# fait écrire ces lignes sur la sortie d'erreur (disques-veille.py) : fait le 25/12 (environnement-20261225).)
 #
 # usage : journal-erreurs.sh --simuler  [UNITÉ… | --toutes]   liste ce qui serait posé (et ce qui est exclu, avec la raison) ; n'écrit rien
 #         journal-erreurs.sh --appliquer UNITÉ… | --toutes     copie datée de l'existant, drop-in dans scripts/<unité>.d ET /etc/systemd/system,
@@ -40,9 +40,7 @@ EOF
 exclue() {   # $1 = unité ; raison sur la sortie si exclue
   local u=$1 d
   [[ $u == media-*.service && -f $S/$u ]] || { echo "unité absente du dépôt"; return 0; }
-  for d in "$S/$u.d" "$U/$u.d"; do
-    if grep -qsE 'disques-veille\.py --garde' "$d"/*.conf 2>/dev/null; then echo "garde des disques (lignes <N> sur la sortie standard)"; return 0; fi
-  done
+  # environnement-20261225 : la garde des disques écrit désormais ses lignes <N> sur la sortie d'erreur (disques-veille.py) : plus d'exclusion
   if grep -lsE '^(StandardOutput|StandardError)=' "$S/$u" "$S/$u.d"/*.conf 2>/dev/null | grep -qv "/$NOM$"; then echo "sorties déjà réglées par l'unité"; return 0; fi
   return 1
 }

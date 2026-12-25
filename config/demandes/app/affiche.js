@@ -180,12 +180,12 @@ async function topMaison(){
 let apT=null,apX=0,apY=0,apK=null,apOuvert=false;
 const apFermer=()=>{const a=$("#af-apercu");if(a)a.remove();apOuvert=false};
 document.addEventListener("pointerdown",e=>{
-  const b=e.target.closest('.tuile [data-a="fiche"][data-k],.af-t[data-k]');if(!b||e.button>0)return;
+  const b=e.target.closest('.tuile [data-a="fiche"][data-k],.af-t[data-k],.ac-c[data-a="fiche"][data-k]');if(!b||e.button>0)return;
   apX=e.clientX;apY=e.clientY;apK=b.dataset.k;clearTimeout(apT);
   apT=setTimeout(()=>{const o=typeof CARTES!=="undefined"&&CARTES.get?CARTES.get(apK):null;if(!o)return;apOuvert=true;
     const d=document.createElement("div");d.id="af-apercu";d.setAttribute("role","dialog");d.setAttribute("aria-label","Aperçu de "+(o.titre||""));
     const img=/^https?:\/\//.test(o.fanart||"")?o.fanart:(o.poster||"");
-    d.innerHTML=`<div class="af-ap-c">${img?`<img src="${esc(img)}" alt="">`:""}<div class="af-ap-t"><b>${esc(o.titre||"")}</b><span>${o.type==="tv"?"Série":"Film"}${o.annee?" · "+(+o.annee):""}</span>${o.resume||o.overview?`<p>${esc(String(o.resume||o.overview).slice(0,220))}</p>`:""}<button type="button" class="af-ap-bt" data-a="fiche" data-k="${esc(apK)}">Voir la fiche</button></div></div>`;
+    d.innerHTML=`<div class="af-ap-c">${img?`<img src="${esc(img)}" alt="">`:""}<div class="af-ap-t"><b>${esc(o.titre||"")}</b><span>${o.type==="tv"?"Série":"Film"}${o.annee?" · "+(+o.annee):""}</span>${o.resume||o.overview?`<p>${esc(String(o.resume||o.overview).slice(0,220))}</p>`:""}<button type="button" class="af-ap-bt" data-a="fiche" data-k="${esc(apK)}">Voir la fiche</button>${typeof profil!=="undefined"&&profil==="enfants"?"":`<button type="button" class="af-ap-non" data-ge-ouvrir="${esc(apK)}">Pas pour moi</button>`}</div></div>`;
     d.addEventListener("click",ev=>{if(!ev.target.closest(".af-ap-bt"))apFermer();else setTimeout(apFermer,0)});
     document.body.appendChild(d);if(navigator.vibrate)try{navigator.vibrate(8)}catch(x){}
   },450);
@@ -196,7 +196,7 @@ document.addEventListener("pointerup",()=>{clearTimeout(apT);apT=null},{passive:
 document.addEventListener("pointercancel",apAnnuler,{passive:true});
 document.addEventListener("scroll",()=>{clearTimeout(apT);apT=null},{passive:true,capture:true});
 document.addEventListener("click",e=>{if(apOuvert&&!e.target.closest("#af-apercu")){e.stopPropagation();e.preventDefault()}},true);   /* le toucher qui a ouvert l'aperçu n'ouvre pas la fiche */
-document.addEventListener("contextmenu",e=>{if(e.target.closest(".tuile,.af-t"))e.preventDefault()});
+document.addEventListener("contextmenu",e=>{if(e.target.closest(".tuile,.af-t,.ac-c"))e.preventDefault()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&apOuvert)apFermer()});
 
 /* ---------- logo en tête de fiche ---------- */
@@ -219,9 +219,9 @@ document.addEventListener("DOMContentLoaded",()=>{une();setTimeout(topMaison,120
   let HC=null;const hc=()=>HC||(HC=fetch("/w/home-cinema",{credentials:"same-origin"}).then(r=>r.ok?r.json():{ok:false}).catch(()=>({ok:false})));
   const nrm=t=>String(t||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
   const e_=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const st=document.createElement("style");st.textContent=`.hc-l{font-size:14px;color:var(--t1);margin:8px 0 0;line-height:1.45}.hc-l b{font-weight:600;color:var(--t2);margin-right:6px}.hc-ph{display:block;font-size:13px;color:var(--t2)}.hc-al{font-size:13px;color:#E0913A;margin:4px 0 0}html[data-theme="clair"] .hc-al{color:#9A5B12}
+  const st=document.createElement("style");st.textContent=`.hc-l{font-size:14px;color:var(--t1);margin:8px 0 0;line-height:1.45}.hc-l b{font-weight:600;color:var(--t2);margin-right:6px}.hc-ph{display:block;font-size:14px;color:var(--t2)}.hc-al{font-size:14px;color:#E0913A;margin:4px 0 0}html[data-theme="clair"] .hc-al{color:#9A5B12}
   .hc-carte{background:var(--s1);border-radius:var(--r);margin:4px 16px 12px;padding:12px 16px;font-size:14px;line-height:1.5}.hc-carte p{margin:0 0 6px}.hc-carte ul{margin:4px 0 0;padding-left:18px;color:var(--t2)}
-  .hc-carte .hc-n{color:var(--t2);font-size:13px}`;document.head.appendChild(st);
+  .hc-carte .hc-n{color:var(--t2);font-size:14px}`;document.head.appendChild(st);
   function image(b){
     const B=b.join(" ");
     if(/Dolby Vision/.test(B))return "Dolby Vision"+(/4K/.test(B)?" · 4K":"")+" : affiché en Dolby Vision par la TV";

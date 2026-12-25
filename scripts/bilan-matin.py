@@ -50,7 +50,7 @@ NOMS_SIMPLES = {
     "repli-series": "le repli des séries", "repli-demandes": "le repli des films", "bazarr-synchro-lot": "la synchro des sous-titres",
     "bazarr-profils": "les profils de sous-titres", "episodes-recents": "les nouveaux épisodes", "controle-nuit": "le contrôle de la nuit",
     "controle-interface": "le contrôle de la box", "kodi-rattrapage": "le rattrapage Kodi", "pistes-table": "la table des pistes audio",
-    "kodi-fonds": "les fonds d'écran Kodi", "mobile-worker": "les versions téléphone", "ameliorer": "les meilleures versions",
+    "kodi-fonds": "les fonds d'écran Kodi", "ameliorer": "les meilleures versions",
     "slice-nuit": "la recréation des conteneurs", "stack": "la pile média",
 }
 
@@ -290,9 +290,23 @@ def sante(debut, maintenant):
     s["superviseur"] = sv.get("ligne_bilan") if sv and maintenant - (sv.get("quand") or 0) < 20 * 3600 else None
     sa = lire_json(PILE + "/config/qualite/son-animation/bilan.json") or {}   # son-animation-20261224 : « Son amélioré : … » (même format que dv_perdu)
     s["son_animation"] = sa.get("ligne_bilan") if sa and maintenant - (sa.get("quand") or 0) < 30 * 3600 else None
+    s["erreurs_unites"] = erreurs_unites(maintenant)          # environnement-20261225 : échecs des unités media-* non corrigés ni attendus
+    sm = lire_json("/var/lib/media-sonarr-memoire/etat.json") or {}   # environnement-20261225 : recréation de Sonarr de la nuit (faite ou reportée)
+    s["sonarr_memoire"] = sm.get("ligne_bilan") if sm and maintenant - (sm.get("quand") or 0) < 20 * 3600 else None
     rt = lire_json(ETAT + "/rattrapage.json") or {}          # socle-20261224 : échéances, versions d'images, sous-titres (scripts/bilan-rattrapage.py)
     s["rattrapage"] = rt.get("lignes") if rt and maintenant - (rt.get("quand") or 0) < 20 * 3600 else None
     return s
+
+
+def erreurs_unites(maintenant, fichier="/var/lib/media-erreurs/erreurs.json"):
+    """environnement-20261225 : la ligne_bilan de scripts/journal-erreurs-unites.py, SEULEMENT si une tâche a échoué dans les 24 h sans être
+    corrigée ni attendue (statut « non corrigé ») ; None sinon (échecs expliqués, essais, rien) ou si le journal a plus de 30 h."""
+    j = lire_json(fichier) or {}
+    if not j or maintenant - (j.get("quand") or 0) > 30 * 3600:
+        return None
+    nc = [g for g in j.get("groupes") or [] if g.get("classe") == "tache" and g.get("statut") == "non corrigé"
+          and (g.get("dernier") or 0) >= maintenant - 86400]
+    return j.get("ligne_bilan") if nc and j.get("ligne_bilan") else None
 
 
 def disques_veille(debut, dossier="/var/lib/media-disques"):
@@ -328,7 +342,7 @@ def calendrier(fin, jours=8):
 
     out = []
     for e in get(8989, "SONARR_API_KEY", "calendar?includeSeries=true&" + bornes):
-        if e.get("airDateUtc") and e.get("seasonNumber"):
+        if e.get("airDateUtc") and e.get("seasonNumber") and not e.get("hasFile"):   # environnement-20261225 : déjà arrivé = pas « Ce soir » (Harry Potter, 25/12)
             out.append({"type": "tv", "tmdb": (e.get("series") or {}).get("tmdbId") or 0, "titre": (e.get("series") or {}).get("title") or "?",
                         "quand": epoch(e["airDateUtc"]), "s": e.get("seasonNumber"), "e": e.get("episodeNumber")})
     for f in get(7878, "RADARR_API_KEY", "calendar?" + bornes):
@@ -785,16 +799,45 @@ def ligne_foyer(d, perso):
     films = [t for _, t in arr["films"]]
     nb_ep = sum(len(v) for v in arr["episodes"].values())
     dits = {lc._cle_titre(x) for x in perso["demandes"] + perso["prevenus"]} | {lc._cle_titre(n) for n, _, _ in perso["episodes"]}
-    noms = [x for x in films + [k[2] for k, v in sorted(arr["episodes"].items(), key=lambda kv: -len(kv[1]))] if lc._cle_titre(x) not in dits]
+    noms_f = [x for x in films if lc._cle_titre(x) not in dits]       # coherence-20261225 : une parenthèse par sorte (jamais une série parmi les films)
+    noms_s = [k[2] for k, v in sorted(arr["episodes"].items(), key=lambda kv: -len(kv[1])) if lc._cle_titre(k[2]) not in dits]
     parts = []
-    arrive = " et ".join(x for x in (pluriel(len(films), "film") if films else "", pluriel(nb_ep, "épisode") if nb_ep else "") if x)
+    arrive = " et ".join(x for x in (pluriel(len(films), "film") + (" (%s)" % liste_courte(noms_f, 2) if noms_f else "") if films else "",
+                                     pluriel(nb_ep, "épisode") + (" (%s)" % liste_courte(noms_s, 2) if noms_s else "") if nb_ep else "") if x)
     if arrive:
-        parts.append("%s arrivé%s%s" % (arrive, "s" if len(films) + nb_ep > 1 else "", " (%s)" % liste_courte(noms, 2) if noms else ""))
+        parts.append("%s arrivé%s" % (arrive, "s" if len(films) + nb_ep > 1 else ""))
     nfa, nea = len(arr.get("films_ameliores") or []), sum(len(v) for v in (arr.get("episodes_ameliores") or {}).values())
     mieux = " et ".join(x for x in (pluriel(nfa, "film") if nfa else "", pluriel(nea, "épisode") if nea else "") if x)
     if mieux:
         parts.append("%s remplacé%s par une meilleure version" % (mieux, "s" if nfa + nea > 1 else ""))
     return ("Foyer : " + " ; ".join(parts) + ".") if parts else "", (len(films), nb_ep)
+
+
+def ranger_avoir(avoir):
+    """coherence-20261225 : « À voir sans urgence » dans l'ordre utile, regroupé. D'abord ce qui a changé (ou devait changer) des fichiers
+    cette nuit : promesses non tenues, nouvelles versions à vérifier, prises refusées (une ligne par sorte, les titres ensemble) ; puis la
+    phrase du superviseur, « Paru cette nuit », le reste."""
+    promesses, verifs, refus, autres = [], [], [], []
+    for x in [y.rstrip(" .") for y in avoir]:
+        m = re.match(r"^Promesse non tenue : (.+?) \(\d{4}\) : ", x) or re.match(r"^Promesse non tenue : (.+?) : ", x)
+        if m:
+            promesses.append(m.group(1)); continue
+        m = re.match(r"^(.+?) : prise refusée avant le remplacement", x)
+        if m:
+            refus.append(m.group(1)); continue
+        if re.match(r"^.+? : (nouvelle version à vérifier|la nouvelle version a perdu des langues)", x):
+            verifs.append(x); continue
+        autres.append(x)
+    out = []
+    if promesses:
+        out.append("%s non tenue%s, remis en tête de la file des remux : %s" % ("Promesses" if len(promesses) > 1 else "Promesse",
+                                                                               "s" if len(promesses) > 1 else "", et(promesses, 4)))
+    out += verifs
+    if refus:
+        out.append("%s avant le remplacement (rien n'a changé, carte%s à revoir) : %s" % (
+            "Prises refusées" if len(refus) > 1 else "Prise refusée", "s" if len(refus) > 1 else "", et(refus, 4)))
+    rang = lambda x: 0 if re.match(r"^Superviseur\b", x) else (1 if re.match(r"^Paru cette nuit\b", x) else 2)
+    return out + sorted(autres, key=rang)
 
 
 def partie_admin(d, hier, aujourdhui):
@@ -827,7 +870,14 @@ def partie_admin(d, hier, aujourdhui):
         avoir.append(d["sante"]["superviseur"])
     if (d.get("sante") or {}).get("son_animation"):                                     # son-animation-20261224
         avoir.append(d["sante"]["son_animation"])
+    if (d.get("sante") or {}).get("erreurs_unites"):                                    # environnement-20261225
+        avoir.append(d["sante"]["erreurs_unites"])
+    if (d.get("sante") or {}).get("sonarr_memoire"):                                    # environnement-20261225
+        avoir.append(d["sante"]["sonarr_memoire"])
     avoir += [x for x in (d.get("sante") or {}).get("rattrapage") or [] if x not in avoir]   # socle-20261224 (constat 12)
+    avoir = ranger_avoir(avoir)                                                         # coherence-20261225 : ordre et regroupement
+    if (d.get("sante") or {}).get("plafond_nuit"):                                      # coherence-20261225 : ligne du plafond (perdue au bilan par profil)
+        L.append((d["sante"]["plafond_nuit"] + ".", 3))
 
     def connu(texte, urgent=False):
         """(déjà signalé ?, depuis) et note le point dans la mémoire du jour."""
@@ -848,7 +898,7 @@ def partie_admin(d, hier, aujourdhui):
         c, depuis = connu(t)
         (deja if c else vues).append((t, depuis))
     if vues:
-        L.append(("À voir sans urgence : %s." % " ; ".join([t for t, _ in vues[:3]] + (["%d autres" % (len(vues) - 3)] if len(vues) > 3 else [])), 4))
+        L.append(("À voir sans urgence : %s." % " ; ".join([t for t, _ in vues[:5]] + (["%d autres" % (len(vues) - 5)] if len(vues) > 5 else [])), 4))
     # versions de repli et remplacements annulés tout seuls : machinerie sans action possible, plus dits (le détail reste dans la page)
     aussi = ([liste_courte(pc["copies"], 2)] if pc["copies"] else []) + (["remplacements suspendus cette nuit (Trident presque plein)"] if pc["garde"] else [])
     if aussi:
@@ -929,8 +979,12 @@ def plan_envoi(d, etat, anciens=None, dimanche=None):
     out = []
     for p in adultes(d, etat):
         b = composer_profil(d, p["id"], admin, sujets)
-        cibles = ([nuit_calme.sujet_profil(p["id"], etat, meme_non_abonne=True)] if p["id"] in etat["profils"] else []) + \
-                 ([None] if p["id"] == admin and not etat["profils"].get(admin, {}).get("abonne") else [])
+        # ia-autour-20261225 : UNE publication par adulte. L'administrateur non abonné à son sujet a son bilan sur le sujet commun SEULEMENT
+        # (avant : aussi sur son sujet, mot pour mot ; le jour où il s'y abonnait, il l'aurait reçu deux fois). Abonné : sur son sujet seulement.
+        if p["id"] == admin and not etat["profils"].get(admin, {}).get("abonne"):
+            cibles = [None]
+        else:
+            cibles = [nuit_calme.sujet_profil(p["id"], etat, meme_non_abonne=True)] if p["id"] in etat["profils"] else []
         for sujet in cibles:
             out.append({"profil": p["id"], "sujet": sujet, "bilan": b, "sorte": "matin"})
             if dimanche:

@@ -5,10 +5,10 @@
 (function(){
   const css=`
   .coll-sec .rangee .tuile .m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .coll-rang{position:absolute;left:6px;bottom:6px;background:#000c;color:#fff;font-weight:800;font-size:.8rem;border-radius:8px;padding:1px 7px}
+  .coll-rang{position:absolute;left:6px;bottom:6px;background:#000c;color:#fff;font-weight:800;font-size:12px;border-radius:8px;padding:1px 7px}
   .coll-vu{background:var(--b-ok);color:#fff}
   .coll-ordre{display:inline-flex;gap:6px;margin:0 0 10px}
-  .coll-intro{color:var(--dim);font-size:.86rem;margin:4px 0 12px}
+  .coll-intro{color:var(--dim);font-size:14px;margin:4px 0 12px}
   .coll-retour{margin:0 0 10px}`;   /* lot 6 (22/12) : la réduction des libellés de la barre du bas (7 onglets) est retirée : 5 onglets sur téléphone */
   const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 
@@ -52,8 +52,18 @@
     $("#coll-groupes").innerHTML=[`<button type="button" class="puce" data-cg="tout" aria-pressed="${GROUPE==="tout"}">Tout</button>`].concat(grp.map(g=>`<button type="button" class="puce" data-cg="${esc(g)}" aria-pressed="${GROUPE===g}">${esc((DONNEES.groupes||{})[g]||g)}</button>`)).join("");
     $("#c-coll").textContent=" "+cs.length;
     const vis=GROUPE==="tout"?cs:cs.filter(c=>c.groupe===GROUPE);
-    L.innerHTML=vis.length?vis.map(section).join("")+`<p class="detail">${esc(DONNEES.source||"")} Mis à jour ${DONNEES.maj?new Date(DONNEES.maj*1000).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""}.</p>`
+    L.innerHTML=vis.length?vis.map(section).join("")+`<p class="detail">${esc(DONNEES.source||"")}${typeof DONNEES.maj==="number"&&DONNEES.maj>0?" Mis à jour le "+new Date(DONNEES.maj*1000).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+".":""}</p>`
       :`<p class="vide">Aucune collection ici${profil==="enfants"?" pour le profil Enfants":""}.</p>`;
+  }
+  /* lot Cohérence (2.3) : « 60 sur 1 078 » et « Suite » : le nombre annoncé et ce qui est ouvert sont dits */
+  const nb=n=>(+n).toLocaleString("fr-FR");
+  const piedC=c=>{const vu=(+c.depuis||0)+c.items.length,t=+c.possibles||vu;return t>60?`<div class="coll-pied" style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px 0 0"><span class="detail" role="status">${nb(vu)} sur ${nb(t)}</span>${vu<t?`<button type="button" class="puce" data-csuite="${vu}" style="min-height:44px">Suite</button>`:""}</div>`:""};
+  async function suite(b){
+    b.disabled=true;const id=DETAIL,ord=ORDRE;let r;try{r=await j(`/w/collection?id=${encodeURIComponent(id)}&ordre=${ord}&depuis=${+b.dataset.csuite}&profil=${profil}`)}catch(e){r=null}
+    if(DETAIL!==id||ORDRE!==ord||!b.isConnected)return;
+    const c=r&&(r.collections||[])[0];if(!c||!c.items.length){b.disabled=false;b.textContent="Réessayer";return}
+    const g=$("#coll-liste .grille"),p=b.closest(".coll-pied"),n=g.childElementCount;g.insertAdjacentHTML("beforeend",c.items.map(o=>tuileC(o,c)).join(""));p.outerHTML=piedC(c);
+    const f=g.children[n]&&g.children[n].querySelector("button,a");if(f)f.focus({preventScroll:true});
   }
   async function detail(id,ordre){
     DETAIL=id;ORDRE=ordre||"sortie";
@@ -61,9 +71,10 @@
     let r;try{r=await j(`/w/collection?id=${encodeURIComponent(id)}&ordre=${ORDRE}&profil=${profil}`)}catch(e){L.innerHTML=`<p class="vide">Collection indisponible.</p>`;return}
     const c=(r.collections||[])[0];if(!c){L.innerHTML=`<p class="vide">Collection indisponible.</p>`;return}
     const ordreBt=c.a_ordre_histoire?`<div class="coll-ordre" role="group" aria-label="Ordre"><button type="button" class="puce" data-cordre="sortie" aria-pressed="${c.ordre==="sortie"}">Ordre de sortie</button><button type="button" class="puce" data-cordre="histoire" aria-pressed="${c.ordre==="histoire"}">Ordre de l'histoire</button></div>`:"";
-    L.innerHTML=`<section class="coll-sec"><button type="button" class="puce coll-retour" data-cretour>${ic("arrow-left")} Toutes les collections</button><h2>${esc(c.titre)}<span class="n">${+c.n}</span></h2><p class="sous">${esc(c.sous)}${c.ordre==="histoire"?" · dans l'ordre chronologique de l'histoire":""}</p>${ordreBt}
-      <div class="grille">${c.items.map(o=>tuileC(o,c)).join("")}</div></section>`;
+    L.innerHTML=`<section class="coll-sec" data-saga="${esc(id)}"><button type="button" class="puce coll-retour" data-cretour>${ic("arrow-left")} Toutes les collections</button><h2>${esc(c.titre)}<span class="n">${+c.n}</span></h2><p class="sous">${esc(c.sous)}${c.ordre==="histoire"?" · dans l'ordre chronologique de l'histoire":""}</p>${ordreBt}
+      <div class="grille">${c.items.map(o=>tuileC(o,c)).join("")}</div>${piedC(c)}</section>`;
     window.scrollTo({top:0});
+    if(window.dejaVuBouton)window.dejaVuBouton(id);
   }
   async function charger(force){
     if(charge&&!force){rendre();return}
@@ -74,6 +85,7 @@
     const g=e.target.closest("[data-cg]");if(g){GROUPE=g.dataset.cg;DETAIL=null;rendre();window.scrollTo({top:0});return}
     const p=e.target.closest("[data-coll]");if(p){detail(p.dataset.coll);return}
     const o=e.target.closest("[data-cordre]");if(o&&DETAIL){detail(DETAIL,o.dataset.cordre);return}
+    const su=e.target.closest("[data-csuite]");if(su&&DETAIL){suite(su);return}
     if(e.target.closest("[data-cretour]")){DETAIL=null;rendre();window.scrollTo({top:0})}
   });
 
@@ -91,5 +103,11 @@
   /* changement de profil : la page bascule la classe « enfants » du body */
   let enf=document.body.classList.contains("enfants");
   new MutationObserver(()=>{const n=document.body.classList.contains("enfants");if(n===enf)return;enf=n;charge=false;if(vueCour==="collections")charger(true)}).observe(document.body,{attributes:true,attributeFilter:["class"]});
+  /* pwa-suite-20261224 (lot 1) : ouverture d'une collection depuis le rayon de la Médiathèque (navigation.js) */
+  window.collecOuvrir=function(id){
+    history.replaceState(null,"","#collections");vueCour="collections";document.body.dataset.vue="collections";
+    document.querySelectorAll(".vue").forEach(el=>el.hidden=el.id!=="vue-collections");stock.set("vue","collections");
+    Promise.resolve(charge?null:charger()).then(()=>detail(id));
+  };
   if((location.hash||"")==="#collections")window.montrerVue("collections");
 })();

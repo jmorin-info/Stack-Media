@@ -114,7 +114,7 @@ FAMILLES = (
     (r"^santé des fichiers", None, "fichiers", "avoir", "bilan"),
     (r"^meilleure qualité", r"rien ne change", "qualité", "discret", "pwa"),
     (r"^(remplacement à vérifier|remplacement expiré|nom de release trompeur|import en vf seule|langues\b)", None, "qualité", "avoir", "bilan"),
-    (r"^promesse non tenue : ", None, "qualité", "avoir", "bilan"),
+    (r"^promesse non tenue( : |$)", None, "qualité", "avoir", "bilan"),
     (r"^s[ée]ries : saisons [aà] am[ée]liorer", None, "qualité", "discret", "bilan"),
     (r"^(remux|meilleure (qualité|version))", None, "qualité", "meilleure", "pwa"),
     (r"^sous-titres", None, "sous-titres", "soustitres", "pwa"),
@@ -133,6 +133,8 @@ _REMPLACEMENTS_TITRE = (
 )
 LIENS_LAN = (("http://10.0.0.10:8480", PWA_PUBLIC), ("https://10.0.0.10:8484", PWA_PUBLIC), ("http://10.0.0.10:3010/", HOMEPAGE_PUBLIC),
              ("http://10.0.0.10:3010", HOMEPAGE_PUBLIC))
+# liens-tailscale-20261225 : autres services, même port par Tailscale, toujours en HTTPS (même liste que config/homepage/custom.js).
+PORTS_TAILSCALE = ("2586", "3579", "6767", "7878", "7889", "8282", "8989", "9696", "11011")
 
 
 def titre_propre(titre):
@@ -161,6 +163,9 @@ def lien_public(url):
     for lan, pub in LIENS_LAN:
         if url and url.startswith(lan):
             return pub + url[len(lan):]
+    g = re.match(r"http://10\.0\.0\.238:(\d+)(?=[/?#]|$)", url or "")
+    if g and g.group(1) in PORTS_TAILSCALE:            # liens-tailscale-20261225
+        return PWA_PUBLIC.rsplit(":", 1)[0] + ":" + g.group(1) + url[g.end():]
     return url or ""
 
 
@@ -276,7 +281,7 @@ POLITIQUE = (
     ("retour-streaming", r"^retour au streaming", None, "C", "journal", "journal"),
     ("telechargement-lance", r"^(téléchargement lancé|version choisie|demande lancée)", None, "C", "journal", "journal"),   # page (hors lib_commun ; « Version choisie » : pwa-design-20261223b)
     ("slice-echec-repare", r"^(media\.slice|recréation des conteneurs) : échec", None, "B", "bilan", "bilan"),
-    ("machinerie", r"^(interface de la box|kodi : rattrapage|nettoyage kodi|contrôle v1-1\d|test v1-|kodi-verrou|.* périmé retiré|.* tenu depuis"
+    ("machinerie", r"^(interface de la box|kodi : rattrapage|nettoyage kodi|contrôle v1-1\d|test v1-|kodi-verrou|réparé : /dev/null|media-[\w-]+ retirée$|.* périmé retiré|.* tenu depuis"
                    r"|recréation des conteneurs|media\.slice|nouvelle version|image republiée|page mes demandes : de nouveau|.* (is available|has been updated)$)",
      None, "C", "journal", "journal"),
     # -- B : utile une fois par jour (bilan du matin)
@@ -292,7 +297,7 @@ POLITIQUE = (
     ("hebdo", r"^(la séance|résumé de la semaine|animés : saisons|\d+ sorties pour toi|bilan de la semaine|bilan m[ée]dia|.* est sorti en 4k)", None, "B", "bilan", "bilan"),
     ("page-defaut", r"^page mes demandes", None, "B", "bilan", "bilan"),
     ("veille-paru", r"^paru cette nuit", None, "B", "bilan", "bilan"),
-    ("promesse", r"^promesse non tenue : ", None, "B", "bilan", "bilan"),                       # coherence-20261225 : contrôle après arrivée (nom contre mesure), une ligne au bilan
+    ("promesse", r"^promesse non tenue( : |$)", None, "B", "bilan", "bilan"),                       # coherence-20261225 : contrôle après arrivée (nom contre mesure), une ligne au bilan
     ("chaine-image", r"^chaîne image : ", None, "B", "bilan", "bilan"),                         # chaine-image-20261225 (P-4) : la box ne lit plus la FEL (une ligne au bilan)                         # sorties-monde-20261224 : nouveautés qui le concernent (une ligne au bilan, jamais sonnante)
     ("box", r"^(box\b|tv éteinte)", None, "B", "bilan", "bilan"),
     ("trident", r"^(trident|corbeille doublons trident)", None, "B", "bilan", "bilan"),
@@ -324,13 +329,14 @@ ALERTES_LIGNES = (
 # Contrôle de la nuit : contrôles qui ne sont pas une panne (même tri que controle-nuit.py : groupes Cohérence, Environnement hors espace et
 # conteneurs, Téléphone, erreur interne). Tout autre nom (ou un nom inconnu) = panne qui empêche de regarder : la notification sonne.
 CONTROLES_NON_URGENTS = (r"^(calendrier des minuteries|fichiers suivis|minuteries à date fixe|unités |budgets des indexeurs|fichiers du trident"
-                         r"|lecture vlc|(pages|chaine|environnement|coherence|lecture_telephone|calendrier)$)")
+                         r"|lecture vlc|(pages|chaine|environnement|coherence|lecture_telephone|calendrier|adresses_tailscale)$)")
 # Contrôle de la nuit : nom du contrôle -> ce que ça change (texte d'une notification qui sonne).
 CONTROLES_SIMPLES = (
     (r"box kodi joignable", "la box de la TV ne répond pas"), (r"partage samba", "la box ne voit plus les fichiers de la station"),
     (r"sans jeton", "une page s'ouvre sans mot de passe"), (r"^indexeurs", "la recherche de nouveaux titres est en panne"),
     (r"^santé ", "un des gestionnaires de la médiathèque signale une erreur"), (r"^imports ", "des titres arrivés restent bloqués"),
     (r"montage alldebrid", "le streaming ne marche plus"), (r"media-stream", "la lecture de secours ne marche plus"),
+    (r"^adresses par tailscale", "un lien du téléphone ne marche plus hors de la maison"),
     (r"^espace", "un disque est presque plein"), (r"^conteneurs", "des services de la médiathèque sont arrêtés"),
     (r"lecture", "la lecture sur le téléphone ne marche plus"), (r".", "une page de la médiathèque ne répond pas"),
 )
@@ -552,14 +558,27 @@ def ligne_bilan(titre, message=""):
     if nom in (None, "copie-disque", "repli", "echec-unite", "tests-rouge", "tests-vert", "slice-echec-repare", "bilan") or (r and r[1] == "C"):   # bilan-profils-20261224 : « bilan »
         return None if nom else simplifier(t)
     if nom == "promesse":                                   # coherence-20261225 : le titre est coupé à 60 caractères, le message porte la ligne
-        return simplifier(m.splitlines()[0])[:220] if m.strip() else simplifier(t)
+        if not m.strip():
+            return simplifier(t)
+        l = m.splitlines()[0]
+        g = re.match(r"^(.+?) : \1 : (.*)$", l)            # message regroupé déplié : « Titre : Titre : détail » -> « Titre : détail »
+        l = "%s : %s" % (g.group(1), g.group(2)) if g else l
+        if not re.match(r"^promesse non tenue", l, re.I):
+            l = "Promesse non tenue : " + l
+        l = re.split(r" ; remis en tête", l)[0]               # la suite (file des remux) est de la machinerie
+        return simplifier(l)[:160]
     if nom == "qualite":
         if re.match(r"^remplacement à vérifier", t, re.I):
             g = re.match(r"^(.+?) : pistes perdues : ([\w,]+)", m)
             if g:
                 return "%s : la nouvelle version a perdu des langues (%s)" % (re.sub(r"\s*\(\d{4}\)$", "", g.group(1)),
                                                                             ", ".join(LANGUES_CODES.get(x, x) for x in g.group(2).split(",")))
-            return "%s : nouvelle version à vérifier" % re.sub(r"^remplacement à vérifier\s*[—:-]*\s*", "", t, flags=re.I)
+            nom_t = re.sub(r"^remplacement à vérifier\s*[—:-]*\s*", "", t, flags=re.I)
+            if not nom_t:                                   # coherence-20261225 : message regroupé déplié, le titre du film est dans le texte
+                nom_t = re.sub(r"\s*\(.*$", "", m.split(" : ")[0]).strip()
+            if re.search(r"prise refusée|^[^:]*\(pri", t + " " + m, re.I):      # titre coupé à 60 caractères : « (pri… »
+                return "%s : prise refusée avant le remplacement (rien n'a changé), carte à revoir" % (nom_t or "un film")
+            return "%s : nouvelle version à vérifier" % (nom_t or "un film")
         if re.search(r"aucun import après", m, re.I):
             return "%s : la meilleure version n'est pas encore arrivée" % (re.sub(r"^meilleure qualité\s*:?\s*", "", t, flags=re.I) or m.split(" : ")[0])
         g = re.match(r"^langues : (\d+)", t, re.I)
@@ -731,8 +750,21 @@ def sujets_adresses(fiche=None, titre=None, sujet_commun=None):
 # ===================================================================== fin notifs-20261223 (bloc ; trois insertions marquées dans ntfy())
 
 
+# ia-autour-20261225 : le serveur ntfy relaie CHAQUE message, quel que soit son sujet, vers ntfy.sh (réveil de l'iPhone, accord du 22/12).
+# Les sujets sans téléphone abonné (bilan de nuit, essais) y partaient aussi : 75 réveils inutiles sur 80 le 25/12, et 17 refus
+# « 429 Too Many Requests » le 23/12 (dont 6 messages du sujet de nuit). En-tête X-UnifiedPush: 1 sur ces sujets : le serveur garde le
+# message à l'identique (titre, texte, priorité ; le bilan du matin le relit) mais n'envoie aucun réveil vers ntfy.sh (vérifié sur un ntfy
+# jetable de la même image : plan/ia-autour-20261225/AMELIORATION-1.md). Les sujets du téléphone ne changent pas.
+SANS_REVEIL = (SUJET_BILAN, SUJET_ESSAI)
+
+
+def entetes_sans_reveil(topic):
+    """En-têtes à ajouter à une publication ntfy pour que ce sujet ne réveille pas l'iPhone par ntfy.sh ({} pour un sujet du téléphone)."""
+    return {"X-UnifiedPush": "1"} if topic in SANS_REVEIL else {}
+
+
 def ntfy(titre, message, priorite=None, tags=None, clic=None, topic=None, url=None, timeout=15, categorie=None,
-         affiche=None, fiche=None, ouvrir=None, regrouper=True, cle=None, urgent=None, _sujet_tel=None):
+         affiche=None, fiche=None, ouvrir=None, regrouper=True, cle=None, urgent=None, _sujet_tel=None, jeton=None):
     """Publie une notification ntfy (jeton Bearer lu dans secrets/). Renvoie True si envoyée (ou ignorée comme doublon), False sinon (jamais d'exception).
 
     Anciens appels : ntfy(titre, message, priorite=3, tags=[...], clic=...) restent valables.
@@ -745,7 +777,7 @@ def ntfy(titre, message, priorite=None, tags=None, clic=None, topic=None, url=No
       cle        : (2e passe) un message de même clé envoyé dans les 30 min est REMPLACÉ (ex. l'alerte « Écran noir » par « Écran noir résolu »).
     Titres reconnus par FAMILLES : titre harmonisé (titre_propre), étiquette de famille, lien par défaut (Homepage, PWA, Bilan) ;
     un lien du réseau de la maison est remplacé par l'adresse Tailscale (le téléphone hors de la maison n'atteint pas 10.0.0.10)."""
-    jeton = env("NTFY_TOKEN")
+    jeton = jeton or env("NTFY_TOKEN")                 # ia-autour-20261225 : jeton de l'appelant (bancs d'essai : faux jeton du banc)
     if not jeton:
         return False
     topic_appelant = topic                             # notifs-20261223
@@ -761,7 +793,7 @@ def ntfy(titre, message, priorite=None, tags=None, clic=None, topic=None, url=No
             cibles = sujets_adresses(fiche, titre, sujet_tel)          # bilan-profils-20261224 : ceux qui suivent la série, s'ils sont abonnés
             if cibles != {sujet_tel}:
                 return all([ntfy(titre, message, priorite, tags, clic, None, url, timeout, categorie, affiche, fiche, ouvrir, regrouper, cle, urgent,
-                                 _sujet_tel=c) for c in sorted(cibles)])
+                                 _sujet_tel=c, jeton=jeton) for c in sorted(cibles)])
         if dec["mode"] == "essai":
             topic, regrouper = SUJET_ESSAI, False
         elif topic_appelant not in (None, sujet_tel):
@@ -786,9 +818,10 @@ def ntfy(titre, message, priorite=None, tags=None, clic=None, topic=None, url=No
         if tags:
             corps["tags"] = list(tags)
         if clic:
-            corps["click"] = clic
+            corps["click"] = lien_public(clic)         # liens-tailscale-20261225 : cette voie envoyait l'adresse de la maison telle quelle
         try:
-            r = urllib.request.Request(url or NTFY_URL, json.dumps(corps).encode(), {"Authorization": "Bearer " + jeton, "Content-Type": "application/json"})
+            r = urllib.request.Request(url or NTFY_URL, json.dumps(corps).encode(), dict({"Authorization": "Bearer " + jeton, "Content-Type": "application/json"},
+                                                                                          **entetes_sans_reveil(topic)))
             urllib.request.urlopen(r, timeout=timeout).read()
             return True
         except Exception:
@@ -869,6 +902,7 @@ def ntfy(titre, message, priorite=None, tags=None, clic=None, topic=None, url=No
         en_tetes["Click"] = lien
         en_tetes["Actions"] = "view, Ouvrir, " + lien
     en_tetes["Icon"] = icone_url
+    en_tetes.update(entetes_sans_reveil(topic))        # ia-autour-20261225
     if img:
         en_tetes["Attach"] = img
     try:

@@ -2,6 +2,7 @@
 """Essai hors ligne (coherence-20261225) : bazarr-films-vo.py (choix et ordre des films en VO sans .srt français, relances, ligne du bilan).
 Aucun réseau : fonctions pures seulement, faux films Radarr / Bazarr."""
 import importlib.util, os, sys, tempfile
+os.environ.setdefault("MEDIA_DECISIONS_DITES", tempfile.mkdtemp(prefix="dites-essai-"))   # environnement-20261225 : décisions « dites » des essais hors des vrais journaux (le 25/12, Digger et « Serie S08E08 » y étaient écrits)
 PILE = "/srv/media-stack"
 os.environ["BAZARR_VO_ETAT"] = tempfile.mkdtemp(prefix="bazarr-vo-")
 sys.path.insert(0, PILE + "/scripts")

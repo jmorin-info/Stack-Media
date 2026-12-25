@@ -64,7 +64,7 @@ conteneur() {   # $1 = mode du script python, $2 = option
   docker run --rm --init --name "$NOM" --network media-net --user 985:966 --read-only --cap-drop ALL --security-opt no-new-privileges \
     --memory 6g --cpus 8 --cpu-shares 128 --tmpfs /tmp:size=1g,mode=1777 \
     --env-file "$PILE/secrets/trailers.env" ${SEANCE_SUJET:+-e NTFY_TOPIC=$SEANCE_SUJET} -e TZ=Europe/Paris -e NTFY_URL=http://ntfy:8080 -e PYTHONDONTWRITEBYTECODE=1 \
-    -e SEANCE_NB="${SEANCE_NB:-5}" -e SEANCE_PLAFOND_GO="${SEANCE_PLAFOND_GO:-24}" -e SEANCE_PRIORITE_4K="${SEANCE_PRIORITE_4K:-1}" -e SEANCE_NTFY="${SEANCE_NTFY:-1}" \
+    -e SEANCE_WEB="${SEANCE_WEB:-https://station.exemple.ts.net:8484/w/seance}" -e SEANCE_NB="${SEANCE_NB:-5}" -e SEANCE_PLAFOND_GO="${SEANCE_PLAFOND_GO:-24}" -e SEANCE_PRIORITE_4K="${SEANCE_PRIORITE_4K:-1}" -e SEANCE_NTFY="${SEANCE_NTFY:-1}" \
     -e SEANCE_TOTAL_GO="${SEANCE_TOTAL_GO:-40}" -e SEANCE_X265_PRESET="${SEANCE_X265_PRESET:-medium}" -e SEANCE_MAX_REENCODAGES="${SEANCE_MAX_REENCODAGES:-2}" \
     -v "$PILE/config/trailers/app:/app:ro" -v "$PILE/scripts/seance-semaine.py:/seance-semaine.py:ro" -v "$TMPDB/gouts.db:/gouts.db:ro" \
     -v "$DOSSIER:/seance:$([[ $MODE == --simuler ]] && echo ro || echo rw)" \

@@ -1,0 +1,205 @@
+# -*- coding: utf-8 -*-
+"""sorties_cal : calendrier des sorties (pwa-suite-20261224, demande expresse de jmorin du 25/12 ; maquette plan/maquettes-interface-20261225/calendrier.html).
+Un seul endroit pour « ce qui arrive » : remplace « Bientôt », l'ancien calendrier et la séance de la semaine.
+
+Lecture seule : /data/fonctions/calendrier.json et calendrier-pour-toi[-<profil>].ics (écrits par la station, chantier fonctions-20261225).
+Aucune requête vers un indexeur, la box ou la TV. Fichier absent ou illisible : rien.
+Routes :
+  GET /w/sorties            -> {ok, titres{cle: …}, evenements{id: …}, vues{pour_toi, tout}, legende, genere} pour le profil de la page
+                               (Enfants : vues tout_enfants et pour_toi_enfants, titres `enfants: true` seulement ; « raisons » du seul profil) ;
+  GET /w/sorties/agenda.ics -> agenda du profil (text/calendar), à ajouter au calendrier du téléphone."""
+import json, os, re, sys, threading
+
+DOSSIER = os.environ.get("FONCTIONS_DOSSIER", "/data/fonctions")
+
+
+def _aff(t):
+    """Lot Accueil (26/12) : affiche LOCALE (185 px) quand la station l'a, sinon l'adresse d'origine en https, sinon rien."""
+    try:
+        import images_loc
+        loc = images_loc.affiche("tv" if t.get("genre") == "tv" else "movie", t.get("tmdb"), grande=False)
+        if loc:
+            return loc
+    except Exception:
+        pass
+    u = t.get("affiche")
+    return u if isinstance(u, str) and u.startswith("https://") else ""
+CTX = {}
+_MEMO = {}
+_VERROU = threading.Lock()
+
+
+def init(ctx):
+    CTX.update(ctx or {})
+
+
+def _lire(nom):
+    p = os.path.join(DOSSIER, nom)
+    try:
+        m = os.stat(p).st_mtime
+    except OSError:
+        return None
+    with _VERROU:
+        c = _MEMO.get(p)
+        if c and c[0] == m:
+            return c[1]
+    try:
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        d = None
+    with _VERROU:
+        _MEMO[p] = (m, d)
+    return d
+
+
+def _t(x):
+    return x if isinstance(x, str) else ""
+
+
+def _d(x):
+    return x if isinstance(x, dict) else {}
+
+
+def _l(x):
+    return x if isinstance(x, list) else []
+
+
+def _date(x):
+    return x if isinstance(x, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", x) else ""
+
+
+def pour_profil(d, profil, enfant):
+    """[pure] calendrier complet -> ce que la page de ce profil reçoit. Lecture TOLÉRANTE (lot 2, 25/12) : un titre, un événement, une
+    section ou un jour d'un autre type est sauté ; un champ absent ou d'un autre type devient une valeur neutre ; jamais d'exception."""
+    if not isinstance(d, dict) or not isinstance(d.get("titres"), dict) or not isinstance(d.get("vues"), dict):
+        return {"ok": False, "message": "Calendrier pas encore prêt."}
+    V = d["vues"]
+    toi = _d(V.get("pour_toi_enfants" if enfant else "pour_toi_%s" % profil))
+    tout = _d(V.get("tout_enfants" if enfant else "tout"))
+    titres = {}
+    for k, t in d["titres"].items():
+        if not isinstance(k, str) or not isinstance(t, dict) or not _t(t.get("titre")):
+            continue
+        if enfant and t.get("enfants") is not True:
+            continue
+        e = _d(t.get("etat"))
+        x = {"genre": "tv" if t.get("genre") == "tv" else "movie", "tmdb": t.get("tmdb") if isinstance(t.get("tmdb"), int) else 0,
+             "titre": _t(t.get("titre")), "annee": t.get("annee") if isinstance(t.get("annee"), int) else None,
+             "affiche": _aff(t),
+             "genres": [g for g in _l(t.get("genres")) if isinstance(g, str)],
+             "duree_min": t.get("duree_min") if isinstance(t.get("duree_min"), int) else None,
+             "etat": {"code": _t(e.get("code")), "libelle": _t(e.get("libelle")), "detail": _t(e.get("detail"))},
+             "dates": [{"libelle": _t(y.get("libelle")), "date": _date(y.get("date")), "sens": _t(y.get("sens"))}
+                       for y in _l(t.get("dates")) if isinstance(y, dict) and _t(y.get("libelle"))],
+             "prenable": {"date": _date(_d(t.get("prenable")).get("date")), "phrase": _t(_d(t.get("prenable")).get("phrase"))}}
+        # ia-autour-20261225 (dates) : date estimée (epochs en NOMBRE seulement, tout autre type devient None) et « repoussé au … »
+        v, rp = _d(t.get("video")), _d(t.get("repousse"))
+        n = lambda z: z if isinstance(z, int) and not isinstance(z, bool) else None
+        x["video"] = {"t": n(v.get("t")), "t_min": n(v.get("t_min")), "t_max": n(v.get("t_max")), "estimee": v.get("estimee") is True,
+                      "confiance": _t(v.get("confiance")), "phrase": _t(v.get("phrase")), "explication": _t(v.get("explication"))}
+        x["repousse"] = ({"sens": "avance" if rp.get("sens") == "avance" else "repousse", "libelle": _t(rp.get("libelle")), "detail": _t(rp.get("detail"))}
+                         if _t(rp.get("libelle")) else None)
+        pt = _d(t.get("pour_toi")).get(profil)   # « où ça en est pour toi » (phrase de la station, 25/12)
+        if isinstance(pt, str) and pt:
+            x["pour_toi"] = pt
+        r = _d(t.get("raisons")).get(profil)
+        if isinstance(r, str) and r:
+            x["raison"] = r
+        a = _d(t.get("actions"))
+        x["actions"] = {"demander": a.get("demander") is True and not enfant, "deja_demande": a.get("deja_demande") is True,
+                        "prevenir": a.get("prevenir_video") is True and not enfant, "prevenu": profil in _l(a.get("prevenir_deja")),
+                        "ma_liste": bool(_d(a.get("ma_liste")).get(profil))}
+        titres[k] = x
+    ev = {}
+    for e in _l(d.get("evenements")):
+        if isinstance(e, dict) and e.get("cle") in titres and _date(e.get("date")) and isinstance(e.get("id"), (int, str)):
+            ev[str(e["id"])] = {"id": e["id"], "cle": e["cle"], "date": e["date"], "libelle": _t(e.get("libelle")), "phrase": _t(e.get("phrase")),
+                                "estime": e.get("estime") is True}
+
+    def filtre(v):
+        S = []
+        for s in _l(v.get("sections")):
+            if not isinstance(s, dict):
+                continue
+            J = []
+            for j in _l(s.get("jours")):
+                if not isinstance(j, dict):
+                    continue
+                ids = [str(i) for i in _l(j.get("evenements")) if isinstance(i, (int, str)) and str(i) in ev]
+                if ids:
+                    J.append({"date": _date(j.get("date")), "libelle": _t(j.get("libelle")), "evenements": ids})
+            if J:
+                S.append({"id": _t(s.get("id")), "libelle": _t(s.get("libelle")) or "Plus tard", "nb": sum(len(j["evenements"]) for j in J), "jours": J})
+        n7, n30 = v.get("nb_cette_semaine"), v.get("nb_ce_mois")
+        return {"nb": sum(s["nb"] for s in S), "sections": S, "nb_cette_semaine": n7 if isinstance(n7, int) else None,
+                "nb_ce_mois": n30 if isinstance(n30, int) else None}
+
+    return {"ok": True, "titres": titres, "evenements": ev, "vues": {"pour_toi": filtre(toi), "tout": filtre(tout)}, "enfant": bool(enfant),
+            "legende": _t(d.get("legende_prenable")), "genere": _t(d.get("genere")), "maj": d.get("maj") if isinstance(d.get("maj"), int) else None}
+
+
+def nouveau(d, enfant, limite=40):
+    """[pure] nouveau.json -> « Nouveau chez toi » (7 derniers jours) : les arrivées d'abord (films, saisons, épisodes), les montées de
+    qualité à part (regroupées, dépliables). Lecture tolérante ; Enfants : titres marqués enfants seulement."""
+    s = _d(_d(d).get("sept_jours"))
+    arr, mon = [], []
+    for j in _l(s.get("jours")):
+        for x in _l(_d(j).get("titres")):
+            if not isinstance(x, dict) or not _t(x.get("titre")) or not isinstance(x.get("tmdb"), int):
+                continue
+            if enfant and x.get("enfants") is not True:
+                continue
+            y = {"genre": "tv" if x.get("genre") == "tv" else "movie", "tmdb": x["tmdb"], "titre": x["titre"],
+                 "affiche": _aff(x), "phrase": _t(x.get("phrase")),
+                 "quoi": _t(x.get("quoi")), "quand": x.get("quand") if isinstance(x.get("quand"), (int, float)) else 0}
+            (mon if y["quoi"] == "montee" else arr).append(y)
+    arr.sort(key=lambda y: -y["quand"])
+    mon.sort(key=lambda y: -y["quand"])
+    return {"arrives": arr[:limite], "nb_arrives": len(arr), "montees": mon[:limite * 3], "nb_montees": len(mon)}
+
+
+def ics(profil, enfant):
+    """Agenda du profil : le fichier de la station (aucune raison ni prénom dedans) ; Enfants : rien."""
+    if enfant:
+        return None
+    for nom in ("calendrier-pour-toi-%s.ics" % profil, "calendrier-pour-toi.ics") if profil != "parent" else ("calendrier-pour-toi.ics",):
+        if not re.fullmatch(r"calendrier-pour-toi(-[a-z0-9_-]{1,32})?\.ics", nom):
+            continue
+        p = os.path.join(DOSSIER, nom)
+        if os.path.isfile(p):
+            if nom == "calendrier-pour-toi.ics" and profil != "parent":
+                return None   # l'agenda du titulaire n'est jamais donné à un autre profil
+            with open(p, "rb") as f:
+                return f.read()
+    return None
+
+
+def route(h, meth, chemin):
+    if chemin not in ("/w/sorties", "/w/sorties/agenda.ics") or meth != "GET":
+        return False
+    if not h.exiger_web():
+        return True
+    f_ = sys.modules.get("foyer")
+    profil = (f_.qui() if f_ else None) or "parent"
+    try:
+        enfant = h.profil_impose() == "enfants" or profil == "enfants" or bool(f_ and f_.enfant(profil))
+    except Exception:
+        enfant = True   # dans le doute : la vue la plus restreinte
+    if chemin.endswith(".ics"):
+        b = ics(profil, enfant)
+        if b is None:
+            h.envoyer(404, {"ok": False, "message": "Pas d'agenda pour ce profil."})
+        else:
+            h.envoyer(200, b, "text/calendar")   # le serveur ajoute « ; charset=utf-8 »
+        return True
+    try:
+        r = pour_profil(_lire("calendrier.json"), profil, enfant)
+        try:
+            r["nouveau"] = nouveau(_lire("nouveau.json"), enfant)
+        except Exception:
+            r["nouveau"] = {"arrives": [], "nb_arrives": 0, "montees": [], "nb_montees": 0}
+        h.envoyer(200, r)
+    except Exception as e:
+        h.envoyer(200, {"ok": False, "message": "Calendrier illisible pour l'instant (%s)." % type(e).__name__})
+    return True

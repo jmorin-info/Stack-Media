@@ -10,6 +10,8 @@ Decypharr ni ntfy réels ; aucun secret lu (faux secrets/*.env du banc).
 usage : python3 -I banc.py <dossier_de_travail_vide> [scenario ...]
 """
 import base64, fcntl, hashlib, http.server, json, os, re, shutil, signal, subprocess, sys, threading, time, urllib.parse
+import tempfile as _tf
+os.environ.setdefault("MEDIA_DECISIONS_DITES", _tf.mkdtemp(prefix="dites-essai-"))   # environnement-20261225 : décisions « dites » des essais hors des vrais journaux (le 25/12, Digger et « Serie S08E08 » y étaient écrits)
 
 SCRIPT = os.environ.get("BANC_SCRIPT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "rapatrier.py")   # BANC_SCRIPT : copie à éprouver
 STATION = "10.0.0.10"
@@ -1523,7 +1525,7 @@ def sc_unite_path(base):
         return subprocess.run(["systemctl", "show", "-p", prop, "--value", u], capture_output=True, text=True).stdout.strip()
     try:
         lien, cible, sha_src = B.episode(79, 7058, 4599, 8, 8, 4, 31)
-        env = ["--setenv=%s=%s" % (k, v) for k, v in B.env.items() if k.startswith(("RAPATRIER_", "BANC_"))]
+        env = ["--setenv=%s=%s" % (k, v) for k, v in B.env.items() if k.startswith(("RAPATRIER_", "BANC_", "MEDIA_DECISIONS_DITES"))]   # environnement-20261225 : l'unité transitoire écrit aussi ses décisions dans le dossier d'essai
         r = subprocess.run(["systemd-run", "--unit=" + nom, "--path-property=DirectoryNotEmpty=" + f, "--property=TimeoutStartSec=300",
                             "--property=TimeoutStopSec=20"] + env + [sys.executable, "-I", os.path.abspath(SCRIPT), "--traiter", "--appliquer", "--attendre"],
                            capture_output=True, text=True)
@@ -2147,7 +2149,7 @@ def sc_p2(base):
         os.makedirs(app)
         try:
             lien, cible, sha_src = B.episode(79, 7058, 4599, 8, 8, 4, 31)
-            env = ["--setenv=%s=%s" % (k, v) for k, v in B.env.items() if k.startswith(("RAPATRIER_", "BANC_"))]
+            env = ["--setenv=%s=%s" % (k, v) for k, v in B.env.items() if k.startswith(("RAPATRIER_", "BANC_", "MEDIA_DECISIONS_DITES"))]   # environnement-20261225 : l'unité transitoire écrit aussi ses décisions dans le dossier d'essai
             r = subprocess.run(["systemd-run", "--unit=" + nom, "--path-property=DirectoryNotEmpty=" + f, "--path-property=DirectoryNotEmpty=" + app,
                                 "--property=TimeoutStartSec=300", "--property=TimeoutStopSec=20"] + ["--property=" + p for p in proprietes] + env
                                + [sys.executable, "-I", os.path.abspath(SCRIPT), "--traiter", "--appliquer", "--attendre"], capture_output=True, text=True)

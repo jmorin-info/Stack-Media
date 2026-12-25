@@ -23,6 +23,7 @@ Sorties (lues par la page, jamais écrites par elle) : config/demandes/data/inte
   titres/<cle>.json     {cle, titre, maj, reponse (« pourquoi » en une phrase), lignes[{quand, quoi, ligne, pourquoi, regle, mesure, source}]}
                         cle = film-<tmdb> | serie-<tmdb> (repli : film-r<radarr> / serie-s<sonarr> si le TMDb est inconnu)
   recent.json           les 200 dernières décisions, toutes sources, du plus récent au plus ancien
+  nuits/<date>.json     une nuit (12:00 -> 12:00), 30 gardées : décisions avec leur « pourquoi », mesures à part, résumé en phrases (journal_nuit.py)
 
 usage : journal-decisions.py --simuler | --appliquer | --retour | --pourquoi "titre"
 """
@@ -35,8 +36,8 @@ import intel_commun as C  # noqa: E402
 Q = os.path.join(C.RACINE, "config/qualite")
 DOSSIER = os.path.join(C.SORTIE, "decisions")
 QUOI = {"remplace": "Remplacé", "prise": "Pris", "refus": "Refusé", "a_choisir": "À choisir", "report": "Reporté",
-        "au_mieux": "Déjà au mieux", "introuvable": "Introuvable", "attente": "En attente", "choix": "Choix de jmorin",
-        "mesure": "Mesuré", "lien": "Lien", "existe_mieux": "Mieux existe", "prepare": "Suite préparée"}
+        "au_mieux": "Déjà au meilleur niveau connu", "introuvable": "Introuvable", "attente": "En attente", "choix": "Choix de jmorin",
+        "mesure": "Mesuré", "lien": "Lien", "existe_mieux": "Mieux existe", "prepare": "Suite préparée", "sous_titres": "Sous-titres trouvés", "sur_disque": "Gardé sur le disque"}
 L = []          # lignes : dict(cle, titre, quand, quoi, ligne, pourquoi, regle, mesure, source)
 SRC = {}
 
@@ -303,11 +304,16 @@ def src_versions_reelles(I):
     p = C.lire_json(os.path.join(Q, "versions-reelles/page.json"), {}) or {}
     for tmdb, x in (p.get("films") or {}).items():
         m = x.get("meilleure") or {}
-        if x.get("mieux_que_possede"):
+        if x.get("possede") is False:          # series-nouveautes-20261225 (C3) : un film sans fichier n'a pas de « ta version »
+            at = x.get("attente") or {}
+            ajouter(I.film(tmdb=tmdb), None, C.epoch(x.get("releve")), "attente",
+                    (x.get("situation") or ("Pas encore de version acceptable" if not m else "Une version acceptable existe")) + (" : " + at["phrase"] if at.get("phrase") else ""),
+                    "relevé des versions réelles (film demandé, pas encore chez toi)", "", "versions-reelles/page.json")
+        elif x.get("mieux_que_possede"):
             ajouter(I.film(tmdb=tmdb), None, C.epoch(x.get("releve")), "existe_mieux", "meilleure version réellement présente : %s" % m.get("texte"),
                     "relevé des versions réelles (pas le calendrier)", "chez %s" % C.et(x.get("mieux_ou") or []), "versions-reelles/page.json")
         else:
-            ajouter(I.film(tmdb=tmdb), None, C.epoch(x.get("releve")), "au_mieux", "rien de mieux que ta version chez les indexeurs (meilleure vue : %s)" % (m.get("texte") or "aucune"),
+            ajouter(I.film(tmdb=tmdb), None, C.epoch(x.get("releve")), "au_mieux", ("Déjà au meilleur niveau connu (meilleure vue : %s)" % m["texte"]) if m.get("texte") else "rien de mieux trouvé pour l'instant",
                     "relevé des versions réelles", "", "versions-reelles/page.json")
         n += 1
     return n
@@ -330,7 +336,37 @@ def src_preparer(I):
     return n
 
 
-SOURCES = [("préparation de la suite", src_preparer), ("qualité (etat.db)", src_etat_db), ("langue", src_langue), ("file des remux", src_file_remux), ("son d'animation", src_son_animation),
+def src_saison_suivante(I):
+    """Demandes, refus et annulations de saison_suivante.py (saison suivante d'une série suivie, demandée seule sous plafond)."""
+    n = 0
+    for d in C.lire_jsonl(os.path.join(C.ETAT, "saison-suivante.jsonl"), 2000):
+        quoi = {"demande": "prise", "refus": "report", "annule": "choix"}.get(d.get("resultat"))
+        if quoi:
+            ajouter(d.get("cle"), d.get("titre"), d.get("quand"), quoi, d.get("pourquoi") or "",
+                    "saison suivante d'une série suivie (accord de jmorin, 25/12 ; 1 par nuit, 3 par semaine, plafond commun)", "", "saison-suivante")
+            n += 1
+    return n
+
+
+def src_dites(I):
+    """Décisions DITES par leur source (journal_ecrire.decision) : effet, raison et pourquoi écrits, rien à deviner."""
+    import journal_ecrire
+    quoi = {"ameliore": "remplace", "demande": "prise", "laisse": "refus", "a_toi": "a_choisir", "choix": "choix", "sous_titres": "prepare",
+            "sous_titres_trouves": "sous_titres", "sur_disque": "sur_disque"}
+    n = 0
+    for d in journal_ecrire.lire():
+        avant = len(L)
+        g = re.fullmatch(r"(film-r|serie-s)(\d+)", d["cle"])         # clé de repli (numéro Radarr / Sonarr) : même titre que la décision devinée
+        cle = d["cle"] if not g else I.film(radarr=g.group(2)) if g.group(1) == "film-r" else I.serie(sonarr=g.group(2))
+        ajouter(cle, d.get("titre"), d.get("quand"), quoi[d["effet"]], d.get("pourquoi") or "", d.get("detail") or "",
+                ("%s Go" % d["go"]) if d.get("go") else "", d.get("source") or "dites")
+        if len(L) > avant:
+            L[-1]["dit"] = {k: d[k] for k in ("effet", "raison", "pourquoi", "raison_dite", "go", "classe", "disque", "saison", "episode", "langue") if k in d}
+            n += 1
+    return n
+
+
+SOURCES = [("dites", src_dites), ("saison suivante", src_saison_suivante), ("préparation de la suite", src_preparer), ("qualité (etat.db)", src_etat_db), ("langue", src_langue), ("file des remux", src_file_remux), ("son d'animation", src_son_animation),
            ("séries", src_series), ("tickets", src_ameliorer), ("gardes", src_gardes), ("mesures", src_mesures), ("à choisir", src_a_choisir),
            ("liens", src_liens), ("versions réelles", src_versions_reelles)]
 
@@ -347,7 +383,7 @@ def reponse(lignes):
         if x:
             debut = {"choix": "Tu as tranché", "remplace": "Remplacé", "a_choisir": "Pas remplacé d'office : c'est à toi de choisir",
                      "prise": "Une nouvelle version a été demandée", "introuvable": "Aucun remplaçant trouvé", "refus": "La prise a été refusée",
-                     "report": "Reporté", "existe_mieux": "Une meilleure version existe", "au_mieux": "Pas remplacé : ta version est déjà au mieux",
+                     "report": "Reporté", "existe_mieux": "Une meilleure version existe", "au_mieux": "Pas remplacé : ta version est au meilleur niveau connu",
                      "attente": "En attente dans une file", "mesure": "Version mesurée", "lien": "Lien suivi",
                      "prepare": "Suite préparée (épisode suivant de ce que tu regardes)"}[q]
             return "%s le %s : %s." % (debut, C.jour_fr(x["quand"]), (x["pourquoi"] or x["regle"]).rstrip("."))
@@ -407,6 +443,12 @@ def ecrire(titres):
     C.ecrire_json(os.path.join(DOSSIER, "index.json"), index, indent=None)
     rec = sorted(L, key=lambda x: -x["quand"])[:200]
     C.ecrire_json(os.path.join(DOSSIER, "recent.json"), {"maj": t, "lignes": [{k: l[k] for k in ("cle", "titre", "quand", "quoi", "ligne")} for l in rec]}, indent=None)
+    try:                                           # ia-autour-20261225 : journal par nuit, 30 jours (decisions/nuits/), avec le « pourquoi » en clair
+        import journal_nuit
+        nuits = journal_nuit.mettre_a_jour(L, DOSSIER, t)
+        print("nuits : %d ; dernière : %s" % (len(nuits), nuits[max(nuits)] if nuits else "—"))
+    except Exception as e:
+        print("journal par nuit non écrit : %s" % type(e).__name__, file=sys.stderr)
 
 
 def pourquoi(texte):

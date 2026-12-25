@@ -1,0 +1,25 @@
+[Unit]
+Description=Sonarr : recréation unique du conteneur pour la limite de mémoire 4g, fenêtre 02:00-05:00, sans prise ni import en cours (environnement-20261225)
+Documentation=file:///srv/media-stack/scripts/sonarr-memoire-nuit.py
+After=docker.service media-stack.service srv-media-trident.mount srv-media-library.mount
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+# Garde « disques présents » comme les autres unités qui touchent la médiathèque : sinon Sonarr serait recréé sur un dossier vide.
+ExecCondition=+/usr/bin/python3 -I /srv/media-stack/scripts/disques-veille.py --garde trident
+ExecCondition=+/usr/bin/python3 -I /srv/media-stack/scripts/disques-veille.py --garde pool
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/sonarr-memoire-nuit.py --appliquer
+StateDirectory=media-sonarr-memoire
+# /root est fermé : le client docker range sa configuration ailleurs (sinon « mkdir /root/.docker: read-only file system », essayé le 25/12).
+RuntimeDirectory=media-sonarr-memoire
+Environment=DOCKER_CONFIG=/run/media-sonarr-memoire
+TimeoutStartSec=3h30min
+Nice=10
+IOSchedulingClass=idle
+StandardError=journal
+SyslogLevel=notice
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+InaccessiblePaths=/etc/autre-service /srv/autre-service-secrets /srv/autre-service-kb /srv/autre-service-app /root

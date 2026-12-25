@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Mes demandes",
-  "short_name": "Demandes",
+  "name": "Médiathèque",
+  "short_name": "Médiathèque",
   "description": "Demander, suivre et découvrir films et séries (médiathèque de la maison)",
   "lang": "fr",
   "dir": "ltr",

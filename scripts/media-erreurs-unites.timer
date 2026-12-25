@@ -1,0 +1,10 @@
+[Unit]
+Description=Journal des échecs des unités media-* : toutes les 3 h (le journal systemd est en mémoire) dont 07:12, avant le bilan de 07:30 (environnement-20261225)
+
+[Timer]
+OnCalendar=*-*-* 01,04,07,10,13,16,19,22:12:00
+RandomizedDelaySec=1min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

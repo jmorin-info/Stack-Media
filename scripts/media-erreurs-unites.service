@@ -1,0 +1,26 @@
+[Unit]
+Description=Journal des échecs des unités media-* et des essais (quoi, quand, combien de fois, cause, corrigé ou non) pour le bilan du matin (environnement-20261225)
+Documentation=file:///srv/media-stack/scripts/journal-erreurs-unites.py
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/journal-erreurs-unites.py --appliquer
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=5min
+StateDirectory=media-erreurs
+StateDirectoryMode=0755
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+InaccessiblePaths=/etc/autre-service /srv/autre-service-secrets /srv/autre-service-kb /srv/autre-service-app /srv/media-stack/secrets
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+LockPersonality=yes

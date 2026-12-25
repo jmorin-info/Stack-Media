@@ -60,6 +60,8 @@ def analyser(sortie):
             m['dv'] = '7-' + r.group(1) if r else '7-?'
         else:
             m['dv'] = str(prof) if prof in (5, 8) else f'autre:{prof}'
+    m['sous_titres'] = sorted({Q.norm_langue({k.lower(): val for k, val in (x.get('tags') or {}).items()}.get('language'))
+                               for x in flux if x.get('codec_type') == 'subtitle'})      # coherence-20261225 : pour dire une perte de ST FR
     for x in flux:
         if x.get('codec_type') != 'audio':
             continue

@@ -433,22 +433,35 @@ def passe(appliquer, evenements=None):
 
 
 # ------------------------------------------------------------------------------------------------ garde (ExecCondition)
+def _sortie_garde():
+    """environnement-20261225 : sortie standard comme avant (dv-cm.py et arte_lib.py lisent la raison sur la sortie standard), sauf quand elle
+    est écartée (/dev/null : StandardOutput=null de 60-journal-erreurs-socle-20261224.conf) : alors la sortie d'erreur, gardée au journal."""
+    try:
+        st, nul = os.fstat(1), os.stat(os.devnull)
+        if (st.st_dev, st.st_ino, st.st_rdev) == (nul.st_dev, nul.st_ino, nul.st_rdev):
+            return sys.stderr
+    except OSError:
+        return sys.stderr
+    return sys.stdout
+
+
 def garde(cle):
     """Code 0 si le disque peut recevoir des écritures de la pile, 1 sinon (la tâche est sautée, pas en échec : pas d'alerte d'échec).
-    Lecture seule. Le préfixe <5> rend la raison visible malgré LogLevelMax=notice des unités media-*."""
+    Lecture seule. Le préfixe <5> rend la raison visible malgré LogLevelMax=notice des unités media-*.
+    environnement-20261225 : sur la sortie d'erreur quand la sortie standard est écartée (_sortie_garde)."""
     if cle not in DISQUES:
-        print("<3>garde : disque inconnu %r" % cle)
+        print("<3>garde : disque inconnu %r" % cle, file=_sortie_garde())
         return 2
     if os.path.exists(os.path.join(ETAT_DIR, "quarantaine-" + cle)):
-        print("<5>garde %s : quarantaine (incident non acquitté) : tâche sautée" % cle)
+        print("<5>garde %s : quarantaine (incident non acquitté) : tâche sautée" % cle, file=_sortie_garde())
         return 1
     e = (lire_json(ETAT, {}) or {}).get(cle, {})
     if e.get("etat") == "incident":
-        print("<5>garde %s : incident en cours (%s) : tâche sautée" % (cle, "; ".join(e.get("raisons", []))))
+        print("<5>garde %s : incident en cours (%s) : tâche sautée" % (cle, "; ".join(e.get("raisons", []))), file=_sortie_garde())
         return 1
     info = evaluer(cle)
     if not info["ok"]:
-        print("<5>garde %s : %s : tâche sautée" % (cle, "; ".join(info["raisons"])))
+        print("<5>garde %s : %s : tâche sautée" % (cle, "; ".join(info["raisons"])), file=_sortie_garde())
         return 1
     return 0
 
@@ -588,7 +601,7 @@ def main(a):
         i = a.index("--acquitter")
         cle = a[i + 1] if i + 1 < len(a) else ""
         if cle not in DISQUES:
-            print("usage : --acquitter trident|pool [--appliquer]", file=sys.stderr)
+            print("usage : --acquitter trident|pool [--appliquer]", file=_sortie_garde())
             return 2
         info = evaluer(cle)
         if not info["ok"]:
@@ -612,7 +625,7 @@ def main(a):
         return veiller()
     if "--simuler" in a or appliquer:
         return passe(appliquer)
-    print(__doc__.split("\n\n")[1], file=sys.stderr)
+    print(__doc__.split("\n\n")[1], file=_sortie_garde())
     return 2
 
 

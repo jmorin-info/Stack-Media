@@ -20,7 +20,7 @@ Sécurité des fichiers (ordre strict) :
      audio RÉELLES (la langue annoncée par le nom ne suffit pas ; une piste sans étiquette est écoutée 30 s par le service vocal local, comme
      l'audit) ; refus si une langue voulue manque ;
   2. prise, puis import : l'ancienne version n'est retirée qu'à l'import de la nouvelle, par Radarr / Sonarr eux-mêmes, dans leur corbeille
-     (/srv/media/library/.corbeille, 30 jours) ;
+     (/srv/media/library/.corbeille, qualite_lib.corbeille_jours() : 14 jours) ;
   3. APRÈS import : lien valide (cible présente sous /srv/media/debrid), ffprobe du fichier importé (mêmes contrôles), ancien fichier bien
      présent dans la corbeille ; en cas d'échec : retour automatique (nouvelle version à la corbeille, ancienne remise) ;
   4. deux échecs de vérification de suite = arrêt automatique (plus aucune nuit tant que --reprendre n'a pas été lancé).
@@ -49,6 +49,11 @@ import ameliorer as A            # noqa: E402
 import choix_manuel as CM        # noqa: E402
 sys.path.insert(0, RACINE + '/scripts')
 import langues_entendues as LE   # noqa: E402  (langue entendue par l'étape d'écoute : bazarr-etiquettes-20261223)
+try:                                                             # ia-autour-20261225 : la décision est DITE (journal de nuit), jamais devinée
+    sys.path.append('/srv/media-stack/scripts/intelligence'); import journal_ecrire as JE
+except Exception:                                                # le journal ne doit jamais empêcher la tâche de tourner
+    class JE:
+        decision = staticmethod(lambda *a, **k: False)
 
 _s = importlib.util.spec_from_file_location('versions_prendre', RACINE + '/scripts/versions-prendre.py')
 V = importlib.util.module_from_spec(_s)
@@ -1183,6 +1188,21 @@ def a_traiter(plan, etat, genre_type, ids=None):
     return out
 
 
+def dire(p, ex, effet, raison, pourquoi, detail='', source='qualite/langue'):
+    """ia-autour-20261225 : décision dite au journal de nuit (aussi appelée par son-animation.py). Ne lève jamais, ne change aucune règle."""
+    g, i = p['cle'].split(':')[:2]
+    JE.decision(source, effet, raison, pourquoi, '%s-%s' % (g, ex['tmdb']) if ex.get('tmdb') else '%s-%s%s' % (g, 'r' if g == 'film' else 's', i),
+                titre=ex.get('titre') or p.get('titre'), saison=int(p['cle'].split(':')[2]) if g == 'serie' else None,
+                go=round(((ex.get('apres') or {}).get('taille') or 0) / 1e9, 1) or None, detail=str(detail or ex.get('message') or ''))
+
+
+def raison_prise(msg):
+    """Motif d'une prise non faite (okp None : plafond ou quota). -> (raison, pourquoi)."""
+    if 'plafond' in msg:
+        return ('plafond_go' if ' Go' in msg else 'plafond'), 'la place ou le nombre prévus pour la nuit étaient atteints'
+    return 'budget', 'le nombre de prises permises était atteint'
+
+
 def passage(appliquer, nuit, n_films, n_saisons, ids):
     global SIMULER
     SIMULER = not appliquer
@@ -1238,6 +1258,12 @@ def passage(appliquer, nuit, n_films, n_saisons, ids):
             if st != 'pret':
                 etat['titres'][cle] = {'statut': st, 'message': ex['message'][:300], 'quand': int(time.time())}
                 bilan[{'a-part': 'a_part', 'aucune': 'aucune', 'attente': 'ecartes'}.get(st, 'ecartes')].append(rec)
+                if st in ('a-part', 'aucune', 'attente'):              # exclu, déjà conforme : pas une décision de la nuit
+                    dire(p, ex, 'laisse', *(('a_toi', 'la seule version trouvée faisait perdre quelque chose') if st == 'a-part' else
+                                            ('budget', 'le nombre de recherches permises était atteint') if 'budget' in ex['message'] else
+                                            ('echec', "la recherche n'a pas abouti") if st == 'attente' else
+                                            ('pas_pret', "la bonne version n'était pas disponible tout de suite") if 'pas en cache' in ex['message'] else
+                                            ('introuvable', "aucune version avec les bonnes langues n'a été trouvée")))
                 ecrire_json(ETAT, etat)
                 return
             okp, msgp = prendre(radarr, sonarr, db, p, ex, mes_prises)
@@ -1245,16 +1271,20 @@ def passage(appliquer, nuit, n_films, n_saisons, ids):
             verrou.rendre()
         if okp is None:
             rec.update(statut='attente', message=msgp)
+            dire(p, ex, 'laisse', *raison_prise(msgp), msgp)
             bilan['ecartes'].append(rec)
             raise Arret(msgp)
         if not okp:
             etat['titres'][cle] = {'statut': 'echec', 'message': msgp[:300], 'quand': int(time.time())}
             rec.update(statut='echec', message=msgp)
+            dire(p, ex, 'laisse', 'echec', "l'envoi n'a pas abouti", msgp)
             bilan['echecs'].append(rec)
             ecrire_json(ETAT, etat)
             return
         st, msg, entree = remplacer(radarr, sonarr, db, p, ex, nuit)
         L('    -> %s : %s' % (st, msg[:200]))
+        dire(p, ex, *(('ameliore', 'langue', 'il manquait une langue') if st == 'fait' else ('demande', 'langue', 'il manquait une langue') if st == 'suivi' else
+                      ('laisse', 'echec', "la nouvelle version n'est pas arrivée ou n'était pas conforme")), msg)
         rec.update(statut=st, message=msg)
         etat['titres'][cle] = {'statut': {'fait': 'fait', 'echec-verif': 'echec-verif', 'suivi': 'suivi', 'attente': 'attente'}.get(st, 'echec'),
                                'message': msg[:300], 'quand': int(time.time())}

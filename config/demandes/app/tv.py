@@ -69,6 +69,114 @@ def reveil_demande():
         return None
 
 
+BOX_LEVEE = os.environ.get("BOX_LEVEE", os.path.join(os.path.dirname(BOX_REVEIL), "box-pause-levee.json"))
+# Garde du 26/12 (un seul appui avait levé la pause d'absence sans que la personne le sache) : la levée demande DEUX temps.
+# 1er envoi : rien n'est écrit, la page reçoit un jeton à usage unique et ouvre la feuille « Tu es rentré ? ». 2e envoi : le jeton rendu
+# avec « confirme: true », au plus tôt 1 s et au plus tard 2 min après. Avec l'en-tête des essais : refus aux deux temps.
+REVEIL_MIN_S, REVEIL_MAX_S = 1.0, 120.0
+_JETONS_REVEIL = {}
+_VERROU_REVEIL = threading.Lock()
+
+
+def reveil_deux_temps(c, essai=False, qui="", maintenant=None):
+    """c : corps de la requête (dict, ou n'importe quoi). -> réponse. N'écrit la demande de réveil QUE sur une confirmation valide."""
+    t = time.time() if maintenant is None else maintenant
+    if essai:
+        return {"ok": False, "essai": True, "message": "Essai : la pause de la box n'est pas levée."}
+    c = c if isinstance(c, dict) else {}
+    if c.get("annuler") is True:
+        return annuler_reveil()
+    if c.get("pause") is True:
+        return demander_pause(qui)
+    if not absente():
+        return {"ok": True, "message": "La box n'est pas en pause : rien à réveiller."}
+    j = c.get("jeton")
+    with _VERROU_REVEIL:
+        for k in [k for k, v in _JETONS_REVEIL.items() if t - v > REVEIL_MAX_S]:
+            del _JETONS_REVEIL[k]
+        if c.get("confirme") is True and isinstance(j, str) and j in _JETONS_REVEIL:
+            if t - _JETONS_REVEIL[j] < REVEIL_MIN_S:
+                return {"ok": False, "message": "Trop rapide : confirme encore une fois."}
+            _JETONS_REVEIL.clear()
+            return demander_reveil(qui)
+        if len(_JETONS_REVEIL) > 20:
+            _JETONS_REVEIL.clear()
+        j = secrets.token_urlsafe(18)
+        _JETONS_REVEIL[j] = t
+    return {"ok": False, "confirmer": True, "jeton": j, "titre": "Tu es rentré ?",
+            "message": "Le lecteur de salon est en pause pendant ton absence. Si tu confirmes, il va reprendre ses tâches et la lecture sur la TV.",
+            "bouton": "Oui, lever la pause"}
+
+
+def annuler_reveil():
+    """Retire une demande de réveil que la station n'a pas encore exécutée (la box est toujours en pause). Rien d'autre n'est touché."""
+    if not absente():
+        return {"ok": False, "message": "La pause est déjà levée."}
+    try:
+        os.remove(BOX_REVEIL)
+        try:
+            os.remove(BOX_LEVEE)
+        except OSError:
+            pass
+    except FileNotFoundError:
+        return {"ok": True, "message": "Aucune demande en attente : la box reste en pause.", "reveil_demande": None}
+    except OSError:
+        return {"ok": False, "cause": "station", "message": "La médiathèque ne répond pas. Elle redémarre peut-être."}
+    log("box : demande de réveil annulée par la page")
+    return {"ok": True, "message": "Demande annulée : la box reste en pause.", "reveil_demande": None}
+
+
+BOX_PAUSE_ETAT = os.environ.get("BOX_PAUSE_ETAT", os.path.join(os.path.dirname(BOX_REVEIL), "box-pause-etat.json"))
+
+
+def demander_pause(qui=""):
+    """« Remettre en pause » (station c06fa41) : dépose {demande: "pause", quand, profil} ; la station pose la pause. Sens sûr : un seul temps."""
+    if absente():
+        return {"ok": True, "message": "Le lecteur de salon est déjà en pause."}
+    d = {"demande": "pause", "quand": int(time.time()), "profil": qui or ""}
+    try:
+        with open(BOX_REVEIL + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        os.replace(BOX_REVEIL + ".tmp", BOX_REVEIL)
+        try:
+            os.remove(BOX_LEVEE)
+        except OSError:
+            pass
+    except OSError:
+        return {"ok": False, "cause": "station", "message": "La médiathèque ne répond pas. Elle redémarre peut-être."}
+    log("box : pause demandée par la page")
+    return {"ok": True, "message": "C'est noté : le lecteur de salon se remet en pause dans les prochaines minutes.", "pause_demandee": d["quand"]}
+
+
+def pause_etat():
+    """État écrit par la station (box-pause-etat.json) : heure de levée en NOMBRE ou None ; tout autre type, fichier absent ou abîmé : None."""
+    try:
+        with open(BOX_PAUSE_ETAT, encoding="utf-8") as f:
+            d = json.load(f)
+        q = d.get("levee_a") if isinstance(d, dict) and d.get("en_pause") is False else None
+    except (OSError, ValueError):
+        q = None
+    return int(q) if isinstance(q, (int, float)) and not isinstance(q, bool) and q > 0 else None
+
+
+def pause_levee(maintenant=None):
+    """Heure (epoch, NOMBRE) de la dernière levée de pause demandée par la page, si la box n'est plus en pause et que c'était il y a moins de 12 h ; sinon None."""
+    try:      # trace écrite par la page à la confirmation (la station déplace box-reveil.json quand elle l'a exécuté)
+        with open(BOX_LEVEE, encoding="utf-8") as f:
+            q = json.load(f).get("quand")
+    except (OSError, ValueError, AttributeError):
+        q = None
+    t = time.time() if maintenant is None else maintenant
+    if absente():
+        return None
+    e = pause_etat()                      # l'état de la station fait foi ; à défaut, la trace de la page
+    if e and 0 <= t - e < 43200:
+        return e
+    if isinstance(q, bool) or not isinstance(q, (int, float)) or not 0 <= t - q < 43200:
+        return None
+    return int(q)
+
+
 def demander_reveil(qui=""):
     if not absente():
         return {"ok": True, "message": "La box n'est pas en pause : rien à réveiller."}
@@ -77,8 +185,14 @@ def demander_reveil(qui=""):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(d, f)
     os.replace(tmp, BOX_REVEIL)
+    try:      # trace de la page (« Pause levée à … ») : date en NOMBRE
+        with open(BOX_LEVEE + ".tmp", "w", encoding="utf-8") as f:
+            json.dump({"quand": d["quand"], "profil": d["profil"]}, f)
+        os.replace(BOX_LEVEE + ".tmp", BOX_LEVEE)
+    except OSError:
+        pass
     log("box : réveil demandé par la page")
-    return {"ok": True, "message": "C'est noté : la station réveille la box dans les prochaines minutes.", "reveil_demande": d["quand"]}
+    return {"ok": True, "message": "Pause levée : le lecteur de salon reprend ses tâches dans les prochaines minutes.", "reveil_demande": d["quand"]}
 
 
 LECTURE_SEULE = ("Player.GetActivePlayers", "Player.GetItem", "Player.GetProperties", "Profiles.GetCurrentProfile",
@@ -149,6 +263,10 @@ def etat():
     if v is not None and now - _ETAT["t"] < (5 if v.get("joignable") else 20):
         return v
     v = _etat()
+    if isinstance(v, dict) and not v.get("absente"):
+        pl = pause_levee()
+        if pl:
+            v["pause_levee"] = pl
     _ETAT.update(t=time.time(), v=v)
     return v
 
@@ -183,11 +301,26 @@ def _etat():
 
 
 # ---------------------------------------------------------------- recherche dans la bibliothèque Kodi
-def film_kodi(tmdb):
+def film_kodi(tmdb, version=None):
+    """version : entrée de versions-gardees.json (lot E) ; None = la version principale. Une version gardée vit dans un dossier voisin
+    « <film> - Version <…> » : Kodi peut en faire une seconde fiche du même TMDb ; elle n'est jamais prise pour la principale."""
     films = memo("films", 600, lambda: (rpc("VideoLibrary.GetMovies", {"properties": ["uniqueid", "title", "file"]}, delai=15) or {}).get("movies") or [])
     c = [m for m in films if str((m.get("uniqueid") or {}).get("tmdb")) == str(tmdb)]
+    g = sys.modules.get("gardees")
+    gardes = {os.path.basename(x["fichier"]) for x in (g.pour(tmdb) if g else [])}
+    base = lambda m: str(m.get("file", "")).replace("\\", "/").rsplit("/", 1)[-1]
+    c = [m for m in c if base(m) == os.path.basename(version["fichier"])] if version else [m for m in c if base(m) not in gardes]
     c.sort(key=lambda m: 0 if str(m.get("file", "")).startswith("smb://") else 1)   # fiche de la station d'abord (pas le disque USB de la box)
     return c[0] if c else None
+
+
+def fichier_version_kodi(tmdb, version):
+    """Version gardée pas encore dans la bibliothèque de Kodi : son chemin sur le partage, déduit de celui de la fiche principale
+    (même racine movies/ ; dossier voisin « <film> - Version <…> »)."""
+    f = str((film_kodi(tmdb) or {}).get("file") or "")
+    if not f.startswith("smb://") or f.count("/") < 4:
+        return None
+    return f.rsplit("/", 2)[0] + "/" + version["fichier"][len("/data/library/movies/"):]
 
 
 def episode_kodi(tmdb, s, e):
@@ -211,9 +344,9 @@ def titre_ok_enfants(genre, tmdb, titre=""):
 
 
 # ---------------------------------------------------------------- lecture
-def lire(genre, tmdb, s=None, e=None, profil="parent", confirmer=False, titre="", annee=""):
+def lire(genre, tmdb, s=None, e=None, profil="parent", confirmer=False, titre="", annee="", version=""):
     if genre not in ("movie", "tv") or not tmdb or (genre == "tv" and (s is None or not e)):
-        return {"ok": False, "message": "requête invalide"}
+        return {"ok": False, "message": "Cette demande n'a pas été comprise."}
     with _VERROU:
         if time.time() - _DERNIER["t"] < 3:
             return {"ok": False, "message": "Un ordre vient d'être envoyé à la télé : patiente quelques secondes."}
@@ -229,7 +362,22 @@ def lire(genre, tmdb, s=None, e=None, profil="parent", confirmer=False, titre=""
             en = (etat().get("lecture") or {}).get("titre") or "un autre titre"
             return {"ok": False, "confirmer": True, "message": "La télé lit déjà « %s ». Arrêter cette lecture et lancer le nouveau titre ?" % en}
         try:
-            if genre == "movie":
+            vg = None
+            if genre == "movie" and version:   # lot E : version gardée à côté (id de versions-gardees.json, relu ici ; aucun chemin du client)
+                g = sys.modules.get("gardees")
+                vg = g.par_id(version) if g else None
+                if not vg or str(vg["id"]).split("-")[0] != str(tmdb):
+                    return {"ok": False, "message": "Cette version n'est plus gardée."}
+            if vg:
+                m = film_kodi(tmdb, vg)
+                if m:
+                    item, nom, src = {"movieid": m["movieid"]}, "%s (%s)" % (m.get("title"), vg.get("libelle") or ""), "bibliotheque"
+                else:
+                    f = fichier_version_kodi(tmdb, vg)
+                    if not f:
+                        return {"ok": False, "message": "La box ne trouve pas encore cette version : réessaie après la prochaine mise à jour de sa bibliothèque."}
+                    item, nom, src = {"file": f}, "%s (%s)" % (titre or "film", vg.get("libelle") or ""), "fichier"
+            elif genre == "movie":
                 m = film_kodi(tmdb)
                 item, nom, src = ({"movieid": m["movieid"]}, m.get("title"), "bibliotheque") if m else (None, None, None)
             else:
@@ -254,8 +402,8 @@ def lire(genre, tmdb, s=None, e=None, profil="parent", confirmer=False, titre=""
             return {"ok": False, "message": "La box a refusé la lecture (%s)." % str(x)[:80]}
         _DERNIER["t"] = time.time()
     CTX["journaliser"]("tv" + ("-enfants" if profil == "enfants" else ""), genre, (nom or titre or str(tmdb))[:80], "lancé sur la TV (%s)" % src)
-    return {"ok": True, "source": src, "message": ("« %s » démarre sur la télé." % nom if src == "bibliotheque" else
-                                                   "Lancé sur la télé en streaming AllDebrid : la box cherche la meilleure version en cache (quelques secondes).")}
+    return {"ok": True, "source": src, "message": ("« %s » démarre sur la télé." % nom if src in ("bibliotheque", "fichier") else
+                                                   "Lancé sur la TV en streaming : la box cherche la meilleure version prête (quelques secondes).")}
 
 
 def commande(action, index=None):
@@ -295,7 +443,7 @@ def action(c):
     if a == "lire":
         ent = lambda k: int(c[k]) if str(c.get(k, "")).lstrip("-").isdigit() else None
         r = lire(c.get("type"), ent("tmdb"), ent("s"), ent("e"), "enfants" if c.get("profil") == "enfants" else "parent",
-                 bool(c.get("confirmer")), str(c.get("titre") or "")[:120], str(c.get("annee") or "")[:4])
+                 bool(c.get("confirmer")), str(c.get("titre") or "")[:120], str(c.get("annee") or "")[:4], str(c.get("version") or "")[:40])
         import sys as _s
         f_ = _s.modules.get("foyer")     # pwa-suite-20261224 : contrat des profils (c) : la TV passe au profil qui lance la lecture
         if isinstance(r, dict) and r.get("ok") and f_ and f_.qui():
@@ -366,7 +514,9 @@ def page_jeton(h, j, post):
 
 # ---------------------------------------------------------------- « Quoi de neuf »
 def nouveautes():
-    for f in (NOUVEAUTES, os.path.join(APP, "nouveautes.json")):
+    # lot Cohérence (2.11) : les nouveautés sont écrites avec la page (mots de tous les jours, à jour) ; l'ancien fichier, tiré du journal technique
+    # et resté au 19/12, ne sert plus que de repli
+    for f in (os.path.join(APP, "nouveautes.json"), NOUVEAUTES):
         try:
             with open(f, encoding="utf-8") as x:
                 return json.load(x)
@@ -422,8 +572,14 @@ def route(h, meth, chemin):
                     qui = f_.qui() if f_ else ""
                 except Exception:
                     pass
-                _ETAT["v"] = None
-                h.envoyer(200, demander_reveil(qui))
+                try:
+                    c_ = h.corps_json()
+                except Exception:
+                    c_ = {}
+                r_ = reveil_deux_temps(c_, h.headers.get("X-Essai-Navigateur") == "1", qui)
+                if "reveil_demande" in r_ or "pause_demandee" in r_:
+                    _ETAT["v"] = None
+                h.envoyer(200, r_)
         elif meth == "POST" and chemin == "/w/tv" and absente():
             h.envoyer(200, {"ok": False, "absente": True, "message": MSG_ABSENTE})
         elif meth == "POST" and chemin == "/w/tv":

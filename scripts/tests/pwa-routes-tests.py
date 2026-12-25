@@ -246,6 +246,11 @@ def balayage(prefixe=""):
         propre("POST /w/action Content-Length %s" % cl, st, txt, d)
     st, txt, d = req("POST", "/webhook/radarr", brut=b"{mauvais", entetes={"Authorization": "Basic " + base64.b64encode(("%s:%s" % WH).encode()).decode()})
     propre("POST /webhook/radarr corps non JSON", st, txt, d)
+    gros = json.dumps({"eventType": "Test", "bourrage": "x" * 200000}).encode()      # saison entière : le message dépasse 64 Ko
+    st, txt, d = req("POST", "/webhook/sonarr", brut=gros, entetes={"Content-Type": "application/json", "Authorization": "Basic " + base64.b64encode(("%s:%s" % WH).encode()).decode()})
+    verif("webhook : message de 200 Ko accepté avec le jeton", st == 200 and "test ok" in txt, txt[:200])
+    st, txt, d = req("POST", "/webhook/sonarr", brut=gros, entetes={"Content-Type": "application/json"})
+    verif("webhook : message de 200 Ko refusé sans le jeton", st == 401, txt[:200])
     st, txt, d = req("HEAD", "/w/mobile/f/abc/x.mkv")
     propre("HEAD /w/mobile/f/ inexistant", st, txt, d)
     st, txt, d = req("GET", "/w/vue", entetes={"Host": "pirate.example"})
@@ -318,7 +323,7 @@ def enfants():
     st, txt, _ = req("GET", "/w/fiche?type=movie&tmdb=680&profil=parent", entetes=ck)
     verif("Enfants : fiche d'un titre non vérifié familial par lien direct refusée", '"erreur"' in txt and "Enfants" in txt, txt[:200])
     st, txt, _ = req("GET", "/w/bande-annonce?type=movie&tmdb=680&profil=parent", entetes=ck)
-    verif("Enfants : bande-annonce par lien direct refusée", '"url": null' in txt and "Parent" in txt, txt[:200])
+    verif("Enfants : bande-annonce par lien direct refusée", "http" not in txt and ('"refuse": true' in txt or ('"url": null' in txt and "Parent" in txt)), txt[:200])
     st, txt, _ = req("POST", "/w/action", corps={"action": "garder", "type": "movie", "id": 1, "profil": "parent"}, entetes=ck)
     verif("Enfants : « Protéger du ménage » refusé avant toute recherche du titre", "Profil Enfants" in txt, txt[:200])
     for chemin, c in (("/w/mobile/supprimer", {"travail": "0" * 32}), ("/w/garder-local", {"type": "movie", "tmdb": 1, "action": "garder", "profil": "parent"})):

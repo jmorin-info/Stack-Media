@@ -6,7 +6,7 @@ Calcul AUTOMATIQUE, sans IA générative, à partir des données déjà présent
     classification, qualité du fichier, pistes audio ; distribution (GET /credit, lecture locale de la base de Radarr, gardée en cache,
     au plus CREDITS_MAX films par passage) ;
   - qualité RÉELLE : profil Dolby Vision lu dans le fichier (config/qualite/etat.db, table sonde, lecture seule) ;
-  - état vu : relevé Kodi de nuit (config/demandes/data/biblio-releve.json) + journal de visionnage (visionnage/journal-*.jsonl) ;
+  - état vu : LA fonction « vus » commune (scripts/fonctions/fonctions_commun.py : télé, journal, marquages, notes) ;
   - films primés : Wikidata (données ouvertes CC0, requête SPARQL générique, aucune donnée personnelle), une requête par semaine
     au plus, mise en cache (collections/primes.json). Oscar du meilleur film (Q102427) et Palme d'or (Q179808), identifiant TMDb P4947.
 Aucun indexeur, aucune requête TMDb directe (les mots-clés et la distribution viennent de Radarr), aucune écriture dans Radarr/Sonarr/Kodi.
@@ -29,17 +29,15 @@ SORTIE = DOSSIER + "/collections.json"
 CREDITS = DOSSIER + "/credits.json"
 PRIMES = DOSSIER + "/primes.json"
 QUALITE_DB = PILE + "/config/qualite/etat.db"
-RELEVE = DATA + "/biblio-releve.json"
-VISIONNAGE = DATA + "/visionnage"
 CREDITS_MAX = int(os.environ.get("COLLECTIONS_CREDITS_MAX", "250"))
 MEDIA_UID, MEDIA_GID = 985, 966
 MAX_ITEMS = 60
 UA = "media-collections/1.0 (usage domestique ; requete hebdomadaire)"
 
-GENRES_FR = {"Action": "Action", "Adventure": "Aventure", "Animation": "Animation", "Comedy": "Comédie", "Crime": "Crime",
-             "Documentary": "Documentaire", "Drama": "Drame", "Family": "Familial", "Fantasy": "Fantastique", "History": "Histoire",
-             "Horror": "Horreur", "Music": "Musique", "Mystery": "Mystère", "Romance": "Romance", "Science Fiction": "Science-Fiction",
-             "TV Movie": "Téléfilm", "Thriller": "Thriller", "War": "Guerre", "Western": "Western"}
+# coherence-20261225 : une seule source pour les genres, les noms de sagas, l'état vu et la marque « enfants » : scripts/fonctions/
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonctions"))
+import donnees  # noqa: E402
+import fonctions_commun as FC  # noqa: E402
 LANGUES = {"english": "en", "french": "fr", "japanese": "ja", "korean": "ko", "german": "de", "spanish": "es", "italian": "it",
            "chinese": "zh", "mandarin": "zh", "cantonese": "zh", "danish": "da", "swedish": "sv", "norwegian": "no", "russian": "ru",
            "portuguese": "pt", "hindi": "hi", "dutch": "nl", "polish": "pl", "turkish": "tr", "thai": "th"}
@@ -69,7 +67,7 @@ UNIVERS = [
     ("star-wars", "Star Wars", [("phantom menace", 1999), ("attack of the clones", 2002), ("revenge of the sith", 2005), ("solo", 2018),
                                 ("rogue one", 2016), ("star wars", 1977), ("empire strikes back", 1980), ("return of the jedi", 1983),
                                 ("force awakens", 2015), ("last jedi", 2017), ("rise of skywalker", 2019)]),
-    ("mcu", "Marvel Cinematic Universe", [("captain america the first avenger", 2011), ("captain marvel", 2019), ("iron man", 2008),
+    ("mcu", "Univers cinématographique Marvel", [("captain america the first avenger", 2011), ("captain marvel", 2019), ("iron man", 2008),
                                           ("iron man 2", 2010), ("incredible hulk", 2008), ("thor", 2011), ("avengers", 2012),
                                           ("thor the dark world", 2013), ("iron man 3", 2013), ("winter soldier", 2014),
                                           ("guardians of the galaxy", 2014), ("guardians of the galaxy vol 2", 2017), ("age of ultron", 2015),
@@ -218,26 +216,11 @@ def sondes():
         return {}
 
 
-def vus():
-    """tmdb (film) -> dernière date vue ; sources : relevé Kodi de nuit (playcount/lastplayed) + séances terminées du journal."""
-    v = {}
-    for f in lire_json(RELEVE, {}).get("films") or []:
-        if f.get("vu") and str(f.get("tmdb") or "").isdigit():
-            v[int(f["tmdb"])] = max(v.get(int(f["tmdb"]), ""), f.get("der") or "")
-    try:
-        noms = sorted(n for n in os.listdir(VISIONNAGE) if n.startswith("journal-") and n.endswith(".jsonl"))
-    except OSError:
-        noms = []
-    for n in noms:
-        for l in open(os.path.join(VISIONNAGE, n), encoding="utf-8"):
-            try:
-                x = json.loads(l)
-            except ValueError:
-                continue
-            if x.get("type") == "movie" and x.get("tmdb") and x.get("termine"):
-                d = datetime.date.fromtimestamp(x["fin"]).isoformat()
-                v[int(x["tmdb"])] = max(v.get(int(x["tmdb"]), ""), d)
-    return v
+def vus(V=None):
+    """{profil: {tmdb (film): dernière date vue}} par LA fonction « vus » (scripts/fonctions/fonctions_commun.py, REGLE_VUS), la même que la
+    Médiathèque et l'accueil (coherence-20261225, constat 1.7 : une note vaut « vu » ici aussi)."""
+    V = V or FC.Vus()
+    return {p: V.films_vus(p) for p in V.par}
 
 
 def sagas_fr():
@@ -289,7 +272,9 @@ def calculer(simuler=False):
     cr, n_cr, reste_cr = credits(films, simuler)
     pr = primes(simuler)
     so = sondes()
-    vu = vus()
+    DON = donnees.Donnees()
+    vus_par = vus(DON.vus)
+    vu = vus_par.get("parent") or {}
     F = {}
     for f in films:
         mf = f.get("movieFile") or {}
@@ -302,7 +287,7 @@ def calculer(simuler=False):
             prov = "?"
         c = cr.get(str(f["tmdbId"])) or {}
         F[f["tmdbId"]] = {"t": f.get("title"), "to": f.get("originalTitle") or "", "a": f.get("year"), "d": minutes_fichier(mf.get("mediaInfo")) or f.get("runtime") or 0,
-                          "dt": f.get("runtime") or 0, "g": [GENRES_FR.get(g, g) for g in f.get("genres") or []], "ge": f.get("genres") or [],
+                          "dt": f.get("runtime") or 0, "g": FC.genres_fr(f.get("genres")), "ge": f.get("genres") or [],
                           "k": [k.lower() for k in (f.get("keywords") or [])][:40], "cert": f.get("certification") or "",
                           "l": LANGUES.get(((f.get("originalLanguage") or {}).get("name") or "").lower(), ""), "p": poster, "fa": fanart,
                           "ad": bool({k.lower() for k in f.get("keywords") or []} & MOTS_ADULTES),
@@ -310,7 +295,11 @@ def calculer(simuler=False):
                           "q": q, "prov": prov, "note": round(((f.get("ratings") or {}).get("tmdb") or {}).get("value") or 0, 1),
                           "votes": ((f.get("ratings") or {}).get("tmdb") or {}).get("votes") or 0,
                           "sortie": (f.get("inCinemas") or f.get("digitalRelease") or "")[:10], "ajout": (f.get("added") or "")[:10],
-                          "r": c.get("r") or [], "ac": c.get("a") or [], "vu": f["tmdbId"] in vu, "der": vu.get(f["tmdbId"], "")}
+                          "r": c.get("r") or [], "ac": c.get("a") or [], "vu": f["tmdbId"] in vu, "vu_par": sorted(p for p, v in vus_par.items() if f["tmdbId"] in v), "der": vu.get(f["tmdbId"], "")}
+    for i, f in F.items():                   # même marque « enfants » que la Médiathèque : mêmes données, mêmes secours, même règle
+        fi = DON.fiches.get("movie:%d" % i) or {}
+        f["enfants"] = FC.pour_enfants("movie", i, f["t"] or fi.get("titre"), f["g"] or FC.genres_fr(fi.get("genres")),
+                                       f["cert"] or fi.get("certification") or DON.certif(i), f["l"] or fi.get("langue") or "", DON.EX)
     C = []
 
     def coll(groupe, id_, titre, sous, ids, **kw):
@@ -356,8 +345,8 @@ def calculer(simuler=False):
     fr = sagas_fr()
     for sid, s in sorted(sagas.items(), key=lambda kv: (-len(kv[1]["ids"]), kv[1]["nom"] or "")):
         if len(s["ids"]) >= 2 and not all(i in univers_de for i in s["ids"]):
-            nom = fr.get(sid) or re.sub(r"\s*[-–]?\s*(Collection|Saga|la saga|la collection)$", "", s["nom"] or "", flags=re.I).strip() or s["nom"]
             ids = sorted(s["ids"], key=par_date)
+            nom = FC.nom_saga(s["nom"], fr.get(sid), [F[i]["t"] for i in ids])
             coll("sagas", "saga-%d" % sid, nom, "%d films · ordre de sortie" % len(ids), ids)
     # 3. « à finir » : sagas commencées (au moins un vu, au moins un non vu), prochain film dans l'ordre (de l'histoire si connu)
     for c in [c for c in C if c["groupe"] == "sagas"]:

@@ -33,10 +33,15 @@ def vue():
         coches = {}
     total = vus = pas_bons = 0
     sections = []
-    for s in liste["sections"]:
+    for s in liste["sections"] if isinstance(liste["sections"], list) else []:
+        if not isinstance(s, dict):   # pwa-suite-20261224 : lecture tolérante (section ou élément d'un autre type : sauté)
+            continue
         items = []
-        for it in s.get("items") or []:
-            c = coches.get(it.get("id")) or {}
+        for it in s.get("items") if isinstance(s.get("items"), list) else []:
+            if not isinstance(it, dict):
+                continue
+            c = coches.get(it.get("id")) if isinstance(it.get("id"), (str, int)) else None
+            c = c if isinstance(c, dict) else {}
             e = c.get("etat") if c.get("etat") in ("vu", "pas-bon") else ""
             total += 1
             vus += e == "vu"

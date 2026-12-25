@@ -5,24 +5,24 @@
 (function(){
 const css=`
 .tel{font-size:1rem;color:var(--txt)}
-.tel h4{text-transform:none;letter-spacing:0;font-size:1.05rem;color:var(--txt)}.tel h4 small{flex-basis:100%;text-transform:none;letter-spacing:0;font-size:.82rem}
+.tel h4{text-transform:none;letter-spacing:0;font-size:16px;color:var(--txt)}.tel h4 small{flex-basis:100%;text-transform:none;letter-spacing:0;font-size:14px}
 .ep-det .tel{margin-left:-44px;margin-top:6px}
 .tel .bts>[data-t="supprimer"]{flex:0 0 56px}
 .tel .rang{display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid var(--line)}
 .tel .rang:first-of-type{border-top:0;padding-top:2px}
-.tel .rang>b{font-weight:650;font-size:.92rem;display:flex;gap:8px;align-items:center}
+.tel .rang>b{font-weight:650;font-size:14px;display:flex;gap:8px;align-items:center}
 .tel .bts{display:flex;flex-wrap:wrap;gap:8px}.tel .bts>*{flex:1 1 140px}
 .tel a.bt,.tel button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;font-weight:600;text-decoration:none;cursor:pointer;text-align:center}
 .tel a.bt:hover,.tel button:hover:not(:disabled){border-color:#D4A54A88}
 .tel button.prim{background:var(--accent);color:var(--accent-txt);border-color:var(--accent)}
-.tel .n{color:var(--dim);font-size:.82rem;margin:0}
+.tel .n{color:var(--dim);font-size:14px;margin:0}
 .tel .alerte{color:var(--warn)}
 .tel .barre{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.tel .barre i{display:block;height:100%;background:var(--accent);transition:width .6s}
 .tel .vide{display:none}
 #f-haut.joue video{width:100%;max-height:60vh;background:#000;border-radius:12px}
 .tel .tete{display:flex;gap:8px}.tel .tete>*{flex:1 1 0;min-width:0}
 .tel a.bt.prim{background:var(--accent);color:var(--accent-txt);border-color:var(--accent)}
-.tel details.plus{border-top:1px solid var(--line);padding-top:8px}.tel details.plus>summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:.9rem;min-height:36px;display:flex;align-items:center;gap:6px}
+.tel details.plus{border-top:1px solid var(--line);padding-top:8px}.tel details.plus>summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px;min-height:36px;display:flex;align-items:center;gap:6px}
 .tel details.plus[open]>summary{margin-bottom:6px}.tel details.plus .rang:first-of-type{border-top:0}
 .tel .ios{border-left:3px solid var(--accent);padding:4px 0 4px 10px}
 .ep .bt [data-tel-ep]{color:var(--accent)}
@@ -35,9 +35,9 @@ details.plus::after{content:none}
 .tel .vlc-res{display:flex;flex-direction:column;gap:8px;padding:10px 0 4px 12px;border-left:3px solid var(--ok)}
 .tel .vlc-res.att{border-left-color:var(--warn)}.tel .vlc-res.bad{border-left-color:var(--bad)}
 .tel .vlc-res>b{display:flex;gap:8px;align-items:center;font-weight:650}
-.tel .pourquoi{background:none;border:0;min-height:44px;padding:0;color:var(--dim);font-size:.85rem;font-weight:500;text-decoration:underline;justify-content:flex-start}
+.tel .pourquoi{background:none;border:0;min-height:44px;padding:0;color:var(--dim);font-size:14px;font-weight:500;text-decoration:underline;justify-content:flex-start}
 .vlc-diag .e{padding:10px 0;border-top:1px solid var(--line)}.vlc-diag .e:first-child{border-top:0}
-.vlc-diag .e b{display:block}.vlc-diag .n{color:var(--dim);font-size:.85rem;margin:2px 0}.vlc-diag .bad{color:var(--bad)}.vlc-diag .ok{color:var(--ok)}
+.vlc-diag .e b{display:block}.vlc-diag .n{color:var(--dim);font-size:14px;margin:2px 0}.vlc-diag .bad{color:var(--bad)}.vlc-diag .ok{color:var(--ok)}
 `;
 const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 
@@ -120,6 +120,7 @@ function rendre(el,d,cle){
     else{el.innerHTML="";el.classList.add("vide")}
     return}
   el.classList.remove("vide");
+  if(el.id==="tel-film")el.dataset.vg=JSON.stringify({id:d.id,t:d.titre||""});   // pwa-suite-20261224 (lot 5) : « Pour le voyage » (voyage.js)
   if(el.id==="tel-film"&&el.parentNode){const tvb=el.parentNode.querySelector(":scope>.tv-bt");if(tvb&&el.previousElementSibling!==tvb)tvb.after(el)}   // « Lire sur la TV » reste en premier (lot 6)
   const ouvert=!!el.querySelector("details.plus[open]");
   const ici=d.ici||{},o=d.original||{},m=d.mobile||{},dir=directSafari(d);   // pwa-flux-20261223 : original d'abord
@@ -178,6 +179,9 @@ function creer(parent,type,id,cle,apres){
   const el=document.createElement("div");el.className="opt tel vide";el.id="tel-"+cle;el.dataset.type=type;el.dataset.id=id;el.dataset.cle=cle;
   apres(el);charger(el,type,id,cle,false);return el;
 }
+
+/* pwa-suite-20261224 (lot E) : version gardée à côté (gardees.js) : même bloc « Sur ce téléphone », type « mv » */
+window.blocTelephoneVersion=(parent,ident)=>creer(parent,"mv",ident,"mv"+ident,n=>parent.appendChild(n));
 
 /* film : appelé par options.js après chaque rendu du bloc d'options */
 window.blocTelephone=function(el,o,d){
@@ -274,7 +278,7 @@ document.addEventListener("click",async ev=>{
   if(a==="ici"){
     if(!hls()){msg("Ce navigateur ne lit pas ce format : utilise VLC ou Infuse.");return}
     b.disabled=true;const z=document.getElementById("tel-lec-"+cle);
-    if(z)z.innerHTML=`<p class="n">${ic("loader-circle","l")} Préparation de la lecture (quelques secondes, jusqu'à une minute pour un fichier AllDebrid)…</p>`;
+    if(z)z.innerHTML=`<p class="n">${ic("loader-circle","l")} Préparation de la lecture (quelques secondes, jusqu'à une minute pour un titre en streaming)…</p>`;
     let r;try{r=await J("/w/mobile/hls",{type,id,profil})}catch(x){r={ok:false,message:"service injoignable"}}
     b.disabled=false;
     if(!r.ok){if(z)z.innerHTML=`<p class="n alerte">${esc(r.message||"Lecture impossible pour l'instant.")}</p>`;return}
@@ -363,4 +367,10 @@ async function pourquoi(el){
 let fluxActif=false,fluxId="";   // pwa-flux-20261223 : fluxId   // pwa-bugs-20261222 : l'arrêt n'est envoyé que si « Regarder ici » a démarré un flux (avant : à chaque fermeture de fiche)
 document.addEventListener("close",ev=>{if(ev.target&&ev.target.id==="fiche"){clearTimeout(poll);clearTimeout(pollS)}},true);   // pwa-bugs-20261222 : le suivi d'une conversion (toutes les 4 s) continuait fiche fermée
 document.addEventListener("close",ev=>{if(ev.target&&ev.target.id==="fiche"&&fluxActif){fluxActif=false;fetch("/w/mobile/hls/arret",{method:"POST",credentials:"same-origin",keepalive:true,headers:{"Content-Type":"application/json","X-Requested-With":"demandes"},body:JSON.stringify({flux:fluxId})}).catch(()=>{});fluxId=""}},true);
+/* pwa-suite-20261224 (lot 5) : le même bouton « Télécharger » (original, pleine qualité) pour la feuille « Pour le voyage » */
+window.mobileSrt=d=>{if(!d||!d.srt||!d.st_fr_voulus)return "";const n=(d.nom||"video")+".fr.srt";   /* lot C : le .srt français de même nom (VLC et Infuse l'associent seuls) */
+  return ios?`<a class="bt" href="${esc(vlcDl(d.srt,n))}">${ic("captions")} Sous-titres français dans VLC</a>`:lienDl(d.srt,`${ic("captions")} Sous-titres français (.srt)`)};
+window.mobileTelecharger=d=>{const o=(d&&d.original)||{};if(!o.lien)return "";const nomDl=(d.nom||"video")+"."+(o.ext||"mkv");
+  return ios&&!lisibleIos(o.ext)?`<a class="bt" href="${esc(vlcDl(o.lien+"?dl=1",nomDl))}">${ic("download")} Télécharger dans VLC (${esc(o.taille_txt||"?")})</a>`
+    :lienDl(o.lien+"?dl=1",`${ic("download")} Télécharger (${esc(o.taille_txt||"?")})`)};
 })();

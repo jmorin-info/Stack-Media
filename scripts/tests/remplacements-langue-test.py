@@ -171,9 +171,15 @@ x = R.examiner_film(faux_radarr, db, p, [], True)
 verif('aucune version aux pistes réelles VF + VO : « aucune »', x['statut'] == 'aucune', x)
 film2 = json.loads(json.dumps(film))
 film2['movieFile'].update(quality={'quality': {'name': 'Remux-2160p', 'resolution': 2160}}, mediaInfo={'audioLanguages': 'eng', 'resolution': '3840x2160', 'runTime': '1:30:00'})
+# reprises-indexeur-20261225 : une version allégée (4KLight) n'est plus même proposée « à part » : écartée par son nom (jamais de version allégée)
 releases2 = [rel('Aladdin.1992.MULTI.VFF.2160p.BluRay.4KLight.HDR10.x265', 'Bluray-2160p', 2160, ['French', 'English'], 'f' * 40)]
 x = R.examiner_film(lambda m, pth, *a, **k: film2 if pth.startswith('/movie/') else releases2, db, dict(p, cle='film:881'), [], True)
-verif('Remux-2160p -> 4KLight : liste à part (un cran), rien pris', x['statut'] == 'a-part' and 'cran de source' in x['message'], x)
+verif('Remux-2160p -> 4KLight : ni prise ni proposée à part', x['statut'] not in ('a-part', 'remplace', 'pris') and '4KLight' not in json.dumps(x.get('a_part') or ''), x)
+# qualite-lot-20261225 : 25 Go (37 Mb/s) ; à 8 Go (12 Mb/s, sous le minimum de 15 Mb/s d'un Blu-ray 2160p) l'encode est une version
+# allégée prouvée par le débit (règle du 25/12) : écarté avant même la liste à part, ce qui faisait échouer cet essai.
+releases2 = [rel('Aladdin.1992.MULTI.VFF.2160p.BluRay.HDR10.x265', 'Bluray-2160p', 2160, ['French', 'English'], 'f' * 40, taille=25e9)]
+x = R.examiner_film(lambda m, pth, *a, **k: film2 if pth.startswith('/movie/') else releases2, db, dict(p, cle='film:881'), [], True)
+verif('Remux-2160p -> encode Blu-ray 2160p : liste à part (un cran), rien pris', x['statut'] == 'a-part' and 'cran de source' in x['message'], x)
 film3 = json.loads(json.dumps(film))
 film3['movieFile']['mediaInfo']['audioLanguages'] = 'fre/eng'
 x = R.examiner_film(lambda m, pth, *a, **k: film3 if pth.startswith('/movie/') else releases, db, p, [], True)

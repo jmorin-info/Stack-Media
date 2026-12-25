@@ -21,8 +21,8 @@ html body #vue-accueil section>h2>.d-aide{display:none!important}
 /* revue design n° 3 : « À la une » sur téléphone : dégradé opaque plus tôt (le titre ne se pose plus sur le titre imprimé de l'affiche) */
 @media(max-width:699px){html body #d-une .d-une-img::after{height:62%!important;background:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.72) 38%,#000 62%)!important}}
 </style>`);
-const ORDRE=["box-retour","d-une","s-encours","s-reprendre","s-recents","filtres","s-pourtoi","s-vient","s-sagas","s-dispo","s-bientot","s-top","s-anoter","s-arte",
-  "rc-carte","s-retro","s-choisir","s-sante-f","retour-carte"];
+const ORDRE=["d-une","box-retour","ac-envie","s-encours","s-reprendre","s-suite","s-nouveau","s-recents","ac-rayons","s-maliste","s-coll","s-vient","filtres","s-pourtoi","s-dispo","s-bientot","s-sagas","s-top","s-anoter","s-arte",
+  "rc-carte","s-retro","s-choisir","s-sante-f","retour-carte","s-dm-rappel"];   /* lot 1 (barre du bas) : rappel des demandes en dernier */
 const rang=new Map(ORDRE.map((x,i)=>[x,i]));
 function cle(el){return el.id||(el.classList&&el.classList.contains("filtres")?"filtres":"")}
 let occupe=false;
@@ -39,10 +39,38 @@ function ranger(){
 let T=0;const plus_tard=()=>{clearTimeout(T);T=setTimeout(ranger,30)};
 function brancher(){
   const acc=document.getElementById("vue-accueil");if(!acc){setTimeout(brancher,300);return}
-  new MutationObserver(()=>{if(!occupe)plus_tard()}).observe(acc,{childList:true});
+  new MutationObserver(()=>{if(!occupe)ranger()}).observe(acc,{childList:true});   /* lot 3 (n° 9) : rangé avant la peinture (micro-tâche), plus de saut */
   ranger();
 }
 brancher();
+
+/* pwa-suite-20261224 (lot 1) : rayon « Ma liste » juste après « En cours », seulement s'il a des titres (rien sinon) */
+async function maListe(){
+  const acc=document.getElementById("vue-accueil");if(!acc||typeof tuile!=="function"||typeof profil==="undefined")return;
+  /* lot 3 (n° 9) : dernière liste connue dessinée tout de suite (pas de rangée qui apparaît après coup et pousse la page), puis rafraîchie */
+  const cle="vl-maliste:"+profil;
+  if(!document.getElementById("s-maliste")){try{const c=JSON.parse(localStorage.getItem(cle)||"null");if(c&&c.length)dessinerListe(acc,c)}catch(e){}}
+  try{if(typeof LISTE!=="undefined"&&LISTE&&LISTE.maj!==undefined)dessinerListe(acc,LISTE.items||[])}catch(e){}   /* déjà lue avant ce script */
+}
+/* lot 4 : pas de second appel : la liste lue par la page (chargerListe → rendreListe) sert aussi au rayon */
+{const rl=window.rendreListe;
+ if(typeof rl==="function")window.rendreListe=function(){const r=rl.apply(this,arguments);
+   try{const acc=document.getElementById("vue-accueil"),it=(typeof LISTE!=="undefined"&&LISTE&&LISTE.items)||null;
+     if(acc&&it){try{localStorage.setItem("vl-maliste:"+profil,JSON.stringify(it.slice(0,20)))}catch(e){}dessinerListe(acc,it)}}catch(e){}
+   return r};}
+function dessinerListe(acc,it){
+  let s=document.getElementById("s-maliste");
+  if(!it.length){if(s)s.remove();return}
+  if(!s){s=document.createElement("section");s.id="s-maliste";
+    s.innerHTML=`<h2>Ma liste<span class="n" id="c-maliste"></span><button type="button" class="plus" data-vl-liste>Tout voir</button></h2><div class="rangee" id="l-maliste"></div>`;
+    acc.appendChild(s)}
+  const h=it.slice(0,20).map(o=>tuile(o,"liste")).join("");
+  const l=s.querySelector("#l-maliste");if(l.innerHTML!==h)l.innerHTML=h;
+  s.querySelector("#c-maliste").textContent=" "+it.length;
+}
+document.addEventListener("click",e=>{if(e.target.closest("[data-vl-liste]")&&typeof montrerVue==="function")montrerVue("ma-liste")});
+maListe();
+
 
 /* pwa-suite-20261224 (cohérence, constat 3) : fiche d'un film chez toi : UN bouton principal (« Lire sur la TV ») et UN lien « Versions et qualité » ;
    « Regarder en streaming » (doublon, encadré comme recommandé) passe dans « Plus d'options », sans cadre de recommandation. */

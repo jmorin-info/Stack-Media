@@ -6,8 +6,11 @@
            pour chacun, la PREMIÈRE date mondiale par type (salle, numérique, physique, télé) avec le pays, les dates US et françaises, et
            « peut exister » = la plus ancienne date numérique ou physique tous pays confondus (une WEB-DL paraît avec la 1re sortie numérique) ;
            comparaison avec les dates que Radarr utilise pour décider qu'un film est « disponible ».
-  séries : épisodes des séries suivies diffusés de J-14 à J+60 : date de PREMIÈRE diffusion (réseau d'origine, données de Sonarr), jamais
-           la date française.
+  séries : épisodes des séries suivies diffusés de J-14 à J+120 : date de PREMIÈRE diffusion (réseau d'origine, données de Sonarr), jamais
+           la date française, et la fin de la saison en cours (dernier épisode connu de la saison).
+  classification : française (Radarr, pays de classification « fr ») ; américaine non disponible par les outils existants.
+  vue « Tout » (sorties-calendrier-20261225) : films au cinéma et à venir, séries en cours de diffusion, listes de la base de films
+           relues une fois par semaine ; fiches des séries gardées 7 jours.
 Source des dates par pays : la base de films déjà utilisée par la page (portail de demandes, sa clé à lui : jamais lue ici), avec le compte
 du portail lu dans les secrets sans l'afficher. Cache par film (3 jours si une date est à moins de 120 jours, 14 jours sinon), 40 fiches au
 plus par passage, une requête toutes les 1,5 s. Aucune requête d'indexeur. La date reste une indication : le constat réel (veille) prime.
@@ -29,6 +32,11 @@ JOURNAL = ETAT + '/sorties-monde.log'
 MA_LISTE = PILE + '/config/demandes/data/ma-liste.json'
 OMBI = 'http://127.0.0.1:3579'
 MAX_FICHES = 40
+MAX_SERIES = 20                 # fiches de séries de la vue « Tout » lues par passage
+JOURS_SERIES = 120              # sorties-calendrier-20261225 : 60 -> 120 jours
+LISTES = ETAT + '/cache-listes.json'
+CACHE_SERIES = ETAT + '/cache-series.json'
+SEMAINE = 7 * 86400
 PAUSE_S = 1.5
 TYPES = {1: 'premiere', 2: 'salle', 3: 'salle', 4: 'numerique', 5: 'physique', 6: 'tv'}
 PAYS = {'US': 'États-Unis', 'FR': 'France', 'GB': 'Royaume-Uni', 'NZ': 'Nouvelle-Zélande', 'AU': 'Australie', 'CA': 'Canada', 'DE': 'Allemagne',
@@ -89,15 +97,21 @@ class Portail:
         with urllib.request.urlopen(req, timeout=60) as r:
             return json.loads(r.read() or b'null')
 
-    def film(self, tmdb):
+    def _jeton(self):
         if not self.jeton:
             e = lc.lire_env('apps.env')
             self.jeton = (self._http('/api/v1/token', {'username': e.get('MEDIA_WEB_USER', ''), 'password': e.get('MEDIA_WEB_PASSWORD', ''),
                                                         'rememberMe': False}) or {}).get('access_token')
+
+    def get(self, chemin):
+        self._jeton()
         if self.n:
             time.sleep(PAUSE_S)
         self.n += 1
-        return self._http('/api/v2/Search/movie/%d' % tmdb, entetes={'Authorization': 'Bearer ' + (self.jeton or '')})
+        return self._http(chemin, entetes={'Authorization': 'Bearer ' + (self.jeton or '')})
+
+    def film(self, tmdb):
+        return self.get('/api/v2/Search/movie/%d' % tmdb)
 
 
 def dates_par_pays(det):
@@ -110,7 +124,8 @@ def dates_par_pays(det):
             if d and t in TYPES:
                 par.setdefault(code, {}).setdefault(TYPES[t], []).append(d.isoformat())
     return {'par_pays': par, 'numerique_global': (det.get('digitalReleaseDate') or '')[:10] or None,
-            'titre': det.get('title'), 'annee': int((det.get('releaseDate') or '0')[:4] or 0) or None, 'statut': det.get('status')}
+            'titre': det.get('title'), 'annee': int((det.get('releaseDate') or '0')[:4] or 0) or None, 'statut': det.get('status'),
+            'genres': [g.get('name') for g in det.get('genres') or [] if isinstance(g, dict) and g.get('name')]}
 
 
 def premiere(par, genre, pays=None):
@@ -124,6 +139,11 @@ def premiere(par, genre, pays=None):
             if best is None or (d, rang) < (best[0], best[2]):
                 best = (d, code, rang)
     return {'date': best[0], 'pays': best[1], 'pays_nom': PAYS.get(best[1], best[1])} if best else None
+
+
+def genres_connus(radarr_film):
+    """Genres d'un film déjà connus de Radarr (noms anglais de la base de films ; traduits par les fonctions de la page). Pure."""
+    return list((radarr_film or {}).get('genres') or []) or None
 
 
 def fiche_monde(f, radarr=None, aujourdhui=None):
@@ -186,20 +206,108 @@ def attendus(radarr):
     return out
 
 
+def fin_de_saison(episodes, saison):
+    """Date (AAAA-MM-JJ) du dernier épisode connu d'une saison, ou None. Pure."""
+    d = [str(e.get('airDate') or e.get('airDateUtc') or '')[:10] for e in episodes or [] if e.get('seasonNumber') == saison]
+    d = [x for x in d if x]
+    return max(d) if d else None
+
+
 def series(sonarr, aujourdhui=None):
-    """Épisodes des séries suivies diffusés de J-14 à J+60 : première diffusion (réseau d'origine, Sonarr)."""
+    """Épisodes des séries suivies diffusés de J-14 à J+120 : première diffusion (réseau d'origine, Sonarr), et fin de la saison en cours."""
     a = aujourdhui or datetime.date.today()
     ep = sonarr('GET', '/calendar?start=%s&end=%s&includeSeries=true&unmonitored=false' % ((a - datetime.timedelta(days=14)).isoformat(),
-                                                                                           (a + datetime.timedelta(days=60)).isoformat()))
+                                                                                           (a + datetime.timedelta(days=JOURS_SERIES)).isoformat()))
     par = {}
     for e in ep or []:
         s = e.get('series') or {}
         x = par.setdefault(s.get('id'), {'titre': s.get('title'), 'annee': s.get('year'), 'tvdb': s.get('tvdbId'), 'tmdb': s.get('tmdbId'),
-                                         'reseau': s.get('network'), 'langue_origine': (s.get('originalLanguage') or {}).get('name'), 'episodes': []})
+                                         'reseau': s.get('network'), 'langue_origine': (s.get('originalLanguage') or {}).get('name'),
+                                         'genres': list(s.get('genres') or []) or None, 'episodes': []})
         x['episodes'].append({'s': e.get('seasonNumber'), 'e': e.get('episodeNumber'), 'titre': e.get('title'),
                               'premiere_diffusion_utc': e.get('airDateUtc'), 'date_origine': e.get('airDate'),
                               'possede': bool(e.get('hasFile')), 'suivi': bool(e.get('monitored'))})
+    for sid, x in par.items():
+        saison = max((y['s'] or 0) for y in x['episodes'])
+        try:
+            x['fin_de_saison'] = {'saison': saison, 'date': fin_de_saison(sonarr('GET', '/episode?seriesId=%d' % sid), saison)}
+        except Exception:
+            x['fin_de_saison'] = {'saison': saison, 'date': None}
     return sorted(par.values(), key=lambda x: min((y['premiere_diffusion_utc'] or '9') for y in x['episodes']))
+
+
+# ------------------------------------------------------------------------------------------------ vue « Tout » (sorties-calendrier-20261225)
+def listes_semaine(portail, cache, maintenant=None):
+    """Films au cinéma et à venir, séries en vogue : listes de la base de films relues au plus une fois par semaine (4 requêtes).
+    -> (cache à jour, nombre de requêtes)."""
+    t = maintenant or time.time()
+    if cache and t - cache.get('_t', 0) < SEMAINE:
+        return cache, 0
+    out, n = {'_t': t, 'au_cinema': [], 'a_venir': [], 'series': []}, 0
+    for cle, ch in (('au_cinema', '/api/v2/Search/movie/nowplaying/0/20'), ('a_venir', '/api/v2/Search/movie/upcoming/0/40'),
+                    ('series', '/api/v2/Search/tv/trending/0/20'), ('series', '/api/v2/Search/tv/popular/0/20')):
+        try:
+            lot = portail.get(ch) or []; n += 1
+        except Exception as e:
+            L('liste %s illisible (%s)' % (ch, type(e).__name__)); continue
+        for x in lot:
+            i = x.get('id')
+            if i and i not in [y['id'] for y in out[cle]]:
+                out[cle].append({'id': i, 'titre': x.get('title'), 'date': (x.get('releaseDate') or x.get('firstAired') or '')[:10] or None,
+                                 'statut': x.get('status')})
+    return out, n
+
+
+def fiche_serie_monde(x, aujourdhui=None):
+    """Fiche d'une série de la base de films -> {statut, reseau, certification, saison, prochain, fin_de_saison} ou None si elle n'est pas
+    en cours de diffusion (aucun épisode de J-14 à J+120). Pure."""
+    a = aujourdhui or datetime.date.today()
+    eps = []
+    for sr in x.get('seasonRequests') or []:
+        for e in sr.get('episodes') or []:
+            d = jour(e.get('airDate'))
+            if d:
+                eps.append((d, sr.get('seasonNumber'), e.get('episodeNumber')))
+    proches = [e for e in eps if -14 <= (e[0] - a).days <= JOURS_SERIES]
+    if not proches:
+        return None
+    saison = max(e[1] for e in proches)
+    futurs = sorted(e for e in eps if e[0] >= a)
+    return {'genres': [g.get('name') if isinstance(g, dict) else g for g in x.get('genres') or [] if g] or None,
+            'statut': x.get('status'), 'reseau': (x.get('network') or {}).get('name') if isinstance(x.get('network'), dict) else x.get('network'),
+            'certification': x.get('certification') or None, 'saison': saison,
+            'prochain': {'date': futurs[0][0].isoformat(), 's': futurs[0][1], 'e': futurs[0][2]} if futurs else None,
+            'fin_de_saison': max(e[0] for e in eps if e[1] == saison).isoformat()}
+
+
+def series_monde(portail, listes, cache, max_fiches=MAX_SERIES, maintenant=None):
+    """Séries en cours de diffusion de la vue « Tout » ; fiche relue au plus une fois par semaine. -> (liste, requêtes)."""
+    t = maintenant or time.time()
+    out, n = [], 0
+    for s in listes.get('series') or []:
+        c = cache.get(str(s['id']))
+        if (not c or t - c.get('_t', 0) >= SEMAINE or ('genres' not in c and not c.get('hors_diffusion'))) and n < max_fiches and not SIMULER:
+            try:
+                c = dict(fiche_serie_monde(portail.get('/api/v2/Search/tv/moviedb/%d' % s['id']) or {}) or {'hors_diffusion': True}, _t=t); n += 1
+                cache[str(s['id'])] = c
+            except Exception as e:
+                L('série %s illisible (%s)' % (s['id'], type(e).__name__)); continue
+        if c and not c.get('hors_diffusion'):
+            out.append(dict({'tmdb_tv': s['id'], 'titre': s.get('titre')}, **{k: v for k, v in c.items() if k != '_t'}))
+    return sorted(out, key=lambda x: (x.get('prochain') or {}).get('date') or '9999'), n
+
+
+def certification_fr(radarr_film, cache_film, lookup=None):
+    """Classification française (pays de classification de Radarr : « fr »). Film suivi par Radarr : sans coût ; sinon fiche de Radarr
+    (lookup), gardée 30 jours dans le cache. -> (valeur ou '', requête faite ?)."""
+    if radarr_film is not None and radarr_film.get('certification') is not None:
+        return radarr_film.get('certification') or '', False
+    c = (cache_film or {}).get('certification') or {}
+    if c.get('_t') and time.time() - c['_t'] < 30 * 86400:
+        return c.get('fr') or '', False
+    if lookup is None:
+        return c.get('fr') or '', False
+    return (lookup() or {}).get('certification') or '', True
 
 
 # ------------------------------------------------------------------------------------------------ passage
@@ -209,6 +317,13 @@ def passage(max_fiches=MAX_FICHES):
     att = attendus(radarr)
     portail = Portail()
     lus = 0
+    listes, n_listes = (lire(LISTES, {}), 0) if SIMULER else listes_semaine(portail, lire(LISTES, {}))
+    for cle, pq in (('au_cinema', 'au-cinema'), ('a_venir', 'a-venir')):
+        for x in listes.get(cle) or []:
+            e = att.setdefault(x['id'], {'pourquoi': [], 'radarr': None, 'titre': x.get('titre')})
+            if pq not in e['pourquoi']:
+                e['pourquoi'].append(pq)
+    n_cert = 0
     films = []
     for tmdb, x in sorted(att.items(), key=lambda kv: ('attendu' not in kv[1]['pourquoi'], 'ma-liste' not in kv[1]['pourquoi'], kv[0])):
         c = cache.get(str(tmdb))
@@ -217,6 +332,12 @@ def passage(max_fiches=MAX_FICHES):
             dates = [jour(d) for ty in (c.get('par_pays') or {}).values() for ds in ty.values() for d in ds]
             proche = any(d and abs((d - datetime.date.today()).days) <= 120 for d in dates)
             frais = time.time() - c.get('_t', 0) < (3 if proche else 14) * 86400
+            if 'genres' not in c:                        # chantiers-fond-20261225 : genres ajoutés au cache ; ceux de Radarr d'abord (sans requête)
+                g = genres_connus(x.get('radarr'))
+                if g:
+                    c['genres'] = g; cache[str(tmdb)] = c
+                else:
+                    frais = False                        # sinon relu à la prochaine fiche (budget MAX_FICHES par passage)
         if not frais and lus < max_fiches and not SIMULER:
             try:
                 c = dict(dates_par_pays(portail.film(tmdb) or {}), _t=time.time())
@@ -226,7 +347,14 @@ def passage(max_fiches=MAX_FICHES):
                 L(f'{tmdb} : fiche illisible ({type(e).__name__})')
         if not c:
             continue
+        if not SIMULER and n_cert < max_fiches:
+            v, req = certification_fr(x.get('radarr'), c, lambda: radarr('GET', '/movie/lookup/tmdb?tmdbId=%d' % tmdb))
+            n_cert += req
+            c['certification'] = {'fr': v or None, 'us': None, '_t': time.time() if req else (c.get('certification') or {}).get('_t', time.time())}
+            cache[str(tmdb)] = c
         f = fiche_monde(c, x.get('radarr'))
+        f['certification'] = {k: v for k, v in (c.get('certification') or {}).items() if k != '_t'} or None
+        f['genres'] = c.get('genres') or genres_connus(x.get('radarr')) or None
         films.append(dict({'tmdb': tmdb, 'titre': x.get('titre') or c.get('titre') or (x.get('radarr') or {}).get('title'),
                            'annee': x.get('annee') or c.get('annee'), 'pourquoi': x['pourquoi'], 'saga': x.get('saga')}, **f))
     ecrire(CACHE, cache)
@@ -234,14 +362,20 @@ def passage(max_fiches=MAX_FICHES):
         ser = series(sonarr)
     except Exception as e:
         L(f'séries illisibles ({type(e).__name__})'); ser = []
+    cs = lire(CACHE_SERIES, {})
+    ser_monde, n_ser = series_monde(portail, listes, cs, 0 if SIMULER else MAX_SERIES)
+    if not SIMULER:
+        ecrire(LISTES, listes); ecrire(CACHE_SERIES, cs)
     films.sort(key=lambda f: ((f.get('peut_exister') or {}).get('date') or '9999', f['titre'] or ''))
     doc = {'genere': datetime.datetime.now().isoformat(timespec='seconds'),
            'explication': "Dates de la base de films, tous pays. « peut_exister » = première sortie numérique ou physique dans le monde : "
                           "une version en bonne qualité peut paraître dès ce jour-là. Indication seulement : la veille des nouveautés constate.",
-           'films': films, 'series': ser}
+           'films': films, 'series': ser, 'series_monde': ser_monde,
+           'classification': "française (Radarr) ; américaine non disponible", 'fenetre_series_jours': JOURS_SERIES}
     ecrire(MONDE, doc)
     bloques = [f for f in films if (f.get('radarr') or {}).get('bloque')]
-    L(f'monde : {len(films)} film(s), {len(ser)} série(s) ; {lus} fiche(s) lue(s) ; {len(bloques)} film(s) que Radarr juge pas encore disponibles '
+    L(f'coût : {lus} fiche(s) de films, {n_listes} liste(s), {n_ser} fiche(s) de séries, {n_cert} classification(s) (Radarr)')
+    L(f'monde : {len(films)} film(s), {len(ser)} série(s) suivie(s), {len(ser_monde)} série(s) en diffusion ; {lus} fiche(s) lue(s) ; {len(bloques)} film(s) que Radarr juge pas encore disponibles '
       f'alors qu\'une sortie numérique ou physique a déjà eu lieu dans le monde')
     return doc
 

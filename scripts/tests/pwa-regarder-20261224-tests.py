@@ -11,6 +11,7 @@ APP = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path
 TMP = tempfile.mkdtemp(prefix="pwa-regarder-")
 os.environ["LIENS_ETAT"] = os.path.join(TMP, "liens.json")
 os.environ["VERSIONS_REELLES"] = os.path.join(TMP, "reelles.json")
+os.environ["VERSIONS_REELLES_DETAIL"] = os.path.join(TMP, "detail.json")   # lot G (audit E6) : gain nommé
 sys.path.insert(0, os.path.abspath(APP))
 OK = KO = 0
 
@@ -51,7 +52,7 @@ print("2. remux sur le disque, aucun relevé")
 CIBLES[10] = {"arr_id": 5, "nom": "Dune", "actuelles": [version()]}
 d = R.vue(10)
 l0 = d["versions"][0]
-verifier("une ligne, possédée, par défaut, sceau", len(d["versions"]) == 1 and l0["possedee"] and l0["defaut"] and l0["meilleure"])
+verifier("une ligne, possédée, par défaut ; sans relevé, pas de sceau (audit E2)", len(d["versions"]) == 1 and l0["possedee"] and l0["defaut"] and not l0["meilleure"])
 verifier("image : 4K · Dolby Vision FEL · copie intégrale du disque", l0["image"] == "4K · Dolby Vision FEL · copie intégrale du disque")
 verifier("son : TrueHD Atmos sans perte, langues", l0["son"] == "TrueHD Atmos · sans perte · VF + VO")
 verifier("état en un mot : Sur le disque", l0["etat"] == "Sur le disque")
@@ -75,6 +76,7 @@ ecrire(os.environ["LIENS_ETAT"], {"titres": {"film:6": {"etat": "introuvable", "
 verifier("état : lien perdu, recherche en cours", R.vue(11)["versions"][0]["etat"] == "Lien perdu, recherche en cours")
 
 print("5. relevé : meilleure version existante, IMAX de streaming à côté du remux")
+ecrire(os.environ["VERSIONS_REELLES_DETAIL"], {"films": {"11": {"versions": [{"proposable": True, "ecart": "couche complète FEL", "comparaison": {"image": "mieux"}}]}}})
 ecrire(os.environ["VERSIONS_REELLES"], {"films": {"10": {"releve": "2026-12-24", "meilleure": {"texte": "2160p REMUX DV FEL TrueHD Atmos", "prenable": None},
                                                          "imax": {"texte": "IMAX 2160p WEB-DL DV DDP Atmos", "disque": False, "prenable": True},
                                                          "mieux_que_possede": False, "meilleure_fr": {"texte": "2160p REMUX MULTI"}},

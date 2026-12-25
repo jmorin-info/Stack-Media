@@ -1,0 +1,15 @@
+[Unit]
+Description=Fonctions de la page : sagas, calendrier des sorties, reprises, ce soir et prêt pour ce soir, santé, fiches enrichies, images en paysage, plan d'espace (relevé local de Radarr et Sonarr, puis calcul sans réseau) (fonctions-20261225)
+Documentation=file:///srv/media-stack/plan/fonctions-20261225/FONCTIONS-DONNEES.md
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/fonctions/releve.py --appliquer
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/fonctions/vus_anciens.py --appliquer
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/fonctions/fonctions.py --appliquer
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/fonctions/images.py --appliquer
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/fonctions/espace.py --appliquer
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=10min

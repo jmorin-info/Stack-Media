@@ -19,6 +19,11 @@ usage : python3 -I bazarr-films-vo.py --etat | --simuler [--n N] | --appliquer [
 import json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib_commun as lc
+try:                                                             # ia-autour-20261225 : la décision est DITE (journal de nuit), jamais devinée
+    sys.path.append('/srv/media-stack/scripts/intelligence'); import journal_ecrire as JE
+except Exception:                                                # le journal ne doit jamais empêcher la tâche de tourner
+    class JE:
+        decision = staticmethod(lambda *a, **k: False)
 
 DOSSIER = os.environ.get("BAZARR_VO_ETAT", "/var/lib/media-bazarr-vo")
 ETAT = DOSSIER + "/etat.json"
@@ -130,7 +135,7 @@ def candidats(films_radarr, films_bazarr, etat, rangs, maintenant=None):
         if d.get("t") and maintenant - d["t"] < RELANCE_J * 86400:
             cpt["attente"] += 1; continue
         palier, rang = rangs.get(int(f.get("tmdbId") or 0), (2, 0))
-        out.append({"id": f["id"], "titre": "%s (%s)" % (f.get("title"), f.get("year")), "palier": palier, "rang": rang,
+        out.append({"id": f["id"], "tmdb": f.get("tmdbId"), "titre": "%s (%s)" % (f.get("title"), f.get("year")), "palier": palier, "rang": rang,
                     "ajoute": f.get("added") or "", "essais": d.get("essais", 0)})
     out.sort(key=lambda x: (x["palier"], x["rang"], x["essais"], [-ord(c) for c in x["ajoute"]]))
     return out, cpt
@@ -185,6 +190,8 @@ def passage(simuler, n, maintenant=None):
         sauver(etat)
         if ok:
             trouves.append(x["titre"])
+            JE.decision("sous-titres", "sous_titres_trouves", "langue", "il manquait des sous-titres français",
+                        ("film-%s" % x["tmdb"]) if x.get("tmdb") else "film-r%s" % x["id"], titre=x["titre"], langue="fre")
         log("  %s [%s] : %s%s" % (x["titre"], ("bientôt", "Ma liste", "reste")[x["palier"]], "TROUVÉ" if ok else "rien pour l'instant",
                                    "" if res == "ok" or ok else " [" + res + "]"))
         if i < min(n, len(cand)) - 1:

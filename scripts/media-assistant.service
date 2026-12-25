@@ -14,6 +14,10 @@ Environment=ASSISTANT_BESOIN_VRAM_MIO=10800
 Environment=ASSISTANT_KEEP_ALIVE=30s
 Environment=ASSISTANT_DELAI=15
 Environment=ASSISTANT_SOCK=/run/media-assistant/relais.sock
+# ia-autour-20261225 : mesures du relais (journal borné 3 x 512 Kio + compteur par jour, sans texte) : la sortie normale est coupée (drop-in 60-)
+Environment=ASSISTANT_MESURES=/var/lib/media-assistant
+StateDirectory=media-assistant
+StateDirectoryMode=0750
 # copie installee de scripts/media-assistant-relais.py (/srv/media-stack est en 0700 : illisible pour l'utilisateur media)
 ExecStart=/usr/bin/python3 -I /usr/local/lib/media-assistant/media-assistant-relais.py
 # dossier de la socket : garde son inode d'un redemarrage a l'autre (il est monte dans media-demandes)

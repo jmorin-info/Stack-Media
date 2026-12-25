@@ -8,7 +8,7 @@ existante media-kodi-biblio (ligne « Delete » dans data/biblio-file.jsonl, fic
 
 Suppression (« Vu, à supprimer ? ») : uniquement sur appui explicite, titre par titre (ou sélection + confirmation), revalidée côté serveur :
   - le titre doit figurer dans la proposition du moment (vu, terminé depuis N jours, non gardé) ;
-  - Radarr/Sonarr DELETE avec deleteFiles=true : les fichiers vont dans la CORBEILLE de l'Arr (30 jours, /data/library/.corbeille/*),
+  - Radarr/Sonarr DELETE avec deleteFiles=true : les fichiers vont dans la CORBEILLE de l'Arr (corbeille.JOURS = 14 jours depuis le 25/12, /data/library/.corbeille/*),
     jamais de suppression directe de fichier ici ;
   - chemins admis : pool WD (/data/library/movies|tv) ; Trident (/data/trident/films|series) seulement si le réglage « trident » est activé ;
     jamais « Dossier privé 1 », « Photos », disque USB, chemin avec « .. ».
@@ -17,6 +17,13 @@ Séries en pause : série commencée, sans lecture depuis 60 j -> « Reprendre �
 (Sonarr monitored=false, rien supprimé, « Reprendre le suivi » remet monitored=true). Jamais automatique.
 Réglages : data/biblio-reglages.json (jours_film, jours_serie, jours_abandon, trident)."""
 import datetime, json, os, re, sys, threading, time
+try:   # pwa-suite-20261224 : délai de la corbeille (14 jours), lu à un seul endroit (corbeille.py)
+    import corbeille
+except ImportError:   # module chargé par son chemin (essais) : corbeille.py est à côté
+    import importlib.util as _iu, os as _os
+    _sp = _iu.spec_from_file_location("corbeille", _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "corbeille.py"))
+    corbeille = _iu.module_from_spec(_sp)
+    _sp.loader.exec_module(corbeille)
 
 E = os.environ
 CTX = {}
@@ -159,10 +166,28 @@ def fond():
 
 
 # ---------------------------------------------------------------- statistiques
-def stats():
+def _vues(qui):
+    """Donnée commune « vu » du profil (vues.de) ; None : ancien calcul."""
+    V = sys.modules.get("vues")
+    try:
+        return V.de(qui) if V and qui else None
+    except Exception as e:
+        print("bilan (vus) : %s" % type(e).__name__, flush=True)
+        return None
+
+
+def stats(qui=None):
+    """Chiffres du Bilan. qui : profil de données (chaque adulte voit les siens, lot Cohérence 1.5) ; None : toute la maison."""
     r = _lire(RELEVE, {})
-    if not r.get("maj"):
+    V = _vues(qui)
+    if not r.get("maj") and not V:
         return {"pret": False}
+    fy = sys.modules.get("foyer")
+    if qui is not None and fy:      # relevé de la télé : à son propriétaire (règles du foyer, sinon Parent)
+        num = lambda v: int(v) if str(v or "").isdigit() else 0
+        a_lui = {s["id"]: fy.proprietaire_defaut("tv", num(s.get("tmdb"))) == qui for s in r.get("series") or []}
+        r = dict(r, films=[x for x in r.get("films") or [] if x.get("vu") and fy.proprietaire_defaut("movie", num(x.get("tmdb"))) == qui],
+                 episodes=[e for e in r.get("episodes") or [] if a_lui.get(e.get("s"), qui == "parent")])
     a = datetime.date.today()
     lundi = a - datetime.timedelta(days=a.weekday())
     semaines = [{"debut": (lundi - datetime.timedelta(weeks=i)).isoformat(), "libelle": court(lundi - datetime.timedelta(weeks=i)), "films": 0, "episodes": 0, "heures": 0.0}
@@ -191,17 +216,78 @@ def stats():
             for k, v in (x.get("q") or {}).items():
                 parts[k] += 1 if v else 0
             parts[x.get("prov") if x.get("prov") in ("A", "H", "U") else "H"] += 0 if x.get("prov") == "?" else 1
+    # pwa-suite-20261224 (cohérence, constat 9) : UNE source pour les comptes de visionnage, celle du Bilan annuel et du récap
+    # (retro.evenements : journal mesuré de la station + relevé Kodi reconstitué, sans doublon). Le relevé seul comptait chaque titre
+    # une fois, à sa dernière date, et s'arrête quand la box est en pause.
+    rt = sys.modules.get("retro")
+    source = "releve"
+    if rt and hasattr(rt, "evenements"):
+        try:
+            neuf = {k: {"films": 0, "episodes": 0, "heures": 0.0} for k in idx}
+            evs = [e for e in rt.evenements()[0] if qui is None or (e.get("qui") or "parent") == qui]
+            for e in evs:
+                lu = (e["date"] - datetime.timedelta(days=e["date"].weekday())).isoformat()
+                if lu in neuf and not e.get("marque"):
+                    neuf[lu]["films" if e["type"] == "movie" else "episodes"] += 1 if e.get("compte", True) else 0
+                    neuf[lu]["heures"] += (e.get("min") or 0) / 60
+            for k, v in neuf.items():
+                idx[k].update(v)
+            source = "journal"
+        except Exception as x:
+            try:
+                log("bilan : semaines depuis le relevé seul (%s)" % type(x).__name__)
+            except Exception:
+                pass
+    tot = None
+    if source == "journal":   # audit E8 : mêmes événements pour les totaux et les semaines (plus de 42 contre 64)
+        try:
+            # lot Cohérence (1.3) : l'UNION sans doublon du journal et du relevé (un épisode vu deux fois compte une fois), plus jamais le plus grand des deux
+            nom_id = {str(s.get("titre") or "").lower(): str(s.get("tmdb") or "") for s in r.get("series") or []}
+            ser = {s["id"]: str(s.get("tmdb") or s.get("titre") or "") for s in r.get("series") or []}
+            fvus, evus, der = set(), {}, {}
+            for i, e in enumerate(evs):
+                if e["type"] == "movie":
+                    fvus.add(str(e.get("tmdb") or e.get("titre") or i))
+                elif e["type"] == "episode":
+                    k = str(e.get("serie_tmdb") or nom_id.get(str(e.get("serie") or "").lower()) or e.get("serie") or "")
+                    evus.setdefault(k, set()).add(tuple(e["se"]) if e.get("se") and e["se"][1] is not None else ("?", i))
+                    der[k] = max(der.get(k, ""), e["date"].isoformat())
+            for x in r.get("films") or []:
+                if x.get("vu"):
+                    fvus.add(str(x.get("tmdb") or x.get("titre")))
+            for e in r.get("episodes") or []:
+                if e.get("vu") and e.get("ep") is not None:
+                    k = ser.get(e["s"], "")
+                    evus.setdefault(k, set()).add((e.get("se"), e["ep"]))
+                    der[k] = max(der.get(k, ""), str(e.get("der") or "")[:10])
+            tot = {"films": len(fvus), "episodes": sum(len(v) for v in evus.values()), "heures": sum((e.get("min") or 0) for e in evs) / 60}
+        except Exception:
+            tot = None
     for s in semaines:
         s["heures"] = round(s["heures"], 1)
+    if tot:                                   # séries en cours : mêmes épisodes vus que le total
+        r = dict(r, series=[dict(s, vus=min(len(evus.get(ser[s["id"]], ())), s["total"]), der=der.get(ser[s["id"]]) or s.get("der")) for s in r.get("series") or []])
     enc = sorted([s for s in r.get("series") or [] if 0 < s["vus"] < s["total"]], key=lambda s: s.get("der") or "", reverse=True)
     tg = sum(genres.values()) or 1
-    return {"pret": True, "maj": r["maj"], "heures_total": round(total_min / 60), "films_vus": sum(1 for x in r.get("films") or [] if x.get("vu")),
-            "episodes_vus": sum(1 for e in r.get("episodes") or [] if e.get("vu")), "semaines": semaines,
-            "heures_12s": round(sum(s["heures"] for s in semaines), 1),
+    fv, evv = sum(1 for x in r.get("films") or [] if x.get("vu")), sum(1 for e in r.get("episodes") or [] if e.get("vu"))
+    ht = round(total_min / 60)
+    if tot:
+        fv, evv, ht = tot["films"], tot["episodes"], round(tot["heures"])
+    ht = max(ht, round(sum(s["heures"] for s in semaines)))
+    ec = [{"titre": s["titre"], "tmdb": int(s["tmdb"]) if s["tmdb"].isdigit() else 0, "vus": s["vus"], "total": s["total"], "reste": s["total"] - s["vus"],
+           "der": court(jour(s["der"])) if jour(s["der"]) else ""} for s in enc[:12]]
+    if V:                                     # contrat « vus » : la donnée commune fait foi pour les totaux et les séries en cours
+        T = V["totaux"]
+        fv, evv, ht = T["films_vus"], T["episodes_vus"], round((T.get("temps_s") or 0) / 3600)
+        L = sorted((s for s in V["series"].values() if not s.get("finie") and s.get("presents")), key=lambda s: -(s.get("quand") or 0))
+        ec = [{"titre": s.get("titre") or "", "tmdb": s.get("tmdb") or 0, "vus": s.get("vus_presents") or 0, "total": s["presents"], "reste": s["presents"] - (s.get("vus_presents") or 0),
+               "der": court(datetime.date.fromtimestamp(s["quand"])) if s.get("quand") else "", "suite": (s.get("prochain") or {}).get("libelle") or ""} for s in L[:12]]
+    return {"pret": True, "maj": V["maj"] if V else r["maj"], "heures_total": ht, "films_vus": fv,
+            "episodes_vus": evv, "semaines": semaines,
+            "heures_12s": round(sum(s["heures"] for s in semaines), 1), "source_semaines": source,
             "genres": [{"nom": g, "pct": round(100 * n / tg)} for g, n in sorted(genres.items(), key=lambda kv: -kv[1])[:8]],
             "parts": {k: (round(100 * v / n90) if n90 else 0) for k, v in parts.items()}, "n90": n90,
-            "en_cours": [{"titre": s["titre"], "tmdb": int(s["tmdb"]) if s["tmdb"].isdigit() else 0, "vus": s["vus"], "total": s["total"], "reste": s["total"] - s["vus"],
-                          "der": court(jour(s["der"])) if jour(s["der"]) else ""} for s in enc[:12]]}
+            "en_cours": ec}
 
 
 # ---------------------------------------------------------------- séries en pause (abandonnées ?)
@@ -215,7 +301,11 @@ def series_pause():
             k = eps.setdefault(e["s"], (0, 0))
             eps[e["s"]] = max(k, (e.get("se") or 0, e.get("ep") or 0))
     sortie, arretees = [], []
+    V = _vues("parent")
     for s in r.get("series") or []:
+        v = V["series"].get(int(s["tmdb"]) if str(s["tmdb"]).isdigit() else 0) if V else None
+        if v:                                 # mêmes comptes que la fiche
+            s = dict(s, vus=v.get("vus_presents") or 0, total=v.get("presents") or s["total"], der=datetime.date.fromtimestamp(v["quand"]).isoformat() if v.get("quand") else s.get("der"))
         tmdb = int(s["tmdb"]) if str(s["tmdb"]).isdigit() else 0
         cle = "tv:%d" % tmdb
         t = son.get(tmdb)
@@ -302,7 +392,7 @@ def menage():
 
 
 def _supprimer(genre, t, source):
-    """Suppression par l'Arr (corbeille 60 j) + ligne « Delete » pour la file Kodi. Aucun fichier supprimé directement."""
+    """Suppression par l'Arr (corbeille corbeille.JOURS) + ligne « Delete » pour la file Kodi. Aucun fichier supprimé directement."""
     principal = sys.modules.get("__main__")
     arr = CTX["arr"]
     fichiers = principal.fichiers_titre(genre, t) if principal and hasattr(principal, "fichiers_titre") else []
@@ -320,7 +410,7 @@ def _supprimer(genre, t, source):
         with open(FILE_BIBLIO, "a", encoding="utf-8") as f:
             f.write(json.dumps({"t": int(time.time()), "genre": genre, "ev": "Delete", "tmdb": t.get("tmdbId"), "dossier": t.get("path"),
                                 "nouveaux": [], "anciens": fichiers, "upgrade": False}, ensure_ascii=False) + "\n")
-    CTX["journaliser"](source, genre, "%s (%s)" % (t.get("title"), t.get("year")), "supprimé (corbeille %s 60 j)" % ("Radarr" if genre == "movie" else "Sonarr"))
+    CTX["journaliser"](source, genre, "%s (%s)" % (t.get("title"), t.get("year")), "supprimé (corbeille %s %d j)" % ("Radarr" if genre == "movie" else "Sonarr", corbeille.JOURS))
     try:      # notes-20261222 : journal des suppressions (« Supprimé le JJ/MM », « Le remettre »)
         sys.modules["notes"].enregistrer_suppression(genre, t.get("tmdbId"), t.get("title"), t.get("year"), CTX["portail"]._affiche_arr(t), source)
     except Exception:
@@ -337,12 +427,12 @@ def supprimer(genre, tmdb):
         if not t or not _admis(t.get("path"), reglages()):
             return False, "Chemin non admis : rien n'a été supprimé."
         if (t.get("path") or "").startswith("/data/trident/"):   # REVUE-CODE M-4 (registre-20261219)
-            return False, ("« %s » est sur le disque Trident : sa corbeille Radarr/Sonarr est sur un autre disque (copie complète puis effacement "
+            return False, ("« %s » est sur le disque Trident : sa corbeille est sur un autre disque (copie complète puis effacement "
                            "définitif à 30 jours). Rien n'a été supprimé ; à faire à la main si tu le veux vraiment." % prop["titre"])
         _supprimer(genre, t, "web-menage")
     CTX["portail"]._MEMO.pop("menage", None)
-    return True, "« %s » supprimé de %s (fichiers dans la corbeille 30 jours). La fiche Kodi sera retirée à la prochaine minute calme." % (
-        prop["titre"], "Radarr" if genre == "movie" else "Sonarr")
+    return True, "« %s » supprimé de %s (fichiers dans la corbeille %s). Sa fiche sera retirée de la box à la prochaine minute calme." % (
+        prop["titre"], "la médiathèque", corbeille.phrase())
 
 
 # ---------------------------------------------------------------- actions (POST /w/action) : -> dict ou None
@@ -366,7 +456,7 @@ def action(c, profil):
         return {"ok": True, "message": "Réglage enregistré." + (" Les films et séries du Trident (fichiers réels) seront aussi proposés." if R["trident"] else "")}
     genre = c.get("type")
     if genre not in ("movie", "tv") or not str(c.get("tmdb", "")).isdigit():
-        return {"ok": False, "message": "requête invalide"}
+        return {"ok": False, "message": "Cette demande n'a pas été comprise."}
     tmdb, cle = int(c["tmdb"]), "%s:%s" % (genre, c["tmdb"])
     if a == "menage_supprimer":
         if c.get("confirme") is not True:
@@ -374,7 +464,8 @@ def action(c, profil):
         try:
             ok, msg = supprimer(genre, tmdb)
         except Exception as e:
-            ok, msg = False, "Échec : %s" % (e if isinstance(e, CTX["Erreur"]) else type(e).__name__)
+            log("ménage, suppression %s %s : %s" % (genre, tmdb, e if isinstance(e, CTX["Erreur"]) else type(e).__name__))
+            ok, msg = False, "La médiathèque ne répond pas : rien n'a été supprimé."
         return {"ok": ok, "refuse": not ok, "message": msg}
     with _CHOIX_V:
         ch = choix()
@@ -387,7 +478,7 @@ def action(c, profil):
         elif a in ("pause_arreter", "pause_resuivre"):
             t = next((x for x in CTX["dispo"].titres_arr("tv") if x.get("tmdbId") == tmdb), None)
             if not t:
-                return {"ok": False, "message": "Série introuvable dans Sonarr."}
+                return {"ok": False, "message": "Série introuvable dans la médiathèque."}
             s = CTX["arr"]("tv", "series/%d" % t["id"])
             s["monitored"] = a == "pause_resuivre"
             CTX["arr"]("tv", "series/%d" % t["id"], "PUT", s)
@@ -409,7 +500,7 @@ def action(c, profil):
 def sante():
     def f():
         n, txt = 0, []
-        for genre, nom in (("movie", "Radarr"), ("tv", "Sonarr")):
+        for genre, nom in (("movie", "films"), ("tv", "séries")):   # lot « erreurs et mots » : pas de nom d'outil dans le texte
             try:
                 h = [x for x in CTX["arr"](genre, "health") or [] if x.get("type") in ("warning", "error")]
             except Exception:
@@ -424,10 +515,14 @@ def sante():
 def bilan(profil):
     if profil == "enfants":
         return {"absent": True}
+    fy = sys.modules.get("foyer")
+    qui = fy.donnees(profil) if fy else "parent"
+    if fy and qui != profil and fy.connu(profil) and not fy.enfant(profil):
+        qui = profil                          # ?profil=camille sans en-tête : son bilan, pas celui de Parent
     def f():
         pause, arretees = series_pause()
-        return {"stats": stats(), "pause": pause, "arretees": arretees, "sante": sante(), "maj": int(time.time())}
-    return CTX["portail"].memo("bilan", 120, f)
+        return {"stats": stats(qui), "pause": pause, "arretees": arretees, "sante": sante(), "maj": int(time.time())}
+    return CTX["portail"].memo("bilan:" + qui, 120, f)          # lot Cohérence (1.5) : un cache PAR profil
 
 
 def menage_page(profil):

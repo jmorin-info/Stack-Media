@@ -9,7 +9,7 @@ const css=`
 .opt.garde.grise{opacity:.6}
 .opt.garde button.sec{background:transparent}
 .opt.garde .btns{display:flex;flex-direction:column;gap:6px;margin-top:4px}
-.gst{font-size:.78rem;color:var(--dim);white-space:nowrap}
+.gst{font-size:12px;color:var(--dim);white-space:nowrap}
 .ep .bt button.gk{min-width:44px}
 .eps>.opt.garde{margin:2px 0 8px}
 .eps>.opt.garde h4{text-transform:none;letter-spacing:0;font-size:1rem;color:var(--txt)}
@@ -55,7 +55,7 @@ function carte(s,c){
     if(e==="aucun"){
       h=`<div class="n">Copie à l'identique sur le disque de la station${taille?` (${taille})`:""}. Lecture sans Internet ni attente aux sauts. Les mises à niveau restent automatiques.</div>`
         +(s.trident?`<div class="n sub">Série du disque de la maison : chaque épisode est copié sur ce disque, au même endroit ; l'état vu et la reprise ne bougent pas. La station garde toujours de la place libre sur ce disque et signale les épisodes qui attendront.</div>`:"")
-        +(s.trident_film?`<div class="n sub">Le fichier sera rangé sur le disque de la station : la fiche Kodi est refaite, l'état vu et la reprise sont conservés.</div>`:"")
+        +(s.trident_film?`<div class="n sub">Le fichier sera rangé sur le disque de la station : la fiche de la box est refaite, l'état vu et la reprise sont conservés.</div>`:"")
         +(s.place_txt?`<div class="n sub">Place disponible : ${esc(s.place_txt)}${s.place_suffisante===false?" : insuffisante pour ce titre":""}</div>`:"");
       btn=`<button class="prim" data-g="garder" ${s.place_suffisante===false?"disabled":""}>${esc(titre)}</button>`;
     }else{
@@ -134,7 +134,7 @@ document.addEventListener("click",async ev=>{
   ev.preventDefault();
   const a=b.dataset.g,nom=CTX.titre||"ce titre";
   if(a==="retour"){
-    if(!await confirmerPage("La copie locale part dans la corbeille (30 jours) et le titre redevient un lien AllDebrid.\n\nRevenir au streaming pour « "+nom+" » ?"))return;
+    if(!await confirmerPage("La copie locale part dans la corbeille (14 jours) et le titre redevient un lien de lecture.\n\nRevenir au streaming pour « "+nom+" » ?"))return;
     await poster(CTX,"retour",b);
   }else if(a==="garder-ep"){
     const c=Object.assign({},CTX,{episode:+b.dataset.e});

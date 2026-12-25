@@ -1,0 +1,13 @@
+# fonctions-20261225 : « À voir ensemble » et « Déjà vu » en lot. Dès que la page dépose une décision dans data/ensemble/decisions/ ou data/vus-lot/decisions/,
+# le calcul des fonctions repasse (environ 1 s de calcul, 10 s au plus avec le relevé local) : ensemble.json et « Ce soir » suivent.
+# Retour arrière : scripts/fonctions/installer.sh --retour (ou systemctl disable --now media-fonctions-ensemble.path).
+[Unit]
+Description=À voir ensemble et Déjà vu en lot : recalcul des fonctions de la page quand une décision arrive
+
+[Path]
+PathChanged=/srv/media-stack/config/demandes/data/ensemble/decisions
+PathChanged=/srv/media-stack/config/demandes/data/vus-lot/decisions
+Unit=media-fonctions-calcul.service
+
+[Install]
+WantedBy=paths.target

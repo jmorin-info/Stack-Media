@@ -1,0 +1,10 @@
+[Unit]
+Description=Veille des dates de sortie : 05:35 et 17:35, après les dates mondiales (aucune requête d'indexeur ; 40 séries et 20 fiches de films au plus par passage)
+
+[Timer]
+OnCalendar=*-*-* 05:35:00
+OnCalendar=*-*-* 17:35:00
+RandomizedDelaySec=2min
+
+[Install]
+WantedBy=timers.target

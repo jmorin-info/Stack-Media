@@ -1,0 +1,9 @@
+[Unit]
+Description=Goûts corrigeables : recalcul dès que la page dépose un geste (« pas pour moi », « plus comme ça », « annuler »)
+
+[Path]
+PathChanged=/srv/media-stack/config/demandes/data/intelligence/gouts/decisions
+Unit=media-intelligence-gouts.service
+
+[Install]
+WantedBy=paths.target

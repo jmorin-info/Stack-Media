@@ -11,7 +11,7 @@ Radarr/Sonarr, jamais dans Kodi.
   3. suivi de la file : import automatique si Radarr/Sonarr la jugent meilleure ; sinon (« pas une mise à niveau »), import MANUEL du
      fichier téléchargé (commande ManualImport) : c'est le choix de jmorin, il prime sur le profil ;
   4. l'ancienne version n'est retirée QU'À l'import de la nouvelle, par Radarr/Sonarr eux-mêmes : corbeille de la médiathèque
-     (/srv/media/library/.corbeille, 30 jours). Un fichier RÉEL (disque) n'est jamais traité sans la confirmation explicite donnée à l'écran
+     (/srv/media/library/.corbeille, 14 jours depuis le 25/12). Un fichier RÉEL (disque) n'est jamais traité sans la confirmation explicite donnée à l'écran
      (champ confirme_disque du ticket, exigé par versions.py) ;
   5. vérification après import : nouveau fichier présent, taille cohérente (±15 %), résolution au moins celle annoncée, langue française
      présente si la release l'annonçait ; sinon statut « alerte » + notification + commande de retour ;
@@ -23,7 +23,7 @@ Usage : --etat | --simuler | --appliquer | --retour <id> [--appliquer]
   --simuler : lit tout, n'écrit rien (ni Radarr/Sonarr, ni ticket). --appliquer : traite les tickets (unité media-versions.service).
   --retour <id> : montre (ou avec --appliquer, fait) le retour d'un changement : nouvelle version à la corbeille, ancienne remise en place depuis
   la corbeille, nouvelle analyse du dossier, surveillance d'avant. Journal : config/demandes/data/versions/worker.log."""
-import fcntl, glob, json, os, re, shutil, sys, time, urllib.error
+import fcntl, glob, json, os, re, shutil, sys, time, urllib.error, urllib.parse
 
 RACINE = '/srv/media-stack'
 sys.path.insert(0, RACINE + '/scripts/qualite')
@@ -83,6 +83,8 @@ def maj(t, etat=None, message=None, **k):
         t['message'] = message
     t.update(k)
     t['maj'] = int(time.time())
+    if t.get('guid'):
+        t['guid'] = Q.guid_masque(t['guid'])     # jamais la clé de l'indexeur dans un ticket (dossier lu par la page)
     ecrire_json(os.path.join(FILE, t['id'] + '.json'), t)
     L('%s [%s] %s : %s' % (t['id'], t.get('action'), t.get('etat'), t.get('message', '')))
 
@@ -179,25 +181,26 @@ def norm(n):
 
 def prise(arr, t):
     """POST /release ; si la release n'est plus en mémoire de Radarr/Sonarr : UNE recherche interactive puis nouvel essai."""
-    corps = {'guid': t['guid'], 'indexerId': t['indexerId']}
-    try:
-        arr('POST', '/release', corps, delai=120)
-        return True, 'prise envoyée'
-    except urllib.error.HTTPError as e:
-        if e.code not in (404, 400, 500):
-            raise
+    reel = Q.guid_reel(t['guid'], t.get('indexeur') or ('C411' if t.get('hash') else ''))           # coherence-20261225 : adresse reconstruite en mémoire depuis les secrets, jamais écrite
+    if reel:
+        try:
+            arr('POST', '/release', {'guid': reel, 'indexerId': t['indexerId']}, delai=120)
+            return True, 'prise envoyée'
+        except urllib.error.HTTPError as e:
+            if e.code not in (404, 400, 500):
+                raise
     if t['genre'] == 'movie':
         rel = arr('GET', '/release?movieId=%d' % t['arr_id'], delai=200)
     elif t.get('e'):
         rel = arr('GET', '/release?episodeId=%d' % t['episode_ids'][0], delai=200)
     else:
         rel = arr('GET', '/release?seriesId=%d&seasonNumber=%d' % (t['arr_id'], t['s']), delai=200)
-    r = next((x for x in rel if x.get('guid') == t['guid']), None) or \
+    r = next((x for x in rel if reel and x.get('guid') == reel), None) or \
         next((x for x in rel if norm(x.get('title')) == norm(t['release']) and x.get('indexerId') == t['indexerId']), None)
     if not r:
         return False, 'release introuvable dans une nouvelle recherche (retirée de l\'indexeur ?)'
     arr('POST', '/release', {'guid': r['guid'], 'indexerId': r['indexerId']}, delai=120)
-    t['guid'] = r['guid']
+    t['guid'] = Q.guid_masque(r['guid'])
     return True, 'prise envoyée (après nouvelle recherche)'
 
 
@@ -265,6 +268,46 @@ def verifier(arr, t):
     return not pb, pb, nouveaux
 
 
+ESSAIS_MAX = 3      # erreurs-optimisation-20261225 : trois essais en erreur au plus, puis échec dit à l'utilisateur
+
+
+def correspond(parse, t):
+    """erreurs-optimisation-20261225 : la sortie est-elle bien celle du titre du ticket ? (réponse de /parse de Radarr ou Sonarr)
+    -> (True, '') ou (False, raison). Cas réel : un épisode avec la sortie d'une autre série."""
+    parse = parse or {}
+    if t['genre'] == 'movie':
+        m = parse.get('movie') or {}
+        if not m:
+            return False, 'le nom de la version ne désigne aucun film connu'
+        if int(m.get('id') or -1) != int(t['arr_id']) and str(m.get('tmdbId')) != str(t.get('tmdb')):
+            return False, 'cette version est celle d\'un autre film (%s)' % (m.get('title') or '?')
+        return True, ''
+    se = parse.get('series') or {}
+    if not se:
+        lu = (parse.get('parsedEpisodeInfo') or {}).get('seriesTitle')
+        return False, ('cette version est celle d\'une autre série (« %s »)' % lu) if lu else 'le nom de la version ne désigne aucune série connue'
+    if int(se.get('id') or -1) != int(t['arr_id']):
+        return False, 'cette version est celle d\'une autre série (%s)' % (se.get('title') or '?')
+    pe = parse.get('parsedEpisodeInfo') or {}
+    if t.get('s') not in (None, '') and pe.get('seasonNumber') is not None and int(pe['seasonNumber']) != int(t['s']):
+        return False, 'cette version est d\'une autre saison (S%02d)' % int(pe['seasonNumber'])
+    if t.get('e') not in (None, '') and pe.get('episodeNumbers') and int(t['e']) not in [int(x) for x in pe['episodeNumbers']]:
+        return False, 'cette version est d\'un autre épisode'
+    return True, ''
+
+
+def compter_erreur(t, e):
+    """Une erreur au passage (404 de Radarr/Sonarr…) : nouvel essai, trois au plus, puis échec dit (plus de reprise sans fin)."""
+    t['erreurs'] = int(t.get('erreurs') or 0) + 1
+    quoi = 'erreur %s' % (getattr(e, 'code', None) or type(e).__name__)
+    if t['erreurs'] >= ESSAIS_MAX:
+        maj(t, 'echec', '%s, %d essais : rien n\'a été changé, l\'ancienne version est intacte' % (quoi, t['erreurs']))
+        notifier(t, 'Version choisie : échec', '%s : %s, %d essais ; rien n\'a été changé' % (t.get('titre', ''), quoi, t['erreurs']), 4)
+        return True
+    maj(t, None, '%s : nouvel essai au prochain passage (%d sur %d)' % (quoi, t['erreurs'], ESSAIS_MAX))
+    return False
+
+
 def traiter_prendre(t, radarr, sonarr):
     arr = radarr if t['genre'] == 'movie' else sonarr
     if t.get('simulation'):
@@ -276,6 +319,15 @@ def traiter_prendre(t, radarr, sonarr):
                 return maj(t, 'refuse', 'ticket incomplet (%s)' % k)
         if any(a.get('provenance') == 'H' for a in t.get('actuelles') or []) and not t.get('confirme_disque'):
             return maj(t, 'refuse', 'fichier réel sur le disque sans confirmation à l\'écran : rien n\'est fait')
+        try:
+            okc, pourquoi = correspond(arr('GET', '/parse?title=' + urllib.parse.quote(t['release'])), t)
+        except urllib.error.HTTPError:
+            okc, pourquoi = False, 'le nom de la version n\'a pas pu être lu'
+        if not okc and SIMULER:
+            return L('%s : (simulation) refus : %s' % (t['id'], pourquoi))
+        if not okc:
+            notifier(t, 'Version choisie : refusée', '%s : %s ; rien n\'a été changé' % (t.get('titre', ''), pourquoi), 4)
+            return maj(t, 'refuse', pourquoi + ' : rien n\'a été changé')
         autres = [x for x in actifs() if x['id'] != t['id'] and x.get('cle') == t.get('cle') and x.get('action') == 'prendre' and x.get('etat') != 'demande']
         if autres:
             return maj(t, 'refuse', 'un autre changement de version est déjà en cours pour ce titre')
@@ -361,6 +413,8 @@ def passage():
                 traiter_garder(t)
         except Exception as e:
             L('%s : erreur %s (nouvel essai au prochain passage)' % (t.get('id'), e if isinstance(e, (OSError, ValueError)) else type(e).__name__))
+            if t.get('action') == 'prendre' and not SIMULER:
+                compter_erreur(t, e)
 
 
 # ---------------------------------------------------------------- retour
@@ -382,6 +436,10 @@ def retour(id_, appliquer):
         print('  nouvelle version à mettre à la corbeille : %s' % f.get('relativePath'))
     if not appliquer:
         print('(lecture seule ; ajouter --appliquer pour faire le retour)')
+        return
+    if not anciens or not all(tr for _, tr in anciens):
+        # erreurs-optimisation-20261225 : jamais retirer la version en place si l'ancienne n'est pas sûre de revenir
+        print('  ancienne version absente de la corbeille : retour annulé, rien n\'a été touché')
         return
     titre = arr('GET', ('/movie/%d' if t['genre'] == 'movie' else '/series/%d') % t['arr_id'])
     for f in nouveaux:

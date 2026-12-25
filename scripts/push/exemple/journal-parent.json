@@ -1,0 +1,10 @@
+{"profil": "parent", "genere": 0, "non_lus": 5,
+ "elements": [
+  {"id": "n-ex-probleme", "type": "probleme", "titre": "La médiathèque est arrêtée", "phrase": "La lecture ne marche plus depuis quelques minutes. Rien à faire pour l'instant : la station se relance.", "cle": "panne-lecture", "il_y_a_s": 60, "lu": false, "nombre": 1, "sonnerait": true, "lien": "#notifications"},
+  {"id": "n-ex-episode", "type": "episode", "titre": "Série d'exemple", "phrase": "« Série d'exemple » : saison 2, épisode 8 arrivé.", "cle": "serie-100", "genre": "tv", "tmdb": 100, "il_y_a_s": 120, "lu": false, "nombre": 1, "sonnerait": true, "lien": "#fiche/tv/100"},
+  {"id": "n-ex-sortie", "type": "sortie", "titre": "Film d'exemple", "phrase": "« Film d'exemple » sort en vidéo aujourd'hui.", "cle": "film-200", "genre": "movie", "tmdb": 200, "il_y_a_s": 300, "lu": false, "nombre": 1, "sonnerait": true, "lien": "#fiche/movie/200"},
+  {"id": "n-ex-arrivee", "type": "arrivee", "titre": "Autre film d'exemple", "phrase": "« Autre film d'exemple » est arrivé chez toi.", "cle": "film-300", "genre": "movie", "tmdb": 300, "il_y_a_s": 600, "lu": false, "nombre": 1, "sonnerait": false, "lien": "#fiche/movie/300"},
+  {"id": "n-ex-montees", "type": "montee", "titre": "Meilleures versions", "phrase": "82 titres ont une meilleure version.", "cle": "montees-exemple", "il_y_a_s": 900, "lu": false, "nombre": 82, "sonnerait": false},
+  {"id": "n-ex-lu", "type": "episode", "titre": "Série déjà lue", "phrase": "« Série déjà lue » : épisode arrivé.", "cle": "serie-400", "il_y_a_s": 1000, "lu": true, "nombre": 1, "sonnerait": false, "lien": "#fiche/tv/400"},
+  {"id": "n-ex-ancien", "type": "arrivee", "titre": "Arrivé avant l'activation", "phrase": "Arrivé hier.", "cle": "film-500", "il_y_a_s": 90000, "lu": false, "nombre": 1, "sonnerait": false, "lien": "#fiche/movie/500"}
+ ]}

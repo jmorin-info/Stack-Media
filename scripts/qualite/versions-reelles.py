@@ -21,7 +21,7 @@ usage :
   versions-reelles.py --appliquer [--films N] [--ids 1,2] [--fond]   relevé réel (lecture seule chez les indexeurs)
   versions-reelles.py --constat                             réécrit CONSTAT.md et page.json depuis index.json (aucune requête)
   versions-reelles.py --etat"""
-import datetime, json, os, re, sqlite3, subprocess, sys, time
+import collections, datetime, json, os, re, sqlite3, subprocess, sys, time
 
 RACINE = '/srv/media-stack'
 sys.path.insert(0, RACINE + '/scripts/qualite')
@@ -116,7 +116,7 @@ def analyser(film, r):
     ed = Q.edition_fine(r['title'])
     # « utilisable » = existe vraiment pour CE film et n'est pas proscrite ; le hash n'est pas exigé : certains indexeurs ne le publient
     # pas dans leurs résultats (il n'est connu qu'à la prise) : la version existe, seule sa présence dans le cache reste inconnue.
-    utilisable = (r.get('protocol') == 'torrent' and q['name'] not in QUALITES_EXCLUES + QUALITES_SALLE and not (noms & Q.PROSCRITS)
+    utilisable = (r.get('protocol') == 'torrent' and q['name'] not in QUALITES_EXCLUES + QUALITES_SALLE and not Q.proscrite(r)
                   and not any(('smaller than' in x or 'larger than' in x) for x in r.get('rejections', []))
                   and not (r.get('tmdbId') and film.get('tmdbId') and r['tmdbId'] != film['tmdbId'])
                   and not (r.get('mappedMovieId') and r['mappedMovieId'] != film['id']))
@@ -124,8 +124,12 @@ def analyser(film, r):
             'qualite': q['name'], 'res': q.get('resolution') or 0, 'tier': tier, 'dv': dv, 'son': Q.rang_audio_release(r['title']),
             'langues': sorted(langs) + (['?'] if inconnu else []), 'francais': 'fre' in langs, 'pref_langue': Q.preference_langue(film, r),
             'edition': ed, 'imax': ed.startswith('imax'), 'longue': ed.split(':')[0] in ('longue', 'imax+longue'),
-            'hash': (r.get('infoHash') or '').lower(), 'guid': r.get('guid'), 'indexer_id': r.get('indexerId'), 'sources': r.get('seeders'), 'age_j': r.get('ageDays') if 'ageDays' in r else r.get('age'),
-            'score': r.get('customFormatScore', 0), 'utilisable': utilisable, 'rejet_radarr': (r.get('rejections') or [])[:3]}
+            'hash': (r.get('infoHash') or '').lower(), 'guid': Q.guid_masque(r.get('guid')), 'indexer_id': r.get('indexerId'), 'sources': r.get('seeders'), 'age_j': r.get('ageDays') if 'ageDays' in r else r.get('age'),
+            'score': r.get('customFormatScore', 0), 'utilisable': utilisable, 'rejet_radarr': (r.get('rejections') or [])[:3],
+            # reprises-indexeur-20261225 (B3, B5) : date exacte, équipe et formats lus par Radarr ; la sous-catégorie et le nombre de prises ne
+            # sont pas dans la réponse de Radarr (None) : la veille des nouveautés les lit dans le flux de l'indexeur.
+            'paru_le': r.get('publishDate'), 'equipe': r.get('releaseGroup') or None, 'formats': sorted(noms), 'sous_categorie': None,
+            'allegee': Q.est_allegee(r['title']), 'doublage': Q.rang_doublage(r['title'])}
 
 
 CLE = lambda x: (x['tier'], x['son'], x['pref_langue'], x['score'], x['sources'] or 0)
@@ -260,17 +264,30 @@ def construire_ordre(films=None):
         n, der = vus.get(f.get('tmdbId'), (0, ''))
         groupe = p1.get(f['id']) or ('sous-sommet' if tier < SOMMET else 'sommet')
         out.append({'id': f['id'], 'tmdb': f.get('tmdbId'), 'titre': '%s (%s)' % (f['title'], f.get('year')), 'groupe': groupe, 'tier': tier,
-                    'vus': n, 'der': der})
+                    'vus': n, 'der': der, 'fichier_le': epoch_iso((f.get('movieFile') or {}).get('dateAdded'))})
     rang = lambda g: 0 if g.startswith('imax') or g in ('longue-vue', 'attendu-calendrier') else 1 if g == 'sous-sommet' else 2
     out.sort(key=lambda x: (rang(x['groupe']), -x['vus'], x['der'] == '', x['tier'], x['titre']))
     return out
+
+
+def epoch_iso(d):
+    """'2026-12-25T03:12:40Z' -> époque (0 si absente ou illisible)."""
+    try:
+        return int(datetime.datetime.strptime(str(d)[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=datetime.timezone.utc).timestamp())
+    except (ValueError, TypeError):
+        return 0
+
+
+def perime(entree, fichier_le):
+    """erreurs-optimisation-20261225 (E6) : un relevé plus ancien que le fichier arrivé ne vaut plus (la « meilleure » est souvent celle qui vient d'arriver)."""
+    return bool(fichier_le) and (entree or {}).get('quand', 0) < fichier_le
 
 
 def a_relever(ordre, index, n, ids=None):
     if ids:
         return [x for x in ordre if x['id'] in ids][:n]
     lim = time.time() - RELEVE_VALIDE_J * 86400
-    return [x for x in ordre if (index.get(str(x['id'])) or {}).get('quand', 0) < lim][:n]
+    return [x for x in ordre if (index.get(str(x['id'])) or {}).get('quand', 0) < lim or perime(index.get(str(x['id'])), x.get('fichier_le'))][:n]
 
 
 # ------------------------------------------------------------------------------------------------ passage
@@ -389,7 +406,134 @@ def recalculer(index):
     return index
 
 
-def constat(recalcul=False):
+# ------------------------------------------------------------------------------------------------ series-nouveautes-20261225 (C2, C3) et maquettes
+MOIS = ('janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.')
+FAMILLES = {'disque_integral': 'Copie intégrale du disque', 'disque_recompresse': 'Disque recompressé', 'streaming': 'Streaming',
+            'allegee': 'Version allégée (comptée, jamais proposée)', 'salle': 'Copie filmée en salle (jamais proposée)', 'autre': 'Autre (TV, DVD, inconnue)'}
+MONDE = Q.RACINE + '/config/demandes/data/sorties/monde.json'
+EQUIPES = Q.RACINE + '/config/demandes/data/qualite/equipes.json'
+
+
+def jour_court(d):
+    """'2026-12-28' -> '28 déc.' ; None -> None."""
+    try:
+        y, m, j = (int(x) for x in str(d)[:10].split('-'))
+        return '%d %s' % (j, MOIS[m - 1]) + ('' if y == int(time.strftime('%Y')) else ' %d' % y)
+    except (ValueError, TypeError):
+        return None
+
+
+def famille(x):
+    q = x.get('qualite') or ''
+    if x.get('allegee'):
+        return 'allegee'
+    if q in QUALITES_SALLE:
+        return 'salle'
+    if 'remux' in q.lower() or 'remux' in (x.get('titre') or '').lower():
+        return 'disque_integral'
+    if q.lower().startswith('bluray'):
+        return 'disque_recompresse'
+    if q.lower().startswith('web'):
+        return 'streaming'
+    return 'autre'
+
+
+def comparer_possede(x, p):
+    """Comparaison ligne à ligne avec la version possédée -> ({image, son, francais}, écart en mots)."""
+    if not p:
+        return None, None
+    c = lambda a, b: 'mieux' if a > b else 'moins' if a < b else 'pareil'
+    cmp = {'image': c(x['tier'], p.get('tier', 0)), 'son': c(x['son'], p.get('son', 0))}
+    mots = []
+    if cmp['image'] != 'pareil':
+        mots.append('image %s que la tienne' % ('meilleure' if cmp['image'] == 'mieux' else 'moins bonne'))
+    if cmp['son'] != 'pareil':
+        mots.append('son %s' % ('meilleur' if cmp['son'] == 'mieux' else 'moins bon'))
+    return cmp, (', '.join(mots) or 'même niveau que la tienne')
+
+
+def raison_refus(x):
+    if x.get('allegee'):
+        return 'version allégée : jamais proposée'
+    if x.get('qualite') in QUALITES_SALLE:
+        return 'copie filmée en salle'
+    if x.get('qualite') in QUALITES_EXCLUES:
+        return 'qualité inconnue ou disque brut'
+    rj = ' '.join(x.get('rejet_radarr') or [])
+    if 'smaller than' in rj or 'larger than' in rj:
+        return 'taille hors des limites'
+    return 'autre film ou autre protocole' if not x.get('utilisable') else None
+
+
+def versions_page(rels, possede, fiab):
+    out = []
+    for x in sorted(rels, key=lambda x: (x.get('utilisable', False), x['tier'], x['son']), reverse=True):
+        x = dict(x, allegee=x.get('allegee', Q.est_allegee(x['titre'])))            # relevés d'avant le 25/12 : champs lus dans le nom
+        x.setdefault('doublage', Q.rang_doublage(x['titre']))
+        if not x.get('equipe'):
+            m_ = re.search(r'-([A-Za-z0-9][A-Za-z0-9_]{1,30})$', re.sub(r'\.(mkv|mp4|avi)$', '', x['titre'].strip(), flags=re.I))
+            x['equipe'] = m_.group(1) if m_ else None
+        f = famille(x)
+        cmp, ecart = comparer_possede(x, possede)
+        out.append({'nom': x['titre'], 'indexeur': x['indexeur'], 'famille': f, 'famille_texte': FAMILLES[f], 'image': x['qualite'] + (' DV' if x.get('dv') not in (None, 'aucun') else ''),
+                    'son': x['son'], 'langues': x.get('langues') or [], 'francais': x.get('francais'), 'doublage': x.get('doublage'), 'edition': x.get('edition'),
+                    'taille_go': x.get('taille_go'), 'paru_le': x.get('paru_le'), 'equipe': x.get('equipe'),
+                    'fiabilite': (fiab.get(x.get('equipe') or '') or {}).get('note'),      # pastille d'affichage seulement (jamais dans le classement)
+                    'proposable': bool(x.get('utilisable')) and f not in ('allegee', 'salle'), 'refus': raison_refus(x),
+                    'comparaison': cmp, 'ecart': ecart, 'prenable': x.get('en_cache')})
+    return out
+
+
+def situation(possede, b, s):
+    """C3 : un film sans fichier n'a pas de « ta version »."""
+    if not possede:
+        if b:
+            return 'Une version acceptable existe'
+        return 'Pas encore de version acceptable' if s.get('nb_releases') else 'Rien de paru'
+    if s.get('mieux_existe'):
+        return 'Une meilleure version que la tienne existe'
+    return 'Déjà au meilleur niveau connu' if b else 'Rien de mieux trouvé pour l\'instant'
+
+
+def attente(v, s, rels, monde):
+    """C2 : ce qui existe, ce qu'on attend, quand on regarde de nouveau. Les dates américaines sont dites comme telles."""
+    b = s.get('meilleure')
+    salle = [x for x in rels if x.get('qualite') in QUALITES_SALLE]
+    refus = collections.Counter(r for r in (raison_refus(x) for x in rels) if r)
+    if b:
+        existe = 'Une version acceptable existe : %s.' % libelle(b)
+    elif salle and len(salle) == len(rels):
+        existe = 'Seulement des copies filmées en salle.'
+    elif rels:
+        existe = 'Des versions existent, toutes refusées (%s).' % refus.most_common(1)[0][0] if refus else 'Des versions existent, aucune acceptable.'
+    else:
+        existe = 'Rien de paru chez les indexeurs.'
+    m = monde.get(str(v.get('tmdb'))) or {}
+    us, fr = m.get('us') or {}, m.get('fr') or {}
+    d_us = us.get('numerique') or us.get('physique')
+    d_fr = fr.get('numerique') or fr.get('physique')
+    if d_us or d_fr:
+        attend = 'On attend la sortie en vidéo : %s, %s.' % ('le %s aux États-Unis' % jour_court(d_us) if d_us else 'pas de date aux États-Unis',
+                                                          'le %s en France' % jour_court(d_fr) if d_fr else 'pas de date en France')
+    else:
+        attend = 'Pas de date de sortie en vidéo connue.' if not b else None
+    try:
+        verif = datetime.datetime.strptime(v['date'], '%Y-%m-%d %H:%M:%S')
+        prochain = (verif + datetime.timedelta(days=RELEVE_VALIDE_J)).strftime('%Y-%m-%d')
+    except (KeyError, ValueError):
+        verif, prochain = None, None
+    return {'existe': existe, 'attend': attend, 'verifie_le': v.get('date'), 'prochain_essai': prochain,
+            'date_us': d_us, 'date_fr': d_fr,
+            'phrase': ' '.join(x for x in (existe, attend, 'Vérifié le %s à %s.' % (jour_court(v['date']), v['date'][11:16]) if verif else None) if x)}
+
+
+def constat(recalcul=False, fichiers_le=None):
+    """fichiers_le : {radarr_id: époque d'arrivée du fichier actuel} (lu dans Radarr ; à défaut, l'ordre du relevé)."""
+    if fichiers_le is None:
+        try:
+            fichiers_le = {f['id']: epoch_iso((f.get('movieFile') or {}).get('dateAdded')) for f in Q.Arr('radarr')('GET', '/movie') if f.get('hasFile')}
+        except Exception:
+            fichiers_le = {x['id']: x.get('fichier_le', 0) for x in (lire(ORDRE, {}) or {}).get('films', [])}
     index = lire(INDEX, {})
     if recalcul:
         index = recalculer(index)
@@ -400,7 +544,9 @@ def constat(recalcul=False):
     imax_ids = {x['id'] for g in ('imax_deja', 'imax_meme_palier', 'imax_streaming') for x in ed.get(g, [])}
     G = {'imax_disque': [], 'imax_streaming': [], 'imax_introuvable': [], 'longue_trouvee': [], 'longue_introuvable': [],
          'attendu_existe': [], 'attendu_rien': []}
-    page, lignes = {}, []
+    page, lignes, detail = {}, [], {}
+    monde = {str(x.get('tmdb')): x for x in (lire(MONDE, {}) or {}).get('films', [])}
+    fiab = (lire(EQUIPES, {}) or {}).get('equipes') or {}
     veille = {}                                   # sorties-monde-20261224 : meilleures versions vues par la veille des nouveautés (sans recherche)
     try:
         for l in open(DONNEES + '/veille.jsonl'):
@@ -422,13 +568,24 @@ def constat(recalcul=False):
         if v.get('groupe') == 'longue-vue':
             G['longue_trouvee' if lg else 'longue_introuvable'].append((v['titre'], lg))
         p = s.get('possede') or {}
+        possede = v.get('groupe') != 'attendu-calendrier'          # C3 : hasFile au moment du relevé (les films sans fichier sont ce groupe)
+        vieux = perime(v, fichiers_le.get(int(k)))                  # E6 : relevé plus ancien que le fichier possédé : ne dit plus « une meilleure existe »
+        if vieux:
+            possede = True
+        rels = (lire(os.path.join(DONNEES, v.get('jour') or '', 'film-%s.json' % k), {}) or {}).get('releases') or []
+        detail[str(v.get('tmdb') or k)] = {'titre': v['titre'], 'releve': v['date'], 'possede': possede, 'possedee': (p or None) if possede else None,
+                                           'compte': dict(collections.Counter(famille(x) for x in rels)),
+                                           'releve_perime': vieux, 'versions': versions_page(rels, p if possede and not vieux else None, fiab)}
         page[str(v.get('tmdb') or k)] = {
+            'possede': possede, 'releve_perime': vieux,
+            'situation': 'Ton fichier est plus récent que le dernier relevé : nouveau relevé à faire' if vieux else situation(possede, b, s),
+            'attente': None if possede else attente(v, s, rels, monde),
             'releve': v['date'], 'film_id': int(k),
             'meilleure': b and {'texte': libelle(b), 'indexeurs': s.get('meilleure_chez') or [b['indexeur']], 'prenable': b.get('en_cache'),
                                  'tier': b['tier'], 'imax': b['imax']},
             'meilleure_fr': fr and {'texte': libelle(fr), 'prenable': fr.get('en_cache')},
             'imax': im and {'texte': libelle(im), 'disque': bool(imd), 'prenable': (imd or im).get('en_cache')},
-            'mieux_que_possede': s.get('mieux_existe'), 'mieux_ou': s.get('mieux_ou') or [],
+            'mieux_que_possede': s.get('mieux_existe') if possede and not vieux else None, 'mieux_ou': (s.get('mieux_ou') or []) if possede and not vieux else [],
             'vu_par_la_veille': (lambda x: x and x['quand'] > (v.get('date') or '') and {'texte': libelle(x['release']), 'quand': x['quand'],
                                                                                          'indexeur': x['release'].get('indexeur')})(veille.get(int(k)))}
         lignes.append('| %s | %s | %s | %s | %s | %s |' % (
@@ -436,8 +593,10 @@ def constat(recalcul=False):
             prenable(b), ('oui : ' + libelle(imd or im)) if im else 'non'))
     ecrire(PAGE, {'genere': Q.horodatage(), 'forme': 'tmdb -> {releve, meilleure{texte, indexeurs, prenable, tier, imax}, meilleure_fr, imax, mieux_que_possede, mieux_ou}',
                   'films': page})
+    ecrire(DONNEES + '/detail.json', {'genere': Q.horodatage(), 'familles': FAMILLES, 'films': detail})
     if PAGE == Q.DONNEES + '/versions-reelles/page.json':          # copie lue par la page (conteneur media-demandes : data/ seulement)
         Q.copier_pour_page(PAGE, 'versions-reelles.json')
+        Q.copier_pour_page(DONNEES + '/detail.json', 'versions-reelles-detail.json')
     tot_cout = sum(v.get('cout') or 0 for v in index.values())
     lib = lambda l: ['- %s : %s' % (t, libelle(x) if x else '—') for t, x in sorted(l)] or ['- aucun']
     md = ['# Versions réellement présentes chez les indexeurs (%s)' % Q.horodatage(), '',

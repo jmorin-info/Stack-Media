@@ -1022,9 +1022,9 @@ def ajouter_arr(genre, tmdb, action, origine):
             t = CTX["arr"]("movie", "movie/lookup/tmdb?tmdbId=%d" % tmdb)
             t = t[0] if isinstance(t, list) and t else t
             if not t or not t.get("title"):
-                return False, "Film introuvable dans Radarr."
+                return False, "Film introuvable dans la médiathèque."
             if t.get("id"):
-                return True, "« %s » est déjà dans Radarr (%s)." % (t["title"], "surveillé" if t.get("monitored") else "non surveillé")
+                return True, "« %s » est déjà dans la médiathèque (%s)." % (t["title"], "surveillé" if t.get("monitored") else "non surveillé")
             sorti = dispo.doit_chercher("movie", f) if f else True
             t.update({"qualityProfileId": profil_id("movie", PROFIL_FILM), "rootFolderPath": "/data/library/movies", "monitored": True,
                       "minimumAvailability": "released", "addOptions": {"searchForMovie": bool(sorti), "monitor": "movieOnly"}})
@@ -1034,9 +1034,9 @@ def ajouter_arr(genre, tmdb, action, origine):
             t = CTX["arr"]("tv", "series/lookup?term=%s" % urllib.parse.quote("tmdb:%d" % tmdb)) or []
             t = t[0] if t else None
             if not t:
-                return False, "Série introuvable dans Sonarr."
+                return False, "Série introuvable dans la médiathèque."
             if t.get("id"):
-                return True, "« %s » est déjà dans Sonarr (%s)." % (t["title"], "surveillée" if t.get("monitored") else "non surveillée")
+                return True, "« %s » est déjà dans la médiathèque (%s)." % (t["title"], "surveillée" if t.get("monitored") else "non surveillée")
             premiere = jour(f.get("sortie")) if f else None
             sortie = bool(premiere and premiere <= auj())
             mode = "future" if action == "prevenir" and sortie else "all"
@@ -1045,7 +1045,8 @@ def ajouter_arr(genre, tmdb, action, origine):
             CTX["arr"]("tv", "series", "POST", t)
             nom = "%s (%s)" % (t["title"], t.get("year") or "?")
     except Exception as e:
-        return False, "Échec : %s" % (str(e)[:120])
+        log("demande : échec %s" % (str(e)[:160]))
+        return False, "La demande n'est pas partie. Rien n'a été enregistré."
     with VERROU, db() as c:
         c.execute("INSERT INTO ajout VALUES (?,?,?,?)", (int(time.time()), "%s:%d" % (genre, tmdb), nom, origine))
     _SERVI.clear()
@@ -1257,7 +1258,8 @@ def route(h, methode, chemin):
                 try:
                     ok, msg = p.ajouter(genre, int(c["tmdb"]), act, "enfants")
                 except Exception as e:
-                    ok, msg = False, "Échec : %s" % (str(e)[:120])
+                    log("demande (enfants) : échec %s" % (str(e)[:160]))
+                    ok, msg = False, "La demande n'est pas partie. Rien n'a été enregistré."
         else:
             ok, msg = ajouter_arr(genre, int(c["tmdb"]), act, "web" if chemin.startswith("/w/") else "api")
         h.envoyer(200, {"ok": ok, "message": msg}); return True

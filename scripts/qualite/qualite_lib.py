@@ -55,6 +55,36 @@ class Arr:
             brut = r.read()
         return json.loads(brut) if brut else None
 
+# qualite-lot-20261225 point 3 : durée RÉELLE de la corbeille de Radarr et Sonarr (recycleBinCleanupDays), lue une fois par processus ;
+# repli CORBEILLE_REPLI_JOURS (réglage du 25/12, accord jmorin : 30 -> 14). Le plus court des deux : un retour n'est jamais promis après
+# la purge. Seul endroit où ce nombre est écrit pour scripts/qualite (la corbeille des doublons du Trident, 30 jours, est un autre réglage).
+CORBEILLE_REPLI_JOURS = 14
+_CORBEILLE_JOURS = []
+
+
+def corbeille_jours(lire=None):
+    """Jours de garde de la corbeille Radarr / Sonarr (le plus court des deux), repli 14. lire(service) -> réglages (essais)."""
+    if _CORBEILLE_JOURS and lire is None:
+        return _CORBEILLE_JOURS[0]
+    vus = []
+    for s in ('radarr', 'sonarr'):
+        try:
+            v = int(((lire or (lambda x: Arr(x)('GET', '/config/mediamanagement', delai=5)))(s) or {}).get('recycleBinCleanupDays') or 0)
+            if v > 0:
+                vus.append(v)
+        except Exception:
+            pass
+    j = min(vus) if vus else CORBEILLE_REPLI_JOURS
+    if lire is None:
+        _CORBEILLE_JOURS[:] = [j]
+    return j
+
+
+def corbeille_texte():
+    """« corbeille (14 jours) » : pour les messages."""
+    return 'corbeille (%d jours)' % corbeille_jours()
+
+
 def ntfy(titre, message, priorite=3, tags='movie_camera', **options):
     """Notification ntfy : passe par lib_commun.ntfy (émoji par catégorie, priorités, affiche, bouton « Ouvrir », anti-rafale ; 22/12/2026).
     options : categorie=, affiche=, fiche=('movie'|'tv', tmdbId), ouvrir=, regrouper=. Jamais d'exception."""
@@ -216,6 +246,49 @@ def vers_conteneur(chemin):
 # Demande de l'agent de la page (24/12) : le conteneur media-demandes ne voit que config/demandes/{app,data,library} -> copie des sorties utiles
 # sous config/demandes/data/qualite/ (dossier ignoré par git, donc hors de l'export public), 644, écriture atomique.
 COPIE_PAGE = RACINE + '/config/demandes/data/qualite'
+
+# ---------------------------------------------------------------- tickets d'amélioration (tickets-maj-20261225)
+# La page lit config/demandes/data/ameliorations/*.json : un champ de date en TEXTE (« maj »: "1798…") l'a fait répondre 500 le 25/12.
+# Toute écriture d'un ticket passe par valider_ticket ; ecrire_ticket_amelioration refuse d'écrire un ticket invalide.
+TICKET_TYPES = {'genre': (str,), 'id': (int,), 'saison': (int, type(None)), 'etat': (str,), 'message': (str,), 'debut': (int,),
+                'maj': (int,), 'faits': (list,), 'titre': (str,), 'faits_detail': (list,), 'resume': (dict,), 'phrase': (str,),
+                'complements': (list,), 'avant': (str,), 'ancien_fichier_id': (int, type(None)), 'retry': (int,),
+                'apres_attendu': (str,), 'remplacement': (int, type(None))}
+TICKET_OBLIGATOIRES = ('genre', 'id', 'etat', 'debut', 'maj', 'faits')
+TICKET_DATES = ('debut', 'maj')
+
+
+def valider_ticket(d):
+    """-> liste d'erreurs (vide = ticket lisible par la page). Les champs inconnus sont acceptés ; bool n'est pas un nombre."""
+    if not isinstance(d, dict):
+        return ['ticket : objet attendu']
+    err = ['%s : absent' % k for k in TICKET_OBLIGATOIRES if k not in d]
+    for k, ty in TICKET_TYPES.items():
+        if k in d and (not isinstance(d[k], ty) or (isinstance(d[k], bool) and bool not in ty)):
+            err.append('%s : %s au lieu de %s' % (k, type(d[k]).__name__, '/'.join(t.__name__ for t in ty)))
+    for k in TICKET_DATES:
+        if isinstance(d.get(k), int) and not (1_600_000_000 <= d[k] <= 4_000_000_000):
+            err.append('%s : date hors plage (%s)' % (k, d[k]))
+    if d.get('genre') not in (None, 'movie', 'tv'):
+        err.append('genre : %r' % d.get('genre'))
+    return err
+
+
+def ecrire_ticket_amelioration(d, chemin, uid=None, gid=None):
+    """Écriture atomique d'un ticket : « maj » mis à l'heure (nombre), validé AVANT d'écrire ; ValueError si invalide (rien n'est écrit)."""
+    d['maj'] = int(time.time())
+    err = valider_ticket(d)
+    if err:
+        raise ValueError('ticket invalide, non écrit : ' + ' ; '.join(err))
+    tmp = chemin + '.tmp'
+    with open(tmp, 'w') as h:
+        json.dump(d, h, ensure_ascii=False)
+    st = os.stat(os.path.dirname(chemin))
+    os.chmod(tmp, 0o640)
+    os.chown(tmp, st.st_uid if uid is None else uid, st.st_gid if gid is None else gid)
+    os.replace(tmp, chemin)
+
+
 
 def copier_pour_page(source, nom, dossier=None):
     """Copie atomique de `source` vers <dossier>/<nom> (644). Jamais d'exception : False si la copie échoue."""
@@ -606,9 +679,15 @@ def code_langue(nom):
     return LANG_CODES.get((nom or '').lower(), (nom or '').lower()[:3])
 
 def langues_candidat(r):
-    """Langues audio (codes) que la release annonce : Radarr (MULTi = Original + Francais ; Unknown -> original)."""
+    """Langues audio (codes) que la release annonce : Radarr (MULTi = Original + Francais ; Unknown -> original).
+    reprises-indexeur-20261225 : « FRENCH.SUBS » sans autre étiquette de VF = sous-titres seulement (Radarr le lit comme une VF)."""
     noms = [l['name'] for l in (r.get('languages') or [])]
-    return {code_langue(n) for n in noms if n and n.lower() not in ('unknown', 'any', 'original')}, any(n.lower() in ('unknown', 'any', 'original') for n in noms)
+    langs = {code_langue(n) for n in noms if n and n.lower() not in ('unknown', 'any', 'original')}
+    inconnu = any(n.lower() in ('unknown', 'any', 'original') for n in noms)
+    if 'fre' in langs and etiquettes_nom(r.get('title') or '')['st_fr_seuls']:
+        langs.discard('fre')
+        inconnu = inconnu or not langs
+    return langs, inconnu
 
 def langue_ok(film, locales, r):
     """Regle : le candidat ne doit perdre aucune piste VF ou VO presente localement ; un film francais reste en VF ;
@@ -618,8 +697,10 @@ def langue_ok(film, locales, r):
     titre = r['title']
     if inconnu or not cand:
         cand = cand | {orig}
-    vostfr = bool(re.search(r'\b(VOSTFR|SUBFRENCH|SUBFORCED)\b', titre, re.I))
+    vostfr = bool(re.search(r'\b(VOSTFR|SUBFRENCH|SUBFORCED)\b', titre, re.I)) or etiquettes_nom(titre)['st_fr_seuls']
     multi = 'fre' in cand and len(cand) >= 2
+    if etiquettes_nom(titre)['muet'] and not (cand - {orig, 'und'}):    # reprises-indexeur-20261225 : film muet, aucune piste de langue à exiger
+        return True, ''
     if orig == 'fre':
         # film francais : la VF est la VO ; jamais une VO etrangere seule
         if 'fre' not in cand or re.search(r'\bVOSTFR\b', titre, re.I):
@@ -921,6 +1002,12 @@ def etat_film(db, film, sonder=True):
         regles_v2_fichier(e, f)
     except Exception as ex:              # une source illisible ne doit jamais casser l'etat d'un film : regles sans effet
         e['regles_v2_erreur'] = type(ex).__name__
+    # erreurs-optimisation-20261225 (F2) : une version allégée possédée n'est jamais « la meilleure » : comptée un demi-palier sous son nom,
+    # toute version non allégée du même palier devient un gain (le nom d'origine est lu dans Radarr : nom de scène, chemin d'origine)
+    noms = [f.get('sceneName'), os.path.basename(f.get('originalFilePath') or ''), f.get('relativePath')]
+    if any(n and est_allegee(n) for n in noms):
+        e['allegee'] = True
+        e['tier'] = e['tier'] - 0.5
     return e
 
 def audio_servi(v):
@@ -1014,6 +1101,61 @@ def _ad(chemin, donnees):
     with urllib.request.urlopen(req, timeout=40) as r:
         return json.load(r)
 
+# coherence-20261225 : l'adresse de téléchargement d'un indexeur (guid Radarr/Sonarr) porte la clé de l'indexeur en clair
+# (…&apikey=…). Elle n'est JAMAIS écrite dans un fichier : on écrit « {secret:NOM} » (nom de la clé dans secrets/media.env ou apps.env)
+# et l'adresse réelle est reconstruite au moment de la prise, en mémoire seulement (guid_reel).
+_PARAM_CLE = re.compile(r'(?i)([?&](?:apikey|api_key|passkey|key|token)=)([^&#]+)')
+_FICHIERS_CLES = ('media.env', 'apps.env')
+
+
+def _cles_connues():
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        import lib_commun as lc
+    except Exception:
+        return {}
+    out = {}
+    for fic in _FICHIERS_CLES:
+        try:
+            for nom, v in lc.lire_env(fic).items():
+                if v and len(v) >= 8 and re.search(r'KEY|TOKEN|PASSKEY', nom):
+                    out.setdefault(v, nom)
+        except Exception:
+            pass
+    return out
+
+
+def guid_masque(guid):
+    """Adresse sans sa clé : la valeur est remplacée par {secret:NOM} (ou {secret:?} si la clé n'est pas dans les secrets)."""
+    if not isinstance(guid, str) or not _PARAM_CLE.search(guid):
+        return guid
+    cles = _cles_connues()
+    return _PARAM_CLE.sub(lambda m: m.group(1) + (m.group(2) if m.group(2).startswith('{secret:')
+                                                  else '{secret:%s}' % cles.get(urllib.parse.unquote(m.group(2)), cles.get(m.group(2), '?'))), guid)
+
+
+def guid_reel(guid, indexeur=None):
+    """Adresse réelle (en mémoire seulement) : {secret:NOM} remplacé par la valeur lue dans les secrets. {secret:?} (déposé par un
+    écrivain sans accès aux secrets, la page par exemple) : clé <INDEXEUR>_API_KEY d'après le nom de l'indexeur. None si une clé manque."""
+    if not isinstance(guid, str) or '{secret:' not in guid:
+        return guid
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        import lib_commun as lc
+    except Exception:
+        return None
+    manque = []
+
+    def rempl(m):
+        nom = m.group(1) if m.group(1) != '?' else (re.sub(r'[^A-Z0-9]', '', (indexeur or '').upper()) + '_API_KEY' if indexeur else '')
+        v = lc.env(nom, fichiers=_FICHIERS_CLES) if nom else ''
+        if not v:
+            manque.append(m.group(1))
+        return v
+    r = re.sub(r'\{secret:([A-Z0-9_?]+)\}', rempl, guid)
+    return None if manque else r
+
+
 def en_cache_alldebrid(info_hash):
     """True si le torrent est deja en cache chez AllDebrid (telechargement instantane), False sinon, None si indetermine.
     Ajoute le magnet par son HASH SEUL (aucune URL de tracker, donc aucun passkey), lit `ready`, puis le supprime aussitot."""
@@ -1048,6 +1190,97 @@ PROSCRITS = {'3D', 'AV1', 'Black and White Editions', 'BR-DISK', 'Extras', 'FR L
              'LQ (Release Title)', 'Sing-Along Versions', 'Upscaled', 'x265 (no HDR/DV)', 'x265 (HD)', 'Anime Raws', 'Anime LQ Groups', 'Dubs Only',
              'Version allegee (HDLight, 4KLight, mHD)'}   # qualite-preuve-20261223 : « jamais de version allégée »
 
+# ---------------------------------------------------------------- étiquettes du NOM d'une version (reprises-indexeur-20261225)
+# Règles écrites ici (aucune expression reprise d'un autre projet) : la langue et les détails techniques se lisent APRÈS le titre
+# du film, c'est-à-dire après l'année (ou SxxEyy / Sxx pour une série) : « The French Dispatch », « French Kiss » ou « Fr » dans le
+# titre ne sont pas une piste française. Faute d'année, tout le nom est lu (comme avant).
+_SEP = r'[ ._\-\[\]()]'
+RX_ANNEE_OU_SAISON = re.compile(r'(?:^|' + _SEP + r')((?:19|20)\d\d|S\d{1,2}(?:E\d{1,3})?)(?=' + _SEP + r'|$)', re.I)
+RX_TECHNIQUE = re.compile(r'(?:^|' + _SEP + r')(2160p|1080[pi]|720p|576p|480p|4k|uhd|web[ ._-]?(?:dl|rip)?|blu[ ._-]?ray|bdrip|remux|hdtv|'
+                          r'bdremux|dvdrip)(?=' + _SEP + r'|$)', re.I)
+RX_ALLEGEE = re.compile(r'(?:^|' + _SEP + r')(?:(?:hd|fhd|uhd|4k|web|1080p|720p|2160p|blu[ ._-]?ray|bd)' + r'[ ._-]?(?:light|lite)|mhd|mini[ ._-]?(?:hd|4k|1080p|720p))'   # erreurs-optimisation-20261225 (F2) : + « BluRay Light »
+                        r'(?=' + _SEP + r'|$)', re.I)
+_T = lambda p: re.compile(r'(?:^|' + _SEP + r')(?:' + p + r')(?=' + _SEP + r'|$)', re.I)
+RX_ST_SEULS = _T(r'vostfr|subfrench|stfr|french[ ._-]?subs?|fansub|fastsub|subforced')
+RX_VF_NOM = _T(r'multi(?:[ ._-]?(?:vff|vfq|vf2|vfi|vfb|vof|voq|truefrench))?|multivf[fq2i]|vff|vfq|vf2|vfi|vfb|vof|voq|truefrench|french(?![ ._-]?subs?(?:' + _SEP + r'|$))|vf')
+RX_MUET = _T(r'muet|silent')
+
+
+def partie_technique(titre):
+    """Ce qui suit le titre de l'œuvre : après la dernière année (ou saison) située AVANT la première étiquette technique."""
+    t = titre or ''
+    m_tech = RX_TECHNIQUE.search(t)
+    fin = m_tech.start() if m_tech else len(t)
+    ans = [m for m in RX_ANNEE_OU_SAISON.finditer(t) if m.start() <= fin]
+    return t[ans[-1].end():] if ans else t
+
+
+def est_allegee(titre):
+    """Version allégée (HDLight, 4KLight, mHD, miniHD, HD Lite…) : jamais (règle de jmorin)."""
+    return bool(RX_ALLEGEE.search(partie_technique(titre)))
+
+
+def rang_doublage(titre):
+    """Départage d'une VF à qualité d'image et de son égales (règle de jmorin : VFF pour la famille).
+    3 VF2 (VFF et VFQ), 2 VFF / TRUEFRENCH, 1 VF non qualifiée (FRENCH, VFI, VFB, MULTi nu…), 0 VFQ seule ; None : pas de VF dans le nom."""
+    p = partie_technique(titre)
+    if not RX_VF_NOM.search(p):
+        return None
+    if _T(r'(?:multi[ ._-]?)?vf2').search(p):
+        return 3
+    if _T(r'(?:multi[ ._-]?)?(?:vff|truefrench)|multivff').search(p):
+        return 2
+    if _T(r'(?:multi[ ._-]?)?vfq|multivfq').search(p):
+        return 0
+    return 1
+
+
+def cle_doublage(r):
+    """Clé de départage par le doublage pour le tri (même ordre que la référence de jmorin, « VFF/VF2 > VF > VFQ ») :
+    3 VF2, 2 VFF, 1 VF non qualifiée ou pas de VF (VO, VOSTFR : rien à départager), 0 VFQ seule."""
+    d = rang_doublage(r.get('title') or '') if 'fre' in langues_candidat(r)[0] else None
+    return 1 if d is None else d
+
+
+def etiquettes_nom(titre):
+    """Lecture du nom : {'vf', 'st_fr_seuls', 'muet', 'allegee', 'doublage', 'reprise'} (lu après le titre de l'œuvre)."""
+    p = partie_technique(titre)
+    vf = bool(RX_VF_NOM.search(p))
+    m = re.search(r'(?:^|' + _SEP + r')(?:real[ ._-]?)?(?:repack|proper|rerip|fix)[ ._-]?(\d?)(?=' + _SEP + r'|$)', p, re.I)
+    return {'vf': vf, 'st_fr_seuls': bool(RX_ST_SEULS.search(p)) and not vf, 'muet': bool(RX_MUET.search(p)), 'allegee': est_allegee(titre),
+            'doublage': rang_doublage(titre), 'reprise': (int(m.group(1) or 1) if m else 0)}
+
+
+DEBIT_BLURAY_MIN = {1080: 6.0, 2160: 15.0}   # image-origine-20261225 : en dessous, un « Blu-ray » (encodage, hors remux) est une version allégée
+
+
+def allegee_par_debit(titre, taille, minutes, resolution=None):
+    """Version allégée prouvée par le DÉBIT, quel que soit le nom (cas des packs gismo65 de Game of Thrones : « 1080p.BluRay » dans le nom,
+    HDLight dans les faits, 3,5 Mb/s). Seulement pour une source Blu-ray encodée (un WEB a le débit du service, un remux est intact).
+    -> motif ou None. minutes = durée totale couverte (film, ou épisodes × durée d'un épisode)."""
+    t = partie_technique(titre or '').lower()
+    if not minutes or not taille or 'remux' in t or not re.search(r'blu[ ._-]?ray|bdrip|\bbd\b', t):
+        return None
+    res = resolution or (2160 if re.search(r'2160p|\b4k\b|uhd', t) else 1080 if '1080p' in t else 0)
+    seuil = DEBIT_BLURAY_MIN.get(res)
+    debit = taille * 8 / (minutes * 60) / 1e6
+    if seuil and debit < seuil:
+        return 'version allégée (débit %.1f Mb/s pour un Blu-ray %dp, minimum %.0f)' % (debit, res, seuil)
+    return None
+
+
+def proscrite(r, minutes=None):
+    """Motif de refus dur d'une release (formats Radarr / Sonarr proscrits, version allégée lue dans le nom, ou prouvée par le débit
+    quand la durée couverte est connue) ; None sinon."""
+    noms = {c.get('name') for c in (r.get('customFormats') or [])} & PROSCRITS
+    if noms:
+        return 'format proscrit (%s)' % ', '.join(sorted(noms))
+    if est_allegee(r.get('title') or ''):
+        return 'version allégée (nom)'
+    if minutes:
+        return allegee_par_debit(r.get('title'), r.get('size') or 0, minutes, ((r.get('quality') or {}).get('quality') or {}).get('resolution'))
+    return None
+
 DERNIERS_A_CHOISIR = []              # audit-expert-integration-20261224 : versions « à choisir » vues par le dernier appel de candidats (affichage, jamais prises)
 
 def candidats(film, etat, releases):
@@ -1065,8 +1298,7 @@ def candidats(film, etat, releases):
             continue
         if r['quality']['quality']['name'] in ('Unknown', 'BR-DISK', 'Raw-HD', 'HDTV-2160p', 'DVD-R'):
             continue
-        noms = {c['name'] for c in r.get('customFormats', [])}
-        if noms & PROSCRITS:
+        if proscrite(r, film.get('runtime')):                 # reprises-indexeur-20261225 : formats proscrits ET version allégée lue dans le nom
             continue
         if any(('smaller than' in x or 'larger than' in x) for x in r.get('rejections', [])):
             continue
@@ -1086,7 +1318,8 @@ def candidats(film, etat, releases):
             continue
         tier, dv = tier_release(r)
         c = {'rel': r, 'tier': tier, 'dv': dv, 'audio': rang_audio_release(r['title']), 'score': r.get('customFormatScore', 0),
-             'langue': preference_langue(film, r), 'debit': 0, 'edition': ed, 'gain_edition': 0}
+             'langue': preference_langue(film, r), 'debit': 0, 'edition': ed, 'gain_edition': 0,
+             'doublage': cle_doublage(r)}
         if regle_v2('b1_son_servi') == 'actif':
             c['audio'] = audio_servi_release(film, r, c['audio'])
         if regle_v2('b5_debit_candidats') == 'actif' and 'remux' not in r['quality']['quality']['name'].lower():
@@ -1097,7 +1330,9 @@ def candidats(film, etat, releases):
         sortie.append(c)
     # qualite-preuve-20261223 : a qualite egale (meme tier, meme son), la preference de langue des guides departage (MULTi/VOSTFR > VO > VF),
     # puis le score Radarr (echelle lexicographique : VFF > VFQ, groupes), puis les sources. Avant : les sources seules.
-    sortie.sort(key=lambda c: (c['tier'], c['gain_edition'], c['audio'], c['langue'], c['debit'], c['score'], c['rel'].get('seeders', 0)), reverse=True)
+    # reprises-indexeur-20261225 : puis le doublage (VF2 > VFF > VF > VFQ), seulement à image, son, langue et débit égaux, avant le score Radarr.
+    sortie.sort(key=lambda c: (c['tier'], c['gain_edition'], c['audio'], c['langue'], c['debit'], c.get('doublage', 0), c['score'],
+                               c['rel'].get('seeders', 0)), reverse=True)
     return sortie
 
 def audio_servi_release(film, r, rang_nom):
@@ -1118,7 +1353,7 @@ def preference_langue(film, r):
         cand = cand | {orig}
     if orig == 'fre':
         return 2 if 'fre' in cand else 0
-    if ('fre' in cand and orig in cand) or re.search(r'\b(VOSTFR|SUBFRENCH)\b', r.get('title', ''), re.I):
+    if ('fre' in cand and orig in cand) or re.search(r'\b(VOSTFR|SUBFRENCH)\b', r.get('title', ''), re.I) or etiquettes_nom(r.get('title', ''))['st_fr_seuls']:
         return 2
     return 1 if orig in cand else 0
 
@@ -1389,7 +1624,7 @@ def garde_espace_trident(appelant, ecrire=True):
 
 # ---------------------------------------------------------------- socle-suite-20261224 (place) : garde d'espace des remplacements sur le BON disque
 # Mesuré le 24/12 : le seul client de téléchargement est Decypharr, une nouvelle version arrive en LIEN vers le débrideur (0 octet) ; l'ancien
-# fichier part dans la corbeille Radarr/Sonarr, /srv/media/library/.corbeille (pool, 30 jours) : 148 anciens fichiers du Trident y sont.
+# fichier part dans la corbeille Radarr/Sonarr, /srv/media/library/.corbeille (pool, corbeille_jours() : 14 jours depuis le 25/12) : 148 anciens fichiers du Trident y sont.
 # Un remplacement libère donc le Trident et remplit le WD : la garde regarde le pool (seuils-espace.json : pool.arret_remplacements_go,
 # interrupteur remplacements.garde = « pool » | « trident » = règle d'avant). Même état pour le bilan (rythme-etat.json, champ disque).
 POOL = '/srv/media/library'
@@ -1444,6 +1679,13 @@ def plafond_autoriser(file, genre, go=0, classe=None, titre=''):
         return _plafond().autoriser(file, genre, go, classe, titre=titre)
     except Exception:
         return True, ''
+
+def plafond_rendre(file):
+    """erreurs-optimisation-20261225 (option A) : une file de montée n'a rien à monter cette nuit : elle rend sa part garantie."""
+    try:
+        _plafond().rendre_part(file)
+    except Exception:
+        pass
 
 def plafond_noter(file, genre, go=0, titre='', classe=None):
     try:

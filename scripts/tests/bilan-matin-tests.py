@@ -205,5 +205,20 @@ heures = {datetime.datetime.fromtimestamp(t).strftime("%H:%M") for t in C.occurr
 verifier("bascule Sonarr / Radarr à %s et à %s (minuterie media-arr-ntfy-nuit)" % (nc.DEBUT_CALME, nc.FIN_CALME),
          nc.DEBUT_CALME in heures and nc.FIN_CALME in heures)
 
+# environnement-20261225 : le journal des échecs des unités n'entre au bilan que s'il reste un échec non corrigé ni attendu (24 h)
+import json as _json, time as _time
+with tempfile.TemporaryDirectory() as t:
+    f, now = os.path.join(t, "erreurs.json"), _time.time()
+    def ej(groupes, quand=None):
+        _json.dump({"quand": quand or now, "ligne_bilan": "Échecs des tâches (24 h) : x", "groupes": groupes}, open(f, "w"))
+        return B.erreurs_unites(now, f)
+    g = lambda st, age=3600, cl="tache": {"unite": "media-x.service", "classe": cl, "statut": st, "dernier": now - age}
+    verifier("erreurs des unités : échec non corrigé -> ligne", ej([g("corrigé"), g("non corrigé")]) == "Échecs des tâches (24 h) : x")
+    verifier("erreurs des unités : expliquées ou attendues -> rien", ej([g("corrigé"), g("attendu"), g("repassé au vert")]) is None)
+    verifier("erreurs des unités : essai (classe essai) -> rien", ej([g("non corrigé", cl="essai")]) is None)
+    verifier("erreurs des unités : non corrigé de plus de 24 h -> rien", ej([g("non corrigé", age=90000)]) is None)
+    verifier("erreurs des unités : journal de plus de 30 h -> rien", ej([g("non corrigé")], quand=now - 31 * 3600) is None)
+    verifier("erreurs des unités : journal absent -> rien", B.erreurs_unites(now, os.path.join(t, "absent.json")) is None)
+
 print("=> %d vérifications, %d échec(s)" % (N[0], len(ECHECS)))
 sys.exit(1 if ECHECS else 0)

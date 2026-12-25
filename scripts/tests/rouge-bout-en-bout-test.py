@@ -107,7 +107,15 @@ msgs = bm.ntfy_messages(debut, time.time() + 1)
 verifier("bilan : relit le message de la nuit", len(msgs) == 1)
 s = bm.sante(debut, time.time())
 verifier("bilan : santé voit le rouge", s["tests"] and s["tests"][1] == 1 and s["tests"][2] == ["faux-rouge"])
-b = bm.composer({"debut": debut, "fin": time.time(), "erreurs": [], "messages": msgs, "arr": None, "langue": {}, "sante": s})
+# environnement-20261225 : la composition se fait sur une santé NEUTRE (seule la partie « tests » vient de la vraie lecture ci-dessus) ;
+# sinon un vrai point de la station (unité media-* en échec, disque, sauvegarde…) passe devant le rouge fabriqué et l'essai rougit à tort
+# (fausse alerte du 25/12 05:31 : media-greys-retrait était en échec de 04:02 à 06:10).
+NEUTRE = {"sauvegarde_age_h": 1.0, "test_sauvegarde": "ok", "restaurations": [], "pool": (50, 1000.0), "trident": (50, 1000.0),
+          "disques_veille": None, "controle": None, "preuve": None, "garde_espace": None, "liens_veille": None, "plafond_nuit": None,
+          "box_absence": [], "unites_ko": [], "dv_perdu": None, "regles_qualite": None, "superviseur": None, "son_animation": None, "rattrapage": None,
+          "erreurs_unites": None, "sonarr_memoire": None}
+verifier("bilan : santé neutre complète (aucune clé nouvelle de sante() oubliée)", not (set(s) - set(NEUTRE) - {"tests"}))
+b = bm.composer({"debut": debut, "fin": time.time(), "erreurs": [], "messages": msgs, "arr": None, "langue": {}, "sante": dict(NEUTRE, tests=s["tests"])})
 verifier("bilan : « tests 1/2 » dans la ligne de santé", "tests 1/2" in b["texte"])
 verifier("bilan : le point à regarder cite le test rouge", "tests en rouge (faux-rouge)" in (b["action"] or "") and "1 point à regarder" in b["titre"])
 verifier("bilan : message de la nuit repris", "message de la nuit repris" in b["texte"])

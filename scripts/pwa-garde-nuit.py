@@ -18,14 +18,48 @@ PY = PILE + "/outils/venv-playwright/bin/python"
 ETAT = os.environ.get("STATE_DIRECTORY", "/var/lib/media-pwa-garde")
 
 
+APP = PILE + "/config/demandes/app"
+
+
+def empreinte_page(racine=APP):
+    """environnement-20261225 : empreinte de la page (chemin, taille, date de chaque fichier servi) : change dès qu'un fichier de la page change."""
+    import hashlib
+    h = hashlib.sha256()
+    for d, sous, fichiers in os.walk(racine):
+        sous[:] = sorted(x for x in sous if x not in ("__pycache__", "node_modules", ".git"))
+        for f in sorted(fichiers):
+            try:
+                st = os.stat(os.path.join(d, f))
+            except OSError:
+                continue
+            h.update(("%s %d %d\n" % (os.path.relpath(os.path.join(d, f), racine), st.st_size, int(st.st_mtime))).encode())
+    return h.hexdigest()[:16]
+
+
+def matrice(avant, empreinte, maintenant=None):
+    """environnement-20261225 (audit L5 : 25 min et 1 693 s de processeur chaque matin) : matrice complète (2 moteurs, 2 thèmes) le dimanche,
+    quand la page a changé depuis la dernière matrice complète, après un défaut, ou si la dernière complète a plus de 7 jours ;
+    sinon Chromium, thème sombre (390 et 1440 px, mêmes vues). -> (complete, arguments en plus)."""
+    t = maintenant or time.time()
+    complete = (time.localtime(t).tm_wday == 6 or not avant or not avant.get("ok") or avant.get("empreinte_complete") != empreinte
+                or t - (avant.get("maj_complete") or 0) > 7 * 86400)
+    return complete, ([] if complete else ["--moteur", "chromium", "--themes", "sombre"])
+
+
 def main():
     if len(sys.argv) != 2 or sys.argv[1] not in ("--simuler", "--appliquer"):
         print(__doc__)
         return 2
     dossier = "%s/%s" % (ETAT, time.strftime("%Y%m%d-%H%M"))
-    cmd = [PY, ICI + "/pwa-qualite.py", "garde", dossier]
+    try:
+        avant = json.load(open(ETAT + "/etat.json"))
+    except (OSError, ValueError):
+        avant = {}
+    emp = empreinte_page()
+    complete, plus = matrice(avant, emp)
+    cmd = [PY, ICI + "/pwa-qualite.py", "garde", dossier] + plus
     if sys.argv[1] == "--simuler":
-        print("lancerait :", " ".join(cmd))
+        print("lancerait (%s) :" % ("matrice complète" if complete else "Chromium, thème sombre"), " ".join(cmd))
         return 0
     os.makedirs(dossier, exist_ok=True)
     t0 = time.time()
@@ -37,11 +71,9 @@ def main():
         rapport = {"defauts": [{"gravite": "grave", "vue": "essai", "quoi": "rapport absent (essai interrompu)"}]}
     graves = [d for d in rapport.get("defauts", []) if d.get("gravite") == "grave"]
     ok = r.returncode == 0 and not graves
-    try:
-        avant = json.load(open(ETAT + "/etat.json"))
-    except (OSError, ValueError):
-        avant = {}
-    etat = {"maj": int(time.time()), "ok": ok, "graves": len(graves), "defauts": len(rapport.get("defauts", [])), "duree_s": int(time.time() - t0),
+    etat = {"maj": int(time.time()), "ok": ok, "complete": complete,
+            "empreinte_complete": emp if complete and ok else avant.get("empreinte_complete"),
+            "maj_complete": int(time.time()) if complete and ok else avant.get("maj_complete"), "graves": len(graves), "defauts": len(rapport.get("defauts", [])), "duree_s": int(time.time() - t0),
             "dossier": dossier, "exemples": ["%s : %s" % (d.get("vue"), d.get("quoi")) for d in graves[:5]]}
     json.dump(etat, open(ETAT + "/etat.json", "w"), ensure_ascii=False)
     sujet = nuit_calme.sujet(urgent=False)

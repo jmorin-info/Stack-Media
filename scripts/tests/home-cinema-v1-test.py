@@ -140,7 +140,7 @@ lecteurs = [p for p in subprocess.run(["grep", "-rl", "--include=*.py", "--inclu
 # chaine-image-20261225 : dv-cm.py (fiche « ce que ta chaîne en fait »), reglages-dv-box.py (écarts au profil), superviseur et page : affichage seulement.
 # home-cinema-v2-20261224 : B-7 lit la seule clé « secours_sans_dts » (règle de secours endormie) dans qualite_lib.py, pistes-audio.py ne passe
 # que par lui ; l'interrupteur livré doit rester coupé. publier-github.sh ne le lit pas : il l'exclut de la publication.
-verifier("lu pour l'affichage seulement (sauf l'interrupteur B-7, coupé)", all(_re.search(r"((home-cinema-releve|qualite/qualite_lib|pistes-audio|intelligence/superviseur|demandes/app/homecinema|qualite/dv-cm|reglages-dv-box)\.py|publier-github\.sh)$", p) for p in lecteurs)
+verifier("lu pour l'affichage seulement (sauf l'interrupteur B-7, coupé)", all(_re.search(r"((home-cinema-releve|qualite/qualite_lib|pistes-audio|intelligence/superviseur|demandes/app/homecinema|qualite/dv-cm|reglages-dv-box|fonctions/fiches|fonctions/donnees)\.py|publier-github\.sh)$", p) for p in lecteurs)
          and (d.get("secours_sans_dts") or {}).get("actif") is False, lecteurs)
 
 # ------------------------------------------------------------------ A-12

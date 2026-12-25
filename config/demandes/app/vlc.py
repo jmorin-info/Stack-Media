@@ -41,12 +41,12 @@ CAUSES = {
     "lien_expire": ("Le lien de lecture avait expiré : il venait d'une fiche restée ouverte longtemps ou de l'historique de VLC.",
                     "Rouvre la fiche et touche de nouveau VLC : un lien neuf est fabriqué à chaque fois."),
     "lien_invalide": ("Le lien de lecture était abîmé (copié en partie, ou modifié).", "Rouvre la fiche et touche de nouveau VLC."),
-    "lien_streaming_expire": ("Le lien de streaming (débrideur) avait expiré.", "Relance « Regarder en streaming » ou « Choisir la version »."),
+    "lien_streaming_expire": ("Le lien de streaming avait expiré.", "Relance « Regarder en streaming » ou « Choisir la version »."),
     "lien_streaming_perdu": ("Le lien de streaming n'existait plus : lien de plus de 24 h, ou station redémarrée avant le correctif du 22/12 au soir (ces liens ne survivaient pas à un redémarrage).",
                              "Relance « Regarder en streaming » ou « Choisir la version »."),
-    "debrideur_refuse": ("Le débrideur a refusé le lien (lien périmé ou fichier retiré chez lui).", "Relance « Regarder en streaming », ou choisis une autre version."),
-    "source_absente": ("Le fichier n'est plus là : lien vers le débrideur cassé, ou disque débranché.", "Choisis une autre version, ou demande le titre de nouveau."),
-    "source_lente": ("Le fichier a mis trop longtemps à répondre (débrideur lent ou disque qui se réveille).", "Réessaie dans une minute ; sinon « Télécharger dans VLC » pour le regarder hors connexion."),   # pwa-flux-20261223 : plus de version allégée conseillée (règle de jmorin : toujours la meilleure qualité)
+    "debrideur_refuse": ("Le service de streaming a refusé le lien (lien périmé ou fichier retiré).", "Relance « Regarder en streaming », ou choisis une autre version."),
+    "source_absente": ("Le fichier n'est plus là : lien de streaming cassé, ou disque débranché.", "Choisis une autre version, ou demande le titre de nouveau."),
+    "source_lente": ("Le fichier a mis trop longtemps à répondre (streaming lent ou disque qui se réveille).", "Réessaie dans une minute ; sinon « Télécharger dans VLC » pour le regarder hors connexion."),   # pwa-flux-20261223 : plus de version allégée conseillée (règle de jmorin : toujours la meilleure qualité)
     "format_refuse": ("Ce type de fichier n'était pas servi par la station.", "Regarde-le sur la TV, ou demande une autre version."),
     "plus_dans_mediatheque": ("Le titre n'a plus de fichier dans la médiathèque (remplacé ou supprimé).", "Rouvre la fiche : la nouvelle version s'affichera."),
     "profil_enfants": ("Profil Enfants : ce titre est réservé au profil Parent.", "Passe sur le profil Parent."),
@@ -61,7 +61,7 @@ CAUSES = {
 }
 ECHECS = set(CAUSES) - {"ok"}
 COURT = {"lien_expire": "lien expiré", "lien_invalide": "lien abîmé", "lien_streaming_expire": "lien de streaming expiré",
-         "lien_streaming_perdu": "lien de streaming perdu", "debrideur_refuse": "refusé par le débrideur", "source_absente": "fichier absent",
+         "lien_streaming_perdu": "lien de streaming perdu", "debrideur_refuse": "refusé par le service de streaming", "source_absente": "fichier absent",
          "source_lente": "fichier trop lent", "format_refuse": "format refusé", "plus_dans_mediatheque": "plus dans la médiathèque",
          "profil_enfants": "profil Enfants", "occupe": "station occupée", "trop_lourd": "connexion trop lente", "vlc_pas_ouvert": "VLC pas ouvert",
          "coupure": "coupure (redémarrage)", "service": "service indisponible"}

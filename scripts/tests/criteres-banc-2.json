@@ -1,0 +1,579 @@
+{
+ "schema": 1,
+ "ecrit_le": 1798216614,
+ "note": "Banc 2 (studio, tri, exclusions, noir et blanc, genres composés) : 40 phrases écrites avant toute modification du moteur (plan/ia-autour-20261225/banc-independant/phrases-2-avant-lecture.txt) ; attendus écrits avant toute modification, sur le schéma étendu décidé à ce moment (studios, exclure_studios, saga, tri, limite, exclure_qualite, exclure_langues, couleur, sous_titres=sans). reserve=true : numéro PAIR (choisi avant toute mesure), JAMAIS utilisé pour corriger le moteur.",
+ "regles_de_jugement": "Celles du banc indépendant (criteres-banc-independant.json), en mode strict : tous les champs, y compris les nouveaux, doivent valoir leur défaut s'ils ne sont pas attendus.",
+ "phrases": [
+  {
+   "n": 1,
+   "phrase": "un pixar pour ce soir",
+   "reserve": false,
+   "categorie": "studio",
+   "attendu": {
+    "studios": [
+     "Pixar"
+    ]
+   }
+  },
+  {
+   "n": 2,
+   "phrase": "le dernier marvel",
+   "reserve": true,
+   "categorie": "studio+tri",
+   "attendu": {
+    "studios": [
+     "Marvel"
+    ],
+    "tri": "recent",
+    "limite": 1
+   }
+  },
+  {
+   "n": 3,
+   "phrase": "un film disney pas trop long",
+   "reserve": false,
+   "categorie": "studio+durée",
+   "attendu": {
+    "type": "movie",
+    "studios": [
+     "Disney"
+    ],
+    "duree_max_min": {
+     "entre": [
+      90,
+      130
+     ]
+    }
+   }
+  },
+  {
+   "n": 4,
+   "phrase": "le plus long film qu'on a",
+   "reserve": true,
+   "categorie": "tri",
+   "attendu": {
+    "type": "movie",
+    "tri": "long",
+    "limite": 1
+   }
+  },
+  {
+   "n": 5,
+   "phrase": "le film le mieux noté",
+   "reserve": false,
+   "categorie": "tri",
+   "attendu": {
+    "type": "movie",
+    "tri": "note",
+    "limite": 1
+   }
+  },
+  {
+   "n": 6,
+   "phrase": "un ghibli",
+   "reserve": true,
+   "categorie": "studio",
+   "attendu": {
+    "studios": [
+     "Ghibli"
+    ]
+   }
+  },
+  {
+   "n": 7,
+   "phrase": "le plus récent film de science fiction",
+   "reserve": false,
+   "categorie": "tri+genre",
+   "attendu": {
+    "type": "movie",
+    "genres": [
+     "Science-Fiction"
+    ],
+    "tri": "recent",
+    "limite": 1
+   }
+  },
+  {
+   "n": 8,
+   "phrase": "une comedie musicale",
+   "reserve": true,
+   "categorie": "genre composé",
+   "attendu": {
+    "_un_de": [
+     {
+      "genres": [
+       "Musique"
+      ]
+     },
+     {
+      "genres": [
+       "Comédie",
+       "Musique"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "n": 9,
+   "phrase": "un film pas en 4k",
+   "reserve": false,
+   "categorie": "exclusion qualité",
+   "attendu": {
+    "type": "movie",
+    "exclure_qualite": [
+     "4K"
+    ]
+   }
+  },
+  {
+   "n": 10,
+   "phrase": "un truc pas pour les enfants",
+   "reserve": true,
+   "categorie": "exclusion public",
+   "attendu": {
+    "exclure_genres": [
+     "Familial"
+    ]
+   }
+  },
+  {
+   "n": 11,
+   "phrase": "un film en noir et blanc",
+   "reserve": false,
+   "categorie": "noir et blanc",
+   "attendu": {
+    "type": "movie",
+    "couleur": "noir_blanc"
+   }
+  },
+  {
+   "n": 12,
+   "phrase": "un dreamworks pour les enfants",
+   "reserve": true,
+   "categorie": "studio+public",
+   "attendu": {
+    "studios": [
+     "DreamWorks"
+    ],
+    "public": "enfants"
+   }
+  },
+  {
+   "n": 13,
+   "phrase": "le dernier film avec tom hanks",
+   "reserve": false,
+   "categorie": "tri+personne",
+   "attendu": {
+    "type": "movie",
+    "personnes": [
+     "hanks"
+    ],
+    "tri": "recent",
+    "limite": 1
+   }
+  },
+  {
+   "n": 14,
+   "phrase": "un film pas américain",
+   "reserve": true,
+   "categorie": "exclusion langue",
+   "attendu": {
+    "type": "movie",
+    "exclure_langues": [
+     "en"
+    ]
+   }
+  },
+  {
+   "n": 15,
+   "phrase": "comédie romantique des années 90",
+   "reserve": false,
+   "categorie": "genre composé",
+   "attendu": {
+    "genres": [
+     "Comédie",
+     "Romance"
+    ],
+    "decennie": 1990
+   }
+  },
+  {
+   "n": 16,
+   "phrase": "le meilleur film d'horreur",
+   "reserve": true,
+   "categorie": "tri+genre",
+   "attendu": {
+    "type": "movie",
+    "genres": [
+     "Horreur"
+    ],
+    "tri": "note",
+    "limite": 1
+   }
+  },
+  {
+   "n": 17,
+   "phrase": "un film sans sous titres",
+   "reserve": false,
+   "categorie": "exclusion sous-titres",
+   "attendu": {
+    "type": "movie",
+    "sous_titres": "sans"
+   }
+  },
+  {
+   "n": 18,
+   "phrase": "les marvel en 4k",
+   "reserve": true,
+   "categorie": "studio+qualité",
+   "attendu": {
+    "studios": [
+     "Marvel"
+    ],
+    "qualite": [
+     "4K"
+    ]
+   }
+  },
+  {
+   "n": 19,
+   "phrase": "le plus court film d'animation",
+   "reserve": false,
+   "categorie": "tri+sorte",
+   "attendu": {
+    "type": "movie",
+    "sorte": "animation",
+    "tri": "court",
+    "limite": 1
+   }
+  },
+  {
+   "n": 20,
+   "phrase": "un film français pas une comédie",
+   "reserve": true,
+   "categorie": "langue+exclusion",
+   "attendu": {
+    "type": "movie",
+    "langue": "fr",
+    "exclure_genres": [
+     "Comédie"
+    ]
+   }
+  },
+  {
+   "n": 21,
+   "phrase": "film de science fiction le mieux noté après 2010",
+   "reserve": false,
+   "categorie": "tri+genre+année",
+   "attendu": {
+    "type": "movie",
+    "genres": [
+     "Science-Fiction"
+    ],
+    "tri": "note",
+    "limite": 1,
+    "annee_min": 2011
+   }
+  },
+  {
+   "n": 22,
+   "phrase": "un disney récent",
+   "reserve": true,
+   "categorie": "studio+année",
+   "attendu": {
+    "studios": [
+     "Disney"
+    ],
+    "annee_min": {
+     "entre": [
+      2023,
+      2025
+     ]
+    }
+   }
+  },
+  {
+   "n": 23,
+   "phrase": "dessin animé pixar de moins d'1h40",
+   "reserve": false,
+   "categorie": "studio+durée",
+   "attendu": {
+    "sorte": "animation",
+    "studios": [
+     "Pixar"
+    ],
+    "duree_max_min": 100,
+    "_libre": [
+     "type"
+    ]
+   }
+  },
+  {
+   "n": 24,
+   "phrase": "le plus vieux film",
+   "reserve": true,
+   "categorie": "tri",
+   "attendu": {
+    "type": "movie",
+    "tri": "ancien",
+    "limite": 1
+   }
+  },
+  {
+   "n": 25,
+   "phrase": "un thriller psychologique",
+   "reserve": false,
+   "categorie": "genre composé",
+   "attendu": {
+    "genres": [
+     "Thriller"
+    ],
+    "_porte": "psychologique"
+   }
+  },
+  {
+   "n": 26,
+   "phrase": "pas de film américain, plutot japonais",
+   "reserve": true,
+   "categorie": "exclusion langue",
+   "attendu": {
+    "exclure_langues": [
+     "en"
+    ],
+    "langue": "ja",
+    "_libre": [
+     "type"
+    ]
+   }
+  },
+  {
+   "n": 27,
+   "phrase": "un film du studio ghibli en vo",
+   "reserve": false,
+   "categorie": "studio+audio",
+   "attendu": {
+    "type": "movie",
+    "studios": [
+     "Ghibli"
+    ],
+    "audio": "vo"
+   }
+  },
+  {
+   "n": 28,
+   "phrase": "les 3 meilleurs films d'action",
+   "reserve": true,
+   "categorie": "tri+limite",
+   "attendu": {
+    "type": "movie",
+    "genres": [
+     "Action"
+    ],
+    "tri": "note",
+    "limite": 3
+   }
+  },
+  {
+   "n": 29,
+   "phrase": "film d'action pas marvel",
+   "reserve": false,
+   "categorie": "exclusion studio",
+   "attendu": {
+    "type": "movie",
+    "genres": [
+     "Action"
+    ],
+    "exclure_studios": [
+     "Marvel"
+    ]
+   }
+  },
+  {
+   "n": 30,
+   "phrase": "une série pas en anglais",
+   "reserve": true,
+   "categorie": "exclusion langue",
+   "attendu": {
+    "type": "tv",
+    "_un_de": [
+     {
+      "exclure_langues": [
+       "en"
+      ]
+     },
+     {
+      "audio": "fr"
+     }
+    ]
+   }
+  },
+  {
+   "n": 31,
+   "phrase": "le dernier star wars",
+   "reserve": false,
+   "categorie": "tri+saga",
+   "attendu": {
+    "tri": "recent",
+    "limite": 1,
+    "_porte": "star wars",
+    "_libre": [
+     "saga"
+    ]
+   }
+  },
+  {
+   "n": 32,
+   "phrase": "un film catastrophe",
+   "reserve": true,
+   "categorie": "genre composé",
+   "attendu": {
+    "type": "movie",
+    "_porte": "catastrophe"
+   }
+  },
+  {
+   "n": 33,
+   "phrase": "un warner pas trop vieux",
+   "reserve": false,
+   "categorie": "studio+année",
+   "attendu": {
+    "studios": [
+     "Warner"
+    ],
+    "_un_de": [
+     {
+      "annee_min": {
+       "entre": [
+        1980,
+        2010
+       ]
+      }
+     },
+     {
+      "_porte": "vieux"
+     }
+    ]
+   }
+  },
+  {
+   "n": 34,
+   "phrase": "comedie dramatique francaise",
+   "reserve": true,
+   "categorie": "genre composé",
+   "attendu": {
+    "genres": [
+     "Comédie",
+     "Drame"
+    ],
+    "langue": "fr"
+   }
+  },
+  {
+   "n": 35,
+   "phrase": "le plus long seigneur des anneaux",
+   "reserve": false,
+   "categorie": "tri+saga",
+   "attendu": {
+    "tri": "long",
+    "limite": 1,
+    "_porte": "seigneur des anneaux",
+    "_libre": [
+     "saga"
+    ]
+   }
+  },
+  {
+   "n": 36,
+   "phrase": "un film noir",
+   "reserve": true,
+   "categorie": "genre composé",
+   "attendu": {
+    "type": "movie",
+    "_un_de": [
+     {
+      "ambiances": [
+       "sombre"
+      ]
+     },
+     {
+      "genres": [
+       "Crime"
+      ]
+     },
+     {
+      "_porte": "noir"
+     }
+    ]
+   }
+  },
+  {
+   "n": 37,
+   "phrase": "quelque chose en vf pas en 4k",
+   "reserve": false,
+   "categorie": "audio+exclusion qualité",
+   "attendu": {
+    "audio": "fr",
+    "exclure_qualite": [
+     "4K"
+    ]
+   }
+  },
+  {
+   "n": 38,
+   "phrase": "un film de super héros pas trop récent",
+   "reserve": true,
+   "categorie": "sujet+année",
+   "attendu": {
+    "type": "movie",
+    "_porte": "super heros",
+    "_un_de": [
+     {
+      "annee_max": {
+       "entre": [
+        2000,
+        2023
+       ]
+      }
+     },
+     {
+      "_porte": "recent"
+     }
+    ]
+   }
+  },
+  {
+   "n": 39,
+   "phrase": "les mieux notés de 2020",
+   "reserve": false,
+   "categorie": "tri+année",
+   "attendu": {
+    "tri": "note",
+    "annee_min": 2020,
+    "annee_max": 2020,
+    "_libre": [
+     "limite",
+     "note_min"
+    ]
+   }
+  },
+  {
+   "n": 40,
+   "phrase": "un vieux disney en noir et blanc",
+   "reserve": true,
+   "categorie": "studio+année+noir et blanc",
+   "attendu": {
+    "studios": [
+     "Disney"
+    ],
+    "annee_max": {
+     "entre": [
+      1960,
+      1989
+     ]
+    },
+    "couleur": "noir_blanc"
+   }
+  }
+ ]
+}

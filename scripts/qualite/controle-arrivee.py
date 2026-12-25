@@ -14,10 +14,12 @@ Ne tourne jamais de 03:00 à 04:59 (passages de nuit de la file des remux et des
 usage : python3 -I controle-arrivee.py --simuler | --appliquer [--heures N] [--max N]
         python3 -I controle-arrivee.py --retour      (remet file-remux.json d'avant le dernier passage appliqué)
 """
+import subprocess
 import datetime, fcntl, json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qualite_lib as Q
 import pistes_mesure as P
+import image_origine as IO
 
 ETAT = Q.DONNEES + '/controle-arrivee.json'
 JOURNAL = Q.DONNEES + '/controle-arrivee.log'
@@ -26,7 +28,7 @@ VERROU = P.VERROU
 MAP_JOURNAL = Q.DONNEES + '/mesure-avant-prise/mesures.jsonl'
 ESSAIS_MAX = 3
 HEURES_INTERDITES = (3, 4)
-A_VERIFIER = ('dv', 'atmos', 'truehd', 'dtshd', 'dtsx')
+A_VERIFIER = ('dv', 'atmos', 'truehd', 'dtshd', 'dtsx', 'dtsma', 'vf2')   # lexique-equipes-20261225 : + DTS-HD MA, VF2
 
 
 def L(m):
@@ -88,6 +90,20 @@ def juger(nom, mesure, vo):
     resume = '%dx%d, DV %s%s, son VO %s' % (v0['w'], v0['h'], {'principal': 'lu', 'separe': 'piste séparée', 'aucun': 'absent'}[dv],
                                          (' ' + prof) if prof else '', s['libelle'] if s else '?')
     return ('ecart' if ecarts else 'ok'), ecarts, resume
+
+
+def juger_image(verdict, ecarts, resume, m, orig):
+    """image-origine-20261225 (règle de jmorin du 25/12) : animés et dessins animés : l'image doit être au format d'ORIGINE de l'œuvre
+    (config/qualite/animes-format-origine.json). Recadrée, étirée ou avec bandes incrustées -> écart ; mesure impossible -> rien conclu."""
+    v, phrase = IO.verdict(m, orig)
+    resume = '%s, image d\'origine : %s' % (resume, v.replace('etabli', 'établi').replace('recadree', 'recadrée').replace('etiree', 'étirée'))
+    if v in ('recadree', 'etiree', 'bandes'):
+        return 'ecart', ecarts + ['image : ' + phrase], resume
+    return verdict, ecarts, resume
+
+
+def mesurer_image(chemin):
+    return IO.mesurer(chemin)
 
 
 def clos_a_tort(imp, fid, est_film, db):
@@ -173,7 +189,8 @@ def passage(simuler, heures=30, maxi=12, arr=None, mesurer=None, notifier=None, 
         vu = etat['vus'].get(cle) or {}
         if vu.get('verdict') in ('ok', 'ecart', 'sans-promesse', 'abandon'):
             continue
-        if not a_controler(prom):
+        regle_image = imp['service'] == 'sonarr' and IO.origine(imp.get('serie')).get('format') in IO.RAPPORTS   # image-origine-20261225
+        if not a_controler(prom) and not regle_image:
             bilan['sans_promesse'] += 1
             if not simuler:
                 etat['vus'][cle] = {'titre': titre, 'nom': imp['nom'], 'verdict': 'sans-promesse', 'date': Q.horodatage()}
@@ -187,6 +204,8 @@ def passage(simuler, heures=30, maxi=12, arr=None, mesurer=None, notifier=None, 
             lus += 1
             m = mesurer(chemin, duree)
             verdict, ecarts, resume = juger(imp['nom'], m, vo)
+            if regle_image and verdict != 'a-mesurer':
+                verdict, ecarts, resume = juger_image(verdict, ecarts, resume, mesurer_image(chemin), IO.origine(imp.get('serie')))
             if imp['service'] == 'sonarr' and imp['hash'] and verdict != 'a-mesurer' and not simuler:
                 etat['paquets'][imp['hash']] = {'verdict': verdict, 'ecarts': ecarts, 'resume': resume, 'date': Q.horodatage()}
         bilan['controles'] += 1
@@ -252,7 +271,23 @@ def main():
             os.nice(15)
         except OSError:
             pass
-        passage(False, opt('--heures', 30), opt('--max', 12)); return
+        passage(False, opt('--heures', 30), opt('--max', 12))
+        try:                                       # lexique-equipes-20261225 : pastilles d'équipe recalculées (affichage seulement)
+            subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'equipes-publier.py'), '--appliquer'],
+                           capture_output=True, timeout=120)
+            for fic, scr in (('series-releve.json', 'series-releve.py'),           # series-nouveautes-20261225 (A1, A2) : relevé par saison
+                             ('mediatheque-filtres.json', 'mediatheque-filtres.py')):   # maquettes du 25/12 : filtres, dates des demandes
+                sr = Q.RACINE + '/config/demandes/data/qualite/' + fic
+                if not os.path.exists(sr) or time.time() - os.path.getmtime(sr) > 6 * 3600:
+                    subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), scr), '--appliquer'],
+                                   capture_output=True, timeout=900)
+            no = Q.DONNEES + '/noms-origine.json'
+            if not os.path.exists(no) or time.time() - os.path.getmtime(no) > 20 * 3600:     # une fois par jour suffit
+                subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'noms-origine.py'), '--appliquer'],
+                               capture_output=True, timeout=900)     # nom d'origine et équipe de chaque fichier importé
+        except Exception:
+            pass
+        return
     if '--simuler' in a:
         passage(True, opt('--heures', 30), opt('--max', 12)); return
     print('modes : --simuler | --appliquer [--heures N] [--max N] | --retour')

@@ -14,6 +14,13 @@ Profil Enfants : rien (comme le reste de l'onglet Bilan) ; les séances jouées 
 Routes (identifiants web) : GET /w/retro?profil=&periode=AAAA|AAAA-MM ; GET /w/integrite?profil= (rapport du contrôle d'intégrité de nuit,
 data/integrite/rapport.json, écrit par scripts/integrite-biblio.py) ; GET /retro.js."""
 import datetime, json, os, re, sys, threading, time, urllib.parse
+try:   # pwa-suite-20261224 : délai de la corbeille (14 jours), lu à un seul endroit (corbeille.py)
+    import corbeille
+except ImportError:   # module chargé par son chemin (essais) : corbeille.py est à côté
+    import importlib.util as _iu, os as _os
+    _sp = _iu.spec_from_file_location("corbeille", _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "corbeille.py"))
+    corbeille = _iu.module_from_spec(_sp)
+    _sp.loader.exec_module(corbeille)
 
 E = os.environ
 CTX = {}
@@ -101,13 +108,18 @@ def evenements():
             J = f_.attribuer_journal(J)
         except Exception as e:
             CTX["log"]("retro (profils) : %s" % type(e).__name__)
-    debut_mesure = min((x["debut"] for x in J), default=None)
+    f_ = sys.modules.get("foyer")
+    vues = _communs(f_)
+    if vues:                                   # contrat « vus » : le journal ne donne plus que les séances (temps), les comptes viennent de la donnée commune
+        J = [x for x in J if x.get("origine") != "marquage" and x.get("reconstitue") is not True and x.get("type") in ("movie", "episode")]
+    debut_mesure = min((x["debut"] for x in J if x.get("reconstitue") is not True), default=None)
     ev, deja = [], set()
     for x in J:
         t = datetime.datetime.fromtimestamp(x["debut"])
         d = t.date()
         q = x.get("q") or {}
-        e = {"src": "mesure", "date": d, "debut": x["debut"], "fin": x.get("fin") or x["debut"], "min": (x.get("vu_s") or 0) / 60,
+        rec = x.get("reconstitue") is True       # lot Cohérence (1.1) : ligne écrite au réveil de la box d'après « vu » : elle dit QUOI, jamais COMBIEN de temps
+        e = {"src": "reconstitue" if rec else "mesure", "date": d, "debut": x["debut"], "fin": x.get("fin") or x["debut"], "min": 0 if rec else (x.get("vu_s") or 0) / 60,
              "type": "movie" if x.get("type") == "movie" else "episode" if x.get("type") == "episode" else "autre", "termine": bool(x.get("termine")),
              "k4": str(q.get("res") or "").lower() in ("4k", "2160", "2160p"), "dv": "dolby" in str(q.get("hdr") or ""), "atmos": None}
         e["qui"] = x.get("qui") or "parent"
@@ -118,13 +130,21 @@ def evenements():
             e["atmos"] = any("Atmos" in (a.get("codec") or "") for a in mi.get("audioStreams") or []) if mi else None
             deja.add(("movie", x.get("tmdb"), d.isoformat()))
         elif e["type"] == "episode":
-            e["serie_tmdb"] = x.get("tmdb_serie")
+            e["serie_tmdb"] = x.get("tmdb_serie") or (x.get("tmdb") if x.get("tmdb") in son else None)      # les séances du lecteur rangent parfois la série dans « tmdb »
             e["serie"] = x.get("serie") or (son.get(x.get("tmdb_serie")) or {}).get("title")      # titre Kodi (français)
             e["se"] = (x.get("s"), x.get("e"))
             deja.add(("ep", e["serie"], x.get("s"), x.get("e"), d.isoformat()))
         else:
             e["titre"] = x.get("titre")
+        e["compte"] = not vues
         ev.append(e)
+    if vues:
+        ids = {k: x for V in vues.values() for k, x in V["series"].items() if isinstance(k, int)}
+        noms = {str(x.get("titre") or "").lower(): k for k, x in ids.items()}
+        for e, x in zip(ev, J):                # la série d'une séance : « tmdb_serie », sinon « tmdb » (anciennes lignes), sinon son nom
+            if e["type"] == "episode" and not e.get("serie_tmdb"):
+                e["serie_tmdb"] = x.get("tmdb") if x.get("tmdb") in ids else noms.get(str(e.get("serie") or "").lower())
+        return ev + _evenements_vus(vues, rad, son), debut_mesure, rad, son, r
     for f in r.get("films") or []:
         d = jour(f.get("der"))
         if not d or not f.get("vu"):
@@ -132,6 +152,7 @@ def evenements():
         tm = int(f["tmdb"]) if str(f.get("tmdb") or "").isdigit() else None
         if ("movie", tm, d.isoformat()) in deja:
             continue
+        deja.add(("movie", tm, d.isoformat()))        # lot Cohérence (1.5) : deux fichiers du même titre dans le relevé = une seule fois
         q = f.get("q") or {}
         ev.append({"src": "reconstitue", "qui": f_.proprietaire_defaut("movie", tm) if f_ else "parent", "date": d, "debut": None, "min": f.get("min") or 0, "type": "movie", "tmdb": tm,
                    "titre": (rad.get(tm) or {}).get("title") or f.get("titre"), "termine": True, "k4": q.get("k4"), "dv": q.get("dv"), "atmos": q.get("atmos")})
@@ -144,10 +165,42 @@ def evenements():
         nom = s.get("titre") or (son.get(tm) or {}).get("title")      # titre Kodi (français)
         if ("ep", nom, x.get("se"), x.get("ep"), d.isoformat()) in deja:
             continue
+        deja.add(("ep", nom, x.get("se"), x.get("ep"), d.isoformat()))
         q = x.get("q") or {}
         ev.append({"src": "reconstitue", "qui": f_.proprietaire_defaut("tv", tm) if f_ else "parent", "date": d, "debut": None, "min": x.get("min") or 0, "type": "episode", "serie_tmdb": tm, "serie": nom,
                    "se": (x.get("se"), x.get("ep")), "termine": True, "k4": q.get("k4"), "dv": q.get("dv"), "atmos": q.get("atmos")})
     return ev, debut_mesure, rad, son, r
+
+
+def _communs(f_):
+    """{profil: donnée commune « vu »} (vues.de) ; {} : fichiers de la station absents, ancien calcul."""
+    V = sys.modules.get("vues")
+    if not V:
+        return {}
+    try:
+        ids = [p["id"] for p in f_.liste()] if f_ and hasattr(f_, "liste") else ["parent"]
+        out = {p: V.de(p) for p in dict.fromkeys(["parent"] + ids) if p != "enfants"}
+        return {k: v for k, v in out.items() if v} if out.get("parent") else {}
+    except Exception as e:
+        print("retro (vus) : %s" % type(e).__name__, flush=True)
+        return {}
+
+
+def _evenements_vus(vues, rad, son):
+    """Un événement par titre vu : il compte pour un, sans durée (les minutes viennent des séances mesurées). « marque » : geste ou note, pas une séance."""
+    out = []
+    for qui, V in vues.items():
+        def ev(x, **k):
+            t = x.get("quand")
+            if t:
+                out.append(dict({"src": "vu", "compte": True, "marque": x.get("origine") in ("marque", "note"), "qui": qui, "date": datetime.date.fromtimestamp(t), "debut": None, "min": 0,
+                                 "termine": True, "k4": None, "dv": None, "atmos": None}, **k))
+        for t, f in V["films"].items():
+            ev(f, type="movie", tmdb=t, titre=f.get("titre") or (rad.get(t) or {}).get("title"))
+        for t, s in V["series"].items():
+            for k, e in s["vus_ep"].items():
+                ev(e, type="episode", serie_tmdb=t if isinstance(t, int) else None, serie=s.get("titre") or (son.get(t) or {}).get("title"), se=k)
+    return out
 
 
 def periodes(ev):
@@ -179,7 +232,7 @@ def calcul(cle, qui=None):
     for e in P:
         if e["type"] == "movie" and e.get("tmdb"):
             f = films.setdefault(e["tmdb"], {"tmdb": e["tmdb"], "titre": e.get("titre"), "fois": 0, "min": 0, "mf": 0})
-            f["fois"] += 1 if (e["termine"] or e["src"] == "reconstitue") else 0
+            f["fois"] += 1 if e.get("compte", True) and (e["termine"] or e["src"] == "reconstitue") else 0
             f["mf"] += 1 if (e["termine"] and e["src"] == "mesure") else 0      # pwa-suite-20261224 : lectures complètes MESURÉES (film revu)
             f["min"] += e["min"]
             t = rad.get(e["tmdb"]) or {}
@@ -196,8 +249,8 @@ def calcul(cle, qui=None):
                 if t.get("title") not in s["titres"]:
                     s["titres"].append(t.get("title"))
         elif e["type"] == "episode" and e.get("serie"):
-            s = series.setdefault(e["serie"], {"titre": e["serie"], "tmdb": e.get("serie_tmdb"), "episodes": 0, "min": 0})
-            s["episodes"] += 1
+            s = series.setdefault(e.get("serie_tmdb") or e["serie"], {"titre": e["serie"], "tmdb": e.get("serie_tmdb"), "episodes": 0, "min": 0})
+            s["episodes"] += 1 if e.get("compte", True) else 0
             s["min"] += e["min"]
             for g in (son.get(e.get("serie_tmdb")) or {}).get("genres") or []:
                 genres[g] = genres.get(g, 0) + e["min"]
@@ -215,6 +268,8 @@ def calcul(cle, qui=None):
     # plus longue soirée (de 06:00 à 06:00) : séances mesurées à l'heure près ; reconstitué : par date
     soirs = {}
     for e in P:
+        if not e["min"]:
+            continue
         if e["src"] == "mesure":
             k = (datetime.datetime.fromtimestamp(e["debut"]) - datetime.timedelta(hours=6)).date()
         else:
@@ -254,20 +309,34 @@ def calcul(cle, qui=None):
             term.append({"titre": nom, "tmdb": tm, "poster": poster(t), "episodes": s["total"], "statut": "série terminée" if t.get("status") == "ended" else "à jour"})
         elif 0 < s.get("vus", 0) < (s.get("total") or 0) and (aujourd - d).days >= 60:
             aband.append({"titre": nom, "tmdb": tm, "poster": poster(t), "vus": s["vus"], "total": s["total"], "der": d.strftime("%d/%m/%Y")})
+    V_ = _communs(f_).get(qui or "parent")
+    if V_:                                     # même donnée que la fiche : « 29 sur 89 », et la suite dite telle quelle
+        term, aband = [], []
+        for tm, s in V_["series"].items():
+            d = datetime.date.fromtimestamp(s["quand"]) if s.get("quand") else None
+            t, p = son.get(tm) or {}, s.get("prochain") or {}
+            if not fin_p(d):
+                continue
+            nom = s.get("titre") or t.get("title")
+            if s.get("finie"):
+                term.append({"titre": nom, "tmdb": tm, "poster": poster(t), "episodes": s.get("vus_presents") or len(s["vus_ep"]),
+                             "statut": "suite pas encore chez toi" if p.get("etat") == "pas_chez_toi" else "série terminée" if t.get("status") == "ended" else "à jour"})
+            elif (aujourd - d).days >= 60:
+                aband.append({"titre": nom, "tmdb": tm, "poster": poster(t), "vus": s.get("vus_presents") or 0, "total": s.get("presents") or 0, "der": d.strftime("%d/%m/%Y")})
     top = lambda dct, n: [{"nom": k, "heures": round(v / 60, 1)} for k, v in sorted(dct.items(), key=lambda kv: -kv[1])[:n] if v > 0]
     ftop = sorted(films.values(), key=lambda f: (-f["fois"], -f["min"]))[:8]
     for f in ftop:
         f["poster"] = poster(rad.get(f["tmdb"]))
         f["heures"] = round(f.pop("min") / 60, 1)
-    stop = sorted(series.values(), key=lambda s: -s["min"])[:8]
+    stop = sorted((s for s in series.values() if s["episodes"] or s["min"] >= 1), key=lambda s: (-s["min"], -s["episodes"]))[:8]
     for s in stop:
         s["poster"] = poster(son.get(s["tmdb"]))
         s["heures"] = round(s.pop("min") / 60, 1)
-    jours_actifs = len({e["date"] for e in P})
+    jours_actifs = len({e["date"] for e in P if not e.get("marque")})
     lib = ("%s %s" % (MOIS[int(cle[5:7])], cle[:4])) if len(cle) == 7 else "l'année " + cle
     return {"periode": cle, "libelle": lib, "type": "mois" if len(cle) == 7 else "annee", "heures": round(total / 60, 1), "duree": h_txt(total),
             "heures_mesurees": round(mes / 60, 1), "heures_reconstituees": round((total - mes) / 60, 1),
-            "n_films": sum(1 for e in P if e["type"] == "movie"), "n_episodes": sum(1 for e in P if e["type"] == "episode"), "jours_actifs": jours_actifs,
+            "n_films": sum(1 for e in P if e["type"] == "movie" and e.get("compte", True)), "n_episodes": sum(1 for e in P if e["type"] == "episode" and e.get("compte", True)), "jours_actifs": jours_actifs,
             "films": ftop, "series": stop, "realisateurs": top(real, 5), "acteurs": top(act, 6),
             "genres": [{"nom": g, "pct": round(100 * m / tg)} for g, m in sorted(gfr.items(), key=lambda kv: -kv[1])[:6]],
             "parts": {"k4": part("k4"), "dv": part("dv"), "atmos": part("atmos")},
@@ -324,7 +393,7 @@ def retro(profil, cle=None, qui="?"):
         d["qui_nom"] = ((f_.trouver(qui) or {}).get("nom") if (f_ and qui) else None) or ("Foyer" if qui is None else qui)
         d["perso"] = perso(qui, c)
         d["methode"] = ("Mesuré : séances notées par la station chaque minute pendant la lecture (heure, temps réellement vu, reprises, "
-                        "revisionnages). Reconstitué : dernière lecture de chaque titre d'après Kodi (date sans heure, une reprise ou un "
+                        "revisionnages). Reconstitué : dernière lecture de chaque titre d'après la box (date sans heure, une reprise ou un "
                         "revisionnage ne compte qu'une fois, durée = durée du titre).")
         return d
     k = "retro:%s:%s" % (cle or "", qui or "*foyer")
@@ -346,6 +415,13 @@ def integrite(profil):
     d = _lire(INTEGRITE, {})
     if not d:
         return {"pret": False, "message": "Premier contrôle des fichiers la nuit prochaine (01:15, faible priorité)."}
+    for p in d.get("problemes") or []:   # pwa-suite-20261224 : libellé court et clair pour les sous-titres générés
+        if isinstance(p, dict) and (p.get("genere") or "reconnaissance de la parole" in str(p.get("texte") or "")):
+            p["texte"] = "Sous-titres en français généré seulement (pas encore de vrai sous-titre français)"
+            p["proposition"] = "Rien à faire : la recherche d'un vrai sous-titre français continue toute seule"
+    if isinstance(d.get("garde_fous"), str):   # audit E8 : la station remplace la nuit certaines versions de langue : ne pas dire le contraire
+        d["garde_fous"] = d["garde_fous"].replace("Rien n'est supprimé ni remplacé automatiquement.",
+                                                  "Rien n'est supprimé. Une version dans la mauvaise langue peut être remplacée la nuit ; l'ancienne va dans la corbeille (" + corbeille.phrase() + ").")
     return d
 
 

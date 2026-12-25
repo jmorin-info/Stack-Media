@@ -1,0 +1,29 @@
+{
+ "_lisezmoi": "Causes connues des échecs d'unités, lues par scripts/journal-erreurs-unites.py. motif = expression régulière sur le nom de l'unité ; resultat / detail (facultatifs) restreignent ; jusqu_au = heure de la correction : un échec POSTÉRIEUR n'est pas couvert (la correction n'a pas suffi) et redevient « non corrigé ». statut : « corrigé » par défaut, « attendu » pour un échec voulu par un essai, « mise au point » pour un essai d'agent en cours d'écriture.",
+ "causes": [
+  {"motif": "^media-greys-retrait\\.service$", "resultat": "timeout", "jusqu_au": "2026-12-25T06:14:22",
+   "cause": "l'unité de retrait s'archivait elle-même puis rechargeait systemd pendant son passage : réglages perdus (délai par défaut, déjà dépassé), tuée",
+   "correction": "rechargement différé de 90 s après la fin de l'unité (scripts/retrait-unite-echue.sh, commit 1e14878) ; retrait vérifié terminé (fichiers archivés, commit 3653adf)",
+   "preuve": "/var/lib/autre-service/sauvegardes/retrait-media-greys-saisons-20261225-040210/journal.log"},
+  {"motif": "^essai-kodi-faux-hote-\\d+\\.service$", "detail": "NAMESPACE|namespacing", "jusqu_au": "2026-12-25T12:30:00",
+   "cause": "lancé par tout-lancer.py, la copie de l'essai partait dans le /tmp PRIVÉ de media-tests-nuit (TESTS_NUIT_TRAVAIL non transmis), invisible de l'unité transitoire",
+   "correction": "lancer-sans-droits.sh : copie à côté du dossier de travail de la nuit (HOME), et message clair si la copie n'est pas visible de systemd (environnement-20261225)",
+   "preuve": "série rejouée par le lanceur de nuit dans le bac à sable de media-tests-nuit : TOUS LES TESTS OK"},
+  {"motif": "^essai-kodi-faux-hote-\\d+\\.service$", "detail": "exited 1/", "jusqu_au": "2026-12-24T21:00:00", "statut": "mise au point",
+   "cause": "passages de mise au point de la série sans droits (box-absence-20261224, 24/12 20:51-20:53), avant sa livraison", "correction": "", "preuve": ""},
+  {"motif": "^banc-rapatriement-p2-contre-epreuve-\\d+\\.(service|path)$", "resultat": "(unit-)?start-limit-hit", "statut": "attendu",
+   "cause": "contre-épreuve voulue du banc du rapatriement (scénario P2) : avec la limite de démarrage par défaut de systemd, la rafale DOIT faire échouer l'unité",
+   "correction": "", "preuve": "scripts/tests/rapatriement/banc.py, sc_p2"},
+  {"motif": "^media-qualite-a-choisir-decisions\\.(service|path)$", "jusqu_au": "2026-12-24T23:15:00",
+   "cause": "pose de l'unité le 24/12 au soir (sept rechargements de systemd en une minute) : décision restée dans le dossier surveillé, cinq passages en 10 s",
+   "correction": "a-choisir.py range toujours la décision hors du motif surveillé (.non-range si le rangement échoue) ; limite de démarrage portée à 40 par 2 min (environnement-20261225, comme media-rapatriement)",
+   "preuve": "aucun échec depuis le 24/12 23:14 ; décisions rangées dans decisions/traitees/"},
+  {"motif": "^media-qualite-audit\\.service$", "resultat": "signal", "jusqu_au": "2026-12-24T23:15:00", "statut": "mise au point",
+   "cause": "passage arrêté (SIGTERM) pendant la repose de sa minuterie le 24/12 23:09-23:10", "correction": "", "preuve": ""},
+  {"motif": "^media-mobile-worker\\.service$", "detail": "143", "jusqu_au": "2026-12-25T12:30:00",
+   "cause": "mobile-worker.py sort volontairement en 143 sur SIGTERM : chaque arrêt ou redémarrage normal de l'unité était compté comme un échec (et notifié par OnFailure)",
+   "correction": "SuccessExitStatus=143 (media-mobile-worker.service.d/40-arret-normal-environnement-20261225.conf)", "preuve": "systemctl show media-mobile-worker -p SuccessExitStatus"},
+ {"motif": "^media-pwa-garde\\.service$", "resultat": "signal", "jusqu_au": "2026-12-23T13:00:00", "statut": "mise au point",
+   "cause": "passage arrêté (SIGTERM) à la main pendant la mise au point du garde-fou de la page (23/12 12:56)", "correction": "", "preuve": "plan/PWA-QUALITE-20261223.md"}
+ ]
+}

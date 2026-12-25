@@ -1,0 +1,9 @@
+[Unit]
+Description=Notifications de l'application : essai demandé depuis la page (bouton « Envoyer un essai ») (push-20261225)
+
+[Path]
+DirectoryNotEmpty=/srv/media-stack/config/demandes/data/push/essais
+Unit=media-push-envoi.service
+
+[Install]
+WantedBy=paths.target

@@ -1,0 +1,395 @@
+{
+ "schema": 1,
+ "ecrit_le": 1798225714,
+ "note": "Banc 3 (sujets libres, mots-clés locaux) : 30 phrases et attendus écrits AVANT d'avoir regardé les mots-clés de Radarr / Sonarr et avant toute modification du moteur (plan/ia-autour-20261225/banc-independant/phrases-3-sujets-avant-lecture.txt). reserve=true : numéro PAIR, JAMAIS utilisé pour corriger.",
+ "regles_de_jugement": "Celles du banc indépendant, en mode strict. Un sujet attendu que les données locales ne portent pas (absent du lexique) doit être dit « non compris » : le juge remplace alors l'attendu par « porté ».",
+ "phrases": [
+  {
+   "n": 1,
+   "phrase": "un film de super-héros pas marvel",
+   "reserve": false,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "super-héros"
+    ],
+    "exclure_studios": [
+     "Marvel"
+    ]
+   }
+  },
+  {
+   "n": 2,
+   "phrase": "un film de noël pour les enfants",
+   "reserve": true,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "Noël"
+    ],
+    "public": "enfants"
+   }
+  },
+  {
+   "n": 3,
+   "phrase": "film catastrophe",
+   "reserve": false,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "catastrophe"
+    ]
+   }
+  },
+  {
+   "n": 4,
+   "phrase": "un film de braquage bien noté",
+   "reserve": true,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "braquage"
+    ],
+    "note_min": {
+     "entre": [
+      6.5,
+      8
+     ]
+    }
+   }
+  },
+  {
+   "n": 5,
+   "phrase": "un film de zombies drôle",
+   "reserve": false,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "zombies"
+    ],
+    "genres": [
+     "Comédie"
+    ]
+   }
+  },
+  {
+   "n": 6,
+   "phrase": "une histoire de procès",
+   "reserve": true,
+   "attendu": {
+    "sujets": [
+     "procès"
+    ],
+    "_porte": "proces"
+   }
+  },
+  {
+   "n": 7,
+   "phrase": "un truc avec des voyages dans le temps",
+   "reserve": false,
+   "attendu": {
+    "sujets": [
+     "voyage dans le temps"
+    ]
+   }
+  },
+  {
+   "n": 8,
+   "phrase": "un film dans l'espace des années 2010",
+   "reserve": true,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "espace"
+    ],
+    "decennie": 2010
+   }
+  },
+  {
+   "n": 9,
+   "phrase": "des films de vampires sans horreur",
+   "reserve": false,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "vampires"
+    ],
+    "exclure_genres": [
+     "Horreur"
+    ]
+   }
+  },
+  {
+   "n": 10,
+   "phrase": "un film de requins",
+   "reserve": true,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "requins"
+    ]
+   }
+  },
+  {
+   "n": 11,
+   "phrase": "une série avec des zombies",
+   "reserve": false,
+   "attendu": {
+    "type": "tv",
+    "sujets": [
+     "zombies"
+    ]
+   }
+  },
+  {
+   "n": 12,
+   "phrase": "un film de pirates en famille",
+   "reserve": true,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "pirates"
+    ],
+    "_un_de": [
+     {
+      "public": "enfants"
+     },
+     {
+      "genres": [
+       "Familial"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "n": 13,
+   "phrase": "un film d'espionnage récent",
+   "reserve": false,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "espionnage"
+    ],
+    "annee_min": {
+     "entre": [
+      2021,
+      2026
+     ]
+    }
+   }
+  },
+  {
+   "n": 14,
+   "phrase": "un bon film de boxe",
+   "reserve": true,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "boxe"
+    ],
+    "_libre": [
+     "note_min"
+    ]
+   }
+  },
+  {
+   "n": 15,
+   "phrase": "film avec des dinosaures",
+   "reserve": false,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "dinosaures"
+    ]
+   }
+  },
+  {
+   "n": 16,
+   "phrase": "un film de prison de moins de 2h",
+   "reserve": true,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "prison"
+    ],
+    "duree_max_min": 120
+   }
+  },
+  {
+   "n": 17,
+   "phrase": "film de robots en 4K",
+   "reserve": false,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "robots"
+    ],
+    "qualite": [
+     "4K"
+    ]
+   }
+  },
+  {
+   "n": 18,
+   "phrase": "une série dans l'espace",
+   "reserve": true,
+   "attendu": {
+    "type": "tv",
+    "sujets": [
+     "espace"
+    ]
+   }
+  },
+  {
+   "n": 19,
+   "phrase": "un film avec des dragons",
+   "reserve": false,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "dragons"
+    ]
+   }
+  },
+  {
+   "n": 20,
+   "phrase": "film post-apocalyptique des années 80",
+   "reserve": true,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "post-apocalyptique"
+    ],
+    "decennie": 1980
+   }
+  },
+  {
+   "n": 21,
+   "phrase": "des extraterrestres mais pas d'horreur",
+   "reserve": false,
+   "attendu": {
+    "sujets": [
+     "extraterrestres"
+    ],
+    "exclure_genres": [
+     "Horreur"
+    ]
+   }
+  },
+  {
+   "n": 22,
+   "phrase": "un film avec un tueur en série",
+   "reserve": true,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "tueur en série"
+    ]
+   }
+  },
+  {
+   "n": 23,
+   "phrase": "un film de sous-marin",
+   "reserve": false,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "sous-marin"
+    ]
+   }
+  },
+  {
+   "n": 24,
+   "phrase": "un film de samouraïs japonais",
+   "reserve": true,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "samouraïs"
+    ],
+    "langue": "ja"
+   }
+  },
+  {
+   "n": 25,
+   "phrase": "un film de vengeance avec Keanu Reeves",
+   "reserve": false,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "vengeance"
+    ],
+    "personnes": [
+     "Reeves"
+    ]
+   }
+  },
+  {
+   "n": 26,
+   "phrase": "un film sur la cuisine",
+   "reserve": true,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "cuisine"
+    ]
+   }
+  },
+  {
+   "n": 27,
+   "phrase": "un film de super heros sans zombies",
+   "reserve": false,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "super-héros"
+    ],
+    "exclure_sujets": [
+     "zombies"
+    ]
+   }
+  },
+  {
+   "n": 28,
+   "phrase": "un film de loup-garou",
+   "reserve": true,
+   "attendu": {
+    "type": "movie",
+    "sujets": [
+     "loup-garou"
+    ]
+   }
+  },
+  {
+   "n": 29,
+   "phrase": "un film sur l'apiculture",
+   "reserve": false,
+   "attendu": {
+    "type": "movie",
+    "_porte": "apiculture"
+   }
+  },
+  {
+   "n": 30,
+   "phrase": "un film familial mais pas de noël",
+   "reserve": true,
+   "attendu": {
+    "type": "movie",
+    "exclure_sujets": [
+     "Noël"
+    ],
+    "_un_de": [
+     {
+      "genres": [
+       "Familial"
+      ]
+     },
+     {
+      "public": "enfants"
+     }
+    ]
+   }
+  }
+ ]
+}

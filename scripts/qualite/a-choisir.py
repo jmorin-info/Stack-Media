@@ -11,7 +11,7 @@ non vérifié...) : elles la classent « à choisir ». Ce script :
        « garder » : retenu durablement (la même candidate n'est plus reproposée) ;
        « prendre » : mis en attente, puis pris aux heures creuses (02:00-06:00) sous le plafond commun de la nuit (classe « manuel »),
                      après une nouvelle mesure, par le mécanisme de « Choisir la version » (ticket config/demandes/data/versions/file :
-                     prise de CETTE version, import, ancienne version dans la corbeille de 30 jours, vérification après import,
+                     prise de CETTE version, import, ancienne version dans la corbeille (Q.corbeille_jours() : 14 jours), vérification après import,
                      retour arrière par film : python3 -I scripts/versions-prendre.py --retour <ticket> --appliquer) ;
      décision illisible ou de clé inconnue : ignorée, journalisée, rangée dans decisions/ignorees/, jamais exécutée.
 
@@ -163,6 +163,113 @@ def phrases(p, c):
     return g.replace('Tu gagnes rien', 'Rien à gagner'), q
 
 
+# ------------------------------------------------------------------------------------------------ pertes mesurées (coherence-20261225)
+# Tout ce que la mesure montre de perdu par rapport au fichier possédé est dit sur la carte (« perd », « autre.perd ») ; les pertes GRAVES
+# (édition IMAX / longue, piste française) demandent une confirmation explicite de jmorin (règle b6 : jamais IMAX / longue -> cinéma d'office).
+NOM_LANGUE = {'fre': 'français', 'eng': 'anglais', 'ger': 'allemand', 'ita': 'italien', 'spa': 'espagnol', 'jpn': 'japonais', 'por': 'portugais',
+              'rus': 'russe', 'chi': 'chinois', 'kor': 'coréen', 'dut': 'néerlandais', 'pol': 'polonais', 'cze': 'tchèque', 'hun': 'hongrois',
+              'tur': 'turc', 'swe': 'suédois', 'dan': 'danois', 'nor': 'norvégien', 'fin': 'finnois', 'tha': 'thaï', 'hin': 'hindi', 'ara': 'arabe'}
+EDITIONS_GARDEES = ('imax', 'longue', 'imax+longue')
+
+
+def _langues(liste):
+    return {Q.norm_langue(x) for x in liste or [] if x}
+
+
+def faits_possede(film, e=None):
+    """Faits du fichier POSSÉDÉ : langues des pistes son (table des pistes, langue entendue comprise ; sinon Radarr), sous-titres intégrés
+    (Radarr), Dolby Vision, rang du son de la VO, édition (nom du fichier)."""
+    mf = film.get('movieFile') or {}
+    mi = mf.get('mediaInfo') or {}
+    pv = Q.entree_pistes(mf.get('path')) or {}
+    pistes = [x for x in pv.get('pistes') or [] if len(x) > 2]
+    langues = _langues(x[1] for x in pistes) if pistes else Q.codes_fichier(mi.get('audioLanguages'))
+    vo = pv.get('vo') or Q.code_langue((film.get('originalLanguage') or {}).get('name'))
+    vo_r = [Q.rang_audio([x[2] or '']) for x in pistes if x[1] == vo]
+    st = Q.codes_fichier(mi.get('subtitles')) if mi.get('subtitles') is not None else None
+    dv = (e or {}).get('dv') if e else None
+    if isinstance(dv, str) and dv.lower() in ('aucun', 'none', 'non', '', '0'):
+        dv = False
+    if dv is None:
+        dv = 'dovi' in (mi.get('videoDynamicRangeType') or '').lower() or 'dv' in (mi.get('videoDynamicRangeType') or '').lower()
+    nom = ' '.join(x for x in (mf.get('relativePath'), mf.get('sceneName'), mf.get('edition')) if x)
+    return {'langues': langues, 'sous_titres': st, 'dv': bool(dv), 'vo': vo, 'vo_rang': max(vo_r) if vo_r else None,
+            'edition': Q.edition_fine(nom).split(':')[0], 'nom': nom}
+
+
+def faits_candidate(m, titre_release=''):
+    """Faits d'une candidate MESURÉE chez le débrideur (mesure_avant_prise) ; sous-titres : None si la mesure ne les a pas lus."""
+    dv = str(m.get('dv') or '')
+    cad = m.get('cadres12') or []
+    return {'langues': _langues(x.get('langue') for x in m.get('pistes') or []), 'sous_titres': _langues(m['sous_titres']) if 'sous_titres' in m else None,
+            'dv': bool(dv) and dv not in ('aucun', 'None', 'none', '0'), 'pistes': m.get('pistes') or [],
+            'edition': Q.edition_fine(' '.join(x for x in (m.get('fichier'), titre_release) if x)).split(':')[0],
+            'imax_mesure': imax_mesure(cad) if cad else None}
+
+
+def pertes(po, c):
+    """[(clé, texte, grave)] : ce que la candidate ferait perdre, d'après la mesure. Aucune perte affirmée sans mesure."""
+    out = []
+    pe, ce = po['edition'], c['edition']
+    for ed, nom in (('imax', 'IMAX'), ('longue', 'version longue')):
+        if ed in pe and ed not in ce and not (ed == 'imax' and c.get('imax_mesure')):
+            out.append(('edition-' + ed, f"l'édition {nom} de ton fichier (la nouvelle version est {'une autre édition' if ce not in ('cinema', '') else 'la version cinéma'})", True))
+    vo = po.get('vo')
+    lc_ = c['langues']
+    und = 'und' in lc_
+    if 'fre' in po['langues'] and vo != 'fre' and 'fre' not in lc_:
+        out.append(('vf', "la VF : ta version a une piste française, la nouvelle n'en a pas" + (" (une piste sans langue pourrait l'être)" if und else " (mesuré)"), True))
+    autres = sorted(po['langues'] - lc_ - {'fre', vo, 'und', ''})
+    if autres:
+        out.append(('langues', 'les pistes ' + ', '.join(NOM_LANGUE.get(x, x) for x in autres), False))
+    if po.get('sous_titres') and c.get('sous_titres') is not None and 'fre' in po['sous_titres'] and 'fre' not in c['sous_titres']:
+        out.append(('st-fr', 'les sous-titres français intégrés (Bazarr pourra en remettre)', False))
+    if po.get('dv') and not c.get('dv'):
+        out.append(('dv', 'le Dolby Vision', False))
+    if po.get('vo_rang') is not None and vo and vo != 'und':
+        cr = [Q.rang_piste(x) for x in c['pistes'] if Q.norm_langue(x.get('langue')) == vo]
+        if cr and Q.perte_son(po['vo_rang'], max(cr)):
+            out.append(('son-vo', 'du son de la version originale (%s devient %s, mesuré)' % (LIB_RANG.get(po['vo_rang'], po['vo_rang']), LIB_RANG.get(max(cr), max(cr))), True))
+        elif not cr and c['pistes'] and not und:
+            out.append(('son-vo', 'la version originale (%s) : absente de la nouvelle version (mesuré)' % NOM_LANGUE.get(vo, vo), True))
+    return out
+
+
+def fusionner_perd(perd, pts):
+    """Phrase « Tu perds … » complétée des pertes mesurées que phrases() n'a pas déjà dites."""
+    deja = perd.lower()
+    plus = [t for k, t, _ in pts if not ((k.startswith('edition') and "l'édition" in deja) or (k == 'son-vo' and 'le son (' in deja)
+                                         or (k == 'dv' and 'dolby vision' in deja))]
+    if not plus:
+        return perd
+    if perd.startswith('Tu perds '):
+        return perd.rstrip('.') + ' et ' + ' et '.join(plus) + '.'
+    return 'Tu perds ' + ' et '.join(plus) + '.'
+
+
+def confirmation(pts):
+    graves = [t for _, t, g in pts if g]
+    return ("Cette version te ferait perdre " + ' et '.join(graves) + ". Elle ne sera prise que si tu le confirmes : "
+            "reprends-la une seconde fois.") if graves else ''
+
+
+# garder-les-deux-20261225 : troisième action des cartes quand la perte est une ÉDITION (IMAX, longue) ou la VF, et que ton fichier est un VRAI
+# fichier (pas un lien du débrideur) : la nouvelle version est prise, l'ancienne est gardée À CÔTÉ (scripts/qualite/garder-les-deux.py, dossier
+# voisin « <film> - Version <…> » sur le WD). Décision de jmorin seulement ; la règle automatique b6_garder_les_deux reste « coupe ».
+GARDER_DEUX = (('edition-imax', 'IMAX', "ton édition IMAX"), ('edition-longue', 'longue', "ta version longue"), ('vf', 'VF', "ta version avec la piste française"))
+
+
+def offre_garder(pts, chemin_possede):
+    """Champ « garder_les_deux » de la carte, ou None. chemin_possede : chemin (conteneur) du fichier possédé."""
+    cles = {k for k, _, _ in pts}
+    v = next((x for x in GARDER_DEUX if x[0] in cles), None)
+    h = (chemin_possede or '').replace('/data/library', '/srv/media/library', 1).replace('/data/trident/films', '/srv/media/trident/Films', 1)
+    if not v or not h or os.path.islink(h):
+        return None
+    return {'possible': True, 'version': v[1], 'libelle': 'Garder les deux',
+            'explication': "Tu prends la nouvelle version et tu gardes aussi %s, à côté. Rien n'est supprimé." % v[2]}
+
+
 # ------------------------------------------------------------------------------------------------ mesure du cadre (12 positions) et du master
 POSITIONS = 12
 SCRIPT_CADRES_URL = r"""read -r U
@@ -305,7 +412,7 @@ def proposable(cle, garde=None, prises=None):
     """Une candidate gardée (« garder ») ou déjà demandée (« prendre ») n'est plus reproposée ; une AUTRE candidate du même film peut l'être."""
     garde = lire(GARDE, {}) if garde is None else garde
     prises = lire(PRISES, {}) if prises is None else prises
-    return cle not in garde and (cle not in prises or prises[cle].get('etat') == 'a-revoir')
+    return cle not in garde and (cle not in prises or prises[cle].get('etat') in ('a-revoir', 'a-confirmer'))
 
 
 PROFIL_SANS_MAJ = 10          # profil Radarr « Local (sans mise à niveau) » : aucune file ne remplace ces films
@@ -318,17 +425,24 @@ def carte_remux(film, e, rel, m, cm, motif, cle, h):
     son_p, son_c = e.get('audio'), cm['audio']
     p_im, c_im = texte_image(e['res'], e['dv'], e['hdr']), texte_image(m.get('h') or 0, m.get('dv'), m.get('hdr'))
     p_son, c_son = texte_son(son_p, ((pv.get('attendue') or {}).get('codec')) or ''), texte_son(son_c)
-    p_ed = texte_edition(e.get('edition'))
+    po = faits_possede(film, e)
+    p_ed = texte_edition(po['edition'])            # coherence-20261225 : édition lue dans le nom du fichier (e['edition'] pouvait être vide)
     fp = {'im': p_im, 'tier': e['tier'], 'son': p_son, 'son_rang': son_p, 'ed': p_ed, 'ed_etat': '', 'master': None}
     fc = {'im': c_im, 'tier': cm['tier'], 'son': c_son, 'son_rang': son_c, 'ed': '', 'ed_etat': '', 'hybride': False, 'cadre_txt': ''}
     gagne, perd = phrases(fp, fc)
+    pts = pertes(po, faits_candidate(m, rel['title']))
+    perd = fusionner_perd(perd, pts)
     taille = m.get('taille') or rel['size'] or 0
     entree = {'cle': cle, 'tmdb': film['tmdbId'], 'titre': film['title'], 'annee': film.get('year'),
               'possede': {'texte': f'{p_im}, son {p_son}', 'image': p_im, 'son': p_son, 'edition': p_ed, 'taille_go': round(e['taille'] / 1e9)},
               'candidate': {'texte': f'{c_im}, son {c_son} (mesuré)', 'image': c_im, 'son': c_son, 'edition': 'remux du disque',
                             'taille_go': round(taille / 1e9), 'debit_mbits': m.get('debit_video')},
-              'gagne': gagne, 'perd': perd, 'raison': raison_claire(motif)}
-    interne = {'film_id': film['id'], 'hash': h, 'guid': rel.get('guid'), 'indexer_id': rel.get('indexerId'), 'release': rel['title'],
+              'gagne': gagne, 'perd': perd, 'raison': raison_claire(motif), 'pertes': [k for k, _, _ in pts]}
+    if confirmation(pts):
+        entree['confirmer'] = confirmation(pts)
+    if offre_garder(pts, mf.get('path')):
+        entree['garder_les_deux'] = offre_garder(pts, mf.get('path'))
+    interne = {'film_id': film['id'], 'hash': h, 'pertes_graves': [k for k, _, g in pts if g], 'guid': Q.guid_masque(rel.get('guid')), 'indexer_id': rel.get('indexerId'), 'release': rel['title'],
                'indexeur': rel.get('indexer'), 'taille': taille, 'res': m.get('h') or 0, 'tier': cm['tier']}
     return entree, interne
 
@@ -398,7 +512,7 @@ def construire(radarr, max_mesures):
             if ed_c == 'meme-mesuree':
                 v2, motif2, cm2 = Q.juger_mesure(film, c, m, dict(e, edition=Q.edition_fine(rel['title'])), duree)
                 if v2 == 'remplace':                             # même édition par la mesure : remplacement normal (réponse 1 de jmorin)
-                    normaux[cle] = {'film_id': fid, 'hash': h, 'guid': rel.get('guid'), 'indexer_id': rel.get('indexerId'), 'release': rel['title'],
+                    normaux[cle] = {'film_id': fid, 'hash': h, 'guid': Q.guid_masque(rel.get('guid')), 'indexer_id': rel.get('indexerId'), 'release': rel['title'],
                                     'indexeur': rel.get('indexer'), 'taille': m.get('taille') or rel['size'], 'res': m.get('h') or 0, 'tier': cm2['tier'],
                                     'motif': 'même édition prouvée par la mesure (durée et cadre) : ' + (motif2 or 'meilleure version')}
                     continue
@@ -416,18 +530,31 @@ def construire(radarr, max_mesures):
             fp = {'im': p_im, 'tier': e['tier'], 'son': p_son, 'son_rang': son_p, 'ed': p_ed, 'ed_etat': ed_p, 'master': mp.get('master')}
             fc = {'im': c_im, 'tier': cm['tier'], 'son': c_son, 'son_rang': son_c, 'ed': c_ed, 'ed_etat': ed_c, 'hybride': hybride, 'cadre_txt': cadre_txt(cad_c)}
             gagne, perd = phrases(fp, fc)
+            pts = pertes(faits_possede(film, e), faits_candidate(m, rel['title']))
+            perd = fusionner_perd(perd, pts)
             ed_aff = {'mesuree': f'{c_ed} (mesurée)', 'contredite': f'{c_ed} annoncée, non confirmée par la mesure du cadre' if c_ed else '',
                       'annoncee': f'{c_ed} (annoncée)' if c_ed else '', 'meme-mesuree': f"{c_ed or p_ed} (même édition, mesurée)"}.get(ed_c, c_ed)
             entree = {'cle': cle, 'tmdb': film['tmdbId'], 'titre': film['title'], 'annee': film.get('year'),
                       'possede': {'texte': f'{p_im}, son {p_son}', 'image': p_im, 'son': p_son, 'edition': p_ed, 'taille_go': round(e['taille'] / 1e9)},
                       'candidate': {'texte': f'{c_im}, son {c_son} (mesuré)', 'image': c_im, 'son': c_son, 'edition': ed_aff,
                                     'taille_go': round((m.get('taille') or rel['size'] or 0) / 1e9), 'debit_mbits': m.get('debit_video')},
-                      'gagne': gagne, 'perd': perd, 'raison': raison_claire(motif)}
+                      'gagne': gagne, 'perd': perd, 'raison': raison_claire(motif), 'pertes': [k for k, _, _ in pts]}
+            if confirmation(pts):
+                entree['confirmer'] = confirmation(pts)
+            if offre_garder(pts, (film.get('movieFile') or {}).get('path')):
+                entree['garder_les_deux'] = offre_garder(pts, (film.get('movieFile') or {}).get('path'))
             rv = (prises.get(cle) or {})
             if rv.get('etat') == 'a-revoir' and rv.get('revoir'):        # prise refusée par la mesure avant la prise : la carte revient, dite telle quelle
-                entree['perd'] = 'Tu perds ' + rv['revoir'] + (' ; ' + perd[len('Tu perds '):] if perd.startswith('Tu perds ') else '.')
-                entree['raison'] = RAISON_REVOIR
-            interne = {'film_id': fid, 'hash': h, 'guid': rel.get('guid'), 'indexer_id': rel.get('indexerId'), 'release': rel['title'],
+                if rv.get('sans_perte'):                                  # refus sans perte réelle (ton fichier n'avait pas la VO) : dit tel quel
+                    entree['raison'] = rv['revoir']
+                else:
+                    entree['perd'] = 'Tu perds ' + rv['revoir'] + (' ; ' + perd[len('Tu perds '):] if perd.startswith('Tu perds ') else '.')
+                    entree['raison'] = RAISON_REVOIR
+                entree['a_revoir'] = rv['revoir']
+            if rv.get('etat') == 'a-confirmer':
+                entree['confirmer'] = rv.get('revoir') or entree.get('confirmer') or ''
+                entree['a_confirmer'] = True
+            interne = {'film_id': fid, 'hash': h, 'pertes_graves': [k for k, _, g in pts if g], 'guid': Q.guid_masque(rel.get('guid')), 'indexer_id': rel.get('indexerId'), 'release': rel['title'],
                        'indexeur': rel.get('indexer'), 'taille': m.get('taille') or rel['size'], 'res': m.get('h') or 0, 'tier': cm['tier']}
             if not meilleure or cm['tier'] > meilleure[2]['tier']:
                 meilleure = (entree, interne, cm)
@@ -453,7 +580,8 @@ def construire(radarr, max_mesures):
         if rx and meilleure:                            # les deux face à face : remux par défaut, IMAX (ou autre) de streaming proposé
             card, autre = rx[0], meilleure[0]
             card['defaut'] = 'remux'
-            card['autre'] = dict(autre['candidate'], cle=autre['cle'], gagne=autre['gagne'], perd=autre['perd'], raison=autre['raison'])
+            card['autre'] = dict(autre['candidate'], cle=autre['cle'], gagne=autre['gagne'], perd=autre['perd'], raison=autre['raison'],
+                                 pertes=autre.get('pertes', []), **({'confirmer': autre['confirmer']} if autre.get('confirmer') else {}))
             d1, d2 = card['candidate'].get('debit_mbits'), card['autre'].get('debit_mbits')
             propre = card['autre'].get('edition') or 'sa version propre'
             card['face_a_face'] = {
@@ -474,6 +602,19 @@ def construire(radarr, max_mesures):
         elif meilleure:
             films_out.append(meilleure[0]); connues[meilleure[0]['cle']] = meilleure[1]
     ecrire(MESURES, mesures)
+    for card in films_out:                              # coherence-20261225 : refus et confirmations dits sur toutes les cartes (remux compris)
+        for c in [card] + ([card['autre']] if card.get('autre') else []):
+            rv = prises.get(c.get('cle')) or {}
+            if rv.get('etat') == 'a-revoir' and rv.get('revoir') and not c.get('a_revoir'):
+                c['a_revoir'] = rv['revoir']
+                if rv.get('sans_perte'):
+                    c['raison'] = rv['revoir']
+                else:
+                    c['perd'] = 'Tu perds ' + rv['revoir'] + (' ; ' + c['perd'][len('Tu perds '):] if c.get('perd', '').startswith('Tu perds ') else '.')
+                    c['raison'] = RAISON_REVOIR
+            if rv.get('etat') == 'a-confirmer' and not c.get('a_confirmer'):
+                c['confirmer'] = rv.get('revoir') or c.get('confirmer') or ''
+                c['a_confirmer'] = True
     films_out.sort(key=lambda x: (x['titre']))
     return films_out, connues, lus, normaux
 
@@ -502,25 +643,210 @@ def decisions():
     for p in sorted(glob.glob(DECISIONS + '/*.json')):
         d = lire(p, None)
         cle = (d or {}).get('cle') if isinstance(d, dict) else None
+        if isinstance(d, dict) and d.get('decision') == 'revenir' and cle and RX_CLE.match(str(cle)) and os.path.basename(p) == f'{cle}.json':
+            okr, msg = demander_retour(d)      # coherence-20261225 : retour demandé par jmorin depuis la page
+            L(f"{cle} : revenir (ticket {d.get('ticket')}, profil {d.get('profil')}) : {msg}")
+            ranger(p, 'traitees' if okr else 'ignorees'); faits += okr
+            continue
         if not isinstance(d, dict) or not cle or not RX_CLE.match(str(cle)) or os.path.basename(p) != f'{cle}.json' \
-                or d.get('decision') not in ('prendre', 'garder') or cle not in connues or str(d.get('tmdb')) != cle.split('-')[0]:
+                or d.get('decision') not in ('prendre', 'garder', 'garder_les_deux') or cle not in connues or str(d.get('tmdb')) != cle.split('-')[0]:
             L(f'décision ignorée (illisible ou clé inconnue) : {os.path.basename(p)}')
             ranger(p, 'ignorees'); continue
+        deux = None
+        if d['decision'] == 'garder_les_deux':       # garder-les-deux-20261225 : prise confirmée + ancienne version gardée à côté après l'arrivée
+            deux = next((x[1] for x in GARDER_DEUX if x[0] in (connues[cle].get('pertes_graves') or [])), None)
+            if not deux:
+                L(f'{cle} : garder les deux refusé (la perte ne concerne ni une édition ni la VF)')
+                ranger(p, 'ignorees'); continue
+            d = dict(d, decision='prendre', confirme_perte=True)
         if d['decision'] == 'garder':
             for k in (connues[cle].get('soeurs') or [cle]):         # garder mon fichier : aucune des versions de la carte n'est reproposée
                 garde[k] = {'quand': d.get('quand') or Q.horodatage(), 'profil': d.get('profil')}
             L(f'{cle} : garder (la même version ne sera plus proposée)')
         else:
             avant = prises.get(cle) or {}
+            graves = connues[cle].get('pertes_graves') or []
+            confirme = bool(d.get('confirme_perte')) or avant.get('etat') == 'a-confirmer'
+            if graves and not confirme:              # coherence-20261225 (b6) : perte d'édition ou de VF : confirmation explicite exigée
+                carte = next((x for x in liste.get('films', []) if cle in (x.get('cle'), (x.get('autre') or {}).get('cle'))), {})
+                phr = (carte.get('autre') or {}).get('confirmer') if (carte.get('autre') or {}).get('cle') == cle else carte.get('confirmer')
+                phr = phr or ('Cette version te ferait perdre : %s. Reprends-la une seconde fois pour confirmer.' % ', '.join(graves))
+                prises[cle] = dict(connues[cle], cle=cle, tmdb=int(cle.split('-')[0]), profil=d.get('profil'), demande=d.get('quand') or Q.horodatage(),
+                                   etat='a-confirmer', revoir=phr, message='à confirmer : ' + phr)
+                for x in liste.get('films', []):
+                    if x.get('cle') == cle:
+                        x.update(confirmer=phr, a_confirmer=True)
+                    elif (x.get('autre') or {}).get('cle') == cle:
+                        x['autre'].update(confirmer=phr, a_confirmer=True)
+                L(f'{cle} : prendre demandé, perte grave ({", ".join(graves)}) : à confirmer (rien n\'est pris)')
+                ranger(p, 'traitees'); faits += 1
+                continue
             prises[cle] = dict(connues[cle], cle=cle, tmdb=int(cle.split('-')[0]), profil=d.get('profil'), demande=d.get('quand') or Q.horodatage(),
                                etat='attente', message='prise aux heures creuses (02:00-06:00), sous le plafond de la nuit',
-                               accepte_perte_vo=avant.get('etat') == 'a-revoir')   # repris en connaissance de cause sur la carte « à revoir »
-            L(f'{cle} : prendre (en attente des heures creuses)')
+                               accepte_perte_vo=avant.get('etat') == 'a-revoir',   # repris en connaissance de cause sur la carte « à revoir »
+                               confirme_perte=bool(graves) and confirme, garder_les_deux=deux)
+            L(f'{cle} : prendre (en attente des heures creuses)' + (f', ancienne version ({deux}) gardée à côté après l\'arrivée' if deux else ''))
         liste['films'] = [x for x in liste.get('films', []) if cle not in (x.get('cle'), (x.get('autre') or {}).get('cle'))]
         ranger(p, 'traitees'); faits += 1
     if faits:
         ecrire(GARDE, garde); ecrire(PRISES, prises); ecrire(LISTE, dict(liste, genere=datetime.datetime.now().isoformat(timespec='seconds')))
     return faits
+
+
+# ------------------------------------------------------------------------------------------------ retour depuis la page (coherence-20261225)
+# config/demandes/data/qualite/retours.json : par film remplacé par « Choisir la version » depuis moins que la durée réelle de la corbeille, moins un jour (fin_retour) (ancien fichier encore dans la
+# corbeille), le ticket et ce que le retour ferait gagner / perdre (mesures des deux fichiers, lecture seule). Décision « revenir » de la page
+# (decisions/<tmdb>-retour.json : {cle, tmdb, decision: "revenir", ticket}) -> unité media-versions-retour@<ticket> (a-choisir.py --revenir),
+# qui exécute versions-prendre.py --retour <ticket> --appliquer. Jamais de retour sans décision de jmorin.
+RETOURS = PAGE + '/retours.json'
+RETOURS_MESURES = ETAT + '/retours-mesures.json'
+CORBEILLE_FILMS = os.environ.get('ACH_CORBEILLE', '/srv/media/library/.corbeille/radarr')
+RX_TICKET = re.compile(r'^[0-9]{8}-[0-9]{6}-[a-z0-9]{3,12}$')
+def fin_retour(maj, jours=None):
+    """qualite-lot-20261225 point 3 : dernier instant où « Revenir » est promis = remplacement + durée RÉELLE de la corbeille
+    (Q.corbeille_jours(), 14 depuis le 25/12) MOINS un jour (la purge passe une fois par jour) : jamais une date après la purge."""
+    return maj + ((jours or Q.corbeille_jours()) - 1) * 86400
+
+
+GARDES_DEUX = os.environ.get('ACH_GARDES_DEUX', Q.RACINE + '/config/qualite/garder-les-deux.json')
+VP = Q.RACINE + '/scripts/versions-prendre.py'
+
+
+def ancien_en_corbeille(t):
+    """Chemin (hôte) de l'ancien fichier du ticket dans la corbeille Radarr, ou None. Un lien (débrideur) compte s'il est là."""
+    for a in t.get('actuelles') or []:
+        nom = os.path.basename((a.get('nom') or '').strip())
+        if nom:
+            for p in glob.glob(CORBEILLE_FILMS + '/*/' + glob.escape(nom)):
+                return p
+    return None
+
+
+def faits_mesure(mp, nom, vo='eng'):
+    """Mesure de pistes_mesure (toutes les pistes) -> faits comparables (pertes())."""
+    P = module('pm', ICI + '/pistes_mesure.py')
+    dv, _ = P.dolby_vision(mp)
+    s_vo = P.son_vo(mp, vo)
+    v = (mp.get('video') or [{}])[0]
+    w = v.get('w') or 0              # classe d'image par la largeur aussi : 1920x808 (cinémascope) est du 1080p, pas du 720p
+    v = dict(v, h=2160 if w >= 3800 else (1080 if w >= 1900 else (720 if w >= 1260 else (v.get('h') or 0))))
+    return {'langues': _langues(a.get('langue') for a in mp.get('audio') or []), 'sous_titres': _langues(mp['sous_titres']) if 'sous_titres' in mp else None,
+            'dv': dv != 'aucun', 'vo': vo, 'vo_rang': s_vo['rang'] if s_vo else None, 'edition': Q.edition_fine(nom).split(':')[0],
+            'pistes': [dict(a, langue=Q.norm_langue(a.get('langue'))) for a in mp.get('audio') or []], 'imax_mesure': None,
+            'h': v.get('h') or 0, 'image': texte_image(v.get('h') or 0, 'dv' if dv != 'aucun' else None, 'HDR10' if v.get('transfert') == 'smpte2084' else ''),
+            'son_vo': s_vo['libelle'] if s_vo else None}
+
+
+def bilan_retour(nouveau, ancien):
+    """(gagne, perd) du RETOUR : on quitte le fichier « nouveau » pour revenir à l'« ancien »."""
+    perd = [t for _, t, _ in pertes(nouveau, ancien)]
+    gagne = [t for _, t, _ in pertes(ancien, nouveau)]
+    if nouveau['h'] > ancien['h']:
+        perd.insert(0, "l'image %s (tu reviens à %s)" % (nouveau['image'], ancien['image']))
+    elif ancien['h'] > nouveau['h']:
+        gagne.insert(0, "l'image %s" % ancien['image'])
+    perd = [x for x in perd if not (x == 'le Dolby Vision' and 'Dolby Vision' in perd[0] and x is not perd[0])]
+    gagne = [g for g in gagne if not (g == 'le Dolby Vision' and 'Dolby Vision' in gagne[0] and g is not gagne[0])]
+    gagne = [re.sub(r"^l'édition (IMAX|version longue) de ton fichier.*", r"l'édition \1", g) for g in gagne]
+    gagne = [re.sub(r"^la VF : .*", "la VF", g) for g in gagne]
+    perd = [re.sub(r"^l'édition (IMAX|version longue) de ton fichier.*", r"l'édition \1", x) for x in perd]
+    perd = [re.sub(r"^la VF : .*", "la VF", x) for x in perd]
+    return (('Tu retrouves ' + ' et '.join(gagne) + '.') if gagne else 'Rien à retrouver de mesuré.',
+            ('Tu perds ' + ' et '.join(perd) + '.') if perd else 'Rien de mesuré en moins.')
+
+
+def _faits_json(f):
+    return dict(f, langues=set(f['langues']), sous_titres=set(f['sous_titres']) if f.get('sous_titres') is not None else None)
+
+
+def retours(radarr, max_mesures=24):
+    """Écrit RETOURS pour la page. Mesures des deux fichiers (lecture seule, gardées par ticket)."""
+    P = module('pm', ICI + '/pistes_mesure.py')
+    mes = lire(RETOURS_MESURES, {})
+    lus, out = 0, []
+    for f in sorted(glob.glob(TICKETS + '/*.json')):
+        t = lire(f, None)
+        if not isinstance(t, dict) or t.get('action') != 'prendre' or t.get('genre') != 'movie' or t.get('etat') != 'fini' or not RX_TICKET.match(str(t.get('id'))):
+            continue
+        maj = int(t.get('maj') or t.get('quand') or 0)
+        if time.time() > fin_retour(maj):
+            continue
+        ancien = ancien_en_corbeille(t)
+        e = {'ticket': t['id'], 'tmdb': t.get('tmdb'), 'titre': t.get('titre'), 'cle': '%s-retour' % t.get('tmdb'),
+             'remplace_le': time.strftime('%d/%m/%Y', time.localtime(maj)), 'jusqu_au': time.strftime('%d/%m/%Y', time.localtime(fin_retour(maj))),
+             'nouveau': t.get('release'), 'ancien': os.path.basename(ancien) if ancien else None, 'possible': bool(ancien)}
+        if not ancien:
+            gd = next((x for x in lire(GARDES_DEUX, {}).values() if x.get('ticket') == t['id'] and x.get('etat') == 'en-place'), None)
+            e['message'] = ("ton ancienne version est gardée à côté (%s) : les deux sont là" % gd.get('libelle')) if gd else \
+                "l'ancien fichier n'est plus dans la corbeille : retour impossible"
+            out.append(e); continue
+        m = mes.get(t['id']) or {}
+        if not m.get('ancien') or not m.get('nouveau'):
+            if lus >= max_mesures or SIMULER:
+                e['message'] = 'mesure à venir'; out.append(e); continue
+            try:
+                film = radarr('GET', '/movie/%d' % t['arr_id'])
+                chemin_n = (film.get('movieFile') or {}).get('path')
+                chemin_a = os.readlink(ancien) if os.path.islink(ancien) else ancien.replace('/srv/media/library', '/data/library', 1)
+                vo = Q.code_langue((film.get('originalLanguage') or {}).get('name')) or 'eng'
+                mn, ma = P.mesurer(chemin_n, film.get('runtime') or 0), P.mesurer(chemin_a, film.get('runtime') or 0); lus += 2
+                if mn.get('erreur') or ma.get('erreur'):
+                    e['message'] = 'mesure impossible (%s)' % str(mn.get('erreur') or ma.get('erreur'))[:80]; out.append(e); continue
+                m = {'nouveau': faits_mesure(mn, os.path.basename(chemin_n or '') + ' ' + (t.get('release') or ''), vo),
+                     'ancien': faits_mesure(ma, os.path.basename(ancien), vo), '_t': time.time()}
+                for k in ('nouveau', 'ancien'):
+                    m[k]['langues'] = sorted(m[k]['langues'])
+                    m[k]['sous_titres'] = sorted(m[k]['sous_titres']) if m[k]['sous_titres'] is not None else None
+                mes[t['id']] = m
+            except Exception as ex:
+                e['message'] = 'mesure impossible (%s)' % type(ex).__name__; out.append(e); continue
+        fn, fa = _faits_json(m['nouveau']), _faits_json(m['ancien'])
+        e['gagne'], e['perd'] = bilan_retour(fn, fa)
+        e['texte'] = {'nouveau': '%s, son %s' % (fn['image'], fn['son_vo'] or '?'), 'ancien': '%s, son %s' % (fa['image'], fa['son_vo'] or '?')}
+        out.append(e)
+    if not SIMULER:
+        ecrire(RETOURS_MESURES, mes)
+        ecrire(RETOURS, {'genere': datetime.datetime.now().isoformat(timespec='seconds'), 'jours': Q.corbeille_jours(), 'films': out})
+    return out
+
+
+def demander_retour(d):
+    """Décision « revenir » : contrôlée contre RETOURS (ticket connu, même film, ancien encore en corbeille), puis unité dédiée."""
+    tk = str(d.get('ticket') or '')
+    e = next((x for x in lire(RETOURS, {'films': []}).get('films', []) if x.get('ticket') == tk), None)
+    if not RX_TICKET.match(tk) or not e or str(e.get('tmdb')) != str(d.get('tmdb')) or d.get('cle') != e.get('cle'):
+        return False, 'ticket inconnu ou film différent : rien fait'
+    t = lire(os.path.join(TICKETS, tk + '.json'), None)
+    if not t or not ancien_en_corbeille(t):
+        return False, "l'ancien fichier n'est plus dans la corbeille : rien fait"
+    if SIMULER or os.environ.get('ACH_SANS_SYSTEMCTL'):
+        return True, '(simulation) retour demandé'
+    r = subprocess.run(['systemctl', 'start', '--no-block', 'media-versions-retour@%s.service' % tk], capture_output=True, text=True, timeout=60)
+    return (r.returncode == 0), ('retour lancé (media-versions-retour@%s)' % tk if r.returncode == 0 else 'lancement impossible : ' + (r.stderr or '')[:120])
+
+
+def revenir(tk):
+    """Exécuté par media-versions-retour@<ticket> : versions-prendre --retour <ticket> --appliquer, après contrôle ; journal et notification."""
+    if not RX_TICKET.match(tk):
+        sys.exit('ticket invalide')
+    t = lire(os.path.join(TICKETS, tk + '.json'), None)
+    if not t or t.get('action') != 'prendre' or not ancien_en_corbeille(t):
+        L(f'retour {tk} : refusé (ticket inconnu ou ancien fichier plus dans la corbeille)'); sys.exit(1)
+    lecture = subprocess.run([sys.executable, '-I', VP, '--retour', tk], capture_output=True, text=True, timeout=300)
+    propre = lambda x: re.sub(r'https?://\S+', '<url>', x or '').strip()
+    if 'PAS TROUVÉ' in lecture.stdout or lecture.returncode:
+        L(f'retour {tk} : refusé ({propre(lecture.stdout + lecture.stderr)[-200:]})'); sys.exit(1)
+    if SIMULER:
+        L(f'(simulation) retour {tk} : ' + propre(lecture.stdout).splitlines()[0]); return
+    r = subprocess.run([sys.executable, '-I', VP, '--retour', tk, '--appliquer'], capture_output=True, text=True, timeout=1500)
+    sortie = propre(r.stdout + r.stderr)
+    for l in sortie.splitlines()[-12:]:
+        L(f'retour {tk} : {l}')
+    ok = r.returncode == 0 and 'remis :' in sortie
+    Q.ntfy(('Retour fait : %s' if ok else 'Retour à vérifier : %s') % t.get('titre'),
+           ("Ton ancienne version est remise ; la nouvelle est dans la %s." % Q.corbeille_texte() if ok else "Le retour n'a pas abouti : " + sortie[-200:]),
+           2 if ok else 4)
+    sys.exit(0 if ok else 1)
 
 
 LIB_RANG = {6: 'TrueHD Atmos (sans perte, avec objets)', 5: 'DTS:X (sans perte, avec objets)', 4: 'TrueHD (sans perte)', 3: 'sans perte',
@@ -537,6 +863,10 @@ def verifier_vo(film, m):
     vo = e.get('vo') or vo
     poss = [Q.rang_audio([x[2] or '']) for x in e.get('pistes') or [] if len(x) > 2 and x[1] == vo]
     if not poss:
+        connues = [x[1] for x in e.get('pistes') or [] if len(x) > 1]
+        if connues and all(l not in ('und', '', None) for l in connues):    # coherence-20261225 : pistes toutes connues, aucune en VO : rien à perdre
+            return True, "ton fichier n'a pas la version originale (seulement %s) : la nouvelle version l'apporte" % (
+                ', '.join(NOM_LANGUE.get(x, x) for x in sorted(set(connues))))
         return False, "le son en version originale de ton fichier n'est pas connu : comparaison impossible"
     p_vo = max(poss)
     mes = [Q.rang_piste(x) for x in m.get('pistes') or [] if Q.norm_langue(x.get('langue')) == vo]
@@ -576,6 +906,16 @@ def prendre(radarr, maintenant=None):
                 Q.ntfy('Remplacement à vérifier : %s (prise refusée, version originale moins bonne)' % film.get('title'),
                        "%s : %s. Rien n'a été remplacé ; la carte est de nouveau dans « À choisir »." % (film.get('title'), phrase), 2)
             continue
+        pts = pertes(faits_possede(film), faits_candidate(m, p.get('release', '')))      # coherence-20261225 : toutes les pertes graves, mesurées
+        graves = [t for _, t, g in pts if g]
+        if graves and not p.get('confirme_perte') and not p.get('accepte_perte_vo'):
+            phrase = 'la nouvelle version ferait perdre ' + ' et '.join(graves)
+            p.update(etat='a-revoir', revoir=phrase, message="prise refusée par la mesure avant la prise : " + phrase + " ; rien n'a été remplacé")
+            L(f"{p['cle']} : à revoir : {phrase}")
+            if not SIMULER:
+                Q.ntfy('Remplacement à vérifier : %s (prise refusée, perte mesurée)' % film.get('title'),
+                       "%s : %s. Rien n'a été remplacé ; la carte est de nouveau dans « À choisir »." % (film.get('title'), phrase), 2)
+            continue
         mf = film.get('movieFile') or {}
         p['ancien_chemin'], p['ancien_fichier_id'] = mf.get('path'), mf.get('id')     # pour le contrôle du son après arrivée
         p['ancien_dv'] = None
@@ -592,9 +932,9 @@ def prendre(radarr, maintenant=None):
             r = next((x for x in radarr('GET', f"/release?movieId={p['film_id']}", delai=300) if (x.get('infoHash') or '').lower() == p['hash']), None)
             if not r:
                 p['message'] = "version plus proposée par l'indexeur"; p['etat'] = 'echec'; continue
-            p['guid'], p['indexer_id'] = r['guid'], r['indexerId']
+            p['guid'], p['indexer_id'] = Q.guid_masque(r['guid']), r['indexerId']
         t = {'id': time.strftime('%Y%m%d-%H%M%S') + '-ach' + p['hash'][:4], 'action': 'prendre', 'cle': f"movie:{p['tmdb']}", 'genre': 'movie',
-             'tmdb': p['tmdb'], 'arr_id': p['film_id'], 'titre': film.get('title'), 'release': p['release'], 'guid': p['guid'],
+             'tmdb': p['tmdb'], 'arr_id': p['film_id'], 'titre': film.get('title'), 'release': p['release'], 'guid': Q.guid_masque(p['guid']),
              'indexerId': p['indexer_id'], 'hash': p['hash'], 'taille': p.get('taille') or 0, 'kind': 'film', 'indexeur': p.get('indexeur') or '',
              'attendu': {'res': p.get('res') or 0, 'langues': []}, 'titre_court': film.get('title'), 'garder': p.get('garder', True), 'confirme_disque': True,
              'source': 'a-choisir', 'profil': p.get('profil'), 'quand': int(time.time()), 'maj': int(time.time()), 'etat': 'demande',
@@ -644,7 +984,12 @@ def controler(radarr, maintenant=None):
         elif pb:
             p.update(etat='alerte', controle=pb, message='son après arrivée : %s ; retour possible : %s' % (pb, retour))
         else:
-            p.update(etat='fini', controle='son contrôlé après arrivée : rien de perdu', message='en place et contrôlée ; retour possible 30 jours : ' + retour)
+            p.update(etat='fini', controle='son contrôlé après arrivée : rien de perdu', message='en place et contrôlée ; retour possible %d jours : ' % (Q.corbeille_jours() - 1) + retour)
+            if p.get('garder_les_deux') and not SIMULER:     # garder-les-deux-20261225 : décision de jmorin, unité dédiée (écrit sur le WD)
+                r = subprocess.run(['systemctl', 'start', '--no-block', 'media-garder-les-deux@%s.service' % p['ticket']], capture_output=True, text=True, timeout=60)
+                p['message'] = 'en place et contrôlée ; ancienne version (%s) gardée à côté : %s' % (
+                    p['garder_les_deux'], 'lancé (media-garder-les-deux@%s)' % p['ticket'] if r.returncode == 0 else 'lancement impossible, à faire : '
+                    'python3 -I %s/scripts/qualite/garder-les-deux.py --appliquer --ticket %s --version %s' % (Q.RACINE, p['ticket'], p['garder_les_deux']))
         L(f"{k} : {p['message']}"); n += 1
     if n:
         ecrire(PRISES, prises)
@@ -666,7 +1011,7 @@ def annuler(quoi):
 def main():
     global SIMULER
     a = sys.argv[1:]
-    if not ({'--simuler', '--passage', '--decisions', '--etat', '--annuler'} & set(a)):
+    if not ({'--simuler', '--passage', '--decisions', '--etat', '--annuler', '--revenir', '--retours'} & set(a)):
         print(__doc__); sys.exit(2)
     if '--etat' in a:
         print(json.dumps({'liste': len(lire(LISTE, {}).get('films', [])), 'garde': len(lire(GARDE, {})),
@@ -676,6 +1021,11 @@ def main():
         annuler(a[a.index('--annuler') + 1]); return
     if '--decisions' in a:
         decisions(); return
+    if '--revenir' in a:
+        revenir(a[a.index('--revenir') + 1]); return
+    if '--retours' in a:
+        r = retours(Q.Arr('radarr'), int(a[a.index('--max-mesures') + 1]) if '--max-mesures' in a else 24)
+        print(json.dumps([{k: x.get(k) for k in ('titre', 'possible', 'gagne', 'perd', 'message')} for x in r], ensure_ascii=False, indent=1)); return
     radarr = Q.Arr('radarr')
     decisions()
     nuit = HEURES_CREUSES[0] <= datetime.datetime.now().hour < HEURES_CREUSES[1]
@@ -693,6 +1043,11 @@ def main():
     L(f'liste : {len(films)} film(s) à choisir ({lus} mesure(s) chez le débrideur)')
     prendre(radarr)
     controler(radarr)
+    if not nuit:
+        try:
+            retours(radarr)                   # coherence-20261225 : retours possibles pour la page (mesures gardées par ticket)
+        except Exception as ex:
+            L(f'retours : {type(ex).__name__}')
 
 
 if __name__ == '__main__':

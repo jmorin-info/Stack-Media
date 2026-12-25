@@ -63,8 +63,13 @@ SERIES = [
     ("disques-veille", [PY, "-I", TESTS + "/disques-veille-test.py"], 120, True, "nuit"),   # garde « disques présents », alerte unique puis « revenu », quarantaine, messages noyau du 20/12
     ("suppressions", [PY, "-I", TESTS + "/suppressions-test.py"], 120, True, "nuit"),   # verrous, corbeille du Trident (purge), doublons : cas limites (disque absent, arrêt au milieu, chemin inattendu)
     ("rouge-bout-en-bout", [PY, "-I", TESTS + "/rouge-bout-en-bout-test.py"], 120, True, "nuit"),   # rouge fabriqué : lanceur -> ntfy (faux, local) -> bilan du matin
+    ("erreurs-unites", [PY, "-I", TESTS + "/erreurs-unites-test.py"], 60, True, "nuit"),   # environnement-20261225 : journal des échecs des unités (faux journal)
+    ("adresses-tailscale", [PY, "-I", TESTS + "/adresses-tailscale-test.py"], 60, True, "nuit"),   # liens-tailscale-20261225 : règles du contrôle des adresses servies par Tailscale (doublures) ; le vrai passage est dans controle-nuit.py (06:25)
+    ("doublons-liens", [PY, "-I", TESTS + "/doublons-liens-test.py"], 60, True, "nuit"),   # liens-tailscale-20261225 : doublons-liste.py ignore les liens symboliques (dossier fictif)
+    ("liens-telephone", [PY, "-I", TESTS + "/liens-telephone-test.py"], 60, True, "nuit"),   # liens-tailscale-20261225 : aucun lien envoyé au téléphone ne garde l'adresse de la maison (faux ntfy local)
+    ("trailers-echecs", [PY, "-I", TESTS + "/trailers-echecs-test.py"], 60, True, "nuit"),   # environnement-20261225 : bandes-annonces, échecs retenus et correspondance 7 jours (hors ligne)
     ("notifs-politique", [PY, "-I", TESTS + "/notifs-politique-tests.py"], 120, True, "nuit"),   # notifs-20261223 : politique des notifications (table, pannes qui sonnent, essais, doublons, saison regroupée, textes simples, bilan), faux ntfy local
-    ("bilan-profils", [PY, "-I", TESTS + "/bilan-profils-tests.py"], 120, True, "nuit"),   # bilan-profils-20261224 : bilan du matin et notifications par profil (à qui revient un titre, bilans de Parent et d'Camille, points déjà signalés, sources absentes, sujets, « Ta semaine », journées réelles des 22-24/12 figées), faux ntfy local
+    ("bilan-profils", [PY, "-I", TESTS + "/bilan-profils-tests.py"], 120, True, "nuit"),   # bilan-profils-20261224 : bilan du matin et notifications par profil (à qui revient un titre, bilans de Parent et de Camille, points déjà signalés, sources absentes, sujets, « Ta semaine », journées réelles des 22-24/12 figées), faux ntfy local
     ("durcissement", [PY, "-I", TESTS + "/durcissement-20261224-test.py"], 300, True, "nuit"),   # durcissement-20261224 : drop-in des bacs à sable media-* valides (systemd-analyze verify sur copie), posés = dépôt, protections de base
     ("home-cinema-v1", [PY, "-I", TESTS + "/home-cinema-v1-test.py"], 120, True, "nuit"),   # home-cinema-v1-20261224 : exposition au DTS, Dolby Vision perdu (journal relu), profil de décodage, veille des firmwares (faux GitHub local) ; le nettoyage des pixels (A-16) est dans la série tv-lg
     ("home-cinema-v2", [PY, "-I", TESTS + "/home-cinema-v2-test.py"], 120, True, "nuit"),   # home-cinema-v2-20261224 : interrupteurs de la vague 2 (règle d'or), B-7 endormie allumée sur copie, banc des fichiers, simulateur sans écriture ni recherche
@@ -76,10 +81,32 @@ SERIES = [
     ("chaine-image", [PY, "-I", TESTS + "/chaine-image-test.py"], 60, True, "nuit"),   # chaine-image-20261225 : profil image, « ce que ta chaîne en fait », avertissement FEL, réglages DV lus dans une sauvegarde (archives synthétiques), build relevé
     ("coherence-qualite", [PY, "-I", TESTS + "/coherence-qualite-test.py"], 60, True, "nuit"),   # coherence-20261225 (constats 13, 14) : épisode seul hors saisons au plafond ; sante-animes sous le plafond, séries en sous-titres IA ou en échecs répétés sautées
     ("controle-arrivee", [PY, "-I", TESTS + "/controle-arrivee-test.py"], 60, True, "nuit"),   # coherence-20261225 : contrôle après arrivée (nom contre mesure de toutes les pistes), contrôle des remplacements jamais « ok » sans mesure, sondes sur toutes les pistes vidéo, son de la VO
+    ("push", [PY, "-I", TESTS + "/push-test.py"], 180, True, "nuit"),   # push-20261225 : notifications de l'application sur le téléphone, hors ligne (vecteur RFC 8291, signature, file, regroupement, heures calmes, abonnements morts, journal sans contenu personnel, module de la page, service worker)
     ("liens-sous-titres", [PY, "-I", TESTS + "/liens-sous-titres-test.py"], 30, True, "nuit"),   # coherence-20261225 (constat 4) : liens VLC / Infuse avec le .srt français (paramètre sub), relus comme VLC iOS et Infuse les lisent
     ("file-remux-rythme", [PY, "-I", TESTS + "/file-remux-rythme-test.py"], 30, True, "nuit"),   # coherence-20261225 : file des remux à 5 par nuit, 35 sur 7 jours, ses envois seulement, sous le plafond commun et la garde d espace
     ("bazarr-films-vo", [PY, "-I", TESTS + "/bazarr-films-vo-test.py"], 30, True, "nuit"),   # coherence-20261225 : sous-titres français externes des films en VO par Bazarr (choix, ordre, relances, ligne du bilan)
+    ("bazarr-series-vo", [PY, "-I", TESTS + "/bazarr-series-vo-test.py"], 30, True, "nuit"),   # qualite-lot-20261225 : sous-titres français externes des épisodes en VO (30 par jour, recalés écartés, file prioritaire respectée, minuterie hors 17-23 h)
+    ("garder-vf-series", [PY, "-I", TESTS + "/garder-vf-series-test.py"], 30, True, "nuit"),   # qualite-lot-20261225 : autre version d une série prise en gardant la VF À CÔTÉ (dossier voisin, accompagnants, épisodes prouvés seulement, refus si occupé ou autre disque, image 4:3 progressive)
+    ("corbeille-jours", [PY, "-I", TESTS + "/corbeille-jours-test.py"], 30, True, "nuit"),   # qualite-lot-20261225 point 3 : durée réelle de la corbeille Radarr/Sonarr lue à un endroit (repli 14), « Revenir » jamais promis après la purge
+    ("guid-sans-cle", [PY, "-I", TESTS + "/guid-sans-cle-test.py"], 30, True, "nuit"),   # coherence-20261225 : jamais la clé d un indexeur dans un ticket ni un fichier (adresse reconstruite à la prise)
+    ("a-choisir-pertes", [PY, "-I", TESTS + "/a-choisir-pertes-test.py"], 60, True, "nuit"),   # coherence-20261225 : toutes les pertes mesurées sur la carte, confirmation des pertes graves (b6), retours depuis la page
+    ("bilan-nuit-ordre", [PY, "-I", TESTS + "/bilan-nuit-ordre-test.py"], 60, True, "nuit"),   # coherence-20261225 : bilan, ce qui a changé des fichiers d abord, regroupements, ligne du plafond, Foyer
+    ("garder-les-deux", [PY, "-I", TESTS + "/garder-les-deux-test.py"], 60, True, "nuit"),   # garder-les-deux-20261225 : ancienne version gardée à côté (dossier voisin), principal et Radarr inchangés, retour exact, action des cartes
+    ("etiquettes-nom", [PY, "-I", TESTS + "/etiquettes-nom-test.py"], 60, True, "nuit"),   # reprises-indexeur-20261225 : versions allégées toujours écartées, « French » du titre, FRENCH.SUBS, MUET, doublage VF2 > VFF > VF > VFQ
+    ("series-a3", [PY, "-I", TESTS + "/series-a3-test.py"], 60, True, "nuit"),   # series-nouveautes-20261225 : séparation Blu-ray / WEB des profils Sonarr (préparée, non appliquée), cas réel de deux épisodes
+    ("equipes", [PY, "-I", TESTS + "/equipes-test.py"], 60, True, "nuit"),   # lexique-equipes-20261225 : pastille d'équipe (affichage seulement), nom d'origine et équipe à l'import
+    ("series-regles", [PY, "-I", TESTS + "/series-regles-test.py"], 60, True, "nuit"),   # series-nouveautes-20261225 : A8 (trois phrases), A4 / A7 (pack ou épisodes), A1 / A2 (relevé par saison)
+    ("maquettes-donnees", [PY, "-I", TESTS + "/maquettes-donnees-test.py"], 60, True, "nuit"),   # C2 / C3, liste complète des versions, filtres, dates des demandes
+    ("erreurs-optimisation", [PY, "-I", TESTS + "/erreurs-optimisation-test.py"], 60, True, "nuit"),   # erreurs-optimisation-20261225 : clé hors du journal de Sonarr, prise d'une version (3 essais, sortie du bon titre)
+    ("plafond-part", [PY, "-I", TESTS + "/plafond-part-test.py"], 60, True, "nuit"),   # erreurs-optimisation-20261225 (option A) : part garantie de la montée automatique dans le plafond de nuit
+    ("corbeille-voies", [PY, "-I", TESTS + "/corbeille-voies-test.py"], 60, True, "nuit"),   # erreurs-optimisation-20261225 : jamais de corbeille avant l'import contrôlé du remplaçant
+    ("ranger-absolu", [PY, "-I", TESTS + "/ranger-absolu-test.py"], 60, True, "nuit"),   # naruto-absolu-20261225 : rangement par numéro absolu (règle des animés, pertes, corbeille)
+    ("image-origine", [PY, "-I", TESTS + "/image-origine-test.py"], 60, True, "nuit"),   # image-origine-20261225 : format d'image d'origine des animés avant la résolution, allégées prouvées par le débit
+    ("recaler-sous-titres", [PY, "-I", TESTS + "/recaler-sous-titres-test.py"], 120, True, "nuit"),   # recalage-parties-20261225 : sous-titres recalés partie par partie, refus si un écart dépasse 0,3 s
+    ("chantiers-fond", [PY, "-I", TESTS + "/chantiers-fond-test.py"], 120, True, "nuit"),   # chantiers-fond-20261225 : définition mesurée des films, sous-titres externes et langues entendues au relevé des séries, file Bazarr des épisodes
+    ("tickets-forme", [PY, "-I", TESTS + "/tickets-forme-test.py"], 60, True, "nuit"),   # tickets-maj-20261225 : forme des tickets d amélioration lus par la page (un « maj » en texte l a fait répondre 500)
     ("sorties-monde", [PY, "-I", TESTS + "/sorties-monde-test.py"], 60, True, "nuit"),   # sorties-monde-20261224 : dates mondiales, veille des nouveautés (flux simulés : CAM écarté, film suivi + cache -> une recherche, sans hash -> rien), ligne du bilan
+    ("sorties-dates", [PY, "-I", TESTS + "/sorties-dates-test.py"], 60, True, "nuit"),   # ia-autour-20261225 (dates) : dates en nombre, règle mesurée salle -> vidéo et estimation unique avec fourchette, confiance par source, reports, « vient d'être annoncé », cadence de la seconde source (hors ligne)
     ("priorite-bientot", [PY, "-I", TESTS + "/priorite-bientot-test.py"], 60, True, "nuit"),   # intelligence-20261224 (suite 1) : ordre « regardé bientôt » dans les files de qualité (0 inversion de classe, même nombre examiné ; absent / périmé / coupé = ordre d avant)
     ("sous-titres-ia", [PY, "-I", TESTS + "/sous-titres-ia-test.py"], 120, True, "nuit"),   # sous-titres-ia-20261224 : non-écrasement, manifeste, retour exact, mise en forme, filtres, génériques fabriqués (aucun modèle, aucune vidéo)
     ("sante-fichiers", [PY, "-I", TESTS + "/sante-fichiers-test.py"], 60, True, "nuit"),   # sante-fichiers-20261224 : règles du contrôle « Santé des fichiers » (niveaux à traiter / information, replis de langue, version longue, bonus courts, « ... » dans un titre, profils Bazarr vides, recontrôle des sous-titres) sur des sorties ffprobe fabriquées
@@ -99,6 +126,32 @@ SERIES = [
     ("pwa-monde", [PY, "-I", TESTS + "/pwa-monde-20261224-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : essais hors ligne (dossiers temporaires)
     ("pwa-retour", [PY, "-I", TESTS + "/pwa-retour-20261224-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : essais hors ligne (dossiers temporaires)
     ("pwa-son", [PY, "-I", TESTS + "/pwa-son-20261224-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : une seule source pour le son (dossier temporaire)
+    ("pwa-lot1", [PY, "-I", TESTS + "/pwa-lot1-20261225-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 lot 1 : échec dit en clair, une source des semaines, vocabulaire, saison (dossier temporaire)
+    ("pwa-intel", [PY, "-I", TESTS + "/pwa-intel-20261225-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 lot 2 : intelligence de la station sur la page (dossier temporaire)
+    ("pwa-mouvement", [PY, "-I", TESTS + "/pwa-mouvement-20261225-tests.py"], 60, True, "nuit"),   # pwa-suite-20261224 lot 3 : garde-fous du mouvement (lecture des fichiers)
+    ("pwa-poids", [PY, "-I", TESTS + "/pwa-poids-20261225-tests.py"], 60, True, "nuit"),   # pwa-suite-20261224 lot 4 : second paquet chargé après l'ouverture (lecture des fichiers)
+    ("pwa-lot5", [PY, "-I", TESTS + "/pwa-lot5-20261225-tests.py"], 60, True, "nuit"),   # pwa-suite-20261224 lot 5 : façon de regarder, guide, voyage (lecture des fichiers)
+    ("pwa-lotc", [PY, "-I", TESTS + "/pwa-lotc-20261225-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 lot C : jamais de nom de fichier à l'écran (routes de l'accueil en lecture), revue design
+    ("pwa-lotd", [PY, "-I", TESTS + "/pwa-lotd-20261225-tests.py"], 180, True, "nuit"),   # pwa-suite-20261224 lot D : aucune clé en clair (fichiers et réponses), « Tu perds », retour
+    ("pwa-lote", [PY, "-I", TESTS + "/pwa-lote-20261225-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 lot E : deux versions gardées (hors ligne)
+    ("pwa-loti", [PY, "-I", TESTS + "/pwa-loti-20261225-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 lot I : lexique, doublage, fiabilité (hors ligne)
+    ("pwa-lotf", [PY, "-I", TESTS + "/pwa-lotf-20261225-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 lot F : jamais de version allégée, « French » du titre (hors ligne)
+    ("pwa-lotii", [PY, "-I", TESTS + "/pwa-lotii-20261225-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 lot II : Versions et qualité (maquette), équipe, sigles (hors ligne)
+    ("pwa-lotg", [PY, "-I", TESTS + "/pwa-lotg-20261225-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 lot G : défauts de l'audit erreurs-optimisation (hors ligne)
+    ("pwa-lota", [PY, "-I", TESTS + "/pwa-lota-20261225-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 lot A : fiche d'une série, qualité par saison ; essais sans recherche (hors ligne)
+    ("pwa-lotv", [PY, "-I", TESTS + "/pwa-lotv-20261225-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 lot V : écarts de « Versions et qualité », aucun nom d'outil à l'écran
+    ("pwa-nav5", [PY, "-I", TESTS + "/pwa-nav5-20261225-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : barre du bas à cinq entrées, Médiathèque, lecture tolérante des routes (hors ligne)
+    ("pwa-sorties", [PY, "-I", TESTS + "/pwa-sorties-20261225-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : Sorties (agenda, mois, nouveau chez toi, agenda .ics) (hors ligne)
+    ("pwa-mots", [PY, "-I", TESTS + "/pwa-mots-20261226-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : erreurs et mots (codes de cause, aucun nom d'outil, restes du lot V, correctifs prêts) (hors ligne)
+    ("pwa-images", [PY, "-I", TESTS + "/pwa-images-20261226-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : images locales servies par la page (/w/img, traversée de chemin, lecture tolérante) (hors ligne)
+    ("pwa-accueil", [PY, "-I", TESTS + "/pwa-accueil-20261226-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : rayons de l'accueil, Médiathèque sur l'index, profil Enfants, fichiers abîmés (hors ligne)
+    ("pwa-assistant-action", [PY, "-I", TESTS + "/pwa-assistant-action-20261226-tests.py"], 300, True, "nuit"),   # pwa-suite-20261224 : l'action vient des règles, jamais du modèle (modèle simulé, hors ligne)
+    ("pwa-liens", [PY, "-I", TESTS + "/pwa-liens-20261226-tests.py"], 60, True, "nuit"),   # liens-20261226 : liens vers un autre port justes depuis les 5 adresses de la page (maison, Tailscale) (node, hors ligne)
+    ("pwa-notifications", [PY, "-I", TESTS + "/pwa-notifications-20261226-tests.py"], 60, True, "nuit"),   # pwa-suite-20261224 (lot Notifications) : centre, gestes « lu », « Cette nuit », lien des notifications (hors ligne, aucun envoi)
+    ("pwa-gouts", [PY, "-I", TESTS + "/pwa-gouts-20261226-tests.py"], 60, True, "nuit"),   # pwa-suite-20261224 (lot Goûts) : « Pas pour moi », goûts passés à la recherche (hors ligne)
+    ("pwa-recherche", [PY, "-I", TESTS + "/pwa-recherche-20261226-tests.py"], 60, True, "nuit"),   # pwa-suite-20261224 (lot Recherche) : titre avant personne, « Dans la même saga » (hors ligne)
+    ("pwa-dejavu", [PY, "-I", TESTS + "/pwa-dejavu-20261226-tests.py"], 60, True, "nuit"),   # pwa-suite-20261224 (lot Déjà vu) : « Déjà vu » en lot sur une saga (hors ligne)
+    ("pwa-coherence", [PY, "-I", TESTS + "/pwa-coherence-20261226-tests.py"], 60, True, "nuit"),   # pwa-suite-20261224 (lot Cohérence) : même « vu » partout, Bilan par profil, filtre Enfants (hors ligne)
     ("kit-box-hors-ligne", [PY, "-I", PILE + "/installation/box/tests/tests-hors-ligne.py"], 120, True, "nuit"),   # kit box : EDID, questionnaire, configuration générée
     ("kit-diagnostic", ["/bin/bash", PILE + "/installation/serveur/tests/test-diagnostic.sh"], 120, True, "nuit"),   # kit serveur : aucun secret dans le diagnostic
     ("kit-images", [PY, "-I", PILE + "/installation/serveur/tests/test-images.py"], 120, True, "nuit"),   # kit serveur : téléchargement des images (doublures)
@@ -107,7 +160,28 @@ SERIES = [
     ("socle", [PY, "-I", TESTS + "/socle-20261224-test.py"], 120, True, "nuit"),   # socle-20261224 : liens de compatibilité, Trident et liens de dossiers, seuils d'espace, messages du bilan
     ("socle-suite", [PY, "-I", TESTS + "/socle-suite-20261224-test.py"], 120, True, "nuit"),   # socle-suite-20261224 : plafond commun des remplacements par nuit, garde d'espace des remplacements
     ("intelligence", [PY, "-I", TESTS + "/intelligence-test.py"], 120, True, "nuit"),   # intelligence-20261224 : superviseur, journal des décisions, anticipation, goûts et habitudes, recherche locale (fausse pile, sans réseau)
-    ("rapatriement-banc", [PY, "-I", TESTS + "/rapatriement/banc.py", "{travail}"], 3600, False, "nuit"),
+    ("fonctions", [PY, "-I", TESTS + "/fonctions-test.py"], 120, True, "nuit"),   # fonctions-20261225 : sagas, calendrier des sorties, reprises, ce soir, prêt, santé, fiches (fausse pile, sans réseau)
+    ("donnees-claires", [PY, "-I", TESTS + "/donnees-claires-test.py"], 120, True, "nuit"),   # coherence-20261225 : titres, genres et sagas en français, année non collée, épisodes déjà là, trois parts de définition, marque « enfants » commune (fausse pile)
+    ("notifications-claires", [PY, "-I", TESTS + "/notifications-claires-test.py"], 120, True, "nuit"),   # coherence-20261225 : alertes en phrases entières et mots simples, technique pour Parent, alerte close quand c'est rétabli (fausse base, aucun envoi)
+    ("vus-unique", [PY, "-I", TESTS + "/vus-unique-test.py"], 120, True, "nuit"),   # coherence-20261225 : une seule fonction « vus » : union sans doublon, marquage de série, durée minimale, notes, séries sans TMDb (fausse pile)
+    ("marquage-sans-temps", [PY, "-I", TESTS + "/marquage-sans-temps-test.py"], 120, True, "nuit"),   # coherence-20261225 : un marquage « vu » ne compte jamais comme du temps regardé (faux Kodi, fausse base)
+    ("notifs-point-commun", [PY, "-I", TESTS + "/notifs-point-commun-test.py"], 120, True, "nuit"),   # ia-autour-20261225 : aucun envoi ntfy ne contourne lib_commun (recherche statique) ; sujets sans téléphone sans réveil ntfy.sh
+    ("correctif-sorties-calme", [PY, "-I", TESTS + "/correctif-sorties-calme-test.py"], 120, True, "nuit"),   # ia-autour-20261225 : correctif prêt de la page (sorties.py, heures calmes), sur une copie
+    ("assistant-mesures", [PY, "-I", TESTS + "/assistant-mesures-test.py"], 120, True, "nuit"),   # ia-autour-20261225 : compteur de l'assistant (relais et page), sans texte, journal borné (hors ligne)
+    ("criteres-banc", [PY, "-I", TESTS + "/criteres-banc-test.py"], 120, True, "nuit"),   # ia-autour-20261225 : recherche par phrase sans modèle, banc de 60 phrases (avant / après) et résultats sur le vrai catalogue (lecture seule)
+    ("criteres-banc-independant", [PY, "-I", TESTS + "/criteres-banc-independant-test.py"], 60, True, "nuit"),   # ia-autour-20261225 : banc INDÉPENDANT de 80 phrases tapées au téléphone, dont 20 gardées de côté (jamais utilisées pour corriger)
+    ("criteres-banc-2", [PY, "-I", TESTS + "/criteres-banc-2-test.py"], 60, True, "nuit"),   # ia-autour-20261225 amélioration 9 : studio, tri, exclusions, noir et blanc, genres composés ; 40 phrases dont 20 gardées de côté ; filtre et goûts
+    ("criteres-banc-3", [PY, "-I", TESTS + "/criteres-banc-3-test.py"], 60, True, "nuit"),   # ia-autour-20261225 : sujets libres dans la recherche par phrase (mots-clés locaux ; 15 phrases de travail, 15 gardées de côté)
+    ("gouts-profil", [PY, "-I", TESTS + "/gouts-profil-test.py"], 60, True, "nuit"),   # ia-autour-20261225 amélioration 10 : goûts corrigeables (gestes de la page, le plus récent gagne, rien effacé), effet sur la recherche par phrase et la saison suivante, unité .path
+    ("journal-dites", [PY, "-I", TESTS + "/journal-dites-test.py"], 60, True, "nuit"),   # ia-autour-20261225 amélioration 11 : décisions dites par leur source (fonction commune), raison non précisée comptée, résumé court de 80 caractères, correctifs prêts des sources encore applicables
+    ("journal-sources", [PY, "-I", TESTS + "/journal-sources-test.py"], 60, True, "nuit"),   # ia-autour-20261225 : langue, son, séries, remux, audit et sous-titres d'épisodes disent leur décision (doublures, dossier d'essai ; vrais journaux jamais touchés)
+    ("correctif-assistant-criteres", [PY, "-I", TESTS + "/correctif-assistant-criteres-test.py"], 120, True, "nuit"),   # ia-autour-20261225 : correctif prêt de la page (assistant.py + criteres.py), sur une copie
+    ("correctif-barre-recherche", [PY, "-I", TESTS + "/correctif-barre-recherche-test.py"], 120, True, "nuit"),   # ia-autour-20261225 : correctif prêt de la page (barre de recherche), sur une copie, base en ligne en doublure
+    ("notifications-centre", [PY, "-I", TESTS + "/notifications-centre-test.py"], 120, True, "nuit"),   # ia-autour-20261225 : centre de notifications (journal par profil, lu, préférences, regroupement, simulation de l'envoi), données fabriquées
+    ("saison-suivante", [PY, "-I", TESTS + "/saison-suivante-test.py"], 60, True, "nuit"),   # ia-autour-20261225 : saison suivante (simulation) : suivi, 80 %, diffusion, plafonds, animé épisode par épisode, Enfants exclus
+    ("saison-suivante-action", [PY, "-I", TESTS + "/saison-suivante-action-test.py"], 60, True, "nuit"),   # ia-autour-20261225 : action réelle de la saison suivante et annulation (doublures), plafond commun, source du journal, automatisme INACTIF
+    ("journal-nuit", [PY, "-I", TESTS + "/journal-nuit-test.py"], 60, True, "nuit"),   # ia-autour-20261225 : journal par nuit des décisions (pourquoi, mesures à part, résumé sans nom d'outil, 30 nuits), élément « nuit » du centre, compteur lisible du plafond
+    ("rapatriement-banc", [PY, "-I", TESTS + "/rapatriement/banc.py", "{travail}"], 3600, False, "semaine"),   # environnement-20261225 : 528 s sur 655 ; dimanche, ou dès que rapatrier.py, le banc ou l'unité changent (SEMAINE)
     ("telecommande+modele", [PY, "-I", TESTS + "/telecommande-tests.py"], 1200, True, "hebdo"),
     ("assistant-notes+modele", [PY, "-I", TESTS + "/assistant-notes-tests.py"], 1200, True, "hebdo"),
 ]
@@ -130,8 +204,33 @@ def maintenant_fr(t=None):
     return time.strftime("%d/%m/%Y %H:%M", time.localtime(t or time.time()))
 
 
+# environnement-20261225 : séries « semaine » (longues) : le dimanche, ou si un des fichiers surveillés a changé depuis leur dernier passage vert
+# (repère ETAT/semaine-<nom>, posé après un passage vert), ou si ce repère a plus de 7 jours.
+SEMAINE = {"rapatriement-banc": [PILE + "/scripts/rapatrier.py", PILE + "/scripts/media-rapatriement.service", PILE + "/scripts/media-rapatriement.path",
+                                 TESTS + "/rapatriement"]}
+
+
+def semaine_due(nom, maintenant=None):
+    t = time.localtime(maintenant or time.time())
+    try:
+        vu = os.path.getmtime(os.path.join(ETAT, "semaine-" + nom))
+    except OSError:
+        return True
+    if t.tm_wday == 6 or (maintenant or time.time()) - vu > 7 * 86400:
+        return True
+    for chemin in SEMAINE.get(nom, []):
+        for racine, _, fichiers in (os.walk(chemin) if os.path.isdir(chemin) else [(os.path.dirname(chemin), [], [os.path.basename(chemin)])]):
+            for f in fichiers:
+                try:
+                    if os.path.getmtime(os.path.join(racine, f)) > vu:
+                        return True
+                except OSError:
+                    continue
+    return False
+
+
 def selection(hebdo):
-    return [s for s in SERIES if s[4] == "nuit" or (hebdo and s[4] == "hebdo")]
+    return [s for s in SERIES if s[4] == "nuit" or (hebdo and s[4] == "hebdo") or (s[4] == "semaine" and semaine_due(s[0]))]
 
 
 def simuler(hebdo):
@@ -314,6 +413,7 @@ def lancer(hebdo):
     env.setdefault("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
     env["HOME"] = TRAVAIL                  # /root est masqué par ProtectHome= dans l'unité
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["MEDIA_DECISIONS_DITES"] = os.path.join(TRAVAIL, "decisions-dites")   # environnement-20261225 : décisions « dites » des essais hors des vrais journaux (le 25/12, Digger et « Serie S08E08 » y étaient écrits)
     if not hebdo:
         env["ASSISTANT_SOCK"] = "/nonexistent/media-tests-nuit/relais.sock"     # aucun appel au modèle local
     debut = time.time()
@@ -321,6 +421,8 @@ def lancer(hebdo):
     for nom, cmd, delai, prive, mode in selection(hebdo):
         r = lancer_serie(nom, cmd, delai, prive, env)
         res.append(r)
+        if r["ok"] and nom in SEMAINE:          # environnement-20261225 : repère du dernier passage vert d'une série « semaine »
+            open(os.path.join(ETAT, "semaine-" + nom), "w").close()
         print("%-24s %s (%.0f s, %s vérifications)" % (nom, "verte" if r["ok"] else ("ROUGE : aucune vérification" if r.get("zero") else "ROUGE : délai dépassé" if r["depasse"] else "ROUGE : code %s" % r["code"]),
                                                     r["duree"], "?" if r.get("verifications") is None else r["verifications"]), flush=True)
     rouges = [r["nom"] for r in res if not r["ok"]]

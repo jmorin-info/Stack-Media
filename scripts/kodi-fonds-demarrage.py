@@ -63,7 +63,9 @@ def ssh(args, entree=None, delai=120, binaire="ssh"):
         os.write(fd, b"#!/bin/sh\ngrep -m1 '^COREELEC_PASSWORD=' " + f"{PILE}/secrets/media.env".encode() + b" | cut -d= -f2- | tr -d \"\\\"'\"\n")
         os.close(fd); os.chmod(ask, 0o700)
         e = dict(os.environ, SSH_ASKPASS=ask, SSH_ASKPASS_REQUIRE="force", DISPLAY="none:0")
-        opts = ["-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=8", "-o", "PubkeyAuthentication=no", "-o", "NumberOfPasswordPrompts=1",
+        # environnement-20261225 : clé d'hôte de la box lue dans config/kodi-ssh/known_hosts (comme outils/box/kodi-rssh.sh) ; le bac à sable
+        # de l'unité (ProtectHome=yes, durcissement du 24/12) masque /root/.ssh : « No ED25519 host key is known » le 25/12 à 17:19.
+        opts = ["-o", "StrictHostKeyChecking=yes", "-o", f"UserKnownHostsFile={PILE}/config/kodi-ssh/known_hosts", "-o", "ConnectTimeout=8", "-o", "PubkeyAuthentication=no", "-o", "NumberOfPasswordPrompts=1",
                 "-o", "PreferredAuthentications=password,keyboard-interactive"]
         return subprocess.run(["setsid", "-w", binaire] + opts + args, env=e, input=entree, capture_output=True, timeout=delai)
     finally:

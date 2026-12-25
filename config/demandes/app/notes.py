@@ -33,7 +33,14 @@ except ImportError:       # essais hors ligne sans foyer.py
 NIVEAUX = {"aime_pas": 1, "aime": 4, "adore": 5, "aucune": 0}
 LIBELLES = {1: "Je n'aime pas", 2: "Je n'aime pas", 3: "Moyen", 4: "J'aime", 5: "J'adore"}
 SOURCES = ("PWA", "TV", "Assistant", "Kodi")
-JOURS_CORBEILLE = 30                 # corbeille Radarr/Sonarr : 30 jours depuis le 24/12 (commit 3f90512) (biblio.py, GUIDE-USAGE)
+try:   # pwa-suite-20261224 : délai de la corbeille (14 jours), lu à un seul endroit (corbeille.py)
+    import corbeille
+except ImportError:   # module chargé par son chemin (essais) : corbeille.py est à côté
+    import importlib.util as _iu, os as _os
+    _sp = _iu.spec_from_file_location("corbeille", _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "corbeille.py"))
+    corbeille = _iu.module_from_spec(_sp)
+    _sp.loader.exec_module(corbeille)
+JOURS_CORBEILLE = corbeille.JOURS     # corbeille de la médiathèque : 14 jours depuis le 25/12 (30 avant ; corbeille.py, seul réglage)
 VERROU = threading.RLock()
 _MEMO = {}
 
@@ -832,7 +839,7 @@ def route(h, meth, chemin):
 def _poser(h, c, profil, source, kodi_deja=False):
     g, t = c.get("type"), _num(c.get("tmdb"))
     if g not in ("movie", "tv") or not t:
-        h.envoyer(400, {"ok": False, "message": "requête invalide"})
+        h.envoyer(400, {"ok": False, "message": "Cette demande n'a pas été comprise."})
         return True
     if profil == "enfants":
         try:

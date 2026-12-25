@@ -1,0 +1,11 @@
+[Unit]
+Description=Saison suivante d'une série suivie : chaque jour à 12:20 (début de la nuit du plafond) et à 23:20
+
+[Timer]
+OnCalendar=*-*-* 12:20:00
+OnCalendar=*-*-* 23:20:00
+RandomizedDelaySec=120
+Persistent=false
+
+[Install]
+WantedBy=timers.target

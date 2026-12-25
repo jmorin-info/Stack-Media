@@ -73,10 +73,19 @@ flux_archive() { if [[ $1 == *.gpg ]]; then gpg --batch --quiet --no-tty --pinen
 lister_archives() { ls -1 "$1"/media-config-*.tar.zst "$1"/media-config-*.tar.zst.gpg 2>/dev/null | sort -t- -k3,3 -k4,4 || true; }
 
 # copie sûre d'une archive (+ somme) de $1 vers le dossier $2 : fichier temporaire, droits 600, somme contrôlée, puis renommage
+# environnement-20261225 : seuil d'arrêt d'écriture (Go libres) ; DEST2 est le SSD système de la station (services si-* compris)
+MARGE_GO=${MEDIA_SAUV_MARGE_GO:-20}
+place_ok() {   # $1 = dossier (ou son parent existant), $2 = octets à écrire ; vrai si, après écriture, il reste au moins MARGE_GO Go
+  local d=$1 libre; while [[ ! -d $d ]]; do d=$(dirname "$d"); done
+  libre=$(df -B1 --output=avail "$d" 2>/dev/null | tail -1 | tr -d ' ')
+  [[ $libre =~ ^[0-9]+$ ]] || return 0          # mesure impossible : pas de refus (comportement d'avant)
+  (( libre - ${2:-0} >= MARGE_GO * 1000000000 ))
+}
 copier_archive() {
   local a=$1 d=$2 n; n=$(basename "$a")
   mkdir -p "$d"; chmod 700 "$d"
   [[ -f $d/$n && -f $d/$n.sha256 ]] && return 0
+  place_ok "$d" "$(stat -c %s "$a")" || { echo "ERREUR : copie vers $d refusée : il resterait moins de $MARGE_GO Go libres" >&2; return 1; }
   install -m 600 "$a" "$d/.$n.tmp" && mv "$d/.$n.tmp" "$d/$n"
   install -m 600 "$a.sha256" "$d/$n.sha256"
   (cd "$d" && sha256sum -c --quiet "$n.sha256") || { echo "ERREUR : somme incorrecte après copie vers $d" >&2; rm -f "$d/$n" "$d/$n.sha256"; return 1; }
@@ -203,6 +212,9 @@ else
   echo "AVERTISSEMENT : $POOL n'est pas monté (pool absent) : MODE DÉGRADÉ, archive écrite seulement dans $DEST2 ; rien n'est créé sur le point de montage vide" >&2
 fi
 mkdir -p "$PRIM"; chmod 700 "$PRIM"
+# environnement-20261225 : copie de travail + archive ≈ 3 fois l'archive précédente ; refus net plutôt que remplir le disque
+besoin=$(( 3 * $(stat -c %s "$(ls -1t "$PRIM"/media-config-*.tar.zst* 2>/dev/null | grep -v '\.sha256$' | head -1)" 2>/dev/null || echo 1500000000) ))
+place_ok "$PRIM" "$besoin" || { echo "ERREUR : place insuffisante dans $PRIM (il faut ≈ $((besoin / 1000000000)) Go + $MARGE_GO Go de marge) : sauvegarde non faite" >&2; exit 1; }
 TS=$(date +%Y%m%d-%H%M%S); OUT="$PRIM/media-config-$TS.tar.zst.gpg"
 STAGE=$(mktemp -d "$PRIM/.stage-$TS.XXXXXX"); SCR=$(mktemp -d /run/media-sauv.XXXXXX)
 trap 'rm -rf "$STAGE" "$SCR" "$OUT.tmp"; fin_gpg' EXIT

@@ -1,0 +1,24 @@
+[Unit]
+Description=Retour d'une version prise par « Choisir la version » (ticket %i), décidé par jmorin dans la page (coherence-20261225)
+Documentation=file:///srv/media-stack/scripts/qualite/a-choisir.py
+After=media-stack.service local-fs.target
+OnFailure=media-notifier-echec@%n.service
+ConditionPathIsMountPoint=/srv/media/library
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/qualite/a-choisir.py --revenir %i
+Nice=10
+TimeoutStartSec=40min
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/media/library /srv/media-stack/config/qualite /srv/media-stack/config/demandes/data /run/lock
+ProtectHome=yes
+InaccessiblePaths=/etc/autre-service /srv/autre-service-secrets /srv/autre-service-kb /srv/autre-service-app /root
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

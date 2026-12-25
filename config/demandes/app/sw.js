@@ -1,5 +1,6 @@
 // pwa-suite-20261224 : cache demandes-v31 (affichage moderne : accueil, fiche ; course réseau/copie ; TheTVDB en cache)
 // pwa-suite-20261224 : cache demandes-v30 (revues design et fluidité : contrastes, fiche en échec, vidéo de la une bornée ; le serveur suffixe désormais le nom de l'empreinte de la page)
+// pwa-suite-20261224 (lot A) : cache demandes-v56 (serie.js : fiche d'une série, qualité par saison)
 // pwa-suite-20261224 : cache demandes-v29 (récap « Ton année » : recap.js ; affiche.js : À la une vivante, logos ; feuilles de confirmation partout ; écran « Accueil »)
 // pwa-suite-20261224 : cache demandes-v28 (profils du foyer : profils.js ; fiche à demander en une phrase ; un seul compteur de saison ; Bilan par profil)
 // pwa-design-20261223b : cache demandes-v27 (lot F : fiche à un bouton principal, Plus d'options, feuille de confirmation, une seule aide ; v24 : design.js : rangées, À la une, fiche, Pour toi, recherche, suivi des demandes ; manifeste : raccourcis)
@@ -20,7 +21,15 @@
 // Service worker (pwa-20261222) : réseau d'abord pour la page ; scripts et icônes servis depuis le cache puis rafraîchis ;
 // affiches TMDb gardées (200 au plus) pour une ouverture instantanée et hors ligne. Aucune donnée (API /w/*, /api/*, /a/*) n'est jamais mise en cache ici
 // (la page garde elle-même le dernier état lisible dans localStorage, pour le mode « hors ligne »).
-const CACHE = "demandes-v41", IMG = "demandes-img-v1", MAX_IMG = 200;
+const CACHE = "demandes-v72", IMG = "demandes-img-v1", MAX_IMG = 400;
+// pwa-suite-20261224 lot Recherche : memesaga.js (« Dans la même saga »), fiche ouverte sur la bonne saison
+// pwa-suite-20261224 lot Déjà vu : dejavu.js (cases à cocher sur une saga)
+// pwa-suite-20261224 lot Goûts : gestes.js (« Pas pour moi », « Tes goûts »)
+// pwa-suite-20261224 lot Notifications : notifs.js (cloche, centre, « Cette nuit »), push.js ; gestionnaires push et notificationclick en fin de fichier
+// pwa-suite-20261224 lot Accueil : accueil.js (la une 5:6, Reprendre, Nouveau chez toi, Pour toi avec raison, Collections, profil Enfants)
+// pwa-suite-20261224 lot 2 : Sorties (sorties.js : agenda, mois, nouveau chez toi, abonnement à l'agenda)
+// pwa-suite-20261224 lot 1 : barre du bas à cinq entrées, Médiathèque, Demandes sous Plus (navigation.js)
+// pwa-suite-20261224 lot V : écarts de « Versions et qualité » (ECARTS.md), aucun nom d'outil à l'écran
 const COQUE = ["/", "/manifest.webmanifest", "/icon-192.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(COQUE)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE && n !== IMG).map(n => caches.delete(n)))).then(() => self.clients.claim())));
@@ -48,6 +57,13 @@ self.addEventListener("fetch", e => {
     }));
     return;
   }
+  if (u.origin === location.origin && /^\/w\/img\/[a-z]+-\d+[a-z0-9-]*\.webp$/.test(u.pathname)) {   // lot Accueil : images locales (affiches, paysages, logos) : cache d'abord, rafraîchissement discret (le serveur valide par ETag)
+    e.respondWith(caches.open(IMG).then(c => c.match(r).then(h => {
+      const reseau = fetch(r).then(rep => { if (rep && rep.ok) { c.put(r, rep.clone()).then(elaguer).catch(() => {}); } return rep; }).catch(() => h || Response.error());
+      return h || reseau;
+    })).catch(() => Response.error()));
+    return;
+  }
   if (u.hostname === "image.tmdb.org" || u.hostname === "artworks.thetvdb.com") {      // affiches : cache d'abord (TheTVDB aussi : revue fluidité 19)
     e.respondWith(caches.open(IMG).then(c => c.match(r).then(h => h || fetch(r).then(rep => {
       if (rep && (rep.ok || rep.type === "opaque")) { c.put(r, rep.clone()).then(elaguer).catch(() => {}); }
@@ -61,4 +77,26 @@ self.addEventListener("fetch", e => {
       return h || reseau;
     })));
   }
+});
+// push-20261225 : notifications de l'application. Le message arrive chiffré, le navigateur le déchiffre ; il porte un titre court, une phrase,
+// l'adresse à ouvrir dans l'application et le nombre de non lus (forme « web_push 8030 » : un iPhone récent l'affiche sans passer ici).
+// Une notification est TOUJOURS affichée, même si le message est illisible : un message muet ferait retirer l'abonnement par le téléphone.
+self.addEventListener("push", e => {
+  let n = {};
+  try { n = (e.data ? e.data.json() : {}).notification || {}; } catch (x) {}
+  const lien = typeof n.navigate === "string" && n.navigate.startsWith(location.origin + "/") ? n.navigate : location.origin + "/";
+  const taches = [self.registration.showNotification(n.title || "Médiathèque", { body: n.body || "Du nouveau dans ta médiathèque.", tag: n.tag || undefined, lang: "fr", icon: "/icon-192.png", data: { lien } })];
+  const p = Number(n.app_badge);
+  if (n.app_badge != null && Number.isFinite(p) && self.navigator && navigator.setAppBadge) taches.push((p > 0 ? navigator.setAppBadge(p) : navigator.clearAppBadge()).catch(() => {}));
+  e.waitUntil(Promise.all(taches));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const lien = (e.notification.data && e.notification.data.lien) || location.origin + "/", ancre = new URL(lien).hash;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => {
+    const c = cs.find(x => new URL(x.url).origin === location.origin);
+    if (!c) return self.clients.openWindow(lien);
+    if (ancre) c.postMessage({ push: "ouvrir", lien: ancre });
+    return c.focus();
+  }));
 });

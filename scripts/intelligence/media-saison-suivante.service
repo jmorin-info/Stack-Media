@@ -1,0 +1,11 @@
+[Unit]
+Description=Saison suivante d'une série suivie : rangée de propositions par profil et simulation ; demande réelle seulement si l'automatisme est activé dans config/intelligence/reglages.json (INACTIF par défaut) (ia-autour-20261225)
+Documentation=file:///srv/media-stack/plan/ia-autour-20261225/SAISON-SUIVANTE.md
+After=media-stack.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/intelligence/saison_suivante.py --appliquer
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=10min

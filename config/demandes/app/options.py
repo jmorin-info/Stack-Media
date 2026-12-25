@@ -22,7 +22,7 @@ TTL_FLUX = 2400
 ANTI = int(E.get("DEMANDES_ANTI_RELANCE", "900"))
 _FLUX, _ANTI, _MEMO = {}, {}, {}
 _SEM = threading.Semaphore(2)
-PROV = {"A": "Lu en streaming depuis AllDebrid (lien vers le cloud)", "H": "Sur disque dur (pool WD ou Trident)"}
+PROV = {"A": "Lu en streaming", "H": "Sur disque dur (pool WD ou Trident)"}
 LANG = {"multi": "MULTi (VF + VO)", "vostfr": "VO + sous-titres FR", "vo": "VO", "vf": "VF seule"}
 GET_W = {"/w/options", "/w/fichiers", "/w/regarder"}
 GET_API = {"/api/options", "/api/fichiers"}
@@ -240,6 +240,13 @@ def stream_cache(genre, tmdb, s=None):
         return []
 
 
+def sans_allegees(liste):
+    """Lot F (A1) : retire les versions allégées d'une liste d'options -> (liste, nombre écarté)."""
+    vl = sys.modules.get("versions_lib")
+    garde = [x for x in liste if not (vl and vl.est_allegee(x.get("release")))]
+    return garde, len(liste) - len(garde)
+
+
 def opt_release(nom, taille, langue, source, recommande=False, **extra):
     lg = langue or langue_release(nom)
     d = {"release": (nom or "")[:160], "qualite": qualite_txt(nom, taille), "video": video_txt(nom), "audio": audio_txt(nom),
@@ -266,6 +273,11 @@ def options(genre, tmdb, profil="parent", saison=None, episode=None, verifier=Fa
         sortie.update(refuse=True, message="Profil Enfants : titre réservé au profil Parent.")
         return sortie
     sortie.update(_film(tmdb, t, m, profil, verifier) if genre == "movie" else _serie(tmdb, t, m, profil, saison, episode, verifier))
+    if genre == "movie":   # pwa-suite-20261224 (lot E) : deux versions gardées (station 2d23f96) ; fichier absent : rien
+        g = sys.modules.get("gardees")
+        vg = g.pour_fiche(tmdb, profil, sortie.get("langue_prevue")) if g else None
+        if vg:
+            sortie["versions_gardees"] = vg
     return sortie
 
 
@@ -288,10 +300,13 @@ def _film(tmdb, t, m, profil, verifier):
                                                                           if s.get("code") == "dispo" and s.get("release") else [])
     est = [opt_release(x["release"], x.get("taille"), x.get("langue"), "verification", i == 0, estime=True, verifie_le=s.get("verifie"))
            for i, x in enumerate(connus)]
+    st, n1 = sans_allegees(st)
+    est, n2 = sans_allegees(est)
+    n_leg = max(n1 + n2, int(s.get("allegees_ecartees") or 0))
     code = "bib" if bib else s.get("code") or ("encours" if t else "")
     pas_sorti = code in ("bientot", "cinema")
-    regarder = {"possible": bool(st or est or bib) and not pas_sorti, "options": st or est[:3],
-                "note": "Lecture immédiate depuis AllDebrid (aucun téléchargement)."}
+    regarder = {"possible": bool(st or est or bib) and not pas_sorti, "options": st or est[:3], "allegees_ecartees": n_leg,
+                "note": "Lecture immédiate en streaming (aucun téléchargement)."}
     if pas_sorti:
         regarder["raison"] = s.get("detail") or "Pas encore sorti."
     elif not regarder["possible"]:
@@ -307,13 +322,13 @@ def _film(tmdb, t, m, profil, verifier):
                     progres=(d or {}).get("progres"), relancer=not pas_sorti)
     elif code == "dispo":
         tele.update(possible=True, options=(est or st)[:3],
-                    message="Radarr prend la meilleure version conforme (DV FEL > MEL > P8 > HDR10 ; TrueHD Atmos / DTS:X ; règles de langue). Taille et qualité : estimation d'après la dernière vérification.")
+                    message="La médiathèque prend la meilleure version conforme (DV FEL > MEL > P8 > HDR10 ; TrueHD Atmos / DTS:X ; règles de langue). Taille et qualité : estimation d'après la dernière vérification.")
     elif pas_sorti:
         tele.update(surveiller=True, message=(s.get("detail") or "Pas encore sorti") + ". « Me prévenir » : téléchargement automatique à la sortie.")
     elif code == "indispo":
         tele.update(surveiller=True, message="Sorti, mais pas encore disponible en bonne qualité et dans la bonne langue. « Me prévenir » : téléchargement dès qu'une version conforme existe.")
     else:
-        tele.update(possible=True, message="Pas encore vérifié : la demande lance la recherche (Radarr).")
+        tele.update(possible=True, message="Pas encore vérifié : la demande lance la recherche.")
     return {"code": code, "detail": s.get("detail") or "", "regarder": regarder, "telecharger": tele, "fichier": bib, "arr_id": (t or {}).get("id") if bib else None}
 
 
@@ -362,13 +377,14 @@ def _serie(tmdb, t, m, profil, saison, episode, verifier):
         e["diffuse"] = bool(dt and dt <= a)
         e["date_fr"] = P().court(dt) if dt else ""
         x = sc.get((e["s"], e["e"]))
-        e["regarder"] = {"possible": e["diffuse"], "option": opt_release(x.get("release"), x.get("taille"), x.get("langue"), "media-stream", True) if x else None}
+        e["regarder"] = {"possible": e["diffuse"], "option": opt_release(x.get("release"), x.get("taille"), x.get("langue"), "media-stream", True)
+                         if x and not (sys.modules.get("versions_lib") and sys.modules["versions_lib"].est_allegee(x.get("release"))) else None}   # lot F
         e["telecharger"] = {"possible": e["diffuse"] and not e["fichier"] and not trident, "en_attente": e["surveille"] and not e["fichier"] and e["diffuse"]}
     if episode is not None:
         eps = [e for e in eps if e["e"] == episode]
     manquants = [e for e in eps if e["diffuse"] and not e["fichier"]]
     est = []
-    if s0.get("code") == "dispo" and s0.get("release"):
+    if s0.get("code") == "dispo" and s0.get("release") and not (sys.modules.get("versions_lib") and sys.modules["versions_lib"].est_allegee(s0["release"])):
         est = [opt_release(s0["release"], s0.get("taille"), s0.get("langue"), "verification", True, estime=True, verifie_le=s0.get("verifie"),
                            portee="épisode 1 de la saison 1 (repère de qualité de la série)")]
     code = "bib" if t and (t.get("statistics") or {}).get("episodeFileCount") else s0.get("code") or ("encours" if t else "")
@@ -378,7 +394,7 @@ def _serie(tmdb, t, m, profil, saison, episode, verifier):
     elif eps and not any(e["diffuse"] for e in eps):
         msg = "Pas encore diffusé%s : « Me prévenir » télécharge chaque épisode à sa sortie." % (" (1er épisode le %s)" % eps[0]["date_fr"] if eps[0]["date_fr"] else "")
     elif trident:
-        msg = "Série du Trident (disque dur) : les épisodes manquants se gèrent dans Sonarr."
+        msg = "Série gardée sur le disque de la maison : les épisodes manquants ne se demandent pas ici."
     return {"code": code, "detail": s0.get("detail") or "", "saisons": saisons, "saison": saison, "episodes": eps,
             "telecharger_saison": {"possible": bool(manquants) and not trident and episode is None, "manquants": len(manquants)},
             "reference_qualite": est, "message": msg, "suivie": bool(t and t.get("monitored")), "trident": trident,
@@ -439,7 +455,7 @@ def fichiers(ids):
             q = file_t.get(t["id"]) or []
             pv = "H" if not str(t.get("path") or "").startswith("/data/library/") else serie_provenance(t)
             sortie[k] = {"taille": st.get("sizeOnDisk") or 0, "taille_txt": taille_txt(st.get("sizeOnDisk")), "provenance": pv,
-                         "episodes": "%d/%d" % (st.get("episodeFileCount") or 0, st.get("episodeCount") or 0),
+                         "episodes": CTX["dispo"].episodes_txt(t) if hasattr(CTX.get("dispo"), "episodes_txt") else "%d" % (st.get("episodeFileCount") or 0),
                          "telechargement_txt": taille_txt(sum(x.get("size") or 0 for x in q)) if q else ""} if (st.get("sizeOnDisk") or q) else None
     return sortie
 
@@ -465,7 +481,7 @@ def fichiers_tout():
             if st.get("sizeOnDisk") and t.get("tmdbId"):
                 out["tv"][str(t["tmdbId"])] = {"taille": st["sizeOnDisk"], "taille_txt": taille_txt(st["sizeOnDisk"]),
                                                "provenance": "H" if not str(t.get("path") or "").startswith("/data/library/") else serie_provenance(t),
-                                               "episodes": "%d/%d" % (st.get("episodeFileCount") or 0, st.get("episodeCount") or 0)}
+                                               "episodes": CTX["dispo"].episodes_txt(t) if hasattr(CTX.get("dispo"), "episodes_txt") else "%d" % (st.get("episodeFileCount") or 0)}
         out["maj"] = int(time.time())
         out["legende"] = PROV
         return out
@@ -495,7 +511,7 @@ def regarder(genre, tmdb, s=0, e=0, mode="qualite"):
     finally:
         _SEM.release()
     if not d.get("ok") or not str(d.get("url") or "").startswith("http"):
-        return {"ok": False, "message": d.get("erreur") or "aucune version en cache AllDebrid pour l'instant"}
+        return {"ok": False, "message": d.get("erreur") or "aucune version prête en streaming pour l'instant"}
     _MEMO.pop("sc:%s:%d:%s" % (genre, tmdb, None), None)
     _MEMO.pop("sc:%s:%d:%s" % (genre, tmdb, s if genre == "tv" else None), None)
     ident = secrets.token_urlsafe(18)
@@ -543,7 +559,7 @@ def telecharger(genre, tmdb, profil="parent", saison=None, episode=None):
             return {"ok": False, "message": "Déjà dans ta médiathèque (utilise « Meilleure qualité » pour la remplacer)."}
         r = anti(("movie", tmdb))
         if r:
-            return {"ok": False, "refuse": True, "message": "Recherche déjà lancée il y a peu : nouvel essai possible dans %d min (limites des indexeurs)." % r}
+            return {"ok": False, "refuse": True, "message": "Recherche déjà lancée il y a peu : nouvel essai possible dans %d min." % r}
         arr("movie", "command", "POST", {"name": "MoviesSearch", "movieIds": [t["id"]]})
         CTX["journaliser"]("web", "movie", t.get("title"), "recherche (télécharger)")
         return {"ok": True, "message": "Recherche lancée pour « %s ». Suivi dans « En cours »." % t.get("title")}
@@ -552,7 +568,7 @@ def telecharger(genre, tmdb, profil="parent", saison=None, episode=None):
         return {"ok": False, "message": "Choisis une saison ou un épisode."}
     t = arr_titre("tv", tmdb)
     if t and not str(t.get("path") or "").startswith("/data/library/tv/"):
-        return {"ok": False, "refuse": True, "message": "Série du Trident (disque dur) : gère ses épisodes dans Sonarr."}
+        return {"ok": False, "refuse": True, "message": "Série gardée sur le disque de la maison : ses épisodes ne se demandent pas ici."}
     if not t:
         if profil == "enfants" and not p.ok_enfants("tv", tmdb):
             return {"ok": False, "refuse": True, "message": "Profil Enfants : seuls les dessins animés et les titres familiaux peuvent être demandés ici."}
@@ -580,7 +596,7 @@ def telecharger(genre, tmdb, profil="parent", saison=None, episode=None):
     diffuses = [x for x in cibles if (x.get("airDate") or "9999") <= a]
     manquants = [x for x in diffuses if not x.get("hasFile")]
     if not cibles:
-        return {"ok": False, "message": "Épisode inconnu de Sonarr pour l'instant (réessaie dans une minute)."}
+        return {"ok": False, "message": "Épisode pas encore connu de la médiathèque (réessaie dans une minute)."}
     if not manquants:
         if not diffuses:
             ids = [x["id"] for x in cibles]
@@ -597,7 +613,7 @@ def telecharger(genre, tmdb, profil="parent", saison=None, episode=None):
         return {"ok": False, "message": "Déjà dans ta médiathèque."}
     r = anti(("tv", tmdb, saison, episode))
     if r:
-        return {"ok": False, "refuse": True, "message": "Recherche déjà lancée il y a peu : nouvel essai possible dans %d min (limites des indexeurs)." % r}
+        return {"ok": False, "refuse": True, "message": "Recherche déjà lancée il y a peu : nouvel essai possible dans %d min." % r}
     ids = [x["id"] for x in cibles]
     arr("tv", "episode/monitor", "PUT", {"episodeIds": ids, "monitored": True})
     if not t.get("monitored"):
@@ -626,16 +642,16 @@ def action(c):
         saison = int(c["saison"]) if c.get("saison") not in (None, "") else None
         episode = int(c["episode"]) if c.get("episode") not in (None, "") else None
     except (TypeError, ValueError):
-        return {"ok": False, "message": "requête invalide"}
+        return {"ok": False, "message": "Cette demande n'a pas été comprise."}
     if genre not in ("movie", "tv"):
-        return {"ok": False, "message": "requête invalide"}
+        return {"ok": False, "message": "Cette demande n'a pas été comprise."}
     if profil == "enfants" and not ok_enfants_complet(genre, tmdb):   # REVUE-CODE I-1 (registre-20261219) : films ET séries (même déjà dans Sonarr)
         return {"ok": False, "refuse": True, "message": "Profil Enfants : seuls les dessins animés et les titres familiaux peuvent être demandés ici."}
     try:
         return telecharger(genre, tmdb, profil, saison, episode)
     except Exception as e:
         log("télécharger : %s" % (e if isinstance(e, (CTX["Erreur"], D().Erreur)) else type(e).__name__))
-        return {"ok": False, "message": "Échec : %s" % (e if isinstance(e, (CTX["Erreur"], D().Erreur)) else "erreur interne")}
+        return {"ok": False, "cause": "demande", "message": "La demande n'est pas partie. Rien n'a été enregistré."}   # lot « erreurs et mots » (G1) : le détail est au journal (ligne du dessus)
 
 
 # ---------------------------------------------------------------- aiguillage (appelé par serveur.do_GET / do_POST)
@@ -675,8 +691,11 @@ def route(h, meth, chemin):
             if not genre or not tmdb:
                 h.envoyer(400, {"erreur": "paramètres : type=movie|tv, tmdb=<identifiant>"})
                 return True
+            essai = bool(getattr(D()._ESSAI, "oui", False))   # pwa-suite-20261224 (lot A) : requête d'essai : jamais de recherche (ni vérification, ni media-stream)
             if chemin.endswith("/options"):
-                h.envoyer(200, options(genre, tmdb, profil, _ent(q, "saison"), _ent(q, "episode"), q.get("verifier") == "1"))
+                h.envoyer(200, options(genre, tmdb, profil, _ent(q, "saison"), _ent(q, "episode"), q.get("verifier") == "1" and not essai))
+            elif essai:
+                h.envoyer(200, {"ok": False, "essai": True, "message": "Essai : lecture simulée, aucune recherche lancée."})
             else:
                 if profil == "enfants" and not ok_enfants_complet(genre, tmdb):   # REVUE-CODE M-8 : classification du film comprise
                     h.envoyer(200, {"ok": False, "message": "Profil Enfants : titre réservé au profil Parent."})

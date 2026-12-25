@@ -111,9 +111,12 @@ class Moteur:
             film = {'originalLanguage': {'name': self.orig.get(a['nom'], 'English')}, 'genres': []}
             rr = dict(r, languages=[{'name': l} for l in a['langues']])
             lang = Q.preference_langue(film, rr) if hasattr(Q, 'preference_langue') else 0
-            cle = (tier, Q.rang_audio_release(a['nom']), lang)
+            # reprises-indexeur-20261225 : même clé que qualite_lib.candidats, doublage compris (VF2 > VFF > VF > VFQ, à qualité égale)
+            dbl = Q.cle_doublage(rr) if hasattr(Q, 'cle_doublage') else 0
+            cle = (tier, Q.rang_audio_release(a['nom']), lang, dbl)
             # mêmes filtres que qualite_lib.candidats : qualités exclues et formats proscrits (noms des formats de Radarr)
-            rejete = (a['qualite'] or 'Unknown') in ('Unknown', 'BR-DISK', 'Raw-HD', 'HDTV-2160p', 'DVD-R') or bool(set(a['formats_noms']) & Q.PROSCRITS)
+            rejete = (a['qualite'] or 'Unknown') in ('Unknown', 'BR-DISK', 'Raw-HD', 'HDTV-2160p', 'DVD-R') or bool(set(a['formats_noms']) & Q.PROSCRITS) \
+                or (hasattr(Q, 'est_allegee') and Q.est_allegee(a['nom']))
             return {'autorise': True, 'rang': cle, 'score': cle, 'rejete': rejete, 'motif': 'proscrit' if rejete else ''}
         prof = self.profils[pid]
         scores = {f['format']: f['score'] for f in prof['formatItems']}

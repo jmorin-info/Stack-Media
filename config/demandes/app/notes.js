@@ -16,47 +16,47 @@ const SPRITE=`<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style
 document.body.insertAdjacentHTML("afterbegin",SPRITE);
 const css=`
 .nt-bloc{margin:10px 0 2px;display:flex;flex-direction:column;gap:8px}
-.nt-stat{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;padding:4px 11px;border-radius:999px;font-size:.84rem;font-weight:600;border:1px solid transparent}
+.nt-stat{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;padding:4px 11px;border-radius:999px;font-size:14px;font-weight:600;border:1px solid transparent}
 .nt-stat svg{width:15px;height:15px}
 .nt-stat.garde,.nt-stat.partiel{background:var(--b-ok);color:var(--ok);border-color:#6fcf9744}
 .nt-stat.streaming{background:var(--b-info);color:var(--info);border-color:#D4A54A55}
 .nt-stat.supprime{background:var(--b-orange);color:#ffc999;border-color:#e8903d55}
 .nt-stat.demande{background:var(--b-gris);color:var(--dim)}
-.nt-det{font-size:.8rem;color:var(--dim);margin:-2px 0 0;line-height:1.35}
+.nt-det{font-size:12px;color:var(--dim);margin:-2px 0 0;line-height:1.35}
 .nt-rang{display:flex;gap:6px;flex-wrap:wrap}
-.nt-rang button,.nt-tuile .nt-rang button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:7px 12px;border-radius:999px;font-size:.86rem;background:transparent;border:1px solid var(--line);color:var(--txt)}
+.nt-rang button,.nt-tuile .nt-rang button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:7px 12px;border-radius:999px;font-size:14px;background:transparent;border:1px solid var(--line);color:var(--txt)}
 .nt-rang button svg{width:18px;height:18px}
 .nt-bloc .nt-rang{flex-wrap:nowrap;gap:6px}
-.nt-bloc .nt-rang button{flex:1 1 0;min-width:0;flex-direction:column;gap:3px;padding:7px 4px;border-radius:14px;font-size:.74rem;line-height:1.15;text-align:center;justify-content:center}
+.nt-bloc .nt-rang button{flex:1 1 0;min-width:0;flex-direction:column;gap:3px;padding:7px 4px;border-radius:14px;font-size:12px;line-height:1.15;text-align:center;justify-content:center}
 .nt-tuile .nt-l{display:none}
 .nt-rang button[aria-pressed="true"]{background:var(--accent);color:var(--accent-txt);border-color:var(--accent);font-weight:700}
 .nt-rang button[aria-pressed="true"][data-n="aime_pas"]{background:var(--b-orange);color:var(--orange);border-color:var(--orange)}
-.nt-sugg{background:var(--card2);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;font-size:.88rem;display:flex;flex-direction:column;gap:8px}
+.nt-sugg{background:var(--card2);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;font-size:14px;display:flex;flex-direction:column;gap:8px}
 .nt-sugg .bt{display:flex;gap:8px;flex-wrap:wrap}
 .nt-sugg button,.nt-bloc>button{min-height:44px;border-radius:10px}
 .nt-bloc.bloc{gap:8px;margin:10px 0}.nt-bloc.bloc h4{margin:0}
-@media(min-width:601px){.nt-bloc.bloc .nt-rang button{flex-direction:row;gap:8px;font-size:.86rem;padding:8px 6px}}
+@media(min-width:601px){.nt-bloc.bloc .nt-rang button{flex-direction:row;gap:8px;font-size:14px;padding:8px 6px}}
 #l-anoter.rangee{grid-auto-columns:160px}
 .nt-tuile{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0}
 .nt-tuile .vis{position:relative;aspect-ratio:2/3;background:var(--bg2);border:0;padding:0;margin:0;cursor:pointer;display:block;width:100%;border-radius:0}
 .nt-tuile .vis img{width:100%;height:100%;object-fit:cover;display:block}
-.nt-tuile .sansimg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:10px;color:var(--dim);font-size:.9rem;text-align:center}
+.nt-tuile .sansimg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:10px;color:var(--dim);font-size:14px;text-align:center}
 .nt-tuile .txt{padding:8px 10px 4px}
-.nt-tuile .t{font-size:.92rem;margin:0;font-weight:600;line-height:1.25}
-.nt-tuile .m{font-size:.78rem;color:var(--dim)}
+.nt-tuile .t{font-size:14px;margin:0;font-weight:600;line-height:1.25}
+.nt-tuile .m{font-size:12px;color:var(--dim)}
 .nt-tuile .nt-rang{padding:2px 8px 10px;gap:4px;flex-wrap:nowrap;justify-content:space-between}
 .nt-tuile .nt-rang button{padding:0;min-height:44px;min-width:0;flex:1;justify-content:center;border-radius:12px}
 .nt-tuile .nt-rang button svg{width:20px;height:20px}
 .nt-liste{display:flex;flex-direction:column;gap:10px}
 .nt-ligne{display:grid;grid-template-columns:64px 1fr;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;align-items:start}
 .nt-ligne .aff{width:64px;aspect-ratio:2/3;border-radius:8px;object-fit:cover;background:var(--bg2);display:block;border:0;padding:0}
-.nt-ligne .aff .sansimg{display:grid;place-items:center;height:100%;font-size:.66rem;color:var(--dim);padding:3px;text-align:center}
-.nt-ligne h3{margin:0;font-size:.98rem;line-height:1.25}
+.nt-ligne .aff .sansimg{display:grid;place-items:center;height:100%;font-size:12px;color:var(--dim);padding:3px;text-align:center}
+.nt-ligne h3{margin:0;font-size:16px;line-height:1.25}
 .nt-ligne h3 span{color:var(--dim);font-weight:400}
-.nt-ligne .q{font-size:.84rem;color:var(--dim);margin:3px 0 6px}
+.nt-ligne .q{font-size:14px;color:var(--dim);margin:3px 0 6px}
 .nt-ligne .bt{display:flex;gap:6px;flex-wrap:wrap}
-.nt-ligne .bt button{min-height:44px;padding:6px 12px;font-size:.86rem}
-.nt-regle{font-size:.82rem;color:var(--dim);border-left:3px solid var(--accent);padding:4px 10px;margin:4px 0 14px}
+.nt-ligne .bt button{min-height:44px;padding:6px 12px;font-size:14px}
+.nt-regle{font-size:14px;color:var(--dim);border-left:3px solid var(--accent);padding:4px 10px;margin:4px 0 14px}
 `;
 const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 
@@ -115,6 +115,11 @@ async function noter(o,niveau,btn,apres){
   if(d.ok&&window.apresNote)window.apresNote(o,niveau,avantVu,d);   // pwa-vus-20261222 : « Annuler » quelques secondes
   return d;
 }
+/* pwa-suite-20261224 (lot 5) : réglage « Mes favoris sur le disque » (facon.js) : « J'adore » sur un film le garde sur le disque, sans nouvelle question */
+async function garderFavori(o){
+  const r=await post("/w/garder-local",{type:"movie",tmdb:+o.tmdb,action:"garder",profil:"parent",origine:"8480"});
+  msg(r.ok===false?(r.message||r.erreur||"Pas gardé sur le disque pour l'instant."):"Adoré : gardé sur le disque (ta façon de regarder).",r.ok===false?"err":"ok");
+}
 document.addEventListener("click",async e=>{
   const bn=e.target.closest("button[data-n]");
   if(bn&&FICHE&&bn.closest("#nt-bloc")){
@@ -123,7 +128,7 @@ document.addEventListener("click",async e=>{
       FICHE.d.note=r.note&&r.note.etoiles?r.note:null;FICHE.d.statut=r.statut||FICHE.d.statut;
       const b=document.getElementById("nt-bloc");b.querySelectorAll("button[data-n]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.n===nivActif(FICHE.d.note))));
       const sg=b.querySelector(".nt-sugg");if(sg)sg.remove();
-      if(r.proposer_garder)suggestion(b,FICHE.d.statut);
+      if(r.proposer_garder){if(o.type==='movie'&&window.faconFavoris&&window.faconFavoris())garderFavori(o);else suggestion(b,FICHE.d.statut)}   // lot 5 : « Mes favoris sur le disque »
       chargerANoter();
     });
     return;
@@ -188,7 +193,8 @@ document.addEventListener("click",async e=>{
   if(d.ok){
     const t=b.closest(".nt-tuile");t.style.transition="opacity .25s";t.style.opacity=".35";
     setTimeout(()=>{ANOTER=ANOTER.filter(x=>!(x.type===o.type&&+x.tmdb===+o.tmdb));t.remove();const n=ANOTER.length;document.getElementById("c-anoter").textContent=n?" "+n:"";if(!n)document.getElementById("s-anoter").classList.add("masque")},350);
-    if(d.proposer_garder&&profil!=="enfants"&&await confirmerPage(`Tu as adoré « ${o.titre} ».\nLe garder sur le disque ? (copie à l'identique, rien n'est supprimé)`)){
+    if(d.proposer_garder&&profil!=="enfants"&&o.type==="movie"&&window.faconFavoris&&window.faconFavoris())garderFavori(o);   // lot 5
+    else if(d.proposer_garder&&profil!=="enfants"&&await confirmerPage(`Tu as adoré « ${o.titre} ».\nLe garder sur le disque ? (copie à l'identique, rien n'est supprimé)`)){
       const r=await post("/w/garder-local",{type:o.type,tmdb:+o.tmdb,action:"garder",profil:"parent",origine:"8480"});
       msg(r.message||r.erreur||"Demandé.",r.ok===false?"err":"ok");
     }
@@ -213,7 +219,7 @@ async function chargerGardes(){
   document.getElementById("g-regle").textContent=d.regle||"";
   const bloc=(t,sous,items,mode,vide)=>`<section><h2>${t}<span class="n"> ${items.length||""}</span></h2><p class="sous">${sous}</p><div class="nt-liste">${items.length?items.map(x=>ligne(x,mode)).join(""):`<p class="vide">${vide}</p>`}</div></section>`;
   document.getElementById("g-corps").innerHTML=
-    bloc("Supprimés récemment","Retirés à la main depuis la télé, la page ou le téléphone. Les fichiers restent 30 jours en corbeille. « Le remettre » redemande le titre.",d.supprimes||[],"supprime","Rien n'a été supprimé récemment.")
+    bloc("Supprimés récemment","Retirés à la main depuis la télé, la page ou le téléphone. Les fichiers restent 14 jours en corbeille. « Le remettre » redemande le titre.",d.supprimes||[],"supprime","Rien n'a été supprimé récemment.")
    +bloc("Gardés sur le disque","Copiés à l'identique sur le disque de la station, ou protégés du ménage. Le disque de la maison n'est jamais vidé automatiquement.",d.gardes||[],"garde","Aucun titre gardé récemment : ouvre une fiche, carte « Garder sur le disque ».")
    +bloc("Tes dernières notes","Elles nourrissent « Pour toi » et l'assistant ; « Je n'aime pas » retire le titre des suggestions (jamais supprimé).",d.notes||[],"note","Aucune note pour l'instant : note un titre depuis sa fiche ou la rangée « À noter ».");
 }

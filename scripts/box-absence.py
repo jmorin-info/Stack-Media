@@ -20,7 +20,17 @@ usage : box-absence.py --simuler            état, et ce que ferait chaque unit�
         box-absence.py --sonde [--simuler]  un passage de la sonde de retour
         box-absence.py --etat               état court
 Variables d'essai : BOX_ABSENCE_INTERRUPTEUR, BOX_ABSENCE_TEMOIN, BOX_ABSENCE_ETAT, BOX_ABSENCE_KNOWN_HOSTS, BOX_ABSENCE_KEYSCAN,
-BOX_ABSENCE_ADRESSES (« ip,ip »)."""
+BOX_ABSENCE_ADRESSES (« ip,ip »), BOX_ABSENCE_REVEIL, BOX_ABSENCE_ETAT_PAGE.
+
+environnement-20261225 — demandes de la page (config/demandes/data/box-reveil.json, lu par la sonde chaque minute) :
+  {"demande": "reveil" | "pause", "quand": <epoch, nombre>, "profil": "<id>"}
+  « reveil » lève la pause, « pause » la pose (comme --appliquer, cause « bouton de la page »). Refusée (journalisée « demande-refusee »,
+  rien ne change) si le fichier est malformé, si « quand » a plus de 10 min (ou est dans le futur), ou s'il porte une marque d'essai
+  (clé « essai » ou « test » vraie, ou « essai » / « test » dans le profil). La demande est TOUJOURS consommée (copie sous ETAT, puis
+  retrait) : avant, le déplacement vers /var/lib échouait dans le bac à sable de la sonde (deux montages distincts, EXDEV) et une
+  demande « reveil » restée en place relevait la pause à chaque minute (pause remise, puis relevée quelques secondes après).
+  État pour la page (config/demandes/data/box-pause-etat.json), réécrit à chaque passage s'il change :
+  {"en_pause": bool, "depuis": <epoch>|null, "levee_a": <epoch>|null, "cause": "<texte>"|null}"""
 import base64, hashlib, json, os, subprocess, sys, time
 
 PILE = os.environ.get("MEDIA_STACK_RACINE", "/srv/media-stack")
@@ -45,6 +55,8 @@ UNITES = ["media-kodi-biblio", "media-vus", "media-notes-synchro", "media-kodi-m
           "media-box-telemetrie", "media-kodi-fonds", "media-box-sauvegarde", "media-kodi-nettoyage", "media-trident-kodi", "media-kodi-rattrapage",
           "media-controle-interface", "media-trailarr-kodi", "media-seance", "media-ecran-noir"]
 INCONNU_INTERVALLE = 86400
+ETAT_PAGE = os.environ.get("BOX_ABSENCE_ETAT_PAGE", PILE + "/config/demandes/data/box-pause-etat.json")
+DEMANDE_MAX_AGE = 600
 
 
 def log(*a):
@@ -105,7 +117,7 @@ def reprise():
         return None
 
 
-def synchroniser(simuler=False):
+def synchroniser(simuler=False, cause=None, profil=None):
     """Interrupteur posé (par ce script ou à la main) -> témoin de la page et marqueur de pause présents, événement « pause » une fois."""
     if not absente():
         return False
@@ -120,13 +132,13 @@ def synchroniser(simuler=False):
                 os.remove(f)
             except OSError:
                 pass
-        evenement("pause", t=t)
+        evenement("pause", t=t, **({"cause": cause} if cause else {}), **({"profil": profil} if profil else {}))
     if not os.path.exists(TEMOIN) and not simuler:
         _ecrire(TEMOIN, json.dumps({"absente": True, "depuis": int(t), "source": "config/BOX-ABSENTE"}) + "\n", 0o640, media=True)
     return True
 
 
-def activer(simuler=False):
+def activer(simuler=False, cause=None, profil=None):
     if absente():
         log("déjà en pause depuis le", time.strftime("%d/%m %H:%M", time.localtime(depuis())))
     elif simuler:
@@ -135,7 +147,9 @@ def activer(simuler=False):
         _ecrire(INTERRUPTEUR, "Pause d'absence de la box : posée le %s. Levée : rm de ce fichier, ou scripts/box-absence.py --retour, "
                 "ou seule par la sonde quand la box revient (clé d'hôte connue).\n" % time.strftime("%d/%m/%Y %H:%M"), 0o644)
         os.chmod(INTERRUPTEUR, 0o644)
-    synchroniser(simuler)
+    synchroniser(simuler, cause, profil)
+    if not simuler:
+        etat_page()
     return 0
 
 
@@ -151,6 +165,95 @@ def lever(cause, adresse=None, simuler=False):
     _ecrire(REPRISE, "%d\n" % t)
     evenement("reprise", t=t, cause=cause, adresse=adresse)
     log("pause levée (%s) : rattrapages étalés sur 30 min, écran noir sans cycle HDMI ni redémarrage pendant 30 min" % cause)
+    etat_page()
+    return 0
+
+
+def etat_page():
+    """environnement-20261225 : {en_pause, depuis, levee_a, cause} pour la page (« En pause depuis… », « Pause levée à 16:58 »)."""
+    ev = [e for e in evenements() if e.get("genre") in ("pause", "reprise")]
+    der = ev[-1] if ev else {}
+    if absente():
+        d = {"en_pause": True, "depuis": int(depuis() or 0) or None, "levee_a": None,
+             "cause": der.get("cause") if der.get("genre") == "pause" else None}
+    else:
+        r = reprise()
+        d = {"en_pause": False, "depuis": None, "levee_a": r, "cause": der.get("cause") if der.get("genre") == "reprise" else None}
+    texte = json.dumps(d, ensure_ascii=False) + "\n"
+    try:
+        if open(ETAT_PAGE, encoding="utf-8").read() == texte:
+            return d
+    except OSError:
+        pass
+    try:
+        _ecrire(ETAT_PAGE, texte, 0o644, media=True)
+    except OSError as e:
+        log("état pour la page non écrit (%s)" % type(e).__name__)
+    return d
+
+
+def lire_demande(maintenant=None):
+    """-> (demande, profil, refus) d'après REVEIL ; (None, None, None) s'il n'y a pas de demande."""
+    if not os.path.exists(REVEIL):
+        return None, None, None
+    try:
+        d = json.load(open(REVEIL, encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, None, "fichier illisible ou malformé"
+    if not isinstance(d, dict):
+        return None, None, "fichier malformé"
+    dem, quand, profil = d.get("demande", "reveil"), d.get("quand"), d.get("profil")
+    if dem not in ("reveil", "pause"):
+        return None, None, "demande inconnue"
+    if isinstance(quand, bool) or not isinstance(quand, (int, float)):
+        return dem, None, "« quand » absent ou pas un nombre"
+    if not isinstance(profil, str) or not profil.strip():
+        return dem, None, "« profil » absent"
+    if any(d.get(k) for k in ("essai", "test")) or any(m in profil.lower() for m in ("essai", "test")):
+        return dem, profil, "marque d'essai"
+    age = (maintenant or time.time()) - quand
+    if age > DEMANDE_MAX_AGE or age < -60:
+        return dem, profil, "demande vieille de %d min" % (age // 60) if age > 0 else "date dans le futur"
+    return dem, profil, None
+
+
+def consommer_demande(dem):
+    """Copie sous ETAT puis retrait (pas de déplacement : REVEIL et ETAT sont deux montages distincts dans le bac à sable)."""
+    try:
+        os.makedirs(ETAT, exist_ok=True)
+        with open(REVEIL, "rb") as s, open(ETAT + "/box-%s-traite-%s.json" % (dem or "demande", time.strftime("%Y%m%d-%H%M%S")), "wb") as c:
+            c.write(s.read())
+    except OSError:
+        pass
+    try:
+        os.remove(REVEIL)
+        return True
+    except OSError as e:
+        log("demande de la page NON retirée (%s) : elle sera relue" % type(e).__name__)
+        return False
+
+
+def traiter_demande(simuler=False, maintenant=None):
+    """None s'il n'y a rien à faire ; sinon le code de retour de la sonde (la demande a été traitée, acceptée ou refusée)."""
+    dem, profil, refus = lire_demande(maintenant)
+    if dem is None and refus is None:
+        return None
+    if simuler:
+        log("[simulation] demande de la page : %s%s" % (dem, " REFUSÉE (%s)" % refus if refus else "")); return 0
+    consommer_demande(dem)
+    if refus:
+        evenement("demande-refusee", demande=dem, profil=profil, raison=refus)
+        log("demande « %s » de la page refusée : %s" % (dem, refus))
+        etat_page()
+        return 0
+    if dem == "pause":
+        if absente():
+            log("demande de pause de la page : déjà en pause"); etat_page(); return 0
+        log("demande de pause de la page (%s)" % profil)
+        return activer(cause="bouton de la page", profil=profil)
+    if absente() or os.path.exists(EN_PAUSE):
+        return lever("bouton « Je suis rentré » de la page")
+    log("demande de réveil de la page : pas de pause en cours, rien à faire"); etat_page()
     return 0
 
 
@@ -258,18 +361,17 @@ def lecture_samba(maintenant=None):
 
 
 def sonde(simuler=False, maintenant=None):
+    r = traiter_demande(simuler, maintenant)            # environnement-20261225 : demandes de la page (réveil ou pause), validées
+    if r is not None:
+        return r
+    if not simuler:
+        etat_page()
     if not absente():
         if os.path.exists(EN_PAUSE):                     # interrupteur retiré à la main : reprise constatée ici
             return lever("manuelle (fichier retiré)", simuler=simuler)
         reconstituer(simuler)
         return 0
-    synchroniser(simuler)
-    if os.path.exists(REVEIL):                           # voie 2 : bouton « Je suis rentré » de la page
-        try:
-            os.replace(REVEIL, ETAT + "/box-reveil-traite-%s.json" % time.strftime("%Y%m%d-%H%M%S"))
-        except OSError:
-            pass
-        return lever("bouton « Je suis rentré » de la page", simuler=simuler)
+    synchroniser(simuler)                                # voie 2 (bouton « Je suis rentré » de la page) : traiter_demande() ci-dessus
     f = lecture_samba(maintenant)                        # voie 1 : lecture soutenue vue sur le partage Samba (passif)
     if f:
         return lever("lecture d'une vidéo par la box (Samba : %s)" % os.path.basename(f), simuler=simuler)
@@ -339,16 +441,58 @@ def reconstituer(simuler=False, rpc=None, maintenant=None):
             except Exception:
                 series[sid] = {}
         lignes.append(_ligne_rec("episode", e, (series[sid].get("uniqueid") or {}).get("tmdb"), series[sid].get("year")))
+    separer_marquages(lignes, marquages_page())
     if simuler:
-        log("[simulation] %d séance(s) reconstituée(s)" % len(lignes)); return 0
+        log("[simulation] %d séance(s) reconstituée(s), dont %d marquage(s) « vu » sans lecture" % (
+            len(lignes), sum(1 for l in lignes if l["origine"] == "marquage"))); return 0
     dossier = os.environ.get("BOX_ABSENCE_VISIONNAGE", PILE + "/config/demandes/data/visionnage")
     for l in sorted(lignes, key=lambda x: x["debut"]):
         p = "%s/journal-%s.jsonl" % (dossier, time.strftime("%Y", time.localtime(l["debut"])))
         with open(p, "a", encoding="utf-8") as f:
             f.write(json.dumps(l, ensure_ascii=False) + "\n")
     _ecrire(RECONSTITUE, "%d séances\n" % len(lignes))
-    evenement("reconstitution", seances=len(lignes))
+    n = sum(1 for l in lignes if l["origine"] == "marquage")
+    evenement("reconstitution", seances=len(lignes) - n, marquages=n)
     return 0
+
+
+def marquages_page():
+    """coherence-20261225 : marquages « vu » de la page déjà faits sur la télé -> [(genre, tmdb, portée, saison, épisode, début, fin)].
+    Lecture seule de data/vus.db ; base absente ou illisible : [] (la règle des lectures impossibles de separer_marquages reste)."""
+    base = os.environ.get("BOX_ABSENCE_VUS", PILE + "/config/demandes/data/vus.db")
+    try:
+        import sqlite3
+        c = sqlite3.connect("file:%s?mode=ro" % base, uri=True, timeout=5)
+        try:
+            return [tuple(r) for r in c.execute("select genre, tmdb, portee, saison, episode, quand, fait_quand from actions "
+                                                "where action='vu' and etat='faite' and tmdb is not null and fait_quand is not null")]
+        finally:
+            c.close()
+    except Exception:
+        return []
+
+
+MARGE_MARQUAGE_S, RAFALE_S = 120, 60
+
+
+def separer_marquages(lignes, marques):
+    """coherence-20261225 (constat 1.1) : un marquage « vu » (série, saison, épisode, film) n'est JAMAIS du temps regardé. Kodi date un
+    marquage comme une lecture ; est donc un marquage une ligne finie :
+      1. dont la date tombe pendant l'exécution d'un marquage de la page qui la couvre (vus.db) ; ou
+      2. finie à moins de 60 s d'une autre : deux titres entiers ne se finissent pas dans la même minute (geste fait à la télécommande).
+    Effet : vu_s = 0, début = fin, « origine » = marquage ; l'état « vu » (termine) reste. Les autres : « origine » = kodi (durée déduite)."""
+    fins = sorted(l["fin"] for l in lignes if l["termine"])
+    for l in lignes:
+        l["origine"] = "kodi"
+        if not l["termine"]:
+            continue
+        t = l.get("tmdb_serie") if l["type"] == "episode" else l.get("tmdb")
+        g = "tv" if l["type"] == "episode" else "movie"
+        page = any(m[0] == g and m[1] == t and m[5] - MARGE_MARQUAGE_S <= l["fin"] <= m[6] + MARGE_MARQUAGE_S
+                   and (m[2] in ("serie", "film") or m[3] == l.get("s") and (m[2] == "saison" or m[4] == l.get("e"))) for m in marques)
+        if page or sum(1 for f in fins if abs(f - l["fin"]) < RAFALE_S) > 1:
+            l.update(vu_s=0, debut=l["fin"], origine="marquage")
+    return lignes
 
 
 def _ligne_rec(genre, x, tmdb, annee):
@@ -360,8 +504,9 @@ def _ligne_rec(genre, x, tmdb, annee):
     pos = int(float((x.get("resume") or {}).get("position") or 0))
     termine = bool(x.get("playcount")) and pos == 0
     vu = duree if termine else pos
+    tmdb = int(tmdb) if str(tmdb or "").isdigit() else None
     return {"titre": x.get("title"), "annee": str(annee or x.get("year") or ""), "serie": x.get("showtitle"), "s": x.get("season"), "e": x.get("episode"),
-            "type": genre, "tmdb": int(tmdb) if str(tmdb or "").isdigit() else None, "fichier": "", "prov": "?", "profil": "home", "q": {},
+            "type": genre, "tmdb": tmdb, **({"tmdb_serie": tmdb} if genre == "episode" else {}), "fichier": "", "prov": "?", "profil": "home", "q": {},
             "debut": fin - vu, "fin": fin, "vu_s": vu, "pos_fin": pos or duree, "duree": duree, "termine": termine, "v": 1, "reconstitue": True}
 
 
@@ -371,11 +516,16 @@ def ligne_bilan(t0):
     for e in evenements(t0):
         quand = time.strftime("%d/%m à %H:%M", time.localtime(e["t"]))
         if e["genre"] == "pause":
-            r.append("Box en pause d'absence depuis le %s : ses automatismes sont suspendus, rien ne lui est envoyé ; reprise seule à son retour." % quand)
+            r.append("Box en pause d'absence depuis le %s%s : ses automatismes sont suspendus, rien ne lui est envoyé ; reprise seule à son retour." % (
+                quand, " (%s)" % e["cause"] if e.get("cause") else ""))
+        elif e["genre"] == "demande-refusee":
+            r.append("Demande « %s » de la page refusée le %s (%s) : rien n'a changé." % (e.get("demande") or "?", quand, e.get("raison") or "?"))
         elif e["genre"] == "reprise":
             r.append("Box revenue le %s (%s) : pause levée, rattrapages étalés sur 30 min." % (quand, e.get("cause") or "?"))
         elif e["genre"] == "reconstitution":
-            r.append("Visionnage pendant l'absence : %d séance(s) reconstituée(s) d'après Kodi (dernière lecture de chaque titre seulement)." % e.get("seances", 0))
+            m = e.get("marquages") or 0
+            r.append("Visionnage pendant l'absence : %d séance(s) reconstituée(s) d'après Kodi (dernière lecture de chaque titre seulement)%s." % (
+                e.get("seances", 0), ", et %d titre(s) marqué(s) vu(s) sans être comptés comme regardés" % m if m else ""))
         elif e["genre"] == "inconnu":
             r.append("ALERTE box : un appareil INCONNU répond à l'adresse %s (clé %s, le %s) ; ce n'est pas la box, pause gardée." % (
                 e.get("adresse"), (e.get("empreinte") or "?")[:20], quand))
@@ -396,7 +546,7 @@ def main(av):
     if "--sonde" in av:
         return sonde(simuler)
     if "--appliquer" in av:
-        return activer()
+        return activer(cause="manuelle (--appliquer)")
     if "--retour" in av:
         return lever("manuelle (--retour)") if (absente() or os.path.exists(EN_PAUSE)) else (log("pas de pause en cours") or 0)
     if "--etat" in av:

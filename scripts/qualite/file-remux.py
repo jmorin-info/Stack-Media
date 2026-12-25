@@ -16,7 +16,7 @@ regles de langue, release en cache AllDebrid, ancien fichier en corbeille Radarr
     avant le 24/12 : UN film par passage, 3 par 7 jours pour la file ;
   - budget des indexeurs de FOND : <= 150 req/h par indexeur (qualite_lib.budget_requetes(fond=True)) ; 1 recherche toutes les 25 s ;
     grabs/h <= 7 par indexeur ; rien pendant l'audit hebdomadaire ; verrou commun avec ameliorer.py.
-Aucune suppression : l'ancien fichier va dans la corbeille Radarr (30 jours) ; retour d'un remplacement : qualite-audit.py --retour N.
+Aucune suppression : l'ancien fichier va dans la corbeille Radarr (qualite_lib.corbeille_jours() : 14 jours) ; retour d'un remplacement : qualite-audit.py --retour N.
 
 usage : python3 -I file-remux.py --etat
         python3 -I file-remux.py --ajouter ID[,ID...] [--motif sans-perte|integrite-audio|integrite-duree|tronque|allegee|langue|langue-inconnue|qualite] [--prio N]
@@ -30,6 +30,11 @@ import datetime, fcntl, glob, json, os, re, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qualite_lib as Q
 import ameliorer as A
+try:                                                             # ia-autour-20261225 : la décision est DITE (journal de nuit), jamais devinée
+    sys.path.append('/srv/media-stack/scripts/intelligence'); import journal_ecrire as JE
+except Exception:                                                # le journal ne doit jamais empêcher la tâche de tourner
+    class JE:
+        decision = staticmethod(lambda *a, **k: False)
 
 FILE = Q.DONNEES + '/file-remux.json'
 PART_PROPRE = 35                     # coherence-20261225 (accord de jmorin, 25/12) : 5 par nuit x 7 (avant : 21) ; ne compte que les envois de la file
@@ -113,7 +118,7 @@ def filtre_candidats(exiger_sans_perte, actuel_cut, gain_lang=False):
         out = []
         for c in original(film, etat, releases):
             t = c['rel']['title']
-            if ALLEGEE.search(t): continue
+            if ALLEGEE.search(t) or Q.est_allegee(t): continue      # erreurs-optimisation-20261225 (F2) : « BluRay Light » aussi
             if CUT.search(t) and not (actuel_cut or CUT.search(etat.get('chemin', ''))): continue
             if exiger_sans_perte and (c['audio'] < SANS_PERTE_MIN or 'remux' not in c['rel']['quality']['quality']['name'].lower()
                                       and not re.search(r'remux', t, re.I)): continue
@@ -173,6 +178,8 @@ def passage(simuler, n, ids=None):
     maintenant = time.time()
     att = [e for e in d['films'] if e['etat'] == 'attente' or (e['etat'] == 'aucune' and maintenant - e.get('dernier_examen', 0) > RETENTE_J * 86400)]
     if ids: att = [e for e in d['films'] if e['id'] in ids]
+    if not simuler and not ids and not any(e.get('motif') not in ('tronque', 'allegee', 'integrite-audio', 'langue', 'pire') for e in att):
+        Q.plafond_rendre('file-remux')            # option A : aucune montée à examiner cette nuit : la part garantie revient aux autres
     bt = Q.bientot('file-remux')                    # intelligence-20261224 : à classe égale, ce qui sera regardé bientôt passe d'abord
     att.sort(key=lambda e: (e.get('prio', 5), Q.rang_bientot(bt, e.get('id')), e.get('dernier_examen', 0)))     # prio 1 = langue (P1) / fichier defectueux, 3 = langue inconnue (P3), 4 = gain de qualite (P4)
     examines, envoyes = 0, 0
@@ -190,13 +197,20 @@ def passage(simuler, n, ids=None):
             if A.tickets_actifs() and not envoyes: L('un ticket « meilleure qualite » est actif : fin du passage'); break
         if not simuler:                                                                   # socle-suite-20261224 (constat 6) : plafond commun de la nuit
             okc, rc = Q.plafond_autoriser('file-remux', 'film', 0, 'defaut' if e.get('motif') in ('tronque', 'allegee', 'integrite-audio', 'langue') else 'qualite')
-            if not okc: L(rc + ' : fin du passage'); break
+            if not okc:
+                JE.decision('qualite/file-remux', 'laisse', 'plafond', 'le nombre prévu pour la nuit était atteint', 'film-r%d' % e['id'], titre=e.get('titre'), detail=rc)
+                L(rc + ' : fin du passage'); break
         examines += 1
         t, etat, msg = examiner(radarr, sonarr, db, e, simuler)
         print(f"{e['id']} {e.get('titre')} : {etat} : {msg}")
         L(f"{'SIM ' if simuler else ''}film:{e['id']} {e.get('titre')} : {etat} : {msg}")
         if simuler: continue
         e['dernier_examen'] = int(maintenant); e['message'] = msg
+        if etat in ('aucune', 'echec'):                    # ia-autour-20261225 : l'envoi et le plafond sont déjà dits par ameliorer.traiter_film
+            rai, pq = (('echec', "l'essai n'a pas abouti") if etat == 'echec' else ('a_toi', 'on y perdrait quelque chose') if 'à choisir' in msg
+                       else ('pas_pret', "la meilleure version n'était pas disponible tout de suite") if 'rien de complet prêt' in msg
+                       else ('pas_mieux', "aucune version meilleure n'a été trouvée"))
+            JE.decision('qualite/file-remux', 'laisse', rai, pq, 'film-r%d' % e['id'], titre=e.get('titre'), classe=t.get('classe'), detail=msg)
         if etat == 'envoye':
             e['etat'] = 'envoye'; e['envoye'] = Q.horodatage()
             t['etat'], t['message'] = etat, msg; A.ecrire_ticket(t)           # suivi + ntfy a l'import par media-ameliorer

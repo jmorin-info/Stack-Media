@@ -1,0 +1,10 @@
+[Unit]
+Description=Bandes-annonces de l'accueil préparées chaque jour à 06:45 (environnement-20261225)
+
+[Timer]
+OnCalendar=*-*-* 06:45:00
+RandomizedDelaySec=5min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -10,13 +10,13 @@ const css=`
 #as-barre .micro,#as-dlg .micro{flex:none;width:46px;min-height:46px;border-radius:50%;padding:0;display:grid;place-items:center;font-size:1.25rem}
 .micro[aria-pressed="true"]{background:var(--bad);color:#fff;border-color:var(--bad);animation:as-puls 1.1s infinite}
 @keyframes as-puls{50%{box-shadow:0 0 0 8px #ff727233}}
-#as-barre .sous{margin:6px 2px 0;font-size:.8rem;color:var(--dim)}
+#as-barre .sous{margin:6px 2px 0;font-size:12px;color:var(--dim)}
 dialog#as-dlg{width:min(680px,100%);max-width:100%;height:min(92dvh,900px);max-height:100dvh;margin:auto auto 0;border:1px solid var(--line);border-radius:18px 18px 0 0;background:var(--bg);color:var(--txt);padding:0;overflow:hidden}
 dialog#as-dlg[open]{display:flex;flex-direction:column}
 dialog#as-dlg::backdrop{background:#000a}
 @media(min-width:760px){dialog#as-dlg{margin:auto;border-radius:18px;height:min(86dvh,820px)}}
 #as-dlg .as-tete{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line);flex:none}
-#as-dlg .as-tete h3{margin:0;font-size:1.05rem}
+#as-dlg .as-tete h3{margin:0;font-size:16px}
 #as-fil{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}
 .as-moi{align-self:flex-end;max-width:86%;background:var(--accent);color:var(--accent-txt);border-radius:16px 16px 4px 16px;padding:8px 12px;font-weight:600;overflow-wrap:anywhere}
 .as-rep{align-self:stretch;display:flex;flex-direction:column;gap:8px}
@@ -27,24 +27,24 @@ dialog#as-dlg::backdrop{background:#000a}
 @keyframes as-pts{from{width:0}to{width:1.1em}}
 .as-carte{display:grid;grid-template-columns:74px 1fr;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
 .as-carte .aff{width:74px;height:111px;border-radius:8px;object-fit:cover;background:var(--bg2);border:0;padding:0;display:block}
-.as-carte .aff .sansimg{display:grid;place-items:center;height:100%;font-size:.7rem;color:var(--dim);padding:4px;text-align:center}
+.as-carte .aff .sansimg{display:grid;place-items:center;height:100%;font-size:12px;color:var(--dim);padding:4px;text-align:center}
 .as-carte h4{margin:0 0 2px;font-size:1rem;line-height:1.25}
 .as-carte h4 span{color:var(--dim);font-weight:400}
-.as-carte .ou{font-size:.8rem;color:var(--dim)}
-.as-carte .rs{margin:4px 0 6px;font-size:.92rem}
+.as-carte .ou{font-size:12px;color:var(--dim)}
+.as-carte .rs{margin:4px 0 6px;font-size:14px}
 .as-btn{display:flex;flex-wrap:wrap;gap:6px}
-.as-btn button{min-height:40px;padding:6px 11px;font-size:.85rem}
-.as-lec{grid-column:1/-1;font-size:.85rem}
+.as-btn button{min-height:40px;padding:6px 11px;font-size:14px}
+.as-lec{grid-column:1/-1;font-size:14px}
 .as-lec video{width:100%;border-radius:10px;margin-top:6px}
 .as-conf{background:var(--card2);border:1px solid var(--accent);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
 .as-conf .bt{display:flex;gap:8px}.as-conf .bt button{flex:1;min-height:46px;font-weight:700}
 .as-conf .bt .ok{background:var(--accent);color:var(--accent-txt)}
 .as-puces{display:flex;flex-wrap:wrap;gap:6px}
-.as-puces button{min-height:38px;border-radius:999px;font-size:.85rem}
+.as-puces button{min-height:38px;border-radius:999px;font-size:14px}
 #as-dlg form{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg);flex:none}
 #as-dlg form input{flex:1;min-width:0;font:inherit;font-size:1rem;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);min-height:46px}
 #as-dlg form .env{min-height:46px;padding:0 16px;font-weight:700;background:var(--accent);color:var(--accent-txt);border-radius:12px}
-#as-note{padding:0 14px 8px;margin:0;font-size:.76rem;color:var(--dim)}
+#as-note{padding:0 14px 8px;margin:0;font-size:12px;color:var(--dim)}
 `;
 const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 const main=document.querySelector("main");if(!main)return;
@@ -81,7 +81,7 @@ function notePied(){
   document.querySelectorAll("#as-barre .micro,#as-dlg .micro").forEach(b=>{if(!VOIX)b.title="Dicter avec la touche micro du clavier"});
 }
 notePied();
-if(!SECURE){const p=document.createElement("p");p.className="sous";p.innerHTML=`Micro : page en HTTP, le navigateur le bloque. <a href="https://${location.hostname}:8484/" rel="noopener">Ouvrir en HTTPS</a> · <a href="/ca-maison.crt">installer le certificat (une fois)</a>`;barre.appendChild(p)}
+if(!SECURE){const p=document.createElement("p");p.className="sous";p.innerHTML=`Micro : page en HTTP, le navigateur le bloque. <a href="${lienPage(true)}" rel="noopener">Ouvrir en HTTPS</a>${parTailscale()?"":` · <a href="/ca-maison.crt">installer le certificat (une fois)</a>`}`;barre.appendChild(p)}
 
 const hm=m=>m;
 function ajouterMoi(t){const d=document.createElement("div");d.className="as-moi";d.textContent=t;fil.appendChild(d);defiler()}
@@ -93,7 +93,7 @@ function carteHtml(o,rep){
   const k=garder(Object.assign({},o,{_m:"assistant"}));
   const img=o.poster&&/^https?:\/\//.test(o.poster)?`<img class="aff" data-a="fiche" data-k="${k}" src="${esc(o.poster)}" alt="" loading="lazy">`:`<button class="aff" data-a="fiche" data-k="${k}" aria-label="Fiche de ${esc(o.titre)}"><span class="sansimg">${esc(o.titre)}</span></button>`;
   const tech=(o.tech||[]).map(b=>`<span class="bd ${b==="DV FEL"?"fel":"tech"}">${esc(b)}</span>`).join(" ");
-  let bt=`<button type="button" data-a="fiche" data-k="${k}">Fiche</button>`;
+  let bt=`<button type="button" data-a="fiche" data-k="${k}">${+o.ouvre_saison?"Ouvrir la saison "+(+o.ouvre_saison):"Fiche"}</button>`;
   if(o.tv)bt+=o.type==="movie"?`<button type="button" data-as="tv" data-k="${k}">${ic("tv")} Lire sur la TV</button>`:`<button type="button" data-a="fiche" data-k="${k}">${ic("tv")} Épisodes</button>`;
   if(o.type==="movie"&&(o.ou==="mediatheque"||o.ou==="streaming"))bt+=`<button type="button" data-as="regarder" data-k="${k}">${ic("play")} Regarder maintenant</button>`;
   if(o.ou==="streaming"||o.code==="dispo")bt+=`<button type="button" class="prim" data-a="demander" data-k="${k}">${ic("download")} Télécharger</button>`;
@@ -106,6 +106,12 @@ function rendreFinal(f,rep){
   rep.innerHTML="";
   if(f.intro)texte(rep,f.intro,f.repli?"Recherche classique : l'assistant intelligent n'est pas disponible pour l'instant ("+(f.raison_repli||"occupé")+").":"");
   else if(f.repli)texte(rep,"Recherche classique : l'assistant intelligent n'est pas disponible pour l'instant.");
+  /* recherche par phrase (ia-autour-20261225) : pastilles « ce que j'ai compris », et les mots non compris dits clairement */
+  {const cp=Array.isArray(f.compris)?f.compris.map(x=>x&&typeof x.libelle==="string"?x.libelle:"").filter(Boolean):[],
+     nc=Array.isArray(f.non_compris)?f.non_compris.filter(x=>typeof x==="string"&&x.trim()).slice(0,6):[];
+   if(cp.length||nc.length){const z=document.createElement("div");z.className="corrige";
+     z.innerHTML=(cp.length?`<span class="cmp-l">J'ai compris</span>`+cp.map(t=>`<span class="cmp-p">${esc(t)}</span>`).join(""):"")
+       +(nc.length?`<span class="cmp-non">Je n'ai pas compris : ${nc.map(t=>"« "+esc(t)+" »").join(", ")}.</span>`:"");rep.appendChild(z)}}
   if(f.message&&!f.action)texte(rep,f.message);
   if(f.question){texte(rep,f.question);
     const p=document.createElement("div");p.className="as-puces";

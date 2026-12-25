@@ -6,7 +6,7 @@ OnFailure=media-notifier-echec@%n.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/ecoute-langues.py --appliquer --max-minutes 45
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/ecoute-langues.py --appliquer --max-minutes 120
 Nice=19
 IOSchedulingClass=idle
-TimeoutStartSec=75min
+TimeoutStartSec=150min

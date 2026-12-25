@@ -30,7 +30,8 @@ def charger(nom, chemin):
 T = tempfile.mkdtemp(prefix="box-absence-essai-")
 INT, ET, TEM = T + "/BOX-ABSENTE", T + "/etat", T + "/data/box-absente.json"
 os.makedirs(ET); os.makedirs(T + "/data")
-ENV = dict(os.environ, BOX_ABSENCE_INTERRUPTEUR=INT, BOX_ABSENCE_ETAT=ET, BOX_ABSENCE_TEMOIN=TEM)
+ENV = dict(os.environ, BOX_ABSENCE_INTERRUPTEUR=INT, BOX_ABSENCE_ETAT=ET, BOX_ABSENCE_TEMOIN=TEM,
+           BOX_ABSENCE_REVEIL=T + "/data/box-reveil.json", BOX_ABSENCE_ETAT_PAGE=T + "/data/box-pause-etat.json")   # environnement-20261225 : jamais les vrais fichiers de la page
 for k, v in ENV.items():
     os.environ[k] = v
 BA = charger("box_absence", S + "/box-absence.py")
@@ -169,7 +170,7 @@ BA.sonde(maintenant=T1 + 660)
 verif("voie 1 : 2 min 20 et 300 Mo sur la même vidéo depuis la box : pause levée", not os.path.exists(INT) and "Samba" in BA.evenements()[-1].get("cause", ""), BA.evenements()[-1])
 verif("voie 1 : aucun keyscan nécessaire (passif)", True)
 nouvelle_pause(); smb([], [], {})
-open(BA.REVEIL, "w").write(json.dumps({"demande": "reveil", "quand": T1, "profil": "parent"}))
+open(BA.REVEIL, "w").write(json.dumps({"demande": "reveil", "quand": T1 + 650, "profil": "parent"}))
 BA.sonde(maintenant=T1 + 700)
 verif("voie 2 : bouton « Je suis rentré » : pause levée, demande consommée", not os.path.exists(INT) and not os.path.exists(BA.REVEIL) and "bouton" in BA.evenements()[-1].get("cause", ""))
 nouvelle_pause()
@@ -286,6 +287,48 @@ verif("script de pose et box-absence.py : même liste d'unités", ["media-" + u 
 for u in BA.UNITES:
     f = "%s/%s.service.d/70-box-absence-20261224.conf" % (S, u)
     verif("%s : drop-in ExecCondition %%N" % u, os.path.isfile(f) and "ExecCondition=/srv/media-stack/scripts/box-absence-condition.sh %N" in open(f).read())
+
+print("6. demandes de la page : pause et réveil validés, état lisible par la page (environnement-20261225)")
+def demande(d, brut=None):
+    open(BA.REVEIL, "w").write(brut if brut is not None else json.dumps(d))
+    return BA.sonde(simuler=False)
+for f in (INT, ET + "/en-pause"):
+    if os.path.exists(f): os.remove(f)
+now = time.time()
+demande({"demande": "pause", "quand": now, "profil": "parent"})
+ep = json.load(open(BA.ETAT_PAGE))
+verif("pause demandée par la page : posée, cause « bouton de la page », demande consommée",
+      os.path.exists(INT) and BA.evenements()[-1]["genre"] == "pause" and BA.evenements()[-1].get("cause") == "bouton de la page"
+      and BA.evenements()[-1].get("profil") == "parent" and not os.path.exists(BA.REVEIL), BA.evenements()[-1])
+verif("état pour la page : en pause, depuis, cause", ep["en_pause"] is True and ep["depuis"] and ep["cause"] == "bouton de la page" and ep["levee_a"] is None, ep)
+n = len(BA.evenements())
+demande({"demande": "pause", "quand": now, "profil": "parent"})
+verif("pause déjà posée : rien de plus (ni événement ni levée)", os.path.exists(INT) and len(BA.evenements()) == n and not os.path.exists(BA.REVEIL))
+demande({"demande": "reveil", "quand": now - 11 * 60, "profil": "parent"})
+verif("réveil vieux de 11 min : refusé, pause gardée, demande consommée",
+      os.path.exists(INT) and BA.evenements()[-1]["genre"] == "demande-refusee" and "vieille" in BA.evenements()[-1]["raison"] and not os.path.exists(BA.REVEIL))
+demande({"demande": "reveil", "quand": now, "profil": "parent", "essai": True})
+verif("réveil marqué « essai » : refusé", os.path.exists(INT) and BA.evenements()[-1].get("raison") == "marque d'essai")
+demande({"demande": "reveil", "quand": now, "profil": "parent"})
+ep = json.load(open(BA.ETAT_PAGE))
+verif("réveil valable : pause levée ; état pour la page « levée à », cause du bouton",
+      not os.path.exists(INT) and ep["en_pause"] is False and ep["levee_a"] and "Je suis rentré" in (ep["cause"] or ""), ep)
+for d, brut, raison in (({}, "{pas du json", "malformé"), ({"demande": "pause", "quand": "maintenant", "profil": "parent"}, None, "nombre"),
+                        ({"demande": "pause", "quand": True, "profil": "parent"}, None, "nombre"), ({"demande": "pause", "quand": now}, None, "profil"),
+                        ({"demande": "pause", "quand": now, "profil": "essai-agent"}, None, "essai"), ({"demande": "eteindre", "quand": now, "profil": "parent"}, None, "inconnue"),
+                        ({"demande": "pause", "quand": now + 3600, "profil": "parent"}, None, "futur"), ({"demande": "pause", "quand": now - 601, "profil": "parent"}, None, "vieille")):
+    demande(d, brut)
+    verif("pause refusée (%s) : rien posé, demande consommée" % raison,
+          not os.path.exists(INT) and BA.evenements()[-1]["genre"] == "demande-refusee" and raison in BA.evenements()[-1]["raison"] and not os.path.exists(BA.REVEIL),
+          BA.evenements()[-1])
+n = len(BA.evenements())
+demande({"demande": "reveil", "quand": now, "profil": "parent"})
+verif("réveil sans pause en cours : rien (pas de levée inventée), consommé", len(BA.evenements()) == n and not os.path.exists(BA.REVEIL))
+open(BA.REVEIL, "w").write(json.dumps({"demande": "pause", "quand": now, "profil": "parent"}))
+BA.sonde(simuler=True)
+verif("simulation : demande ni consommée ni appliquée", os.path.exists(BA.REVEIL) and not os.path.exists(INT)); os.remove(BA.REVEIL)
+L = BA.ligne_bilan(now - 5)
+verif("bilan : pause par la page et refus dits", any("bouton de la page" in x for x in L) and any(x.startswith("Demande « pause » de la page refusée") for x in L), L)
 
 srv.shutdown(); srv2.shutdown()
 print("%d vérifications, %d échec(s)" % (OK + KO, KO))

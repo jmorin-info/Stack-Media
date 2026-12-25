@@ -5,7 +5,7 @@ Appelé par scripts/controle-nuit.sh (modes --simuler | --appliquer | --retour |
 Chaîne contrôlée sans rien déclencher : demande (Ombi, media-demandes) -> recherche (Prowlarr, indexeurs, Radarr/Sonarr) ->
 cache AllDebrid (Decypharr, montage debrid, media-stream) -> import (files d'attente Radarr/Sonarr) -> fiche Kodi (file V1-08,
 rattrapage) -> lecture possible (lecture de 64 Kio d'un fichier du pool, d'un lien AllDebrid et du Trident ; Samba ; box joignable).
-Plus : pages web 200, routes à jeton 401 sans jeton, espace disque, budgets des indexeurs (24 h), unités systemd, conteneurs,
+Plus : pages web 200, adresses servies par Tailscale (HTTPS), routes à jeton 401 sans jeton, espace disque, budgets des indexeurs (24 h), unités systemd, conteneurs,
 propriétaire des fichiers du Trident.
 JAMAIS : aucune demande créée, aucune recherche d'indexeur, aucune lecture lancée sur la box, aucune écriture sur Kodi ou dans les *arr.
 Sortie : /var/lib/media-controle/dernier.json (--appliquer) ; un seul message ntfy s'il y a au moins une anomalie (--appliquer) ;
@@ -272,6 +272,93 @@ def environnement():
              "pire heure : " + ", ".join("%s %d req (%sh UTC)" % (k, v[0], v[1][-2:]) for k, v in sorted(pire.items())) + " ; plafonds fond %d, total %d" % (q.BUDGET_FOND, q.BUDGET_INTERACTIF))
     except Exception as e:
         note("Environnement", "Budgets des indexeurs (24 h)", False, "lecture impossible (%s)" % type(e).__name__, grave=False)
+    notifications_refusees()
+
+
+SEUIL_429 = 5           # environnement-20261225 (audit F8) : au-delà, « à voir » (jamais une anomalie : le message reste dans ntfy local)
+
+
+def notifications_refusees(texte=None):
+    """environnement-20261225 (audit F8) : refus « HTTP 429 Too Many Requests » du relais public des notifications vers l'iPhone sur 24 h,
+    comptés dans le journal du conteneur media-ntfy (lecture seule). « à voir » au-delà de SEUIL_429 ; `texte` : essai hors ligne."""
+    if texte is None:
+        o = subprocess.run(["docker", "logs", "--since", "24h", "media-ntfy"], capture_output=True, text=True, timeout=60)
+        if o.returncode != 0:
+            note("Environnement", "Notifications refusées par le relais (24 h)", False, "journal de media-ntfy illisible", grave=False)
+            return None
+        texte = o.stdout + o.stderr
+    lignes = [l for l in texte.splitlines() if "429 Too Many Requests" in l]
+    n = len(lignes)
+    der = lignes[-1][:16] if lignes else ""
+    note("Environnement", "Notifications refusées par le relais (24 h)", n <= SEUIL_429,
+         ("%d refus 429 (dernier %s) : moins de messages par jour, ou regrouper davantage" % (n, der)) if n else "aucun refus 429",
+         grave=False)
+    return n
+
+
+# ---------------------------------------------------------------- 3 bis. adresses servies par Tailscale (liens-tailscale-20261225)
+PORTS_DU_TELEPHONE = {"8484": "la page", "3010": "le tableau", "2586": "les notifications"}   # liens envoyés sur le téléphone : toujours servis
+
+
+def _tailscale(*a):
+    """-> (code, sortie) de « tailscale … » (lecture seule) ; code 127 si le programme manque."""
+    try:
+        o = subprocess.run(["tailscale"] + list(a), capture_output=True, text=True, timeout=20)
+        return o.returncode, o.stdout
+    except FileNotFoundError:
+        return 127, ""
+    except (OSError, subprocess.SubprocessError):
+        return 1, ""
+
+
+def _sonder_adresse(schema, hote, port, ip, chemin):
+    """-> code HTTP (0 : aucune réponse ou certificat refusé). Le nom est donné à curl (--resolve) : la station ne résout pas son propre nom."""
+    o = sh("curl", "-s", "-o", "/dev/null", "-m", "8", "-w", "%{http_code}", "--resolve", "%s:%s:%s" % (hote, port, ip),
+           "%s://%s:%s%s" % (schema, hote, port, chemin), delai=15).strip()
+    return int(o) if o.isdigit() else 0
+
+
+def adresses_tailscale(tailscale=_tailscale, sonder=_sonder_adresse, service=None, attente=3):
+    """Chaque adresse de « tailscale serve status » répond-elle (HTTPS, certificat valide) ? Réponse 1xx à 4xx = le service est là ;
+    0 ou 5xx, deux fois de suite = lien cassé. Tailscale arrêté exprès (« tailscale down », service arrêté) ou absent : rien n'est signalé."""
+    nom = "Adresses par Tailscale"
+    c, t = tailscale("status", "--json")
+    try:
+        etat = json.loads(t).get("BackendState") if t.strip() else None
+    except ValueError:
+        etat = None
+    if c == 127:
+        return note("Tailscale", nom, True, "Tailscale absent de cette machine : non vérifié", grave=False)
+    if etat != "Running":
+        actif = (service or (lambda: sh("systemctl", "is-active", "tailscaled").strip()))()
+        if etat == "Stopped" or (not etat and actif == "inactive"):
+            return note("Tailscale", nom, True, "Tailscale arrêté volontairement : non vérifié", grave=False)
+        return note("Tailscale", nom, False, "Tailscale ne tourne pas normalement (%s, service %s) : liens du téléphone muets dehors" % (etat or "état illisible", actif or "?"))
+    ip = tailscale("ip", "-4")[1].split()
+    try:
+        d = json.loads(tailscale("serve", "status", "--json")[1] or "{}")
+    except ValueError:
+        d = {}
+    cibles = []
+    for hp, w in (d.get("Web") or {}).items():
+        hote, _, port = hp.rpartition(":")
+        tcp = (d.get("TCP") or {}).get(port) or {}
+        chemins = sorted((w or {}).get("Handlers") or {"/": {}})
+        cibles.append(("http" if tcp.get("HTTP") and not tcp.get("HTTPS") else "https", hote, port, "/" if "/" in chemins else chemins[0]))
+    if not ip or not cibles:
+        return note("Tailscale", nom, False, "aucune adresse servie : liens du téléphone muets dehors")
+    from concurrent.futures import ThreadPoolExecutor
+
+    def bonne(c):
+        return 0 < sonder(c[0], c[1], c[2], ip[0], c[3]) < 500
+    with ThreadPoolExecutor(5) as ex:
+        ko = [c for c, ok in zip(cibles, ex.map(bonne, cibles)) if not ok]
+    if ko:                                             # deuxième essai : un service qui redémarre n'est pas un lien cassé
+        time.sleep(attente)
+        ko = [c for c in ko if not bonne(c)]
+    manque = ["%s (port %s)" % (q, p) for p, q in PORTS_DU_TELEPHONE.items() if not any(c[0] == "https" and c[2] == p for c in cibles)]
+    pb = (["sans réponse : port " + ", ".join(sorted((c[2] for c in ko), key=int))] if ko else []) + (["plus servis : " + ", ".join(manque)] if manque else [])
+    note("Tailscale", nom, not pb, " ; ".join(pb) or "%d adresses répondent" % len(cibles))
 
 
 # ---------------------------------------------------------------- 4. cohérence station <-> dépôt (audit de cohérence 22/12/2026)
@@ -396,7 +483,7 @@ def calendrier():
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "--simuler"
     t0 = time.time()
-    for f in (pages, chaine, environnement, coherence, lecture_telephone, calendrier):   # lecture_telephone : pwa-vlc-20261222 ; calendrier : bilan-matin-20261223
+    for f in (pages, chaine, environnement, adresses_tailscale, coherence, lecture_telephone, calendrier):   # lecture_telephone : pwa-vlc-20261222 ; calendrier : bilan-matin-20261223
         try:
             f()
         except Exception as e:

@@ -1,0 +1,10 @@
+[Unit]
+Description=Veille des dates de sortie : sources, confiance, estimation unique, reports -> config/demandes/data/sorties/dates.json (ia-autour-20261225)
+After=media-stack.service media-sorties-monde.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/sorties/dates-veille.py --appliquer
+Nice=10
+TimeoutStartSec=15min

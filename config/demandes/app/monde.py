@@ -7,7 +7,7 @@ nouveautes.json : ce qui est réellement paru (qualité annoncée, en français 
 Fonctions : film(tmdb), peut_exister(tmdb) -> date | None, phrase(tmdb) -> « Sorti le 12/12 aux États-Unis · en France le 08/01 »,
 nouveautes() -> liste (sans aucun nom d'indexeur). Fichier absent ou illisible : rien (None, "" ou []).
 """
-import datetime, json, os
+import datetime, json, os, re, sys
 
 DOSSIER = os.environ.get("SORTIES_DONNEES", "/data/sorties")
 _C = {}
@@ -125,6 +125,16 @@ def phrase(tmdb, auj=None):
     return t
 
 
+# pwa-suite-20261224 (lot C) : jamais un nom de fichier (« Titre.2021.MULTi.2160p.WEB… ») dans une réponse destinée à l'écran
+NOM_FICHIER = re.compile(r"^[^\s]+(?:\.[^\s]+){3,}$")
+JETON_FICHIER = re.compile(r"(?:^|[.\-_])(?:(?:19|20)\d\d|\d{3,4}p|x26[45]|h\.?26[45]|web|web-?dl|bluray|remux|hdr\w*|multi|vff|eac3|dts|truehd)(?:[.\-_]|$)", re.I)
+
+
+def nom_de_fichier(v):
+    v = str(v or "").strip()
+    return bool(NOM_FICHIER.match(v) and JETON_FICHIER.search(v))
+
+
 def nouveautes():
     d = _lire("nouveautes.json")
     if not isinstance(d, dict):
@@ -133,19 +143,44 @@ def nouveautes():
     for e in d.get("elements") or []:
         if not isinstance(e, dict) or not e.get("titre"):
             continue
+        vl = sys.modules.get("versions_lib")
+        if vl and vl.est_allegee(e.get("paru")):   # lot F (A1) : une version allégée n'est jamais proposée
+            continue
+        # audit E7 / étude series-nouveautes : codes de la station quand ils existent ; jamais un film possédé sans gain,
+        # jamais « Arrivé chez toi » pour une version qui n'est pas celle arrivée
+        CR, CG = d.get("codes_raisons") or {}, d.get("codes_gain") or {}
+        etat, gain = e.get("etat"), [g for g in (e.get("gain") or []) if isinstance(g, str)]
+        if etat == "depasse" or (e.get("possede") and not gain and etat != "arrive"):
+            continue
+        rs = [x for x in (e.get("raisons") or ([e["raison"]] if e.get("raison") else [])) if isinstance(x, str)]
+        if etat != "arrive":
+            rs = [x for x in rs if x != "arrive"]
+        if (e.get("raisons") or e.get("raison")) and not rs:
+            continue
         r.append({k: e.get(k) for k in ("cle", "genre", "tmdb", "tvdb", "titre", "annee", "saison", "episodes", "saison_complete", "paru",
-                                          "quand", "taille_go", "qualite", "palier", "francais", "prenable", "pourquoi", "action")})
+                                          "quand", "taille_go", "qualite", "palier", "francais", "prenable", "pourquoi", "action", "paru_le", "tres_demande")})
+        if rs:
+            r[-1]["raisons"] = rs
+            r[-1]["pourquoi"] = [CR.get(x, "") for x in rs if CR.get(x)]
+        if gain:
+            r[-1]["gain_txt"] = "Tu gagnes : " + ", ".join(CG.get(g, g) for g in gain)
+        if nom_de_fichier(r[-1].get("paru")):
+            r[-1]["paru"] = None
+        if nom_de_fichier(r[-1].get("titre")):
+            r.pop()
     return r
 
 
 ORDRE = {"attendu": 0, "ma-liste": 1, "saga": 2, "suivi": 2}
+ORDRE_CODES = {"arrive": 0, "attendu": 1, "ma_liste": 1, "serie_suivie": 2, "saga": 2, "mieux": 3, "premiere_vf": 3, "gouts": 4}   # cinq rubriques
 
 
 def vue_nouveautes():
     """« Vient de sortir » : d'abord ce qu'il attend (attendu, Ma liste, saga, série suivie), puis le reste (goûts) ; plus récent d'abord."""
     l = nouveautes()
     l.sort(key=lambda e: str(e.get("quand") or ""), reverse=True)
-    l.sort(key=lambda e: min([ORDRE.get(str(p), 5) for p in (e.get("pourquoi") or [])] or [5]))
+    l.sort(key=lambda e: min([ORDRE_CODES.get(str(p), 5) for p in e["raisons"]] or [5]) if e.get("raisons")
+           else min([ORDRE.get(str(p), 5) for p in (e.get("pourquoi") or [])] or [5]))
     return {"ok": True, "elements": l}
 
 

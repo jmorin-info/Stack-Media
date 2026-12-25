@@ -10,7 +10,7 @@ rien chez les indexeurs, ne demande rien. Ce qui serait à préparer est rendu e
   A-2  sorties.json    sorties qui le concernent (suites de sagas possédées, mêmes réalisateurs que ses films aimés) d'après les fiches
                         déjà sur la station ; la DISPONIBILITÉ vient de ce qui a été réellement trouvé chez les indexeurs (dispo.db,
                         relevé des versions réelles), jamais de la seule date de sortie.
-  A-3  espace.json     projection chiffrée des deux disques sur 60 jours (rythme mesuré de la corbeille, purges à 30 jours, plafond de nuit,
+  A-3  espace.json     projection chiffrée des deux disques sur 60 jours (rythme mesuré de la corbeille, purges à 14 jours depuis le 25/12, plafond de nuit,
                         files en cours) et dates où chaque seuil de l'échelle serait franchi.
        priorite.json   ce qui « sera regardé bientôt » et porte un défaut (son, langue, sous-titres décalés, fichier incomplet, lien) :
                         un ORDRE proposé aux files existantes, sans changer leurs règles (elles ne le lisent pas encore : proposition).
@@ -378,7 +378,7 @@ def espace(ctx):
     plaf = C.lire_json(os.path.join(C.RACINE, "config/plafond-nuit.json"), {}) or {}
     wd_libre, wd_taille = _libre(LIB)
     tr_libre, tr_taille = _libre(TRIDENT)
-    jours_corb = 30
+    jours_corb = 14          # environnement-20261225 : recycleBinCleanupDays de Radarr et Sonarr 30 -> 14 (accord jmorin du 25/12)
     cb = corbeille(t)
     nuits = sorted(cb["par_jour"].items())[-7:]
     rythme = sorted(v for _, v in nuits) or [0]
@@ -398,7 +398,7 @@ def espace(ctx):
     files["remplacements-langue"] = {"titres": n_rl, "go_anciens": None}
     total_files = sum(v["go_anciens"] or 0 for v in files.values())
     # projection : entrées = rythme médian des 7 dernières nuits, borné par le plafond de nuit (Go), tant qu'il reste des files ;
-    # sorties = purges à 30 jours (dates connues pour ce qui est déjà là ; pour le reste, 30 jours après l'entrée).
+    # sorties = purges à jours_corb jours (dates connues pour ce qui est déjà là ; pour le reste, jours_corb jours après l'entrée).
     entree = min(median, float(plaf.get("go") or 400)) if total_files > 0 else 0.0
     purge = collections.Counter()
     for j, go in cb["par_jour"].items():
@@ -440,7 +440,7 @@ def espace(ctx):
             "rythme_go_nuit": round(entree, 1), "files": files, "go_en_file_sur_trident": round(total_files, 1),
             "projection": proj, "seuils_franchis": franchis, "alerte_wd": date_alerte, "ligne_bilan": ligne,
             "hypotheses": "entrées = médiane des 7 dernières nuits de la corbeille, bornée par le plafond de nuit (Go) et par ce qui reste dans les files ; "
-                          "purges 30 jours après l'arrivée ; les montées s'arrêtent sous le seuil facultatif ; rapatriements et ajouts à la main non projetés."}
+                          "purges %d jours après l'arrivée ; les montées s'arrêtent sous le seuil facultatif ; rapatriements et ajouts à la main non projetés." % jours_corb}
 
 
 # ------------------------------------------------------------------------------------------------ A-3 priorité « sera regardé bientôt »

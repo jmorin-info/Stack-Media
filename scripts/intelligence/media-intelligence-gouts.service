@@ -1,0 +1,10 @@
+[Unit]
+Description=Goûts corrigeables par profil : relit les gestes de la page, écrit gouts/<profil>.json (aucun réseau, aucun modèle) (ia-autour-20261225)
+Documentation=file:///srv/media-stack/plan/ia-autour-20261225/GOUTS.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/intelligence/gouts_profil.py --appliquer
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=1min

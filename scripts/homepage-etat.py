@@ -10,7 +10,7 @@ Deux sorties, rien d'autre :
      l'icône donne l'état (vert = rien à faire, orange = à voir, rouge = échec ou action requise, gris = état inconnu) et la description commence par
      le même mot (« OK », « À voir », « Problème », « Inconnu ») pour qui ne distingue pas les couleurs. Homepage recharge le fichier tout seul.
 Aucun secret affiché, aucune adresse du réseau professionnel, aucun nom de dossier du disque Trident : seulement des états, des nombres et des durées.
-Sources (lecture seule) : /var/lib/media-controle, /var/lib/media-tests-nuit, config/demandes/data (intégrité, versions mobiles), /api/demandes de la PWA
+Sources (lecture seule) : /var/lib/media-controle, /var/lib/media-tests-nuit, config/demandes/data (intégrité ; versions mobiles retirées le 25/12), /api/demandes de la PWA
 (jeton lu sans l'afficher), /var/lib/prive-sauvegarde, /var/lib/media-sauvegardes, /var/lib/media-bilan, /var/lib/media-ssd-usure, systemd, ntfy (24 h),
 plan/resumes/, config/qualite/etat.db, /var/lib/media-bazarr-prio. Aucune requête vers la box (la pastille « Box du salon » est le ping de Homepage).
 Usage : --simuler (affiche le bloc et les chiffres, n'écrit rien) | --appliquer.
@@ -185,26 +185,6 @@ def s_disques():
     return sujet(etat, " · ".join(parts), **champs)
 
 
-def s_mobiles():
-    attente = encours = prets = echecs = 0
-    for f in glob.glob(PILE + "/config/demandes/data/mobile/etat/*.json"):
-        d = lire_json(f) or {}
-        e = d.get("etat")
-        if e == "attente":
-            attente += 1
-        elif e == "en_cours":
-            encours += 1
-        elif e == "pret":
-            prets += 1
-        elif e == "echec" and NOW - int(d.get("fin", 0) or 0) < 86400:
-            echecs += 1
-    actif = sh("systemctl", "is-active", "media-mobile-worker.service")
-    etat = "ko" if actif not in ("active", "activating") else "avoir" if echecs else "ok"
-    desc = ("convertisseur arrêté" if etat == "ko" else f"{echecs} échec(s) en 24 h" if echecs else
-            f"{encours} en cours, {attente} en attente" if attente + encours else "file vide · prêtes 7 jours")
-    return sujet(etat, desc, mb_attente=attente, mb_encours=encours, mb_prets=prets)
-
-
 def s_demandes():
     try:
         import lib_commun as lc
@@ -364,8 +344,6 @@ TUILES = (   # (clé, nom, icône Lucide, lien ou "", champs du widget : 3 au pl
      (("int_graves", "Cassés"), ("int_nuit", "Nouveaux"), ("int_pct", "Cycle"))),
     ("sauvegardes", "Sauvegardes", "shield-check", "", (("sv_configs", "Configs"), ("sv_privee", "Privée"), ("sv_verif", "Vérif."))),
     ("disques", "Espace des disques", "hard-drive", "", (("dk_pool", "Pool libre"), ("dk_trident", "Trident libre"), ("dk_nvme", "Usure SSD"))),
-    ("mobiles", "Versions mobiles", "smartphone", "https://station.exemple.ts.net:8484/",
-     (("mb_encours", "En cours"), ("mb_attente", "En attente"), ("mb_prets", "Prêtes"))),
     ("demandes", "Demandes en cours", "inbox", "http://10.0.0.10:8480/",
      (("dm_encours", "En cours"), ("dm_introuvables", "Pas trouvées"), ("dm_bloquees", "Bloquées"))),
     ("resume", "Résumé de la semaine", "newspaper", "", (("rs_films", "Films"), ("rs_episodes", "Épisodes"), ("rs_meilleures", "Meilleures"))),
@@ -379,7 +357,7 @@ TUILES = (   # (clé, nom, icône Lucide, lien ou "", champs du widget : 3 au pl
 
 def etats():
     return {"controle": s_controle(), "tests": s_tests(), "integrite": s_integrite(), "sauvegardes": s_sauvegardes(), "disques": s_disques(),
-            "mobiles": s_mobiles(), "demandes": s_demandes(), "resume": s_resume(), "minuteries": s_minuteries(), "notifications": s_notifications(),
+            "demandes": s_demandes(), "resume": s_resume(), "minuteries": s_minuteries(), "notifications": s_notifications(),
             "tv": s_tv(), "langue": s_langue(), "preuve": s_preuve()}   # tv-lg-20261222, remplacements-langue-20261222, qualite-preuve-20261223
 
 

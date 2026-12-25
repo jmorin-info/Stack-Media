@@ -309,5 +309,15 @@ verifier("bilan : aucun nom d'outil ni commande", not OUTILS.search(b["texte"]))
 verifier("bilan : les messages silencieux du jour sont repris (compte)", re.search(r"\(\d+ messages? de la (nuit|journée)", b["texte"]) is not None)
 verifier("bilan : fenêtre de 24 h (depuis le bilan de la veille)", bm.fenetre("20261224")[0] == datetime.datetime(2026, 12, 23, 7, 30).timestamp())
 
+# environnement-20261225 (audit F8) : refus 429 du relais public comptés au contrôle de nuit (texte fabriqué, aucun appel à docker)
+import importlib.util as _iu
+_sp = _iu.spec_from_file_location("controle_nuit_429", os.path.join(SCRIPTS, "controle-nuit.py"))
+cn = _iu.module_from_spec(_sp); _sp.loader.exec_module(cn)
+_l = "2026/12/23 21:08:09 WARN Unable to publish poll request, the upstream server responded with HTTP 429 Too Many Requests; you may\n"
+verifier("contrôle : aucun refus 429 -> ok", cn.notifications_refusees("INFO rien\n") == 0 and cn.R[-1]["ok"] and not cn.R[-1]["grave"])
+verifier("contrôle : refus 429 sous le seuil -> ok, comptés", cn.notifications_refusees(_l * cn.SEUIL_429) == cn.SEUIL_429 and cn.R[-1]["ok"])
+verifier("contrôle : refus 429 au-delà du seuil -> à voir (jamais une anomalie)",
+         cn.notifications_refusees(_l * (cn.SEUIL_429 + 1)) == cn.SEUIL_429 + 1 and not cn.R[-1]["ok"] and not cn.R[-1]["grave"])
+
 print("=> %d vérifications, %d échec(s)" % (N[0], len(ECHECS)))
 sys.exit(1 if ECHECS else 0)

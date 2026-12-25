@@ -71,7 +71,7 @@ vs = [{"id": "a", "cache": "oui", "langue_niveau": "conforme", "compat": {"nivea
 verif(V.recommander(vs) == "a", "recommandée : prête, conforme, lisible, meilleure image (pas la plus grosse hors cache, ni la VF seule, ni l'AV1)")
 verif([v["id"] for v in V.trier(vs, "taille")] == ["b", "c", "a", "e", "d"], "tri par taille décroissante")
 verif(V.trier(vs, "qualite")[0]["id"] == "b", "tri par qualité")
-verif(V.rejets_fr(["Not enough seeders: 0. Minimum seeders: 1", "HDTV-2160p is not wanted in profile"]) == ["Peu de sources sur l'indexeur", "Qualité hors profil"], "rejets traduits")
+verif(V.rejets_fr(["Not enough seeders: 0. Minimum seeders: 1", "HDTV-2160p is not wanted in profile"]) == ["Trop rare pour arriver vite.", "Pas dans la qualité voulue."], "rejets traduits")
 
 
 # ================================================================ B. module versions.py (faux services)
@@ -269,7 +269,7 @@ verif(r.rep["versions"][0]["id"] == va["id"], "la recommandée en tête de liste
 verif(va["titre_court"] == "4K Remux · Dolby Vision · TrueHD Atmos" and va["langues"] == "VF + VO", "titre court et langues lisibles")
 verif(vc["langue_niveau"] == "hors", "VF seule d'un film étranger : hors règles")
 verif(vact["cache"] == "local" and vact["provenance"] == "H" and vact["audio"] == "Vorbis", "actuelle : données réelles (mediaInfo), fichier disque")
-verif(vb["rejets"] == ["Peu de sources sur l'indexeur"], "rejets de Radarr traduits")
+verif(vb["rejets"] == ["Trop rare pour arriver vite."], "rejets de Radarr traduits")
 verif(va["score"] == 4200, "score de la maison (Radarr)")
 texte = json.dumps(r.rep)
 verif("guid" not in texte and "apikey" not in texte.lower() and "NEPASFUIR" not in texte and "downloadUrl" not in texte, "aucun lien d'indexeur ni clé dans la réponse")
@@ -356,6 +356,8 @@ class FauxRadarr:
         if methode == "PUT" and chemin == "/movie/1096":
             self.film["monitored"] = corps["monitored"]
             return corps
+        if methode == "GET" and chemin.startswith("/parse"):   # erreurs-optimisation 856fe8c : la prise vérifie le titre de la sortie
+            return {"movie": {"id": 1096, "tmdbId": 133701, "title": "Tears of Steel"}}
         if methode == "POST" and chemin == "/release":
             self.prises.append(corps)
             return {}

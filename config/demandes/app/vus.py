@@ -250,7 +250,7 @@ def etat_item(x):
         return {"etat": "encours", "pct": max(1, min(99, int(100 * pos / tot))), "reste_min": max(1, int((tot - pos) / 60)), "deja_vu": pc > 0,
                 "vu_le": _jour(x.get("lastplayed"))}
     if pc > 0:
-        return {"etat": "vu", "pct": 100, "vu_le": _jour(x.get("lastplayed")), "fois": pc}
+        return {"etat": "vu", "lu": str(x.get("lastplayed") or "")[:10], "pct": 100, "vu_le": _jour(x.get("lastplayed")), "fois": pc}
     return {"etat": "nonvu", "pct": 0}
 
 
@@ -475,9 +475,10 @@ def route(h, meth, chemin):
                     return True
                 g, t = (q.get("type") or [""])[0], _num((q.get("tmdb") or [""])[0])
                 if g not in ("movie", "tv") or not t:
-                    h.envoyer(400, {"ok": False, "message": "requête invalide"})
+                    h.envoyer(400, {"ok": False, "message": "Cette demande n'a pas été comprise."})
                     return True
-                h.envoyer(200, etat_profil(profil, g, t))      # pwa-suite-20261224 : état du profil
+                x, V = etat_profil(profil, g, t), mod("vues")
+                h.envoyer(200, V.fiche(x, g, t, profil) if V else x)      # lot Cohérence : même donnée « vu » que les autres écrans ; pwa-suite-20261224 : état du profil
             else:
                 h.envoyer(405, {"erreur": "méthode"})
             return True
@@ -492,9 +493,15 @@ def route(h, meth, chemin):
         if chemin == "/w/vus/masquer":
             g, t = c.get("type"), _num(c.get("tmdb"))
             if g not in ("movie", "tv") or not t or c.get("ou") not in ("reprendre", "suggestions"):
-                h.envoyer(400, {"ok": False, "message": "requête invalide"})
+                h.envoyer(400, {"ok": False, "message": "Cette demande n'a pas été comprise."})
                 return True
             masquer(profil, c["ou"], g, t, c.get("titre") or "", bool(c.get("retirer")))
+            if c["ou"] == "suggestions" and mod("gestes") and h.headers.get("X-Essai-Navigateur") != "1":     # lot Goûts : « Pas intéressé » est aussi un geste de goût
+                try:
+                    mod("gestes").noter(profil, {"sorte": "titre", "cle": "%s-%d" % ("film" if g == "movie" else "serie", t), "nom": c.get("titre"),
+                                                 "geste": "annuler" if c.get("retirer") else "pas_pour_moi"}, masque=False)
+                except Exception:
+                    pass
             try:
                 mod("portail")._MEMO.clear()
             except Exception:
@@ -509,7 +516,7 @@ def route(h, meth, chemin):
             # pwa-suite-20261224 : un autre profil que Parent marque pour lui seul, dans data/profils (rien n'est envoyé à la box)
             g, t, por, act = c.get("type"), _num(c.get("tmdb")), c.get("portee"), c.get("action")
             if g not in ("movie", "tv") or not t or por not in PORTEES or act not in ("vu", "nonvu"):
-                h.envoyer(400, {"ok": False, "message": "requête invalide"})
+                h.envoyer(400, {"ok": False, "message": "Cette demande n'a pas été comprise."})
                 return True
             eps = []
             if g == "tv" and por in ("saison", "serie"):
@@ -526,7 +533,7 @@ def route(h, meth, chemin):
         g, t, por, act = c.get("type"), _num(c.get("tmdb")), c.get("portee"), c.get("action")
         s, e = _num(c.get("saison")), _num(c.get("episode"))
         if g not in ("movie", "tv") or not t or por not in PORTEES or act not in ACTIONS:
-            h.envoyer(400, {"ok": False, "message": "requête invalide"})
+            h.envoyer(400, {"ok": False, "message": "Cette demande n'a pas été comprise."})
             return True
         try:
             i = ajouter(g, t, por, act, s, e, c.get("titre") or "")

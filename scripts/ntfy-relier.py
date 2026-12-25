@@ -13,11 +13,11 @@ import lib_commun as lc
 ENV = "/srv/media-stack/secrets/apps.env"
 NOM = "ntfy"
 APPS = {
-  "Radarr":   dict(port=7878, api="v3", cle="RADARR_API_KEY",   lien="http://10.0.0.10:7878", tag="movie_camera",
+  "Radarr":   dict(port=7878, api="v3", cle="RADARR_API_KEY",   lien="https://station.exemple.ts.net:7878", tag="movie_camera",
                    on=["onDownload", "onUpgrade", "onHealthIssue", "onHealthRestored", "onManualInteractionRequired", "onApplicationUpdate"]),
-  "Sonarr":   dict(port=8989, api="v3", cle="SONARR_API_KEY",   lien="http://10.0.0.10:8989", tag="tv",
+  "Sonarr":   dict(port=8989, api="v3", cle="SONARR_API_KEY",   lien="https://station.exemple.ts.net:8989", tag="tv",
                    on=["onImportComplete", "onUpgrade", "onHealthIssue", "onHealthRestored", "onManualInteractionRequired", "onApplicationUpdate"]),
-  "Prowlarr": dict(port=9696, api="v1", cle="PROWLARR_API_KEY", lien="http://10.0.0.10:9696", tag="mag",
+  "Prowlarr": dict(port=9696, api="v1", cle="PROWLARR_API_KEY", lien="https://station.exemple.ts.net:9696", tag="mag",
                    on=["onHealthIssue", "onHealthRestored", "onApplicationUpdate"]),
 }
 def lire_env():

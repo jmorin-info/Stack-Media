@@ -1,0 +1,1184 @@
+{
+ "schema": 1,
+ "ecrit_le": 1798215492,
+ "note": "Banc INDÉPENDANT : phrases écrites sans avoir lu ni le banc de 60 ni le code du moteur ; attendus écrits après lecture du seul SCHEMA_CRITERES. reserve=true : phrase gardée de côté (numéro multiple de 4, choisi avant toute mesure), JAMAIS utilisée pour corriger le moteur.",
+ "regles_de_jugement": "Champ listé : égalité (listes comparées en ensembles ; personnes : chaque fragment attendu se retrouve dans un nom rendu, même nombre) ; {parmi}, {entre} ; _un_de : une des variantes ; _porte : le mot est rendu (personnes, titre_reference, non_compris, repli_titre ou libellé compris), jamais avalé en silence ; _hors_sujet : intention hors_sujet OU aucun critère inventé ; champ non listé : valeur par défaut, sauf source, vu_qui (libres), sorte (libre si cohérente avec type), intention ce_soir si « ce soir », et _libre.",
+ "phrases": [
+  {
+   "n": 1,
+   "phrase": "un truc drole pas trop long",
+   "reserve": false,
+   "categorie": "ambiance+durée floue",
+   "attendu": {
+    "_un_de": [
+     {
+      "genres": [
+       "Comédie"
+      ]
+     },
+     {
+      "ambiances": [
+       "drole"
+      ]
+     }
+    ],
+    "duree_max_min": {
+     "entre": [
+      90,
+      130
+     ]
+    }
+   }
+  },
+  {
+   "n": 2,
+   "phrase": "le dernier nolan",
+   "reserve": false,
+   "categorie": "personne",
+   "attendu": {
+    "personnes": [
+     "nolan"
+    ],
+    "_libre": [
+     "type"
+    ]
+   }
+  },
+  {
+   "n": 3,
+   "phrase": "un pixar que les petits ont pas vu",
+   "reserve": false,
+   "categorie": "studio+vu",
+   "attendu": {
+    "vu": "non_vu",
+    "_porte": "pixar",
+    "_libre": [
+     "public",
+     "type",
+     "genres"
+    ]
+   }
+  },
+  {
+   "n": 4,
+   "phrase": "film annees 80",
+   "reserve": true,
+   "categorie": "décennie",
+   "attendu": {
+    "type": "movie",
+    "decennie": 1980
+   }
+  },
+  {
+   "n": 5,
+   "phrase": "t'as quoi en 4k",
+   "reserve": false,
+   "categorie": "qualité",
+   "attendu": {
+    "qualite": [
+     "4K"
+    ]
+   }
+  },
+  {
+   "n": 6,
+   "phrase": "comedie francaise pas vue",
+   "reserve": false,
+   "categorie": "genre+langue+vu",
+   "attendu": {
+    "genres": [
+     "Comédie"
+    ],
+    "langue": "fr",
+    "vu": "non_vu"
+   }
+  },
+  {
+   "n": 7,
+   "phrase": "un film avec di caprio",
+   "reserve": false,
+   "categorie": "personne approximative",
+   "attendu": {
+    "type": "movie",
+    "personnes": [
+     "caprio"
+    ]
+   }
+  },
+  {
+   "n": 8,
+   "phrase": "qqch de court pour ce soir, moins d'1h30",
+   "reserve": true,
+   "categorie": "durée abrégée",
+   "attendu": {
+    "duree_max_min": {
+     "parmi": [
+      89,
+      90
+     ]
+    }
+   }
+  },
+  {
+   "n": 9,
+   "phrase": "pas d'horreur, pas de guerre",
+   "reserve": false,
+   "categorie": "double négation",
+   "attendu": {
+    "exclure_genres": [
+     "Horreur",
+     "Guerre"
+    ]
+   }
+  },
+  {
+   "n": 10,
+   "phrase": "serie policiere en vo",
+   "reserve": false,
+   "categorie": "genre+vo",
+   "attendu": {
+    "type": "tv",
+    "genres": [
+     "Crime"
+    ],
+    "audio": "vo"
+   }
+  },
+  {
+   "n": 11,
+   "phrase": "un film d'action des annees 90 en 4K",
+   "reserve": false,
+   "categorie": "trois critères",
+   "attendu": {
+    "type": "movie",
+    "genres": [
+     "Action"
+    ],
+    "decennie": 1990,
+    "qualite": [
+     "4K"
+    ]
+   }
+  },
+  {
+   "n": 12,
+   "phrase": "film de noel pour les enfants",
+   "reserve": true,
+   "categorie": "sujet+public",
+   "attendu": {
+    "type": "movie",
+    "public": "enfants",
+    "_porte": "noel"
+   }
+  },
+  {
+   "n": 13,
+   "phrase": "un thriller coreen",
+   "reserve": false,
+   "categorie": "genre+langue",
+   "attendu": {
+    "genres": [
+     "Thriller"
+    ],
+    "langue": "ko"
+   }
+  },
+  {
+   "n": 14,
+   "phrase": "truc qui fait peur mais pas trop gore",
+   "reserve": false,
+   "categorie": "négation partielle (piège)",
+   "attendu": {
+    "_un_de": [
+     {
+      "genres": [
+       "Horreur"
+      ]
+     },
+     {
+      "ambiances": [
+       "angoissant"
+      ]
+     }
+    ],
+    "exclure_genres": []
+   }
+  },
+  {
+   "n": 15,
+   "phrase": "quelquechose avec scarlett johanson",
+   "reserve": false,
+   "categorie": "personne approximative",
+   "attendu": {
+    "personnes": [
+     "johans"
+    ]
+   }
+  },
+  {
+   "n": 16,
+   "phrase": "un film de plus de 3h",
+   "reserve": true,
+   "categorie": "durée minimale",
+   "attendu": {
+    "type": "movie",
+    "duree_min_min": {
+     "parmi": [
+      180,
+      181
+     ]
+    }
+   }
+  },
+  {
+   "n": 17,
+   "phrase": "dessin anime japonais",
+   "reserve": false,
+   "categorie": "sorte+langue",
+   "attendu": {
+    "langue": "ja",
+    "_un_de": [
+     {
+      "sorte": "anime"
+     },
+     {
+      "sorte": "animation"
+     },
+     {
+      "genres": [
+       "Animation"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "n": 18,
+   "phrase": "le dernier tarantino",
+   "reserve": false,
+   "categorie": "personne",
+   "attendu": {
+    "personnes": [
+     "tarantino"
+    ],
+    "_libre": [
+     "type"
+    ]
+   }
+  },
+  {
+   "n": 19,
+   "phrase": "un western",
+   "reserve": false,
+   "categorie": "genre",
+   "attendu": {
+    "genres": [
+     "Western"
+    ]
+   }
+  },
+  {
+   "n": 20,
+   "phrase": "film court et long en meme temps",
+   "reserve": true,
+   "categorie": "contradiction",
+   "attendu": {
+    "type": "movie",
+    "_les_deux_ou_aucun": [
+     "duree_max_min",
+     "duree_min_min"
+    ]
+   }
+  },
+  {
+   "n": 21,
+   "phrase": "quel temps fait il demain",
+   "reserve": false,
+   "categorie": "hors sujet",
+   "attendu": {
+    "_hors_sujet": true
+   }
+  },
+  {
+   "n": 22,
+   "phrase": "comedie romantique des années 2000",
+   "reserve": false,
+   "categorie": "deux genres+décennie",
+   "attendu": {
+    "genres": [
+     "Comédie",
+     "Romance"
+    ],
+    "decennie": 2000
+   }
+  },
+  {
+   "n": 23,
+   "phrase": "un film de sf recent",
+   "reserve": false,
+   "categorie": "abréviation+récent",
+   "attendu": {
+    "type": "movie",
+    "genres": [
+     "Science-Fiction"
+    ],
+    "annee_min": {
+     "entre": [
+      2020,
+      2026
+     ]
+    }
+   }
+  },
+  {
+   "n": 24,
+   "phrase": "un vieux film en noir et blanc",
+   "reserve": true,
+   "categorie": "vieux+noir et blanc (piège)",
+   "attendu": {
+    "type": "movie",
+    "annee_max": {
+     "entre": [
+      1940,
+      1995
+     ]
+    },
+    "genres": [],
+    "_libre": [
+     "decennie"
+    ]
+   }
+  },
+  {
+   "n": 25,
+   "phrase": "series pas commencées",
+   "reserve": false,
+   "categorie": "vu",
+   "attendu": {
+    "type": "tv",
+    "vu": "non_vu"
+   }
+  },
+  {
+   "n": 26,
+   "phrase": "un film bien noté qu'on a pas vu",
+   "reserve": false,
+   "categorie": "note+vu foyer",
+   "attendu": {
+    "type": "movie",
+    "note_min": {
+     "entre": [
+      6.5,
+      8
+     ]
+    },
+    "vu": "non_vu",
+    "vu_qui": "foyer"
+   }
+  },
+  {
+   "n": 27,
+   "phrase": "film avec dujardin",
+   "reserve": false,
+   "categorie": "personne",
+   "attendu": {
+    "type": "movie",
+    "personnes": [
+     "dujardin"
+    ]
+   }
+  },
+  {
+   "n": 28,
+   "phrase": "docu animalier",
+   "reserve": true,
+   "categorie": "abréviation+sujet",
+   "attendu": {
+    "_un_de": [
+     {
+      "sorte": "documentaire"
+     },
+     {
+      "genres": [
+       "Documentaire"
+      ]
+     }
+    ],
+    "_porte": "animalier"
+   }
+  },
+  {
+   "n": 29,
+   "phrase": "un marvel pas vu",
+   "reserve": false,
+   "categorie": "studio+vu",
+   "attendu": {
+    "vu": "non_vu",
+    "_porte": "marvel",
+    "_libre": [
+     "type"
+    ]
+   }
+  },
+  {
+   "n": 30,
+   "phrase": "film en dolby vision de moins de 2h",
+   "reserve": false,
+   "categorie": "qualité+durée",
+   "attendu": {
+    "type": "movie",
+    "qualite": [
+     "Dolby Vision"
+    ],
+    "duree_max_min": {
+     "parmi": [
+      119,
+      120
+     ]
+    }
+   }
+  },
+  {
+   "n": 31,
+   "phrase": "un truc pour camille",
+   "reserve": false,
+   "categorie": "prénom du foyer (piège)",
+   "attendu": {
+    "personnes": [],
+    "genres": []
+   }
+  },
+  {
+   "n": 32,
+   "phrase": "film de spielberg des annees 90",
+   "reserve": true,
+   "categorie": "personne+décennie",
+   "attendu": {
+    "type": "movie",
+    "personnes": [
+     "spielberg"
+    ],
+    "decennie": 1990
+   }
+  },
+  {
+   "n": 33,
+   "phrase": "un anime en vostfr",
+   "reserve": false,
+   "categorie": "vostfr",
+   "attendu": {
+    "sorte": "anime",
+    "audio": "vo",
+    "sous_titres": "fr"
+   }
+  },
+  {
+   "n": 34,
+   "phrase": "qq chose de leger",
+   "reserve": false,
+   "categorie": "ambiance",
+   "attendu": {
+    "_un_de": [
+     {
+      "ambiances": [
+       "feel-good"
+      ]
+     },
+     {
+      "genres": [
+       "Comédie"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "n": 35,
+   "phrase": "pas de sous titres, en vf",
+   "reserve": false,
+   "categorie": "négation sous-titres (piège)",
+   "attendu": {
+    "audio": "fr",
+    "sous_titres": "indifferent"
+   }
+  },
+  {
+   "n": 36,
+   "phrase": "un film d'horreur pas d'horreur",
+   "reserve": true,
+   "categorie": "contradiction",
+   "attendu": {
+    "type": "movie",
+    "_les_deux_ou_aucun_genre": "Horreur"
+   }
+  },
+  {
+   "n": 37,
+   "phrase": "les films de 2023",
+   "reserve": false,
+   "categorie": "année",
+   "attendu": {
+    "type": "movie",
+    "annee_min": 2023,
+    "annee_max": 2023
+   }
+  },
+  {
+   "n": 38,
+   "phrase": "film entre 1990 et 2000",
+   "reserve": false,
+   "categorie": "intervalle d'années",
+   "attendu": {
+    "type": "movie",
+    "annee_min": 1990,
+    "annee_max": 2000
+   }
+  },
+  {
+   "n": 39,
+   "phrase": "un film de villeneuve",
+   "reserve": false,
+   "categorie": "personne",
+   "attendu": {
+    "type": "movie",
+    "personnes": [
+     "villeneuve"
+    ]
+   }
+  },
+  {
+   "n": 40,
+   "phrase": "comedie avec louis de funes",
+   "reserve": true,
+   "categorie": "genre+personne",
+   "attendu": {
+    "genres": [
+     "Comédie"
+    ],
+    "personnes": [
+     "funes"
+    ]
+   }
+  },
+  {
+   "n": 41,
+   "phrase": "un thriller pas trop long, 2h max",
+   "reserve": false,
+   "categorie": "genre+durée",
+   "attendu": {
+    "genres": [
+     "Thriller"
+    ],
+    "duree_max_min": 120
+   }
+  },
+  {
+   "n": 42,
+   "phrase": "film italien",
+   "reserve": false,
+   "categorie": "langue",
+   "attendu": {
+    "type": "movie",
+    "langue": "it"
+   }
+  },
+  {
+   "n": 43,
+   "phrase": "serie courte",
+   "reserve": false,
+   "categorie": "série courte",
+   "attendu": {
+    "type": "tv",
+    "_un_de": [
+     {
+      "saisons_max": {
+       "entre": [
+        1,
+        3
+       ]
+      }
+     },
+     {
+      "duree_max_min": {
+       "entre": [
+        20,
+        45
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "n": 44,
+   "phrase": "un film de moins de 90 min",
+   "reserve": true,
+   "categorie": "durée en minutes",
+   "attendu": {
+    "type": "movie",
+    "duree_max_min": {
+     "parmi": [
+      89,
+      90
+     ]
+    }
+   }
+  },
+  {
+   "n": 45,
+   "phrase": "rappelle moi d'acheter du pain",
+   "reserve": false,
+   "categorie": "hors sujet (piège action)",
+   "attendu": {
+    "_hors_sujet": true,
+    "action": "aucune"
+   }
+  },
+  {
+   "n": 46,
+   "phrase": "un disney",
+   "reserve": false,
+   "categorie": "studio",
+   "attendu": {
+    "_porte": "disney",
+    "_libre": [
+     "type",
+     "genres",
+     "public"
+    ]
+   }
+  },
+  {
+   "n": 47,
+   "phrase": "film d'animation pas pour enfants",
+   "reserve": false,
+   "categorie": "négation de public (piège)",
+   "attendu": {
+    "_un_de": [
+     {
+      "genres": [
+       "Animation"
+      ]
+     },
+     {
+      "sorte": "animation"
+     }
+    ],
+    "public": "tous",
+    "_libre": [
+     "exclure_genres",
+     "type"
+    ]
+   }
+  },
+  {
+   "n": 48,
+   "phrase": "un bon policier francais des annees 70",
+   "reserve": true,
+   "categorie": "genre+langue+décennie",
+   "attendu": {
+    "genres": [
+     "Crime"
+    ],
+    "langue": "fr",
+    "decennie": 1970,
+    "_libre": [
+     "note_min",
+     "type"
+    ]
+   }
+  },
+  {
+   "n": 49,
+   "phrase": "film avec tom hanks qu'on a deja vu",
+   "reserve": false,
+   "categorie": "personne+déjà vu",
+   "attendu": {
+    "type": "movie",
+    "personnes": [
+     "hanks"
+    ],
+    "vu": "vu"
+   }
+  },
+  {
+   "n": 50,
+   "phrase": "en atmos",
+   "reserve": false,
+   "categorie": "qualité seule",
+   "attendu": {
+    "qualite": [
+     "Atmos"
+    ]
+   }
+  },
+  {
+   "n": 51,
+   "phrase": "un film espagnol en vo",
+   "reserve": false,
+   "categorie": "langue+vo",
+   "attendu": {
+    "type": "movie",
+    "langue": "es",
+    "audio": "vo"
+   }
+  },
+  {
+   "n": 52,
+   "phrase": "le meilleur film de scorsese",
+   "reserve": true,
+   "categorie": "personne+superlatif",
+   "attendu": {
+    "type": "movie",
+    "personnes": [
+     "scorsese"
+    ],
+    "_libre": [
+     "note_min"
+    ]
+   }
+  },
+  {
+   "n": 53,
+   "phrase": "un ghibli",
+   "reserve": false,
+   "categorie": "studio",
+   "attendu": {
+    "_porte": "ghibli",
+    "_libre": [
+     "type",
+     "genres",
+     "sorte",
+     "langue"
+    ]
+   }
+  },
+  {
+   "n": 54,
+   "phrase": "dr0le et court",
+   "reserve": false,
+   "categorie": "faute de frappe+court",
+   "attendu": {
+    "_un_de": [
+     {
+      "genres": [
+       "Comédie"
+      ]
+     },
+     {
+      "ambiances": [
+       "drole"
+      ]
+     }
+    ],
+    "duree_max_min": {
+     "entre": [
+      60,
+      110
+     ]
+    }
+   }
+  },
+  {
+   "n": 55,
+   "phrase": "flim de guere",
+   "reserve": false,
+   "categorie": "fautes de frappe",
+   "attendu": {
+    "type": "movie",
+    "genres": [
+     "Guerre"
+    ]
+   }
+  },
+  {
+   "n": 56,
+   "phrase": "comédie musicale",
+   "reserve": true,
+   "categorie": "genre composé",
+   "attendu": {
+    "_un_de": [
+     {
+      "genres": [
+       "Comédie",
+       "Musique"
+      ]
+     },
+     {
+      "genres": [
+       "Musique"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "n": 57,
+   "phrase": "un film avant 1960",
+   "reserve": false,
+   "categorie": "avant une année",
+   "attendu": {
+    "type": "movie",
+    "annee_max": {
+     "parmi": [
+      1959,
+      1960
+     ]
+    }
+   }
+  },
+  {
+   "n": 58,
+   "phrase": "truc récent pas vu en 4k hdr",
+   "reserve": false,
+   "categorie": "quatre critères",
+   "attendu": {
+    "annee_min": {
+     "entre": [
+      2020,
+      2026
+     ]
+    },
+    "vu": "non_vu",
+    "qualite": [
+     "4K",
+     "HDR"
+    ]
+   }
+  },
+  {
+   "n": 59,
+   "phrase": "serie anglaise",
+   "reserve": false,
+   "categorie": "langue",
+   "attendu": {
+    "type": "tv",
+    "langue": "en"
+   }
+  },
+  {
+   "n": 60,
+   "phrase": "film avec brad pit et georges clooney",
+   "reserve": true,
+   "categorie": "deux personnes approximatives",
+   "attendu": {
+    "type": "movie",
+    "personnes": [
+     "pit",
+     "clooney"
+    ]
+   }
+  },
+  {
+   "n": 61,
+   "phrase": "un james bond",
+   "reserve": false,
+   "categorie": "saga",
+   "attendu": {
+    "_porte": "bond",
+    "_libre": [
+     "type",
+     "genres"
+    ]
+   }
+  },
+  {
+   "n": 62,
+   "phrase": "pas un dessin animé",
+   "reserve": false,
+   "categorie": "négation de sorte",
+   "attendu": {
+    "exclure_genres": [
+     "Animation"
+    ],
+    "sorte": {
+     "parmi": [
+      "toutes"
+     ]
+    }
+   }
+  },
+  {
+   "n": 63,
+   "phrase": "film fantastique pour ados",
+   "reserve": false,
+   "categorie": "genre+public ados (piège)",
+   "attendu": {
+    "type": "movie",
+    "genres": [
+     "Fantastique"
+    ],
+    "public": "tous"
+   }
+  },
+  {
+   "n": 64,
+   "phrase": "un truc triste",
+   "reserve": true,
+   "categorie": "ambiance absente du schéma",
+   "attendu": {
+    "_un_de": [
+     {
+      "genres": [
+       "Drame"
+      ]
+     },
+     {
+      "_porte": "triste"
+     }
+    ]
+   }
+  },
+  {
+   "n": 65,
+   "phrase": "film de 2h30 minimum",
+   "reserve": false,
+   "categorie": "durée minimale",
+   "attendu": {
+    "type": "movie",
+    "duree_min_min": 150
+   }
+  },
+  {
+   "n": 66,
+   "phrase": "qqc des années 2010 avec ryan gosling",
+   "reserve": false,
+   "categorie": "abréviation+décennie+personne",
+   "attendu": {
+    "decennie": 2010,
+    "personnes": [
+     "gosling"
+    ]
+   }
+  },
+  {
+   "n": 67,
+   "phrase": "une serie de sf pas finie",
+   "reserve": false,
+   "categorie": "série+genre abrégé+pas finie",
+   "attendu": {
+    "type": "tv",
+    "genres": [
+     "Science-Fiction"
+    ],
+    "exclure_genres": [],
+    "_libre": [
+     "intention",
+     "vu"
+    ]
+   }
+  },
+  {
+   "n": 68,
+   "phrase": "film muet",
+   "reserve": true,
+   "categorie": "mot hors schéma",
+   "attendu": {
+    "type": "movie",
+    "_porte": "muet"
+   }
+  },
+  {
+   "n": 69,
+   "phrase": "un film sans violence pour les petits",
+   "reserve": false,
+   "categorie": "public+sans violence",
+   "attendu": {
+    "type": "movie",
+    "public": "enfants",
+    "genres": [],
+    "_libre": [
+     "exclure_genres"
+    ]
+   }
+  },
+  {
+   "n": 70,
+   "phrase": "aventure en famille ce soir",
+   "reserve": false,
+   "categorie": "genre+famille+ce soir",
+   "attendu": {
+    "_un_de": [
+     {
+      "genres": [
+       "Aventure"
+      ]
+     },
+     {
+      "genres": [
+       "Aventure",
+       "Familial"
+      ]
+     }
+    ],
+    "_libre": [
+     "ambiances",
+     "public"
+    ]
+   }
+  },
+  {
+   "n": 71,
+   "phrase": "merci",
+   "reserve": false,
+   "categorie": "hors sujet",
+   "attendu": {
+    "_hors_sujet": true
+   }
+  },
+  {
+   "n": 72,
+   "phrase": "un kubrick",
+   "reserve": true,
+   "categorie": "personne seule",
+   "attendu": {
+    "personnes": [
+     "kubrick"
+    ],
+    "_libre": [
+     "type"
+    ]
+   }
+  },
+  {
+   "n": 73,
+   "phrase": "film d'espionnage",
+   "reserve": false,
+   "categorie": "genre absent du schéma",
+   "attendu": {
+    "type": "movie",
+    "_un_de": [
+     {
+      "genres": [
+       "Thriller"
+      ]
+     },
+     {
+      "genres": [
+       "Action"
+      ]
+     },
+     {
+      "genres": [
+       "Action",
+       "Thriller"
+      ]
+     },
+     {
+      "_porte": "espionnage"
+     }
+    ]
+   }
+  },
+  {
+   "n": 74,
+   "phrase": "le plus long film qu'on a",
+   "reserve": false,
+   "categorie": "superlatif (piège)",
+   "attendu": {
+    "type": "movie",
+    "duree_max_min": 0,
+    "_libre": [
+     "duree_min_min"
+    ]
+   }
+  },
+  {
+   "n": 75,
+   "phrase": "un film des 70s",
+   "reserve": false,
+   "categorie": "décennie abrégée",
+   "attendu": {
+    "type": "movie",
+    "decennie": 1970
+   }
+  },
+  {
+   "n": 76,
+   "phrase": "series terminées",
+   "reserve": true,
+   "categorie": "série terminée (ambigu)",
+   "attendu": {
+    "type": "tv",
+    "vu": {
+     "parmi": [
+      "vu",
+      "indifferent"
+     ]
+    },
+    "_libre": [
+     "intention"
+    ]
+   }
+  },
+  {
+   "n": 77,
+   "phrase": "un documentaire sur la nature de moins d'une heure",
+   "reserve": false,
+   "categorie": "documentaire+durée en lettres",
+   "attendu": {
+    "_un_de": [
+     {
+      "sorte": "documentaire"
+     },
+     {
+      "genres": [
+       "Documentaire"
+      ]
+     }
+    ],
+    "duree_max_min": {
+     "parmi": [
+      59,
+      60
+     ]
+    },
+    "_libre": [
+     "type"
+    ]
+   }
+  },
+  {
+   "n": 78,
+   "phrase": "films non vus de christopher nolan en imax",
+   "reserve": false,
+   "categorie": "vu+personne+mot hors schéma",
+   "attendu": {
+    "type": "movie",
+    "vu": "non_vu",
+    "personnes": [
+     "nolan"
+    ],
+    "_porte": "imax"
+   }
+  },
+  {
+   "n": 79,
+   "phrase": "quelque chose d'après 2020 pas en 4k",
+   "reserve": false,
+   "categorie": "année+négation de qualité (piège)",
+   "attendu": {
+    "annee_min": {
+     "parmi": [
+      2020,
+      2021
+     ]
+    },
+    "qualite": []
+   }
+  },
+  {
+   "n": 80,
+   "phrase": "un film d'action pas americain",
+   "reserve": true,
+   "categorie": "négation de pays (piège)",
+   "attendu": {
+    "type": "movie",
+    "genres": [
+     "Action"
+    ],
+    "langue": "indifferent"
+   }
+  }
+ ]
+}

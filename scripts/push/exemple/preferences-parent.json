@@ -1,0 +1,5 @@
+{"profil": "parent", "quand": 0,
+ "types": {"sortie": true, "episode": true, "arrivee": true, "montee": true, "probleme": true, "info": false},
+ "calme": {"debut": "23:00", "fin": "07:30"},
+ "sonner": {"sortie": true, "episode": true, "arrivee": false, "montee": false, "probleme": true, "info": false},
+ "resume": {"actif": true, "heure": "07:30"}}

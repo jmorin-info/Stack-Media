@@ -199,7 +199,7 @@ def traiter_film(radarr, db, film_id, simuler, sig=None):
         if m_gl:
             manquantes = {l for l in m_gl.group(1).split('/') if l} - e['langues']
             if manquantes: pb.append('gain de langue non obtenu : ' + ','.join(sorted(manquantes)) + ' absent(s)')
-        # audit-expert-integration-20261224 (E1) : le son promis et le son d'avant, tant que l'ancien fichier est en corbeille (30 jours)
+        # audit-expert-integration-20261224 (E1) : le son promis et le son d'avant, tant que l'ancien fichier est en corbeille (Q.corbeille_jours() : 14 jours)
         retour_son = False
         if Q.regle_v2('c1_son_controle_apres') != 'coupe':
             ps = Q.controle_son_apres(r, e)
@@ -229,7 +229,7 @@ def traiter_film(radarr, db, film_id, simuler, sig=None):
                 Q.ntfy('Promesse non tenue : ' + film['title'], f"{film['title']} ({film['year']}) : remplacement n° {r['id']} : {'; '.join(ecarts)} ; "
                        "remis en tête de la file des remux (recherche sous budget, mesure avant prise ; rien supprimé)", 3, 'mag', categorie='probleme', **Q.options_titre(film))
             if autres:
-                Q.ntfy('Remplacement à vérifier', f"{film['title']} ({film['year']}) : {'; '.join(autres)}. Ancien fichier : corbeille Radarr (30 jours). Retour : python3 -I scripts/qualite/qualite-audit.py --retour {r['id']}", 4, 'warning', categorie='probleme', **Q.options_titre(film))
+                Q.ntfy('Remplacement à vérifier', f"{film['title']} ({film['year']}) : {'; '.join(autres)}. Ancien fichier : {Q.corbeille_texte()} de Radarr. Retour : python3 -I scripts/qualite/qualite-audit.py --retour {r['id']}", 4, 'warning', categorie='probleme', **Q.options_titre(film))
 
 def mesurer_remplacement(chemin, duree_min):
     """Point d'injection des tests (mesure de toutes les pistes, pistes_mesure.py)."""

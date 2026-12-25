@@ -12,7 +12,7 @@ Routes :
 Profil Enfants : filtrage CÔTÉ SERVEUR (profil imposé par le cookie signé ou l'identifiant enfants, cf. REVUE-CODE I-2) : seuls les films
 familiaux passent (portail.pour_enfants : genres, classification, langue ; liste d'exclusion ; mots-clés adultes ; contrôle TMDb en cache).
 """
-import json, os, sys, threading, time, urllib.parse
+import json, os, re, sys, threading, time, urllib.parse
 
 E = os.environ
 CTX = {}
@@ -50,7 +50,29 @@ def donnees():
         return _C["d"]
 
 
+_ENF = {}
+
+
 def ok_enfants(tmdb, f):
+    """Règle du profil Enfants, gardée en mémoire tant que la fiche, la marque « enfants » et la liste d'exclusion ne changent pas (lot Cohérence : 140 ms par
+    ouverture avant). La marque de la médiathèque décide d'abord : Collections et Médiathèque montrent les mêmes titres."""
+    p, a = P(), sys.modules.get("accueil")
+    marque = None
+    if a:
+        d = a.lire("fiches/index.json")
+        if _ENF.get("src") is not d:
+            _ENF.update(src=d, v={x.get("cle"): x.get("enfants") is True for x in a.index_titres()}, r={})
+        marque = _ENF["v"].get("film-%s" % tmdb)
+    x = p.exclusions()["mtime"] if p and hasattr(p, "exclusions") else None
+    if _ENF.get("x") != x or _ENF.get("c") != _C["mtime"] or time.time() - _ENF.get("t", 0) > 21600:
+        _ENF.update(x=x, c=_C["mtime"], t=time.time(), r={})
+    r = _ENF.setdefault("r", {})
+    if tmdb not in r:
+        r[tmdb] = marque is not False and _ok_enfants(tmdb, f)
+    return r[tmdb]
+
+
+def _ok_enfants(tmdb, f):
     """Même règle que le reste de la page (portail.pour_enfants + exclusions), sur les données locales de Radarr ; prudente en cas de doute."""
     p = P()
     if not p or f.get("ad"):
@@ -84,9 +106,9 @@ def badges(q):
     return b
 
 
-def item(tmdb, f, rang=None, annees=None):
+def item(tmdb, f, rang=None, annees=None, qui="parent"):
     x = {"type": "movie", "tmdb": int(tmdb), "titre": f.get("t"), "titre_orig": f.get("to"), "annee": f.get("a"), "poster": f.get("p") or "",
-         "fanart": f.get("fa") or "", "duree_min": f.get("d") or 0, "genres": f.get("g") or [], "note": f.get("note") or 0, "vu": bool(f.get("vu")),
+         "fanart": f.get("fa") or "", "duree_min": f.get("d") or 0, "genres": f.get("g") or [], "note": f.get("note") or 0, "vu": qui in f["vu_par"] if isinstance(f.get("vu_par"), list) else bool(f.get("vu")),
          "vu_le": f.get("der") or "", "badges": badges(f.get("q") or {}), "provenance": f.get("prov") or "", "code": "bib",
          "realisation": f.get("r") or []}
     if rang is not None:
@@ -99,36 +121,48 @@ def item(tmdb, f, rang=None, annees=None):
 COURT = ("fanart", "realisation", "genres", "titre_orig", "provenance", "vu_le")
 
 
-def liste(profil, ident=None, limite=12, ordre=None, groupe=None, court=False):
+def liste(profil, ident=None, limite=12, ordre=None, groupe=None, court=False, depuis=0):
     d = donnees()
-    if not d:
+    if not isinstance(d, dict) or not d:   # pwa-suite-20261224 : lecture tolérante (fichier d'un autre type = pas encore calculé)
         return {"pret": False, "collections": [], "message": "Premier calcul des collections en cours (toutes les heures sur la station)."}
-    F = d.get("films") or {}
+    F = d.get("films") if isinstance(d.get("films"), dict) else {}
+    F = {k: v for k, v in F.items() if isinstance(v, dict)}
     enf = profil == "enfants"
     sortie = []
-    for c in d.get("collections") or []:
+    for c in d.get("collections") if isinstance(d.get("collections"), list) else []:
+        try:
+            x = _une(c, F, enf, ident, limite, ordre, groupe, court, depuis, profil)   # pwa-suite-20261224 : une collection abîmée est sautée, pas la page
+        except (KeyError, TypeError, ValueError, AttributeError):
+            x = None
+        if x:
+            sortie.append(x)
+    return {"pret": True, "maj": d.get("maj"), "collections": sortie, "groupes": GROUPES,
+            "source": "Calculé chaque heure par la station, d'après ta médiathèque et ce que tu as vu."}
+
+
+def _une(c, F, enf, ident, limite, ordre, groupe, court, depuis=0, profil="parent"):
+    if isinstance(c, dict):
         if (ident and c["id"] != ident) or (groupe and c["groupe"] != groupe):
-            continue
+            return None
         if enf and c["groupe"] in ("acteurs",):            # têtes d'affiche : surtout des films pour adultes, rien d'utile
-            continue
+            return None
         ids = c.get("histoire") if (ordre == "histoire" and c.get("histoire")) else c["items"]
         ids = [i for i in ids if str(i) in F and (not enf or ok_enfants(i, F[str(i)]))]
         if not ids or (enf and len(ids) < 2 and c["groupe"] not in ("vitrines",)):
-            continue
+            return None
         hist = [i for i in (c.get("histoire") or []) if i in ids] if c.get("histoire") else None
         x = {"id": c["id"], "groupe": c["groupe"], "groupe_txt": GROUPES.get(c["groupe"], c["groupe"]), "titre": c["titre"],
              "sous": c["sous"] if not enf else "%d titre%s" % (len(ids), "s" if len(ids) > 1 else ""), "n": len(ids) if enf else c["n"],
              "ordre": "histoire" if (ordre == "histoire" and c.get("histoire")) else "sortie", "a_ordre_histoire": bool(c.get("histoire")),
-             "items": [item(i, F[str(i)], k + 1, c.get("annees")) for k, i in enumerate(ids[:limite])]}
+             "items": [item(i, F[str(i)], depuis + k + 1, c.get("annees"), profil) for k, i in enumerate(ids[depuis:depuis + limite])],
+             "depuis": depuis, "possibles": len(ids)}
         if court:                                    # vue d'ensemble de la page : champs utiles à l'affichage seulement
             for it in x["items"]:
                 for k in COURT:
                     it.pop(k, None)
         if hist and ident:
             x["ordre_histoire"] = hist
-        sortie.append(x)
-    return {"pret": True, "maj": d.get("maj"), "collections": sortie, "groupes": GROUPES,
-            "source": "Calcul automatique (Radarr, qualité lue dans les fichiers, état vu sur la télé, Wikidata pour les prix) ; aucune IA générative."}
+        return x
 
 
 def route(h, methode, chemin):
@@ -164,6 +198,7 @@ def route(h, methode, chemin):
         if not q.get("id"):
             h.envoyer(400, {"erreur": "paramètre id manquant"})
             return True
-        r = liste(profil, q["id"], 60, q.get("ordre"))
+        dep = int(q["depuis"]) if re.fullmatch(r"\d{1,5}", q.get("depuis", "")) else 0
+        r = liste(profil, q["id"], 60, q.get("ordre"), depuis=dep)      # lot Cohérence (2.3) : 60 titres à la fois, « Suite » pour les suivants
         h.envoyer(200 if r.get("collections") or not r.get("pret") else 404, r if r.get("collections") or not r.get("pret") else {"erreur": "collection inconnue"})
     return True

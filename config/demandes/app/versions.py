@@ -21,7 +21,16 @@ Routes web (identifiants web ; POST : X-Requested-With + JSON + Origin sur liste
   POST /w/versions/garder {cle, garder} · /w/versions/verifier {cle, vid} · /w/versions/prevenir {cle, vid}
 Routes à jeton (DEMANDES_API_TOKEN, box Kodi) : mêmes chemins sous /api/versions… ; /api/versions/regarder renvoie un lien absolu.
 Profil Enfants : refus (vue réservée au profil Parent). Journal : /data/versions/journal.jsonl (un choix par ligne, sans secret)."""
-import hashlib, json, os, re, secrets, sys, threading, time, urllib.parse
+import datetime, hashlib, json, os, re, secrets, sys, threading, time, urllib.parse
+try:   # pwa-suite-20261224 : délai de la corbeille (14 jours), lu à un seul endroit (corbeille.py)
+    import corbeille
+except ImportError:   # module chargé par son chemin (essais) : corbeille.py est à côté
+    import importlib.util as _iu, os as _os
+    _sp = _iu.spec_from_file_location("corbeille", _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "corbeille.py"))
+    corbeille = _iu.module_from_spec(_sp)
+    _sp.loader.exec_module(corbeille)
+import masque   # pwa-suite-20261224 (lot D)
+import pertes   # pwa-suite-20261224 (lot D) : « Tu perds : … »
 
 import versions_lib as V
 
@@ -56,7 +65,7 @@ COUT_SANS_ETAT = 16      # état du budget illisible ou périmé : une recherche
 HOTE_ETAT = E.get("VERSIONS_HOTE_ETAT", "/data/hote-etat.json")
 _DIFFERE = {}    # cle -> {"c": cible, "cout": n, "depuis": t, "qui": profil}
 _ETALEUR = {"actif": False}
-MSG_ETALEE = ("Recherche étalée sur la soirée pour ne pas saturer les indexeurs : elle part toute seule dès que c'est possible. "
+MSG_ETALEE = ("Recherche reportée à plus tard dans la soirée : elle partira toute seule. "
               "Les versions de la médiathèque restent affichées.")
 
 
@@ -128,6 +137,7 @@ def D():
 
 # ---------------------------------------------------------------- outils
 def _ecrire_json(chemin, d):
+    d = masque.masquer(d)   # pwa-suite-20261224 (lot D) : jamais la clé d'un indexeur dans un fichier (adresse de téléchargement : {secret:?})
     tmp = chemin + ".tmp"
     with open(tmp, "w") as f:
         json.dump(d, f, ensure_ascii=False, indent=1)
@@ -279,8 +289,8 @@ def version_fichier(f, c, t):
     pv = provenance(chemin)
     v = enrichir(a, c, nom or f.get("relativePath") or "")
     v.update(id="f%d" % f.get("id", 0), actuelle=True, cache="local", provenance=pv,
-             provenance_txt={"A": "Lu depuis AllDebrid (lien vers le cloud)", "H": "Fichier réel sur le disque de la station"}.get(pv, ""),
-             score=f.get("customFormatScore") or 0, fichier_id=f.get("id"), indexeur="", reel=bool(mi))
+             provenance_txt={"A": "Lu en streaming (lien vers le cloud)", "H": "Fichier réel sur le disque de la station"}.get(pv, ""),
+             score=f.get("customFormatScore") or 0, fichier_id=f.get("id"), indexeur="", reel=bool(mi), ajoute=f.get("dateAdded") or "")
     return v
 
 
@@ -318,6 +328,7 @@ def enrichir(a, c, nom):
             "vf": "fre" in a["langues"]["audio"], "multi": a["langues"]["multi"], "vostfr": a["langues"]["vostfr"],
             "sous_titres": st if st is not None else (["fre"] if a["langues"]["vostfr"] else []), "sous_titres_txt": _st_txt(st, a),
             "groupe": a["groupe"], "edition": a["edition"], "service": a["service"], "ad": a["ad"], "tier": a["tier"],
+            "vf_type": a["langues"].get("vf_type") or "",   # pwa-suite-20261224 (lot I, n° 3) : doublage dit en clair côté page (lexique_textes.js)
             "langue_niveau": niv, "langue_txt": txt, "compat": cp, "actuelle": False, "recommandee": False}
 
 
@@ -328,7 +339,7 @@ def _st_txt(st, a):
         return "français (intégrés)"
     if a["langues"]["multi"]:
         return "souvent intégrés (non annoncés)"
-    return "non annoncés (Bazarr en ajoute après l'arrivée)"
+    return "pas annoncés : ils sont ajoutés tout seuls après l'arrivée"
 
 
 # ---------------------------------------------------------------- recherche (fil de fond)
@@ -383,7 +394,7 @@ def chercher(cle, c):
                 rel = arr_long("movie", "release?movieId=%d" % c["arr_id"]) or []
             elif e:
                 if not c["episode_ids"]:
-                    raise CTX["Erreur"]("épisode inconnu de Sonarr")
+                    raise CTX["Erreur"]("épisode inconnu de Sonarr", "releve")
                 rel = arr_long("tv", "release?episodeId=%d" % c["episode_ids"][0]) or []
             else:   # saison d'une série classique et courte seulement (voie())
                 rel = [r for r in (arr_long("tv", "release?seriesId=%d&seasonNumber=%d" % (c["arr_id"], s)) or []) if r.get("fullSeason")]
@@ -391,10 +402,15 @@ def chercher(cle, c):
         else:
             rel = chercher_prowlarr(c)
             source = "Prowlarr"
+        mt = titres_cible(c)
         for r in rel:
             if r.get("protocol") not in (None, "torrent"):
                 continue
             if genre == "movie" and r.get("mappedMovieId") and c["arr_id"] and r["mappedMovieId"] != c["arr_id"]:
+                continue
+            if genre == "tv" and r.get("mappedSeriesId") and c["arr_id"] and r["mappedSeriesId"] != c["arr_id"]:
+                continue
+            if not meme_titre(r.get("title") or "", c, mt):   # E1 : jamais la sortie d'un autre titre (Hanna S01E08 / « La ville nous appartient »)
                 continue
             nom = r.get("title") or ""
             q = (r.get("quality") or {}).get("quality") or {}
@@ -441,11 +457,51 @@ def chercher(cle, c):
                 v["meme_que_actuelle"] = True
         etat = "pret"
     except Exception as ex:
-        etat, msg = "erreur", "recherche impossible pour l'instant (%s)" % (ex if isinstance(ex, (CTX["Erreur"], D().Erreur)) else type(ex).__name__)
-        log("%s : %s" % (cle, msg))
+        # lot « erreurs et mots » (G2) : le détail (nom d'outil, nom d'exception) va au journal, l'écran reçoit une phrase fixe
+        log("%s : recherche impossible pour l'instant (%s)" % (cle, ex if isinstance(ex, (CTX["Erreur"], D().Erreur)) else type(ex).__name__))
+        etat, msg = "erreur", "La recherche n'a pas abouti. Réessaie dans quelques minutes."
     with _VERROU:
         _RES[cle] = {"t": time.time(), "etat": etat, "versions": versions, "message": msg, "prive": prive}
         _EN_COURS.discard(cle)
+
+
+def titres_cible(c):
+    """Audit erreurs-optimisation E1 : titres connus du titre demandé (fiche, titre d'origine, titres alternatifs de Radarr/Sonarr)."""
+    m = {}
+    try:
+        m = dict(D().meta(c["genre"], c["tmdb"]) or {})
+    except Exception:
+        m = {}
+    t = c.get("titre") or {}
+    alt = list(m.get("alternes") or []) + [x.get("title") for x in (t.get("alternateTitles") or []) if isinstance(x, dict)] + [t.get("title"), t.get("originalTitle"), c.get("nom")]
+    m["alternes"] = [x for x in alt if x]
+    if c.get("annee"):   # l'année de Radarr/Sonarr fait foi
+        m["annee"] = c["annee"]
+    return m
+
+
+def _dp():
+    """Fonctions de comparaison de titre de dispo.py (le module réel si le contexte n'en fournit pas)."""
+    d = D()
+    if hasattr(d, "correspond") and hasattr(d, "titres_de"):
+        return d
+    import dispo
+    return dispo
+
+
+def meme_titre(nom, c, m=None):
+    """E1 : une version n'est proposée que si le nom désigne bien CE film ou CETTE série (titre ou titre alternatif en tête du nom),
+    et pour un épisode la bonne saison et le bon épisode. Dans le doute : non."""
+    m = m if m is not None else titres_cible(c)
+    if not _dp().titres_de(m):
+        return False
+    s, e = c.get("s") or 1, c.get("e") or 1
+    ok, kind = _dp().correspond(nom, m, c["genre"], s, e)
+    if not ok:
+        return False
+    if c["genre"] == "tv" and c.get("e") and kind != "episode":
+        return kind == "pack"
+    return True
 
 
 def _norm_nom(n):
@@ -484,6 +540,9 @@ def lister(genre, tmdb, s=None, e=None, rafraichir=False):
             frais = True if r["etat"] == "pret" else frais       # pas plus d'une recherche toutes les 5 min, même à la demande
         lance, limite, etalee = False, False, cle in _DIFFERE
         voulu = not frais and cle not in _EN_COURS and not etalee and not (r and r["etat"] == "pret" and not rafraichir and time.time() - r["t"] < TTL)
+        d_ = CTX.get("dispo")
+        if d_ is not None and getattr(getattr(d_, "_ESSAI", None), "oui", False):   # pwa-suite-20261224 (lot A) : requête d'essai : jamais de recherche
+            voulu = False
     if voulu:
         cout = voie(c)[1]
         f_ = sys.modules.get("foyer")
@@ -507,6 +566,8 @@ def lister(genre, tmdb, s=None, e=None, rafraichir=False):
         r = _RES.get(cle)
         en_cours = cle in _EN_COURS
     trouvees = [dict(v) for v in (r["versions"] if r else [])]
+    allegees = sum(1 for v in trouvees if v.get("source") == "light" or V.est_allegee(v.get("nom")))   # lot F (A1) : jamais proposées, comptées
+    trouvees = [v for v in trouvees if not (v.get("source") == "light" or V.est_allegee(v.get("nom")))]
     actuelles = c["actuelles"]
     tout = actuelles + [v for v in trouvees if not v.get("meme_que_actuelle")]
     for v in trouvees:
@@ -514,6 +575,10 @@ def lister(genre, tmdb, s=None, e=None, rafraichir=False):
             for a in actuelles:
                 a["cache"] = "local"
                 a.setdefault("seeders", v.get("seeders"))
+    if actuelles:   # pwa-suite-20261224 (lot D) : « Tu perds : … » face à ta version, avant tout « Prendre »
+        for v in trouvees:
+            if not v.get("meme_que_actuelle"):
+                v["perte"] = pertes.versions(actuelles[0], v, tmdb=tmdb if genre == "movie" else None)
     reco = V.recommander(tout)
     for v in tout:
         v["recommandee"] = v["id"] == reco
@@ -523,18 +588,48 @@ def lister(genre, tmdb, s=None, e=None, rafraichir=False):
     tickets = tickets_cible(cle)
     message = (r or {}).get("message") or ""
     if limite and not r:
-        message = "Trop de recherches cette heure-ci (limite des indexeurs) : réessaie dans quelques minutes. Les versions de la médiathèque restent affichées."
+        message = "Trop de recherches cette heure-ci : réessaie dans quelques minutes. Les versions de la médiathèque restent affichées."
     if etalee:
         message = MSG_ETALEE
     return {"ok": True, "cle": cle, "etat": etat, "titre": c["nom"], "annee": c["annee"], "dans_mediatheque": bool(c["arr_id"]),
             "saison": s, "episode": e, "pack_saison": genre == "tv" and not e,
-            "versions": V.trier(tout, "recommandee"), "nb": len(tout), "nb_cache": n_cache, "recommandee": reco,
+            "versions": [publique(v) for v in V.trier(tout, "recommandee")], "nb": len(tout), "allegees": allegees, "nb_cache": n_cache, "recommandee": reco,
             "maj": int(r["t"]) if r else None, "message": message, "etalee": bool(etalee), "garder": choix, "tickets": tickets,
             "regles": regles_txt(c), "explication": EXPLICATION}
 
 
-EXPLICATION = {"cache": "« Prête » : la version est déjà chez le débrideur, elle se lit tout de suite. « Pas prête » : elle n'y est pas ; la maison ne "
-                        "télécharge jamais une version absente du débrideur, elle ne peut donc ni être lue ni être prise pour l'instant.",
+SEUIL_RARE = 5
+
+
+def _age_txt(j):
+    j = int(j)
+    return "%d jour%s" % (j, "s" if j > 1 else "") if j < 45 else "%d mois" % round(j / 30.4) if j < 730 else "%d ans" % round(j / 365)
+
+
+def fiabilite(v):
+    """Lot I, n° 6 : au plus trois pastilles en mots (lexique_textes.js : FIABILITE) ; jamais de chiffre de partage."""
+    f = []
+    if v.get("cache") == "oui" and not v.get("actuelle"):
+        f.append({"k": "prete"})
+    if re.search(r"(?i)\b(repack|proper|rerip)\b", v.get("nom") or ""):
+        f.append({"k": "corrigee"})
+    if isinstance(v.get("age_j"), (int, float)) and v["age_j"] >= 0 and not v.get("actuelle"):
+        d = (datetime.date.today() - datetime.timedelta(days=int(v["age_j"]))).strftime("%d/%m/%Y")   # lot II (C3) : date exacte de parution
+        f.append({"k": "parue", "age": _age_txt(v["age_j"]), "date": d})
+    if isinstance(v.get("seeders"), int) and v["seeders"] < SEUIL_RARE and not v.get("actuelle"):
+        f.append({"k": "rare"})
+    return f[:3]
+
+
+def publique(v):
+    """Version telle qu'envoyée à la page : le nombre de sources n'en sort jamais (lot I) ; « rare » le remplace."""
+    d = {k: x for k, x in v.items() if k != "seeders"}
+    d["fiab"] = fiabilite(v)
+    return d
+
+
+EXPLICATION = {"cache": "« Prête » : la version est déjà prête au service de streaming, elle se lit tout de suite. « Pas prête » : elle n'y est pas ; la maison ne "
+                        "télécharge jamais une version qui n'est pas prête, elle ne peut donc ni être lue ni être prise pour l'instant.",
                "taille": "Plus le fichier est gros, plus l'image et le son sont proches du disque d'origine (un remux 4K pèse 50 à 90 Go).",
                "recommandee": "La version que la maison aurait choisie : prête, conforme à tes règles de langue, lisible par la box, la meilleure image puis le meilleur son.",
                "garder": "« Garder mon choix » : la recherche automatique de meilleure qualité ne remplacera plus cette version."}
@@ -608,17 +703,19 @@ def _version(cle, vid):
 def regarder(cle, vid, ou="telephone", confirmer=False, profil="parent", pour_box=False):
     lc = lire_cle(cle)
     if not lc:
-        return {"ok": False, "message": "requête invalide"}
+        return {"ok": False, "message": "Cette demande n'a pas été comprise."}
     genre, tmdb, s, e = lc
     if genre == "tv" and not e:
         return {"ok": False, "message": "Choisis d'abord un épisode : une version de saison se regarde épisode par épisode."}
     v, p = _version(cle, vid)
     if not v:
         return {"ok": False, "perime": True, "message": "Liste des versions périmée : rouvre « Choisir la version »."}
+    if v.get("source") == "light" or V.est_allegee(v.get("nom")):   # lot F (A1)
+        return {"ok": False, "message": "Version allégée : la maison lit toujours l'original."}
     if v["cache"] != "oui" or not p.get("hash"):
-        return {"ok": False, "message": "Cette version n'est pas prête chez le débrideur : elle ne peut pas être lue maintenant."}
+        return {"ok": False, "message": "Cette version n'est pas prête au service de streaming : elle ne peut pas être lue maintenant."}
     if not STREAM_TOKEN:
-        return {"ok": False, "message": "lecture en streaming non configurée"}
+        return {"ok": False, "cause": "lien", "message": "La lecture en streaming n'est pas disponible pour l'instant."}
     q = {"type": "movie" if genre == "movie" else "episode", "tmdb": tmdb, "hash": p["hash"], "kind": p["kind"]}
     if genre == "tv":
         q.update(s=s, e=e)
@@ -635,9 +732,11 @@ def regarder(cle, vid, ou="telephone", confirmer=False, profil="parent", pour_bo
             cx.close()
         except (OSError, ValueError) as ex:
             log("media-stream : %s" % type(ex).__name__)
-            return {"ok": False, "message": "service de streaming injoignable"}
+            return {"ok": False, "cause": "lien", "message": "Le service de lecture ne répond pas."}
     if not d.get("ok") or not str(d.get("url") or "").startswith("http"):
-        return {"ok": False, "message": d.get("erreur") or "le débrideur n'a pas rendu de lien pour cette version"}
+        if d.get("erreur"):
+            log("media-stream : refus (%s)" % str(d.get("erreur"))[:160])
+        return {"ok": False, "cause": "lien", "message": "Cette version ne se lit pas pour l'instant."}
     o = sys.modules.get("options")
     ident = secrets.token_urlsafe(18)
     with o._LOCK:
@@ -654,7 +753,7 @@ def regarder(cle, vid, ou="telephone", confirmer=False, profil="parent", pour_bo
 def lire_tv(url, v, confirmer):
     tv = sys.modules.get("tv")
     if not tv:
-        return {"ok": False, "message": "TV indisponible"}
+        return {"ok": False, "cause": "tv", "message": "La TV ne répond pas pour l'instant."}
     if _SIM["actif"]:
         return {"ok": True, "message": "Simulation : rien n'est envoyé à la télé.", "simulation": True}
     try:
@@ -666,25 +765,30 @@ def lire_tv(url, v, confirmer):
             time.sleep(1)
         tv.rpc("Player.Open", {"item": {"file": url}}, delai=10)
     except tv.Injoignable:
-        return {"ok": False, "message": "La box est éteinte ou injoignable."}
+        return {"ok": False, "cause": "tv", "message": "La lecture n'a pas démarré. La TV est peut-être éteinte."}
     except ValueError as x:
-        return {"ok": False, "message": "La box a refusé la lecture (%s)." % str(x)[:80]}
+        log("lecture refusée par la box : %s" % str(x)[:160])
+        return {"ok": False, "cause": "tv", "message": "La lecture n'a pas démarré. La TV est peut-être éteinte."}
     return {"ok": True, "message": "« %s » démarre sur la télé." % v["titre_court"]}
 
 
 def prendre(cle, vid, garder=True, confirme_disque=False, profil="parent", source="pwa"):
     lc = lire_cle(cle)
     if not lc:
-        return {"ok": False, "message": "requête invalide"}
+        return {"ok": False, "message": "Cette demande n'a pas été comprise."}
     genre, tmdb, s, e = lc
     v, p = _version(cle, vid)
     if not v:
         return {"ok": False, "perime": True, "message": "Liste des versions périmée : rouvre « Choisir la version »."}
+    if v.get("source") == "light" or V.est_allegee(v.get("nom")):   # lot F (A1) : défense en profondeur
+        return {"ok": False, "message": "Version allégée : la maison prend toujours l'original."}
     c = cible(genre, tmdb, s, e)
     if not c["arr_id"]:
         return {"ok": False, "message": "Ce titre n'est pas encore dans la médiathèque : demande-le d'abord, tu pourras choisir sa version ensuite."}
+    if not meme_titre(p.get("nom") or v.get("nom") or "", c):   # E1 : défense en profondeur à la prise
+        return {"ok": False, "message": "Cette version ne correspond pas à ce titre : elle n'est pas prise."}
     if v["cache"] != "oui":
-        return {"ok": False, "message": "Cette version n'est pas prête chez le débrideur : la maison ne peut pas la récupérer pour l'instant."}
+        return {"ok": False, "message": "Cette version n'est pas prête au service de streaming : la maison ne peut pas la récupérer pour l'instant."}
     if any(t["etat"] not in FINIS and t.get("action") == "prendre" for t in tickets_cible(cle)):
         return {"ok": False, "message": "Un changement de version est déjà en cours pour ce titre."}
     reels = [a for a in c["actuelles"] if a.get("provenance") == "H"]
@@ -692,9 +796,10 @@ def prendre(cle, vid, garder=True, confirme_disque=False, profil="parent", sourc
         go = sum(a["taille"] for a in reels)
         return {"ok": False, "confirmer_disque": True,
                 "message": "La version actuelle est un fichier réel sur le disque (%s). Quand la nouvelle sera arrivée et vérifiée, l'ancienne partira "
-                           "dans la corbeille de la médiathèque (gardée 30 jours, récupérable). Confirmer ?" % V.taille_txt(go)}
+                           "dans la corbeille de la médiathèque (gardée %s, récupérable). Confirmer ?" % (V.taille_txt(go), corbeille.phrase())}
     t = deposer({"action": "prendre", "cle": cle, "genre": genre, "tmdb": tmdb, "s": s, "e": e, "arr_id": c["arr_id"], "titre": c["nom"],
-                 "episode_ids": c["episode_ids"], "release": p["nom"], "guid": p["guid"], "indexerId": p["indexerId"], "hash": p["hash"],
+                 "episode_ids": c["episode_ids"], "release": p["nom"], "guid": masque.chaine(p["guid"]),   # lot D : {secret:?}, la station retrouve la clé par le nom de l'indexeur
+                  "indexerId": p["indexerId"], "hash": p["hash"],
                  "taille": p["taille"], "kind": p["kind"], "indexeur": v.get("indexeur") or "", "attendu": {"res": p["res"], "langues": p["langues"]}, "titre_court": v["titre_court"],
                  "garder": bool(garder), "confirme_disque": bool(confirme_disque), "source": source, "profil": profil,
                  "actuelles": [{"fichier_id": a.get("fichier_id"), "provenance": a.get("provenance"), "taille": a.get("taille"), "nom": a.get("nom")}
@@ -708,7 +813,7 @@ def prendre(cle, vid, garder=True, confirme_disque=False, profil="parent", sourc
 def garder_choix(cle, garder, source="pwa"):
     lc = lire_cle(cle)
     if not lc:
-        return {"ok": False, "message": "requête invalide"}
+        return {"ok": False, "message": "Cette demande n'a pas été comprise."}
     c = cible(*lc)
     k = cle_choix(c)
     if not k:
@@ -739,19 +844,21 @@ def verifier_cache(cle, vid):
     else:
         r = p.get("r_prowlarr")
         if not r or not r.get("downloadUrl"):
-            return {"ok": False, "message": "Vérification impossible pour cette release (pas de lien de l'indexeur)."}
+            return {"ok": False, "cause": "releve", "message": "Impossible de vérifier cette version pour l'instant."}
         try:
             h = D().hash_depuis_torrent(r)
         except Exception as ex:
-            return {"ok": False, "message": "Vérification impossible maintenant (%s)." % (ex if isinstance(ex, D().Erreur) else type(ex).__name__)}
+            log("vérifier %s : %s" % (cle, ex if isinstance(ex, D().Erreur) else type(ex).__name__))
+            return {"ok": False, "cause": "releve", "message": "Impossible de vérifier cette version pour l'instant."}
         p["hash"] = h
     try:
         pret = h in set(D().ad_prets([h]))
     except Exception as ex:
-        return {"ok": False, "message": "Débrideur injoignable (%s)." % type(ex).__name__}
+        log("vérifier %s : service de lecture injoignable (%s)" % (cle, type(ex).__name__))
+        return {"ok": False, "cause": "lien", "message": "Le service de lecture ne répond pas."}
     with _VERROU:
         v["cache"] = "oui" if pret else "non"
-    return {"ok": True, "cache": v["cache"], "message": "Prête : elle se lit tout de suite." if pret else "Pas prête chez le débrideur pour l'instant."}
+    return {"ok": True, "cache": v["cache"], "message": "Prête : elle se lit tout de suite." if pret else "Pas prête au service de streaming pour l'instant."}
 
 
 def prevenir(cle, vid, source="pwa"):
@@ -759,14 +866,14 @@ def prevenir(cle, vid, source="pwa"):
     if not v:
         return {"ok": False, "perime": True, "message": "Liste des versions périmée : rouvre « Choisir la version »."}
     if not p.get("hash"):
-        return {"ok": False, "message": "Cette release n'a pas d'empreinte connue : la station ne peut pas la surveiller."}
+        return {"ok": False, "message": "Cette version ne peut pas être surveillée."}
     with _VERROU:
         d = _lire_json(VEILLE, {})
         d[p["hash"]] = {"cle": cle, "titre_court": v["titre_court"], "release": p["nom"][:160], "depuis": int(time.time()), "essais": 0}
         if not _SIM["actif"]:
             _ecrire_json(VEILLE, d)
     journaliser("prevenir", cle, {"version": v["titre_court"], "release": p["nom"][:160], "source": source})
-    return {"ok": True, "message": "Surveillée : tu recevras une notification si elle arrive chez le débrideur (contrôle toutes les 6 h, pendant 14 jours)."}
+    return {"ok": True, "message": "Surveillée : tu recevras une notification si elle devient prête (contrôle toutes les 6 h, pendant 14 jours)."}
 
 
 def veilleur():
@@ -783,7 +890,7 @@ def veilleur():
                     x = d[h]
                     if h in prets:
                         if CTX.get("ntfy"):
-                            CTX["ntfy"]("Version prête", "%s : %s est maintenant chez le débrideur. Ouvre « Choisir la version »." % (x["cle"], x["titre_court"]), ["film_frames"])
+                            CTX["ntfy"]("Version prête", "%s : %s est maintenant prête. Ouvre « Choisir la version »." % (x["cle"], x["titre_court"]), ["film_frames"])
                         journaliser("prete", x["cle"], {"version": x["titre_court"]})
                         d.pop(h)
                     elif maintenant - x.get("depuis", 0) > 14 * 86400:
@@ -828,28 +935,28 @@ def route(h, meth, chemin):
         if meth == "GET" and act is None:
             q = _q(h)
             if q.get("profil") == "enfants" or (not api and h.profil_impose() == "enfants"):
-                h.envoyer(403, {"ok": False, "message": "Profil Enfants : le choix de version est réservé au profil Parent."})
+                h.envoyer(403, {"ok": False, "message": "Réservé aux profils adultes."})
                 return True
             genre = {"movie": "movie", "tv": "tv"}.get(q.get("type"))
             tmdb = _ent(q, "tmdb")
             s, e = _ent(q, "s"), _ent(q, "e")
             if not genre or not tmdb or (genre == "tv" and s is None):
-                h.envoyer(400, {"ok": False, "message": "paramètres : type=movie|tv, tmdb, s (et e) pour une série"})
+                h.envoyer(400, {"ok": False, "message": "Cette demande n'a pas été comprise."})
                 return True
             h.envoyer(200, lister(genre, tmdb, s, e or None, q.get("rafraichir") == "1"))
             return True
         if meth == "POST" and act in ROUTES_POST:
             if not api and not (h.headers.get("X-Requested-With") == "demandes" and "json" in h.headers.get("Content-Type", "") and h.origine_ok()):
-                h.envoyer(403, {"ok": False, "message": "requête refusée"})
+                h.envoyer(403, {"ok": False, "message": "Cette demande est refusée."})
                 return True
             c = h.corps_json() or {}
             profil = "enfants" if (c.get("profil") == "enfants" or (not api and h.profil_impose() == "enfants")) else "parent"
             if profil == "enfants":
-                h.envoyer(403, {"ok": False, "message": "Profil Enfants : le choix de version est réservé au profil Parent."})
+                h.envoyer(403, {"ok": False, "message": "Réservé aux profils adultes."})
                 return True
             cle, vid = str(c.get("cle") or ""), str(c.get("vid") or "")
             if not lire_cle(cle) or (act != "garder" and not re.fullmatch(r"[0-9a-f]{12}|f\d{1,9}", vid)):
-                h.envoyer(400, {"ok": False, "message": "requête invalide"})
+                h.envoyer(400, {"ok": False, "message": "Cette demande n'a pas été comprise."})
                 return True
             src = "tv" if api else "pwa"
             if act == "regarder":
@@ -868,5 +975,5 @@ def route(h, meth, chemin):
         h.envoyer(405, {"erreur": "méthode"})
     except Exception as ex:
         log("%s : %s" % (chemin, ex if isinstance(ex, CTX.get("Erreur", Exception)) else type(ex).__name__))
-        h.envoyer(502, {"ok": False, "message": "service indisponible pour l'instant"})
+        h.envoyer(502, {"ok": False, "cause": "station", "message": "La médiathèque ne répond pas. Elle redémarre peut-être."})
     return True

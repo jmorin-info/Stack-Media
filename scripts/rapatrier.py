@@ -61,6 +61,11 @@ Secrets lus dans secrets/*.env, jamais affichés ni passés en argument. Lancer 
 """
 import base64, ctypes, datetime, errno, fcntl, glob, hashlib, json, os, random, re, shutil, signal, socket, subprocess, sys, tempfile, time
 import http.client, urllib.error, urllib.parse, urllib.request
+try:                                                             # ia-autour-20261225 : la décision est DITE (journal de nuit), jamais devinée
+    sys.path.append('/srv/media-stack/scripts/intelligence'); import journal_ecrire as JE
+except Exception:                                                # le journal ne doit jamais empêcher la tâche de tourner
+    class JE:
+        decision = staticmethod(lambda *a, **k: False)
 
 # ---------------------------------------------------------------------------------------------------------------- réglages
 E = os.environ.get
@@ -1128,6 +1133,11 @@ def maj_registre(fn, evenement=None):
         for c in sorted(set(ancien) | set(reg)):
             if ancien.get(c) != reg.get(c):
                 historiser(reg[c] if c in reg else {"cle": c}, evenement or ((reg.get(c) or {}).get("etat") if c in reg else "retire"))
+                e = reg.get(c) or {}
+                if e.get("etat") == "sur_le_disque" and (ancien.get(c) or {}).get("etat") != "sur_le_disque" and (e.get("ids") or {}).get("tmdb_id"):
+                    JE.decision("rapatriement", "sur_disque", "demande", "tu as demandé à le garder sur le disque",
+                                "%s-%s" % ("film" if e.get("type") == "film" else "serie", e["ids"]["tmdb_id"]), titre=e.get("titre"),
+                                go=round((e.get("taille") or 0) / 1e9, 2), disque=True, saison=e["ids"].get("saison"), episode=e["ids"].get("episode"))
         return r
 
 
@@ -2096,7 +2106,7 @@ def retour_entree(entree, forcer_lien=False):
                 pass
             dst = corbeille(service, branche, sous_dossier_corbeille_chemin(entree["type"], local), os.path.basename(local))
             os.link(local_b, dst)                    # la copie existe désormais aussi dans la corbeille (même branche)
-            os.utime(dst, None)                      # date du jour : purge de la corbeille dans 30 jours comme les autres
+            os.utime(dst, None)                      # date du jour : purge de la corbeille dans 14 jours (30 avant le 25/12) comme les autres
             os.replace(tmp, local_b)                 # atomique : le chemin passe du fichier au lien, jamais vide
             fsync_dossier(os.path.dirname(local_b))
             coupure("retour_lien_remis")
@@ -2418,24 +2428,23 @@ def ajouter(spec, saison=None, origine="commande", raison=""):
 
 
 def notifier(titre, message, prio=3, tags="floppy_disk"):
+    """ia-autour-20261225 : envoi par le point commun lib_commun.ntfy (politique des notifications : « Sur le disque », « Garder sur le
+    disque », « Retour au streaming » vont au bilan du matin ou au journal, jamais sur le téléphone ; heures calmes ; essais sur media-essai).
+    Avant, un envoi direct sonnait le jour (audit du 25/12 : 24/12 à 15:48 et 22:56). Bibliothèque absente : rien n'est envoyé (journal)."""
     if not APPLIQUER:
         return
-    jeton, sujet = sec("NTFY_TOKEN"), sec("NTFY_TOPIC") or "media"
-    try:                                               # bilan-matin-20261223 : heures calmes -> sujet media-nuit (repris par le bilan du matin)
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        import nuit_calme
-        sujet = nuit_calme.sujet() or sujet
-    except Exception:
-        pass
+    jeton = sec("NTFY_TOKEN")
     if not jeton:
         return
     try:
-        req = urllib.request.Request("%s/%s" % (NTFY, sujet), data=message.encode(), headers={
-            "Authorization": "Bearer " + jeton, "Title": "=?UTF-8?B?" + base64.b64encode(titre.encode()).decode() + "?=",
-            "Priority": str(prio), "Tags": tags})
-        urllib.request.urlopen(req, timeout=20).read()
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import lib_commun
     except Exception as e:
-        log("ntfy : échec %s" % type(e).__name__)
+        log("ntfy : bibliothèque commune absente (%s), rien envoyé : %s" % (type(e).__name__, titre))
+        return
+    if not lib_commun.ntfy(titre, message, priorite=prio, tags=[t for t in tags.split(",") if t], url=NTFY.rstrip("/") + "/",
+                           timeout=20, jeton=jeton, regrouper=False):
+        log("ntfy : échec de l'envoi")
 
 
 def notifier_fin(t):

@@ -1,0 +1,10 @@
+[Unit]
+Description=Centre de notifications : journal par profil (rien n'est envoyé ; envoi seulement simulé) (ia-autour-20261225)
+Documentation=file:///srv/media-stack/plan/ia-autour-20261225/NOTIFICATIONS-DONNEES.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/intelligence/notifications.py --appliquer
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=2min

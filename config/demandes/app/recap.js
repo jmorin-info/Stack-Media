@@ -20,7 +20,7 @@ const CSS=`
 #recap .rc-barres i{flex:1;height:3px;border-radius:2px;background:rgba(242,238,230,.25);overflow:hidden}
 #recap .rc-barres i b{display:block;height:100%;width:100%;background:#F2EEE6;transform:scaleX(0);transform-origin:left center;will-change:transform}
 #recap .rc-haut{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 12px);left:12px;right:6px;display:flex;align-items:center;justify-content:space-between;z-index:6}
-#recap .rc-qui{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:rgba(242,238,230,.75)}
+#recap .rc-qui{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:rgba(242,238,230,.75)}
 #recap .rc-x,#recap .rc-son{width:44px;height:44px;border:0;background:none;color:#F2EEE6;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border-radius:50%}
 #recap .rc-x:focus-visible,#recap button:focus-visible{outline:2px solid #D4A54A;outline-offset:2px}
 #recap .rc-ecran{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:96px 28px calc(56px + env(safe-area-inset-bottom));box-sizing:border-box}
@@ -45,7 +45,7 @@ const CSS=`
 #recap ol.rc-top .t{font-size:clamp(18px,4.6vw,24px);font-weight:700;line-height:1.15;overflow-wrap:anywhere}
 #recap ol.rc-top small{display:block;font-size:14px;font-weight:500;color:rgba(242,238,230,.65);margin-top:2px}
 #recap .rc-affiche{width:min(46vw,220px);aspect-ratio:2/3;object-fit:cover;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.6);margin:0 0 22px}
-#recap .rc-recon{display:inline-block;margin-top:16px;font-size:13px;color:rgba(242,238,230,.7);border:1px solid rgba(242,238,230,.3);border-radius:999px;padding:5px 12px}
+#recap .rc-recon{display:inline-block;margin-top:16px;font-size:14px;color:rgba(242,238,230,.7);border:1px solid rgba(242,238,230,.3);border-radius:999px;padding:5px 12px}
 #recap .rc-bts{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
 #recap .rc-bts button{min-height:48px;border-radius:999px;border:0;padding:0 22px;font:inherit;font-weight:700;font-size:16px;cursor:pointer}
 #recap .rc-bts .rc-p{background:#D4A54A;color:#15100A}
@@ -83,7 +83,7 @@ function ecrans(d){
   const g=(d.genres||[])[0];if(g)E.push({h:`<p class="rc-sur rc-a">Ton genre</p><h2 class="rc-geant rc-z" style="font-size:clamp(52px,15vw,140px)">${esc(g.nom)}</h2><p class="rc-txt rc-a" style="animation-delay:.3s">${g.pct} % de ton temps${(d.genres[1]?", devant "+esc(d.genres[1].nom.toLowerCase()):"")}.</p>`});
   const r=(d.realisateurs||[])[0];if(r)E.push({h:`<p class="rc-sur rc-a">Ton réalisateur</p><h2 class="rc-grand rc-z">${esc(r.nom)}</h2><p class="rc-txt rc-a" style="animation-delay:.3s">${nb(r.heures)} h de ses films.</p>`});
   const a=(d.acteurs||[])[0];if(a)E.push({h:`<p class="rc-sur rc-a">L'acteur que tu as le plus vu</p><h2 class="rc-grand rc-z">${esc(a.nom)}</h2><p class="rc-txt rc-a" style="animation-delay:.3s">${nb(a.heures)} h à l'écran avec lui.</p>`});
-  const so=d.soiree;if(so)E.push({h:`<p class="rc-sur rc-a">Ta plus longue soirée</p><p class="rc-geant rc-z" style="font-size:clamp(56px,16vw,140px)">${esc(so.duree)}</p><p class="rc-txt rc-a" style="animation-delay:.3s">${esc(so.date_txt)}.</p><p class="rc-txt rc-a" style="animation-delay:.5s;font-size:15px">${esc((so.titres||[]).slice(0,4).join(" · "))}</p>`});
+  const so=d.soiree;if(so)E.push({h:`<p class="rc-sur rc-a">Ta plus longue soirée</p><p class="rc-geant rc-z" style="font-size:clamp(56px,16vw,140px)">${esc(so.duree)}</p><p class="rc-txt rc-a" style="animation-delay:.3s">${esc(so.date_txt)}.</p><p class="rc-txt rc-a" style="animation-delay:.5s;font-size:16px">${esc((so.titres||[]).slice(0,4).join(" · "))}</p>`});
   const m=d.mois_top;if(m)E.push({h:`<p class="rc-sur rc-a">Ton mois le plus cinéphile</p><h2 class="rc-geant rc-z" style="font-size:clamp(52px,15vw,140px)">${esc(m.libelle.split(" ")[0])}</h2><p class="rc-txt rc-a" style="animation-delay:.3s">${nb(m.heures)} h ce mois-là.</p>`});
   const rv=(d.revus||[])[0];if(rv)E.push({h:`<p class="rc-sur rc-a">Le film revu</p>${rv.poster?`<img class="rc-affiche rc-z" src="${esc(rv.poster)}" alt="">`:""}<h2 class="rc-grand rc-a">${esc(rv.titre)}</h2><p class="rc-txt rc-a" style="animation-delay:.3s">Vu ${rv.fois} fois en entier.</p>`});
   const ps=d.profil_spectateur;if(ps)E.push({h:`<p class="rc-sur rc-a">Ton profil de spectateur</p><h2 class="rc-grand rc-z">${esc(ps.titre)}</h2><p class="rc-txt rc-a" style="animation-delay:.3s">${esc(ps.texte)}</p>`});

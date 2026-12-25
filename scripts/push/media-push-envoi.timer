@@ -1,0 +1,10 @@
+[Unit]
+Description=Notifications de l'application sur le téléphone : passe d'envoi toutes les 2 minutes (push-20261225)
+
+[Timer]
+OnCalendar=*:0/2
+AccuracySec=10s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

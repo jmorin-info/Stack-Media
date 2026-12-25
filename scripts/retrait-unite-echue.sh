@@ -81,9 +81,21 @@ archiver "$U"
 [[ -n $PROG ]] && archiver "$PROG"
 printf '| `unites-echues/` | `%s` | retirée automatiquement le %s (dernier passage %s, résultat %s) ; copie : `%s` |\n' "$U.{timer,service}" "$(date '+%d/%m/%Y %H:%M')" "$der" "$res" "$SAUV" >> "$PILE/scripts/archives/2026-12-22-audit/LISEZMOI.md"
 CHEMINS+=(scripts/archives/2026-12-22-audit/LISEZMOI.md)
-systemctl daemon-reload; systemctl reset-failed "$U.service" "$U.timer" 2>/dev/null || true
+# coherence-20261225 : le rechargement de systemd est fait À LA FIN, et en différé quand l'unité de retrait s'archive elle-même : recharger
+# pendant qu'elle tourne lui retire ses réglages (TimeoutStartSec=3h -> délai par défaut, déjà dépassé) et systemd la tue (échec du 25/12 04:02).
+recharger() {
+  if [[ -n $PROG ]]; then
+    systemd-run --quiet --collect --on-active=90 --unit="retrait-recharge-$(date +%s)" /bin/sh -c \
+      "systemctl daemon-reload; systemctl reset-failed $U.service $U.timer $PROG.service $PROG.timer 2>/dev/null || true" \
+      || { log "rechargement différé impossible : rechargement immédiat"; systemctl daemon-reload; }
+    log "rechargement de systemd programmé dans 90 s (après la fin de $PROG)"
+  else
+    systemctl daemon-reload; systemctl reset-failed "$U.service" "$U.timer" 2>/dev/null || true
+  fi
+}
 if git -C "$PILE" commit -q -m "Retrait programmé de $U (minuterie à date fixe échue) : désactivée, retirée de /etc, archivée dans $ARCH_REL
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- "${CHEMINS[@]}" 2>&1; then log "commit fait"; else log "commit non fait (chemins laissés indexés)"; fi
 notifier "$U retirée" "Minuterie échue (dernier passage $der, résultat $res) : désactivée et archivée ($ARCH_REL). Retour : $PILE/scripts/retrait-unite-echue.sh --retour $U $SAUV" 2
 log "fait"
+recharger

@@ -12,26 +12,26 @@ const css=`
 #tv-pastille .pt{width:8px;height:8px;border-radius:50%;background:var(--dim)}#tv-pastille.lit .pt{background:var(--ok)}
 dialog#tv,dialog#aide{max-width:520px;width:calc(100% - 24px);border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--txt);padding:18px}
 dialog#tv::backdrop,dialog#aide::backdrop{background:#000a}
-#tv h3,#aide h3{margin:0 0 6px;font-size:1.1rem;padding-right:36px}
-.tv-etat{color:var(--dim);font-size:.9rem;margin:0 0 12px;min-height:1.2em}
+#tv h3,#aide h3{margin:0 0 6px;font-size:16px;padding-right:36px}
+.tv-etat{color:var(--dim);font-size:14px;margin:0 0 12px;min-height:1.2em}
 .tv-titre{font-weight:700;margin:0 0 4px}
 .tv-barre{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:6px 0 2px}.tv-barre i{display:block;height:100%;background:var(--accent)}
-.tv-temps{font-variant-numeric:tabular-nums;color:var(--dim);font-size:.8rem;display:flex;justify-content:space-between}
+.tv-temps{font-variant-numeric:tabular-nums;color:var(--dim);font-size:12px;display:flex;justify-content:space-between}
 .tv-cmd{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
-.tv-cmd button{min-height:52px;font-size:1.05rem}
-.tv-pistes{display:grid;gap:8px}.tv-pistes label{display:grid;gap:4px;font-size:.85rem;color:var(--dim)}
+.tv-cmd button{min-height:52px;font-size:16px}
+.tv-pistes{display:grid;gap:8px}.tv-pistes label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
 .tv-pistes select{min-height:44px;width:100%}
 .aide-onglets{display:flex;gap:6px;margin:4px 0 12px}.aide-onglets button{flex:1;min-height:40px;border-radius:999px}
 .aide-onglets button[aria-pressed="true"]{background:var(--txt);color:var(--bg)}
 .pas{counter-reset:p;list-style:none;padding:0;margin:0;display:grid;gap:10px}
 .pas li{counter-increment:p;display:grid;grid-template-columns:32px 1fr;gap:10px;align-items:start}
 .pas li::before{content:counter(p);width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800}
-.pas b{display:block}.pas span{color:var(--dim);font-size:.88rem}
+.pas b{display:block}.pas span{color:var(--dim);font-size:14px}
 .nv{border-top:1px solid var(--line);padding:10px 0}.nv:first-child{border-top:0}
-.nv h4{margin:0 0 2px;font-size:.98rem}.nv time{color:var(--dim);font-size:.78rem}.nv p{margin:4px 0 0;font-size:.9rem}
-.nv .ou{color:var(--dim);font-size:.8rem}
-#aide-bandeau{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--card2);border:1px solid var(--accent);border-radius:12px;padding:8px 12px;margin:10px 0 0;font-size:.88rem}
-#aide-bandeau button{min-height:36px}
+.nv h4{margin:0 0 2px;font-size:16px}.nv time{color:var(--dim);font-size:12px}.nv p{margin:4px 0 0;font-size:14px}
+.nv .ou{color:var(--dim);font-size:12px}
+#aide-bandeau{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--card2);border:1px solid var(--accent);border-radius:12px;padding:8px 12px;margin:10px 0 0;font-size:14px}
+#aide-bandeau button{min-height:44px;min-width:44px}
 `;
 const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 const stock={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -46,6 +46,7 @@ async function lireTV(o,s,e,b){
   if(b)b.disabled=true;
   const corps={action:"lire",type:o.type,tmdb:o.tmdb,profil,titre:o.titre||o.title||"",annee:o.annee||o.year||""};
   if(o.type==="tv"){corps.s=s;corps.e=e}
+  if(o.type==="movie"&&o.version)corps.version=o.version;   /* pwa-suite-20261224 (lot E) : version gardée à côté */
   let d=await tvPost(corps);
   if(d.confirmer){if(await confirmerPage(d.message)){corps.confirmer=1;d=await tvPost(corps)}else{if(b)b.disabled=false;return}}
   msg(d.message||(d.ok?"Lancé sur la télé.":"Pas lancé."));
@@ -65,7 +66,7 @@ function decorerFiche(){
     const ok=el.querySelector('[data-o="regarder"]')||/Dans ta médiathèque/.test(el.textContent);
     if(!ok)return;
     const b=document.createElement("button");b.type="button";b.className="tv-bt tv-lire";b.innerHTML=ic("tv")+" Lire sur la TV";
-    b.title="Lance le film sur la télé du salon (Kodi), là où tu t'étais arrêté";b.onclick=()=>lireTV(FO,null,null,b);
+    b.title="Lance le film sur la TV du salon, là où tu t'étais arrêté";b.onclick=()=>lireTV(FO,null,null,b);
     const ch=el.querySelector(".choix");
     if(ch&&/Dans ta médiathèque/.test(ch.textContent))ch.insertAdjacentElement("beforebegin",b);   // lot 6 (22/12) : titre chez toi = la télé d'abord, visible sans défiler
     else (ch||el).insertAdjacentElement(ch?"afterend":"afterbegin",b);
@@ -95,9 +96,10 @@ function rendreTV(d){
   ETAT=d;pastille.classList.toggle("lit",!!(d&&d.lecture));
   absence(d);
   if(d&&d.absente){C.innerHTML=`<p class="tv-etat">${esc(d.message)}</p>${boutonReveil(d)}`;return}
-  if(!d||!d.joignable){C.innerHTML=`<p class="tv-etat">${esc((d&&d.message)||"La box ne répond pas.")}</p>`;return}
+  const levee=d&&typeof d.pause_levee==="number"?`<p class="detail">Pause d'absence levée à ${new Date(d.pause_levee*1000).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}.</p><button type="button" data-box-pause style="min-height:44px">Remettre en pause</button>`:"";
+  if(!d||!d.joignable){C.innerHTML=`<p class="tv-etat">${esc((d&&d.message)||"La box ne répond pas.")}</p>${levee}`;return}
   const L=d.lecture;
-  if(!L){C.innerHTML=`<p class="tv-etat">Rien en lecture sur la télé${d.profil_kodi?` (profil Kodi : ${esc(d.profil_kodi)})`:""}.</p><p class="detail">Ouvre une fiche et appuie sur « Lire sur la TV ».</p>`;return}
+  if(!L){C.innerHTML=`<p class="tv-etat">Rien en lecture sur la télé${d.profil_kodi?` (profil de la box : ${esc(d.profil_kodi)})`:""}.</p><p class="detail">Ouvre une fiche et appuie sur « Lire sur la TV ».</p>${levee}`;return}
   const pc=L.duree?Math.min(100,L.position*100/L.duree):0;
   const opt=(arr,cur,off)=>(off?`<option value="off" ${cur==null?"selected":""}>Désactivés</option>`:"")+arr.map(a=>`<option value="${a.index}" ${a.index===cur?"selected":""}>${esc(a.nom)}</option>`).join("");
   C.innerHTML=`<p class="tv-titre">${esc(L.titre||"Lecture en cours")}</p>
@@ -133,7 +135,7 @@ D.addEventListener("change",async ev=>{
 let ABS=null;
 function boutonReveil(d){
   const h=d&&d.reveil_demande?new Date(d.reveil_demande*1000).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):"";
-  return h?`<p class="detail">Réveil demandé à ${h} : la station s'en occupe.</p>`
+  return h?`<p class="detail">Pause levée à ${h} : le lecteur de salon reprend ses tâches dans les prochaines minutes.</p><button type="button" data-box-annuler style="min-height:44px">Annuler : laisser en pause</button>`
     :`<button type="button" class="prim" data-box-reveil style="min-height:44px">${ic("house","g")} Je suis rentré : réveiller la box</button>`;
 }
 function absence(d){
@@ -146,14 +148,31 @@ function absence(d){
   /* pwa-suite-20261224 (vitrine) : par défaut une simple pastille ; la carte complète seulement après une tentative vers la box */
   c.classList.toggle("box-pastille",!TENTE);
   c.innerHTML=TENTE?`<h4>${ic("house","l")} À ton retour</h4><p class="n">${esc(d.message)}</p>${boutonReveil(d)}`
-    :`<span>${ic("house")} Box en pause pendant ton absence</span>${d.reveil_demande?`<small>Réveil demandé</small>`:`<button type="button" data-box-reveil>Réveiller</button>`}`;
+    :`<span>${ic("house")} Box en pause pendant ton absence</span>${d.reveil_demande?`<small>Pause levée à ${new Date(d.reveil_demande*1000).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</small><button type="button" data-box-annuler>Annuler</button>`:`<button type="button" data-box-reveil>Réveiller</button>`}`;
 }
 let TENTE=false;
 document.addEventListener("click",async ev=>{
   const r=ev.target.closest("[data-box-reveil]");
-  if(r){r.disabled=true;const d=await fetch("/w/box/reveil",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Requested-With":"demandes"},body:"{}"})
-      .then(x=>x.json()).catch(()=>({ok:false,message:"La station ne répond pas : réessaie dans un moment."}));
-    msg(d.message||"C'est noté.");r.disabled=false;if(ABS){ABS.reveil_demande=d.reveil_demande||ABS.reveil_demande;absence(ABS);if(D.open)rendreTV(ABS)}return}
+  const pa=ev.target.closest("[data-box-pause]");
+  if(pa){if(!window.confirmerFeuille||!await window.confirmerFeuille("Remettre en pause ?","Le lecteur de salon arrête ses tâches et la lecture sur la TV jusqu'à ton retour.","Remettre en pause"))return;
+    pa.disabled=true;const d=await fetch("/w/box/reveil",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Requested-With":"demandes"},body:JSON.stringify({pause:true})})
+      .then(x=>x.json()).catch(()=>({ok:false,message:"La médiathèque ne répond pas. Elle redémarre peut-être."}));
+    msg((d&&d.message)||"");if(!(d&&d.ok))pa.disabled=false;return}
+  const an=ev.target.closest("[data-box-annuler]");
+  if(an){an.disabled=true;const d=await fetch("/w/box/reveil",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Requested-With":"demandes"},body:JSON.stringify({annuler:true})})
+      .then(x=>x.json()).catch(()=>({ok:false,message:"La médiathèque ne répond pas. Elle redémarre peut-être."}));
+    msg((d&&d.message)||"");an.disabled=false;if(d&&d.ok&&ABS){ABS.reveil_demande=null;absence(ABS);if(D.open)rendreTV(ABS)}return}
+  if(r){r.disabled=true;
+    /* garde du 26/12 : deux temps. Le premier envoi ne lève rien : il rend un jeton ; la feuille « Tu es rentré ? » demande l'accord ; le second envoi confirme. */
+    const env=c=>fetch("/w/box/reveil",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Requested-With":"demandes"},body:JSON.stringify(c)})
+      .then(x=>x.json()).catch(()=>({ok:false,message:"La médiathèque ne répond pas. Elle redémarre peut-être."}));
+    let d=await env({});
+    if(d&&d.confirmer===true&&typeof d.jeton==="string"){
+      const t0=Date.now(),oui=window.confirmerFeuille?await window.confirmerFeuille(d.titre||"Tu es rentré ?",d.message||"",d.bouton||"Oui, lever la pause"):false;
+      if(!oui){r.disabled=false;return}
+      if(Date.now()-t0<1100)await new Promise(z=>setTimeout(z,1100-(Date.now()-t0)));
+      d=await env({confirme:true,jeton:d.jeton})}
+    msg((d&&d.message)||"C'est noté.");r.disabled=false;if(ABS){ABS.reveil_demande=d.reveil_demande||ABS.reveil_demande;absence(ABS);if(D.open)rendreTV(ABS)}return}
   if(!ABS)return;
   const b=ev.target.closest('.tv-bt, #d-une-tv, #d-principal .d-pr-bt, [data-tv-ep], [data-a="tvb"]');
   if(b&&(b.matches(".tv-bt, #d-une-tv, [data-tv-ep], [data-a=tvb]")||/sur la TV/i.test(b.textContent))){ev.preventDefault();ev.stopImmediatePropagation();msg("Box en pause pendant ton absence : la lecture sur la box reprendra à ton retour.");if(!TENTE){TENTE=true;absence(ABS)}}
@@ -193,15 +212,24 @@ if(haut){const a=document.createElement("button");a.type="button";a.className="l
 /* V1-06 : bandeau discret quand le quota horaire d'un indexeur est atteint (vérifié au chargement puis toutes les 5 min, page visible) */
 async function quota(){
   if(document.visibilityState==="visible"){try{const d=await j("/w/quota");let b=document.getElementById("quota-bandeau");
-    if(d&&d.message){if(!b){const m=document.querySelector("main");if(m){m.insertAdjacentHTML("afterbegin",'<div id="quota-bandeau" role="status" style="background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:10px 0 0;font-size:.86rem;color:var(--dim)"></div>');b=document.getElementById("quota-bandeau")}}if(b)b.innerHTML=ic("hourglass","l")+" "+esc(d.message)}
+    if(d&&d.message){if(!b){const m=document.querySelector("main");if(m){m.insertAdjacentHTML("afterbegin",'<div id="quota-bandeau" role="status" style="background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:10px 0 0;font-size:14px;color:var(--dim)"></div>');b=document.getElementById("quota-bandeau")}}if(b)b.innerHTML=ic("hourglass","l")+" "+esc(d.message)}
     else if(b)b.remove()}catch(e){}}
   setTimeout(quota,300000);
 }
 setTimeout(quota,1500);
 /* bandeau « Nouveautés » une seule fois par nouvelle entrée ; « Premiers pas » ouvert d'office à la toute première visite */
 (async()=>{
-  if(!stock.get("aide-vue")){stock.set("aide-vue","1");setTimeout(()=>window.ouvrirAide("pas"),800);return}
+  /* lot « erreurs et mots » (V1) : rien ne s'ouvre sans geste. Au premier passage, l'aide est PROPOSÉE par une ligne, et seulement
+     quand la page a ses données (jamais par-dessus « Pas de connexion à la maison »). */
+  const premier=!stock.get("aide-vue");
   let d;try{d=await j("/w/nouveautes")}catch(e){return}
+  if(premier){
+    const m=document.querySelector("main");if(!m||document.body.classList.contains("sans-donnees"))return;
+    m.insertAdjacentHTML("afterbegin",`<div id="aide-bandeau" role="status"><span>Première fois ici ? Deux minutes pour voir comment faire.</span><span><button type="button" id="bd-voir">Voir</button> <button type="button" id="bd-ok" aria-label="Masquer">${ic("x")}</button></span></div>`);
+    const fin=()=>{stock.set("aide-vue","1");const b=document.getElementById("aide-bandeau");if(b)b.remove()};
+    document.getElementById("bd-voir").onclick=()=>{fin();ouvrirAide("pas")};
+    document.getElementById("bd-ok").onclick=fin;
+    return}
   const x=(d.entrees||[])[0];if(!x||stock.get("nouveautes-vues")===(x.id||x.date||""))return;
   const m=document.querySelector("main");if(!m)return;
   m.insertAdjacentHTML("afterbegin",`<div id="aide-bandeau" role="status"><span>Nouveau : ${esc(x.titre||"")}</span><span><button type="button" id="bd-voir">Voir</button> <button type="button" id="bd-ok" aria-label="Masquer">${ic("x")}</button></span></div>`);
