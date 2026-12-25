@@ -143,8 +143,12 @@ function absence(d){
   if(!c){c=document.createElement("section");c.id="box-retour";c.className="opt";c.setAttribute("aria-label","À ton retour");
     const ac=document.getElementById("vue-accueil");
     (ac||document.querySelector("main")||document.body).prepend(c)}
-  c.innerHTML=`<h4>${ic("house","l")} À ton retour</h4><p class="n">${esc(d.message)}</p>${boutonReveil(d)}`;
+  /* pwa-suite-20261224 (vitrine) : par défaut une simple pastille ; la carte complète seulement après une tentative vers la box */
+  c.classList.toggle("box-pastille",!TENTE);
+  c.innerHTML=TENTE?`<h4>${ic("house","l")} À ton retour</h4><p class="n">${esc(d.message)}</p>${boutonReveil(d)}`
+    :`<span>${ic("house")} Box en pause pendant ton absence</span>${d.reveil_demande?`<small>Réveil demandé</small>`:`<button type="button" data-box-reveil>Réveiller</button>`}`;
 }
+let TENTE=false;
 document.addEventListener("click",async ev=>{
   const r=ev.target.closest("[data-box-reveil]");
   if(r){r.disabled=true;const d=await fetch("/w/box/reveil",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Requested-With":"demandes"},body:"{}"})
@@ -152,9 +156,12 @@ document.addEventListener("click",async ev=>{
     msg(d.message||"C'est noté.");r.disabled=false;if(ABS){ABS.reveil_demande=d.reveil_demande||ABS.reveil_demande;absence(ABS);if(D.open)rendreTV(ABS)}return}
   if(!ABS)return;
   const b=ev.target.closest('.tv-bt, #d-une-tv, #d-principal .d-pr-bt, [data-tv-ep], [data-a="tvb"]');
-  if(b&&(b.matches(".tv-bt, #d-une-tv, [data-tv-ep], [data-a=tvb]")||/sur la TV/i.test(b.textContent))){ev.preventDefault();ev.stopImmediatePropagation();msg("Box en pause pendant ton absence : la lecture sur la box reprendra à ton retour.")}
+  if(b&&(b.matches(".tv-bt, #d-une-tv, [data-tv-ep], [data-a=tvb]")||/sur la TV/i.test(b.textContent))){ev.preventDefault();ev.stopImmediatePropagation();msg("Box en pause pendant ton absence : la lecture sur la box reprendra à ton retour.");if(!TENTE){TENTE=true;absence(ABS)}}
 },true);
-document.head.insertAdjacentHTML("beforeend",`<style>body.box-absente .tv-bt,body.box-absente #d-une-tv,body.box-absente #d-principal .d-pr-bt:has(use[href="#i-tv"]){opacity:.45}#box-retour{margin:12px 16px}</style>`);
+document.head.insertAdjacentHTML("beforeend",`<style>body.box-absente .tv-bt,body.box-absente #d-une-tv,body.box-absente #d-principal .d-pr-bt:has(use[href="#i-tv"]){opacity:.45}#box-retour{margin:12px 16px}
+#box-retour.box-pastille{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:4px 6px 4px 14px;border-radius:999px;background:var(--s1);border:1px solid var(--s3);font-size:14px;color:var(--t2)}
+#box-retour.box-pastille span{display:flex;align-items:center;gap:8px}#box-retour.box-pastille small{padding:0 10px;color:var(--t3)}
+#box-retour.box-pastille button{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--s3);background:var(--s2);color:var(--t1);font:inherit;font-size:14px}</style>`);
 /* état discret de la pastille (box qui lit), toutes les 60 s seulement quand la page est visible */
 async function sonde(){if(document.visibilityState==="visible"&&!D.open){try{const d=await j("/w/tv/etat");pastille.classList.toggle("lit",!!(d&&d.lecture));absence(d)}catch(e){}}setTimeout(sonde,60000)}
 setTimeout(sonde,1500);

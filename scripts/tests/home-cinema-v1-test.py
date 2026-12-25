@@ -41,7 +41,8 @@ class FauxGitHub(BaseHTTPRequestHandler):
         GHE["appels"] += 1
         if not GHE["repond"]:
             self.send_response(503); self.end_headers(); return
-        d = GHE["avdv"] if "/repos/avdvplus/Builds/releases" in self.path else GHE["ce"] if "/repos/CoreELEC/CoreELEC/releases" in self.path else None
+        d = GHE["avdv"] if "/repos/avdvplus/Builds/releases" in self.path else GHE["ce"] if "/repos/CoreELEC/CoreELEC/releases" in self.path else \
+            GHE.get("cpm") if "/repos/cpm-code-2025/xbmc/releases" in self.path else None      # cpm-code/xbmc : 404 (dépôt sans version)
         if d is None or self.headers.get("Authorization"):
             self.send_response(404); self.end_headers(); return
         b = json.dumps(d).encode()
@@ -136,9 +137,10 @@ verifier("profil absent : erreur", H.verifier_profil(TMP + "/absent.json")[0] !=
 import re as _re  # noqa: E402
 lecteurs = [p for p in subprocess.run(["grep", "-rl", "--include=*.py", "--include=*.sh", "--include=*.js", "chaine-decodage", PILE + "/scripts", PILE + "/config/demandes/app"], capture_output=True, text=True).stdout.split()
             if "/tests/" not in p and not p.endswith(".md")]
+# chaine-image-20261225 : dv-cm.py (fiche « ce que ta chaîne en fait »), reglages-dv-box.py (écarts au profil), superviseur et page : affichage seulement.
 # home-cinema-v2-20261224 : B-7 lit la seule clé « secours_sans_dts » (règle de secours endormie) dans qualite_lib.py, pistes-audio.py ne passe
 # que par lui ; l'interrupteur livré doit rester coupé. publier-github.sh ne le lit pas : il l'exclut de la publication.
-verifier("lu pour l'affichage seulement (sauf l'interrupteur B-7, coupé)", all(_re.search(r"((home-cinema-releve|qualite/qualite_lib|pistes-audio)\.py|publier-github\.sh)$", p) for p in lecteurs)
+verifier("lu pour l'affichage seulement (sauf l'interrupteur B-7, coupé)", all(_re.search(r"((home-cinema-releve|qualite/qualite_lib|pistes-audio|intelligence/superviseur|demandes/app/homecinema|qualite/dv-cm|reglages-dv-box)\.py|publier-github\.sh)$", p) for p in lecteurs)
          and (d.get("secours_sans_dts") or {}).get("actif") is False, lecteurs)
 
 # ------------------------------------------------------------------ A-12
@@ -146,12 +148,14 @@ print("== A-12 veille des firmwares de la box")
 rel = lambda tag, date, pre=False, draft=False: {"tag_name": tag, "name": tag, "published_at": date + "T10:00:00Z", "prerelease": pre, "draft": draft}
 GHE["avdv"] = [rel("avdvplus_R10", "2026-09-06"), rel("avdvplus_R9", "2026-03-23")]
 GHE["ce"] = [rel("22.0-Piers_rc2", "2026-11-10", True), rel("21.3-Omega", "2025-11-04")]
+GHE["cpm"] = [rel("CoreELEC-Amlogic-ng.arm-21.3-Omega_20251227120000.A15-HEVC", "2025-12-27", True),
+              rel("CoreELEC-Amlogic-ng.arm-21.2-Omega_20250302082815.A14", "2025-03-02")]
 ENV = []
 envoyer = lambda t, c: ENV.append((t, c)) or True
 J1 = time.mktime((2026, 12, 24, 9, 0, 0, 0, 0, -1))
 n0 = GHE["appels"]
 V.passage(False, J1, envoyer)
-verifier("--simuler : 2 requêtes, rien écrit, rien envoyé", GHE["appels"] - n0 == 2 and not os.path.exists(os.environ["VEILLE_FIRMWARE_ETAT"]) and not ENV)
+verifier("--simuler : 4 requêtes (avdvplus, CoreELEC, 2 dépôts cpm), rien écrit, rien envoyé", GHE["appels"] - n0 == 4 and not os.path.exists(os.environ["VEILLE_FIRMWARE_ETAT"]) and not ENV)
 V.passage(True, J1, envoyer)
 e = json.load(open(os.environ["VEILLE_FIRMWARE_ETAT"]))
 verifier("R10 et RC2 seulement : aucune annonce", not ENV and e["annoncees"] == [] and e["jour"] == "2026-12-24", e)
@@ -179,8 +183,21 @@ V.passage(True, J2 + 5 * 86400, lambda t, c: False)
 verifier("envoi en échec : non mémorisé", "avdvplus_R12" not in json.load(open(os.environ["VEILLE_FIRMWARE_ETAT"]))["annoncees"])
 V.passage(True, J2 + 6 * 86400, envoyer)
 verifier("... retenté le lendemain", len(ENV) == 3 and ENV[2][0].endswith("R12"))
+print("== P-1 (chaine-image-20261225) : cpm")
+lc0 = len(ENV)
+V.passage(True, J2 + 7 * 86400, envoyer)
+verifier("cpm : A15 connue jamais annoncée ; dépôt cpm-code illisible sans échec", len(ENV) == lc0)
+GHE["cpm"].insert(0, rel("CoreELEC-Amlogic-ng.arm-21.3-Omega_20270110000000.A16", "2027-01-10"))
+V.passage(True, J2 + 8 * 86400, envoyer)
+verifier("cpm : nouvelle version après A15 annoncée une fois, « rien n'est installé »", len(ENV) == lc0 + 1 and ENV[-1][0].startswith("Box : nouvelle version cpm")
+         and "rien n'est installé" in ENV[-1][1] and "A15" not in ENV[-1][0], ENV[-1:])
+V.passage(True, J2 + 9 * 86400, envoyer)
+verifier("cpm : pas répétée", len(ENV) == lc0 + 1)
+_l = json.load(open(os.environ["VEILLE_FIRMWARE_ETAT"]))["lignes"]
+verifier("ligne de bilan cpm + dépôt illisible", any(l.startswith("cpm : dernière version") for l in _l) and any("cpm-code/xbmc" in l for l in _l), _l)
+ENV[lc0:] = []
 GHE["repond"] = False; n0 = GHE["appels"]
-V.passage(True, J2 + 7 * 86400, envoyer); V.passage(True, J2 + 7 * 86400 + 600, envoyer)
+V.passage(True, J2 + 10 * 86400, envoyer); V.passage(True, J2 + 10 * 86400 + 600, envoyer)
 verifier("GitHub en panne : une seule tentative ce jour-là, rien envoyé", GHE["appels"] - n0 == 1 and len(ENV) == 3)
 GHE["repond"] = True
 out = subprocess.run([sys.executable, "-I", PILE + "/scripts/veille-firmware-box.py", "--simuler"], capture_output=True, text=True, timeout=60,

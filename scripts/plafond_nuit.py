@@ -7,6 +7,8 @@ series-montee) garde ses propres limites ; ce module borne en plus le TOTAL de l
   - compteur partagé : config/qualite/plafond-nuit-etat.json (une nuit = 12:00 -> 12:00, comme qualite_lib.debut_nuit), écrit sous flock.
 API (deux appels par point d'envoi, juste avant et juste après le POST /release) :
   ok, raison = autoriser(file, genre, go=0, classe=None)   genre « film » ou « saison » (une saison ou des épisodes d'une même saison)
+                                                          ou « episode » (coherence-20261225, constat 13 : un épisode seul, ex. « préparer
+                                                          la suite » : compté à part, en Go seulement, jamais comme une saison)
   noter(file, genre, go=0, titre="", classe=None)           après un envoi réussi
 Priorité quand le plafond approche (classe d'une file : config « classes », ou paramètre classe) :
   manuel (demandé à la main par jmorin) > defaut (corrections : incomplet, langue, fichier abîmé) > qualite (montées de qualité).
@@ -24,7 +26,7 @@ ETAT_REEL = PILE + "/config/qualite/plafond-nuit-etat.json"
 DEFAUT = {
     "films": 8, "saisons": 3, "go": 400,
     "manuel_bloque": False,
-    "go_estime": {"film": 25, "saison": 30},
+    "go_estime": {"film": 25, "saison": 30, "episode": 3},
     "reserve": {"manuel": {"films": 1, "saisons": 1, "go": 60}, "defaut": {"films": 2, "saisons": 1, "go": 80}},
     "classes": {"ameliorer": "manuel", "repli-demandes": "manuel", "remplacements-langue": "defaut", "repli-series": "defaut",
                 "file-remux": "qualite", "qualite-audit": "qualite", "son-animation": "qualite", "series-montee": "qualite",
@@ -142,10 +144,10 @@ def _cle_saison(e):
 
 def totaux(d):
     """Une saison = un titre « Série Snn » distinct (plusieurs épisodes d'une même saison comptent pour une saison)."""
-    t = {"films": 0, "saisons": 0, "go": 0.0, "par_file": {}, "par_classe": {}}
+    t = {"films": 0, "saisons": 0, "episodes": 0, "go": 0.0, "par_file": {}, "par_classe": {}}
     vues = set()
     for e in d.get("envois", []):
-        k = "films" if e.get("genre") == "film" else "saisons"
+        k = {"film": "films", "episode": "episodes"}.get(e.get("genre"), "saisons")
         if k == "saisons":
             c = _cle_saison(e)
             if c and c in vues:
@@ -156,7 +158,7 @@ def totaux(d):
         t[k] += 1
         t["go"] += float(e.get("go") or 0)
         for cle, nom in (("par_file", e.get("file")), ("par_classe", e.get("classe"))):
-            x = t[cle].setdefault(nom or "?", {"films": 0, "saisons": 0, "go": 0.0})
+            x = t[cle].setdefault(nom or "?", {"films": 0, "saisons": 0, "episodes": 0, "go": 0.0})
             x[k] += 1
             x["go"] = round(x["go"] + float(e.get("go") or 0), 1)
     t["go"] = round(t["go"], 1)
@@ -180,6 +182,10 @@ def _decider(d, genre, go, classe, r, titre=""):
     if classe == "manuel" and not r["manuel_bloque"]:
         return True, ""
     lim = limites(classe, r)
+    if genre == "episode":                       # un épisode seul : en Go seulement, ne consomme ni film ni saison
+        if t["go"] + go > lim["go"] + 1e-9:
+            return False, "plafond commun de la nuit : %.0f Go + %.0f Go dépasserait %.0f Go (classe %s)" % (t["go"], go, lim["go"], classe)
+        return True, ""
     deja = k == "saisons" and titre and any(e.get("genre") != "film" and _cle_saison(e) == titre.strip().lower() for e in d.get("envois", []))
     if not deja and t[k] + 1 > lim[k]:
         return False, "plafond commun de la nuit : %d %s sur %d (classe %s)" % (t[k], "film(s)" if k == "films" else "saison(s)", lim[k], classe)
@@ -236,7 +242,7 @@ def etat_nuit(t=None, chemin=None):
 def ligne_bilan(t=None, chemin=None):
     """« Cette nuit : N remplacements, X Go » (+ plafond atteint) ; None si rien envoyé ni refusé."""
     e = etat_nuit(t, chemin)
-    n = e["films"] + e["saisons"]
+    n = e["films"] + e["saisons"] + e.get("episodes", 0)
     if not n and not e["atteint"]:
         return None
     det = []
@@ -244,6 +250,8 @@ def ligne_bilan(t=None, chemin=None):
         det.append("%d film%s" % (e["films"], "s" if e["films"] > 1 else ""))
     if e["saisons"]:
         det.append("%d saison%s" % (e["saisons"], "s" if e["saisons"] > 1 else ""))
+    if e.get("episodes"):
+        det.append("%d épisode%s seul%s" % (e["episodes"], "s" if e["episodes"] > 1 else "", "s" if e["episodes"] > 1 else ""))
     s = "Cette nuit : %d remplacement%s, %.0f Go" % (n, "s" if n > 1 else "", e["go"])
     if det:
         s += " (" + ", ".join(det) + ")"

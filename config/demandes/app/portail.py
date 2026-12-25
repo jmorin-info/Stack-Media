@@ -241,7 +241,13 @@ def badges_tech_film(t):
     mi = f.get("mediaInfo") or {}
     q = ((f.get("quality") or {}).get("quality") or {})
     nom = " ".join(x for x in (f.get("sceneName"), f.get("relativePath"), f.get("originalFilePath")) if x)
-    return tech(q.get("resolution") or 0, mi.get("resolution") or "", mi.get("videoDynamicRangeType") or "", mi.get("audioCodec") or "", nom)
+    b = tech(q.get("resolution") or 0, mi.get("resolution") or "", mi.get("videoDynamicRangeType") or "", mi.get("audioCodec") or "", nom)
+    # pwa-suite-20261224 (cohérence, constat 2) : le badge de son suit la piste réellement servie (son_lib), comme la feuille et la une
+    sl = sys.modules.get("son_lib")
+    sb = sl.badge(t.get("tmdbId")) if sl else None
+    if sb is not None:
+        b = [x for x in b if x not in ("Atmos", "DTS:X")] + ([sb] if sb else [])
+    return b
 
 
 def tech(res, res_mi, hdr, audio, nom):

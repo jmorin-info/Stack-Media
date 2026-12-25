@@ -286,6 +286,8 @@ def sante(debut, maintenant):
     s["dv_perdu"] = hc.get("ligne_bilan") if hc and maintenant - (hc.get("quand") or 0) < 30 * 3600 else None
     rq = lire_json(PILE + "/config/qualite/regles-v2-etat.json") or {}   # audit-expert-integration-20261224 : règles de qualité illisibles
     s["regles_qualite"] = rq.get("ligne_bilan") if rq and maintenant - (rq.get("quand") or 0) < 30 * 3600 else None
+    sv = lire_json(PILE + "/config/demandes/data/intelligence/superviseur.json") or {}   # intelligence-20261224 : phrase du superviseur
+    s["superviseur"] = sv.get("ligne_bilan") if sv and maintenant - (sv.get("quand") or 0) < 20 * 3600 else None
     sa = lire_json(PILE + "/config/qualite/son-animation/bilan.json") or {}   # son-animation-20261224 : « Son amélioré : … » (même format que dv_perdu)
     s["son_animation"] = sa.get("ligne_bilan") if sa and maintenant - (sa.get("quand") or 0) < 30 * 3600 else None
     rt = lire_json(ETAT + "/rattrapage.json") or {}          # socle-20261224 : échéances, versions d'images, sous-titres (scripts/bilan-rattrapage.py)
@@ -821,6 +823,8 @@ def partie_admin(d, hier, aujourdhui):
         avoir.append(d["sante"]["dv_perdu"])
     if (d.get("sante") or {}).get("regles_qualite"):                                    # audit-expert-integration-20261224
         avoir.append(d["sante"]["regles_qualite"])
+    if (d.get("sante") or {}).get("superviseur"):                                       # intelligence-20261224
+        avoir.append(d["sante"]["superviseur"])
     if (d.get("sante") or {}).get("son_animation"):                                     # son-animation-20261224
         avoir.append(d["sante"]["son_animation"])
     avoir += [x for x in (d.get("sante") or {}).get("rattrapage") or [] if x not in avoir]   # socle-20261224 (constat 12)

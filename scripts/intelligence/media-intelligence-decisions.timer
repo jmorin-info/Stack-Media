@@ -1,0 +1,10 @@
+[Unit]
+Description=Journal des décisions : toutes les 30 minutes (à :08 et :38)
+
+[Timer]
+OnCalendar=*-*-* *:08,38:00
+RandomizedDelaySec=60
+Persistent=false
+
+[Install]
+WantedBy=timers.target

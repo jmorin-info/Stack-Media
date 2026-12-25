@@ -219,9 +219,9 @@ def calcul(cle, qui=None):
             k = (datetime.datetime.fromtimestamp(e["debut"]) - datetime.timedelta(hours=6)).date()
         else:
             k = e["date"]
-        s = soirs.setdefault(k, {"min": 0, "titres": [], "mesure": False, "debut": None, "fin": None})
+        s = soirs.setdefault(k, {"min": 0, "titres": [], "mesure": True, "debut": None, "fin": None})
         s["min"] += e["min"]
-        s["mesure"] = s["mesure"] or e["src"] == "mesure"
+        s["mesure"] = s["mesure"] and e["src"] == "mesure"   # pwa-suite-20261224 (cohérence, constat 9) : « mesurée » seulement si tout l'est
         nom = e.get("titre") if e["type"] != "episode" else "%s S%02dE%02d" % (e.get("serie"), e["se"][0] or 0, e["se"][1] or 0)
         if nom and nom not in s["titres"]:
             s["titres"].append(nom)
@@ -233,7 +233,7 @@ def calcul(cle, qui=None):
         k, s = max(soirs.items(), key=lambda kv: kv[1]["min"])
         soiree = {"date": k.isoformat(), "date_txt": date_txt(k), "duree": h_txt(s["min"]), "min": round(s["min"]), "titres": s["titres"][:8],
                   "mesure": s["mesure"], "horaire": ("de %s à %s" % (time.strftime("%H:%M", time.localtime(s["debut"])), time.strftime("%H:%M", time.localtime(s["fin"]))))
-                  if s["debut"] else ""}
+                  if s["debut"] and s["mesure"] else ""}   # horaire seulement si toute la soirée est mesurée
     # séries terminées / abandonnées (relevé Kodi : épisodes vus / total, dernière lecture)
     aujourd = datetime.date.today()
     fin_p = lambda d: d and d.strftime("%Y-%m" if len(cle) == 7 else "%Y") == cle

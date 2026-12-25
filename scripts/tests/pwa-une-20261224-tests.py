@@ -116,5 +116,12 @@ seance.manifeste = lambda: (_ for _ in ()).throw(OSError("panne"))
 rv = une.selection("parent", "parent", NOW, forcer=True)
 verifier("bibliothèque vide / sources en panne : liste vide, pas d'erreur", rv["ok"] and rv["items"] == [])
 
+# pwa-suite-20261224 (cohérence, constat 4) : lisible d'abord, un absent au plus, jamais en première position
+CA = [{"sorte": "gout", "type": "movie", "tmdb": 100 + i, "titre": "Absent %d" % i, "lisible": False, "poids": 99} for i in range(6)] + \
+     [{"sorte": "arrivee", "type": "movie", "tmdb": 200 + i, "titre": "Chez toi %d" % i, "lisible": True, "poids": 10} for i in range(6)]
+P = une.choisir(CA, "soir", False, "g")
+verifier("une : la première proposition se lit tout de suite", P and P[0]["lisible"])
+verifier("une : un seul titre absent au plus", sum(1 for x in P if not x["lisible"]) <= 1)
+verifier("une : les places libérées vont à des titres lisibles", len(P) >= 5)
 print("une : %d ok, %d échec(s)" % (OK, KO))
 sys.exit(1 if KO else 0)

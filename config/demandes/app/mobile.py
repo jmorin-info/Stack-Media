@@ -28,6 +28,9 @@ DATA = E.get("MOBILE_DATA", "/data/mobile")   # pwa-bugs-20261222 : variable d'e
 SORTIE = "/mobile"
 VALIDITE_LIEN = 48 * 3600   # pwa-vlc-20261222 : 12 h -> 48 h (fiche restée ouverte, reprise dans VLC le lendemain) ; le lien est de toute façon refait à chaque toucher de « VLC »
 QUOTA = 100 * 10 ** 9
+# pwa-suite-20261224 (décision de jmorin : « jamais de version allégée, toujours l'original ») : conversion (version allégée, saison, flux
+# « Regarder ici » à la volée) rendue inatteignable depuis la page ; le code reste en place. Retour arrière : SANS_CONVERSION = False.
+SANS_CONVERSION = E.get("MOBILE_SANS_CONVERSION", "1") == "1"
 FILE_MAX = 40   # pwa-telechargement-20261222 : 8 -> 40 pour « Télécharger la saison » (une saison = jusqu'à 25-30 épisodes ; le quota de 100 Go reste la vraie limite)
 SAISON_MAX = 60
 RACINES = ("/data/library/", "/mnt/debrid/alldebrid/", "/mnt/trident/films/", "/mnt/trident/series/")
@@ -607,6 +610,9 @@ def route(h, meth, chemin):
         if sys.modules["vlc"].route(h, "POST", chemin, {}):   # pwa-vlc-20261222 : POST /w/mobile/essai (journal : ouverture de VLC, débit mesuré)
             return True
         c = h.corps_json() or {}
+        if SANS_CONVERSION and chemin in ("/w/mobile/hls", "/w/mobile/convertir", "/w/mobile/saison"):
+            h.envoyer(200, {"ok": False, "message": "Plus de version allégée ni de conversion : toujours le fichier original (VLC ou Infuse)."})
+            return True
         if chemin in ("/w/mobile/hls", "/w/mobile/convertir"):
             genre = {"movie": "movie", "ep": "ep"}.get(c.get("type"))
             if not genre:

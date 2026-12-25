@@ -1,0 +1,11 @@
+[Unit]
+Description=Intelligence de la pile : 06:05 (avant le superviseur et le bilan) et 17:05 (avant la soirée)
+
+[Timer]
+OnCalendar=*-*-* 06:05:00
+OnCalendar=*-*-* 17:05:00
+RandomizedDelaySec=120
+Persistent=false
+
+[Install]
+WantedBy=timers.target

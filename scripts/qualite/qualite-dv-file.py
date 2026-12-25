@@ -11,6 +11,7 @@ usage : python3 -I qualite-dv-file.py [--simuler]
 import glob, json, os, re, sys, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qualite_lib as Q
+import pistes_mesure as P
 
 JOURNAL = Q.DONNEES + '/dv-file.log'
 def L(m): Q.log(m, JOURNAL)
@@ -171,6 +172,21 @@ def traiter_film(radarr, db, film_id, simuler, sig=None):
     for r in db.execute("SELECT * FROM remplacements WHERE film_id=? AND statut='grabbed'", (film_id,)).fetchall():
         if e['fichier_id'] == r['ancien_fichier_id']:
             continue
+        # coherence-20261225 : un contrôle SANS MESURE ne conclut jamais « ok » (cas réel d'un film : clos « ok » sur le seul
+        # avis de Radarr, Dolby Vision absent). Mesure de TOUTES les pistes vidéo (RPU compris) et son : promesses du nom contre le fichier.
+        mes = mesurer_remplacement(e['chemin'], film.get('runtime'))
+        if not mes or mes.get('erreur') or not mes.get('video'):
+            cause = str((mes or {}).get('erreur') or 'aucune piste vidéo lue')[:80]
+            vieux = r['date'] < (Q.maintenant() - datetime.timedelta(hours=48)).strftime('%Y-%m-%d %H:%M:%S')
+            L(f"remplacement #{r['id']} {film['title']} : mesure impossible ({cause}) : rien conclu" + (' ; 48 h passées : à vérifier' if vieux else ', nouvel essai au passage suivant'))
+            if vieux and not simuler:
+                db.execute('UPDATE remplacements SET statut=?, nouveau_fichier_id=?, detail=?, fin=? WHERE id=?',
+                           ('a-verifier', e['fichier_id'], 'mesure impossible : ' + cause, Q.horodatage(), r['id'])); db.commit()
+                Q.ntfy('Remplacement à vérifier', f"{film['title']} ({film['year']}) : le fichier arrivé n'a pas pu être mesuré ({cause}). Rien conclu, rien supprimé.",
+                       3, 'warning', categorie='probleme', **Q.options_titre(film))
+            continue
+        dv_mes, prof_mes = P.dolby_vision(mes)
+        ecarts = P.comparer(P.promesses(r['release'] or ''), mes, Q.code_langue((film.get('originalLanguage') or {}).get('name')))
         anciennes = set((r['ancien_langues'] or '').split('/')) - {''}
         perdues = {l for l in anciennes & {'fre', 'eng', 'jpn', 'kor', 'ita', 'spa', 'ger', 'chi'} if l not in e['langues']}
         pb = []
@@ -190,19 +206,34 @@ def traiter_film(radarr, db, film_id, simuler, sig=None):
             if ps:
                 pb.append(ps)
                 retour_son = Q.regle_v2('c1_son_controle_apres') == 'actif'
-        note = f"attendu {r['attendu_dv']}, reel {e['dv']}"
-        if r['attendu_dv'] in ('7-FEL', '7-MEL') and e['dv'] != r['attendu_dv']:
+        reel = prof_mes if dv_mes == 'principal' else ('aucun (piste séparée %s, lue HDR10)' % prof_mes if dv_mes == 'separe' else 'aucun')
+        if r['attendu_dv'] not in (None, '', 'aucun') and dv_mes != 'principal' and not any(x.startswith('Dolby Vision') for x in ecarts):
+            ecarts.append('Dolby Vision annoncé, absent du fichier (mesuré)')
+        pb += ecarts
+        note = f"attendu {r['attendu_dv']}, mesuré {reel}"
+        if r['attendu_dv'] in ('7-FEL', '7-MEL') and dv_mes == 'principal' and prof_mes != r['attendu_dv']:
             note += ' (nom trompeur : etiquette posee)'
         statut = 'ALERTE' if pb else 'ok'
         L(f"remplacement #{r['id']} {film['title']} : {statut} ; {note} ; {'; '.join(pb)}")
         if not simuler:
             db.execute('UPDATE remplacements SET statut=?, nouveau_fichier_id=?, nouveau_dv=?, detail=?, fin=? WHERE id=?',
-                       (statut, e['fichier_id'], e['dv'], (note + ' ' + '; '.join(pb)).strip(), Q.horodatage(), r['id']))
+                       (statut, e['fichier_id'], prof_mes if dv_mes == 'principal' else 'aucun', (note + ' ' + '; '.join(pb)).strip(), Q.horodatage(), r['id']))
             db.commit()
+            if ecarts:          # promesse manquante : en tête de la file des remux (recherche sous budget, mesure avant prise) ; rien supprimé
+                if not P.en_tete_file_remux(film['id'], film['title'], '; '.join(ecarts), False, origine='controle-remplacement'):
+                    L(f"remplacement #{r['id']} : file des remux tenue par un autre traitement : mise en tête à refaire (controle-arrivee)")
             if retour_son:
                 demander_retour_son(r, film, e, '; '.join(pb))
-            if pb:
-                Q.ntfy('Remplacement à vérifier', f"{film['title']} ({film['year']}) : {'; '.join(pb)}. Ancien fichier : corbeille Radarr (30 jours). Retour : python3 -I scripts/qualite/qualite-audit.py --retour {r['id']}", 4, 'warning', categorie='probleme', **Q.options_titre(film))
+            autres = [x for x in pb if x not in ecarts]
+            if ecarts:
+                Q.ntfy('Promesse non tenue : ' + film['title'], f"{film['title']} ({film['year']}) : remplacement n° {r['id']} : {'; '.join(ecarts)} ; "
+                       "remis en tête de la file des remux (recherche sous budget, mesure avant prise ; rien supprimé)", 3, 'mag', categorie='probleme', **Q.options_titre(film))
+            if autres:
+                Q.ntfy('Remplacement à vérifier', f"{film['title']} ({film['year']}) : {'; '.join(autres)}. Ancien fichier : corbeille Radarr (30 jours). Retour : python3 -I scripts/qualite/qualite-audit.py --retour {r['id']}", 4, 'warning', categorie='probleme', **Q.options_titre(film))
+
+def mesurer_remplacement(chemin, duree_min):
+    """Point d'injection des tests (mesure de toutes les pistes, pistes_mesure.py)."""
+    return P.mesurer(chemin, duree_min)
 
 RETOURS_SON = Q.DONNEES + '/retours-son/demandes.json'
 

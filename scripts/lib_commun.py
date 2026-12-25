@@ -114,6 +114,7 @@ FAMILLES = (
     (r"^santé des fichiers", None, "fichiers", "avoir", "bilan"),
     (r"^meilleure qualité", r"rien ne change", "qualité", "discret", "pwa"),
     (r"^(remplacement à vérifier|remplacement expiré|nom de release trompeur|import en vf seule|langues\b)", None, "qualité", "avoir", "bilan"),
+    (r"^promesse non tenue : ", None, "qualité", "avoir", "bilan"),
     (r"^s[ée]ries : saisons [aà] am[ée]liorer", None, "qualité", "discret", "bilan"),
     (r"^(remux|meilleure (qualité|version))", None, "qualité", "meilleure", "pwa"),
     (r"^sous-titres", None, "sous-titres", "soustitres", "pwa"),
@@ -290,6 +291,9 @@ POLITIQUE = (
     ("copie-disque", r"^(sur le disque|garder sur le disque)", None, "B", "bilan", "bilan"),
     ("hebdo", r"^(la séance|résumé de la semaine|animés : saisons|\d+ sorties pour toi|bilan de la semaine|bilan m[ée]dia|.* est sorti en 4k)", None, "B", "bilan", "bilan"),
     ("page-defaut", r"^page mes demandes", None, "B", "bilan", "bilan"),
+    ("veille-paru", r"^paru cette nuit", None, "B", "bilan", "bilan"),
+    ("promesse", r"^promesse non tenue : ", None, "B", "bilan", "bilan"),                       # coherence-20261225 : contrôle après arrivée (nom contre mesure), une ligne au bilan
+    ("chaine-image", r"^chaîne image : ", None, "B", "bilan", "bilan"),                         # chaine-image-20261225 (P-4) : la box ne lit plus la FEL (une ligne au bilan)                         # sorties-monde-20261224 : nouveautés qui le concernent (une ligne au bilan, jamais sonnante)
     ("box", r"^(box\b|tv éteinte)", None, "B", "bilan", "bilan"),
     ("trident", r"^(trident|corbeille doublons trident)", None, "B", "bilan", "bilan"),
     ("applis", r"^(sonarr|radarr|prowlarr|bazarr) - ", None, "B", "bilan", "bilan"),           # connexions ntfy de Sonarr / Radarr (arr-ntfy-nuit.py)
@@ -547,6 +551,8 @@ def ligne_bilan(titre, message=""):
     t, m = titre_propre(re.sub(r"\[essai[^\]]*\]\s*", "", titre or "")), message or ""
     if nom in (None, "copie-disque", "repli", "echec-unite", "tests-rouge", "tests-vert", "slice-echec-repare", "bilan") or (r and r[1] == "C"):   # bilan-profils-20261224 : « bilan »
         return None if nom else simplifier(t)
+    if nom == "promesse":                                   # coherence-20261225 : le titre est coupé à 60 caractères, le message porte la ligne
+        return simplifier(m.splitlines()[0])[:220] if m.strip() else simplifier(t)
     if nom == "qualite":
         if re.match(r"^remplacement à vérifier", t, re.I):
             g = re.match(r"^(.+?) : pistes perdues : ([\w,]+)", m)
@@ -566,6 +572,9 @@ def ligne_bilan(titre, message=""):
     if nom == "pas-trouve":
         return "%s : sorti, pas encore trouvé (nouvel essai automatique)" % re.sub(r"^épisode pas encore trouvé : ", "", t, flags=re.I)
     if nom == "sous-titres":
+        g = re.match(r"^sous-titres français ajoutés : (\d+)", t, re.I)       # coherence-20261225 : films en VO, .srt français par Bazarr
+        if g:
+            return "Sous-titres français ajoutés : %s" % g.group(1)
         return "sous-titres français trouvés"
     if nom == "hebdo":
         if re.match(r"^la séance", t, re.I):

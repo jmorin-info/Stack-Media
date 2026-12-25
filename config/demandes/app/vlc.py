@@ -347,6 +347,10 @@ def verifier(h, genre, ident):
     st = srt_fr(r["chemin"])
     if st:
         rep["srt"] = "/w/mobile/st/%s/%s" % (jet, nom_url(r["nom"] + ".fr.srt"))
+    # pwa-suite-20261224 (cohérence, constat 4) : la règle du foyer veut-elle des sous-titres français (piste servie hors VF) ?
+    sl = sys.modules.get("son_lib")
+    p = sl.piste(r.get("tmdb")) if sl and r.get("genre") == "movie" else None
+    rep["st_fr_voulus"] = (p["langue"] != "fre") if p else (r.get("langue") or "") not in ("French", "")
     tr = m.travail_de(genre, ident)
     if tr:
         rep["mobile"] = m.vue_travail(tr)

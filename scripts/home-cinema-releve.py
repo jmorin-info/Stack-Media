@@ -10,6 +10,9 @@
        (table sonde de config/qualite/etat.db, puis Radarr / Sonarr mediaInfo.videoDynamicRangeType, puis le nom du fichier).
        AUCUNE requête vers la box ni vers la TV : on relit des données déjà écrites.
   A-13 contrôle du profil de décodage de la chaîne (config/home-cinema/chaine-decodage.json), lu pour l'affichage seulement.
+  P-2 / P-6 (chaine-image-20261225) : contrôle de la clé « image » du profil (build, lignée, fel_traitee…) ; si la dernière sauvegarde de
+       la box porte un build relevé (box-….build.json, écrit par sauvegarde-box.sh), compare au build du profil et écrit build-box.json
+       (build relevé, écart, conseils adaptés) pour la page. Sans build relevé : rien d'écrit (cas actuel : la box est en pause d'absence).
 
 usage : python3 -I home-cinema-releve.py --simuler            calcule et affiche ; n'écrit rien
         python3 -I home-cinema-releve.py --appliquer          calcule et écrit l'état (config/demandes/data/home-cinema/ : exposition-dts.json,
@@ -329,7 +332,54 @@ def verifier_profil(p=PROFIL):
         res.append("%-28s TV relaie : %-10s barre décode : %-10s afficheur : %-10s preuves : %s (%s)" % (
             f.get("nom", cle)[:28], lib.get(f.get("tv_relaie"), "?"), lib.get(f.get("barre_decode"), "?"), lib.get(f.get("vu_afficheur"), "?"),
             ", ".join(pr), ", ".join(dates) or "sans date"))
-    return err, res
+    e2, r2 = verifier_image(d)
+    return err + e2, res + r2
+
+
+def verifier_image(d):
+    """P-2 : clé « image » (facultative). fel_traitee : true seulement avec fel_verifiee_le (essai E1 à l'écran)."""
+    img = d.get("image")
+    if img is None:
+        return [], []
+    err = []
+    if not isinstance(img, dict):
+        return ["image : section illisible"], []
+    for k in ("build", "lignee", "mode_dv", "releve_du"):
+        if not img.get(k):
+            err.append("image.%s : absent" % k)
+    if img.get("fel_traitee") not in VALEURS:
+        err.append("image.fel_traitee : valeur %r (attendu true, false ou \"a_verifier\")" % img.get("fel_traitee"))
+    if img.get("fel_traitee") is True and not img.get("fel_verifiee_le"):
+        err.append("image.fel_traitee = true sans date d'essai à l'écran (fel_verifiee_le)")
+    for x in img.get("preuves") or []:
+        if x not in (d.get("sources") or {}):
+            err.append("image : preuve inconnue %r" % x)
+    lib = {True: "oui", False: "non", "a_verifier": "à vérifier"}
+    return err, ["Chaîne image : %s (lignée %s), %s, FEL lue : %s, ajout CM v4.0 : %s, VS10 : %s, HDR10+ → DV : %s (relevé du %s)" % (
+        img.get("build"), img.get("lignee"), img.get("mode_dv"), lib.get(img.get("fel_traitee"), "?"), img.get("cmv40_append"), img.get("vs10"),
+        lib.get(img.get("hdr10plus_convert"), "?"), img.get("releve_du"))]
+
+
+ARCHIVES_BOX = os.environ.get("HOME_CINEMA_ARCHIVES_BOX", "/srv/media/library/.sauvegardes-box:/var/lib/media-sauvegardes/box")
+
+
+def build_releve(profil, dossiers=None):
+    """P-6 : build relevé dans la plus récente box-….build.json -> dict pour la page, ou None (aucun relevé de build : rien à dire)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import importlib.util
+    sp = importlib.util.spec_from_file_location("reglages_dv_box", os.path.join(os.path.dirname(os.path.abspath(__file__)), "reglages-dv-box.py"))
+    R = importlib.util.module_from_spec(sp); sp.loader.exec_module(R)
+    fic = []
+    for d in (dossiers or ARCHIVES_BOX).split(":"):
+        fic += glob.glob(os.path.join(d, "box-*.build.json"))
+    if not fic:
+        return None
+    dern = max(fic, key=os.path.basename)
+    b = lire_json(dern, {}) or {}
+    prevu = ((profil or {}).get("image") or {}).get("build") or "avdvplus R10"
+    build = b.get("build") or R.nom_build(b.get("version"))
+    return {"build": build, "version": b.get("version"), "date": b.get("date"), "profil": prevu, "change": bool(build) and build != prevu,
+            "conseils": R.conseils_build(build, prevu), "source": os.path.basename(dern)}
 
 
 # ------------------------------------------------------------------ rendus lisibles
@@ -454,6 +504,13 @@ def main(a):
                                         "ligne_bilan": dv["ligne_bilan"], "lignes": dv["lignes"]})
     if profil and not err:
         ecrire(DONNEES + "/chaine-decodage.json", profil)     # copie pour la page (le conteneur ne voit que config/demandes/data)
+    try:
+        br = build_releve(profil)
+    except (OSError, ValueError, ImportError, SyntaxError) as x:
+        br = None; print("build de la box : non lu (%s)" % type(x).__name__)
+    if br:
+        ecrire(DONNEES + "/build-box.json", dict(br, quand=int(quand), v=1))
+        print("build de la box : %s%s" % (br["build"], " (DIFFÉRENT du profil : %s)" % br["profil"] if br["change"] else ""))
     m1, m2 = md_exposition(expo, quand, profil), md_dv(dv, quand)
     ecrire(DONNEES + "/exposition-dts.md", m1)
     ecrire(DONNEES + "/dv-perdu.md", m2)

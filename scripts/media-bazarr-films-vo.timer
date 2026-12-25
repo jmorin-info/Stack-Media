@@ -1,0 +1,11 @@
+[Unit]
+Description=Sous-titres français des films en VO, deux fois par jour (10:50 et 15:50), 30 recherches Bazarr par jour
+
+[Timer]
+OnCalendar=*-*-* 10:50:00
+OnCalendar=*-*-* 15:50:00
+RandomizedDelaySec=5min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

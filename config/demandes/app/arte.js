@@ -16,14 +16,24 @@ let D=null,RAYON=localStorage.getItem("arte-rayon")||"pour_toi",T=0;
 document.head.insertAdjacentHTML("beforeend",`<style id="arte-style">
 #s-arte .ar-onglets{display:flex;gap:8px;margin:0 0 12px;overflow-x:auto;scrollbar-width:none}
 #s-arte .ar-onglets button{flex:none;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--s3);background:transparent;color:var(--t1);font:inherit;font-size:15px}
-#s-arte .ar-onglets button[aria-selected="true"]{background:var(--laiton);border-color:var(--laiton);color:#000;font-weight:600}
+#s-arte .ar-onglets button[aria-selected="true"]{background:var(--laiton-fond,#D4A54A);border-color:var(--laiton-fond,#D4A54A);color:var(--sur-laiton,#15100A);font-weight:600}
 .ar-rangee{display:grid;grid-auto-flow:column;grid-auto-columns:72vw;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px;scrollbar-width:none}
 @media(min-width:700px){.ar-rangee{grid-auto-columns:280px}}
 .ar-t{scroll-snap-align:start;display:flex;flex-direction:column;gap:6px;padding:0;border:0;background:transparent;color:var(--t1);text-align:left;font:inherit;cursor:pointer;min-width:0}
 .ar-img{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:var(--s2)}
-.ar-img img{width:100%;height:100%;object-fit:cover;display:block}
+.ar-img img,.ar-mini img,.ar-grande img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.ar-mini,.ar-grande{position:relative}
+.ar-vide-img{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:flex-start;padding:10px;background:hsl(var(--h) 22% 13%);color:#F2EEE6}
+.ar-vide-img b{font-size:14px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ar-mini .ar-vide-img{align-items:center;justify-content:center;padding:0;color:rgba(242,238,230,.7)}
+html[data-theme="clair"] .ar-vide-img{background:hsl(var(--h) 24% 82%);color:#15100A}
+#ar-rubrique .ar-onglets{display:flex;gap:8px;margin:0 0 12px;overflow-x:auto;scrollbar-width:none}
+#ar-rubrique .ar-onglets button{flex:none;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--s3);background:transparent;color:var(--t1);font:inherit;font-size:15px}
+#ar-rubrique .ar-onglets button[aria-selected="true"]{background:var(--laiton-fond,#D4A54A);border-color:var(--laiton-fond,#D4A54A);color:var(--sur-laiton,#15100A);font-weight:600}
+#ar-rubrique h3{margin:20px 0 8px;font-size:16px;font-weight:600}
+#ar-rubrique .ar-rangee{grid-auto-columns:72%}
 .ar-img .ar-pastille{position:absolute;left:8px;bottom:8px;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font-size:12px}
-.ar-img .ar-pastille.or{background:var(--laiton);color:#000;font-weight:600}
+.ar-img .ar-pastille.or{background:var(--laiton-fond,#D4A54A);color:var(--sur-laiton,#15100A);font-weight:600}
 .ar-t b{font-size:15px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ar-t small{color:var(--t2);font-size:13px}
 #s-arte h3{margin:20px 0 8px;font-size:17px;font-weight:600}
@@ -38,12 +48,12 @@ document.head.insertAdjacentHTML("beforeend",`<style id="arte-style">
 .ar-choix p{margin:6px 0;font-size:14px;line-height:1.45}
 .ar-bts{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .ar-bts button{min-height:48px;padding:8px 14px;border-radius:12px;border:1px solid var(--s3);background:var(--s1);color:var(--t1);font:inherit;font-size:16px;text-align:left}
-.ar-bts button.prim{background:var(--laiton);border-color:var(--laiton);color:#000;font-weight:600}
+.ar-bts button.prim{background:var(--laiton-fond,#D4A54A);border-color:var(--laiton-fond,#D4A54A);color:var(--sur-laiton,#15100A);font-weight:600}
 .ar-bts button small{display:block;font-size:13px;font-weight:400;opacity:.8}
 .ar-form{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .ar-form input{flex:1 1 200px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--s3);background:var(--s1);color:var(--t1);font:inherit;font-size:16px}
 .ar-form input.an{flex:0 0 90px}
-.ar-form button{min-height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--laiton);color:#000;font:inherit;font-weight:600}
+.ar-form button{min-height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--laiton-fond,#D4A54A);color:var(--sur-laiton,#15100A);font:inherit;font-weight:600}
 .ar-vide{color:var(--t2);font-size:14px;margin:4px 0 8px}
 #ar-fiche .ar-grande{aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:var(--s2);margin:0 0 12px}
 #ar-fiche .ar-grande img{width:100%;height:100%;object-fit:cover}
@@ -63,21 +73,36 @@ async function charger(){
   if(!d||!d.ok||!d.disponible){if(s)s.remove();return}
   D=d;
   if(!s){s=document.createElement("section");s.id="s-arte";s.setAttribute("aria-labelledby","ar-h");
-    const ap=document.getElementById("s-pourtoi");if(ap)ap.after(s);else acc.appendChild(s)}
-  rendre(s);
+    acc.appendChild(s)}
+  accueil(s);
+  const f=document.getElementById("ar-rubrique");if(f&&f.open)rendre(f.querySelector(".d-feuille-c"));
 }
+function teinte(t){let h=0;for(const c of String(t||""))h=(h*31+c.charCodeAt(0))%360;return h}
+function vide(x,petit){const t=x.serie&&x.serie!==x.titre?x.serie:x.titre;
+  return `<span class="ar-vide-img" style="--h:${teinte(t)}">${petit?IC("film"):`<b>${esc(t)}</b>`}</span>`}
 function tuile(x){
   const p=x.etat_txt?`<span class="ar-pastille or">${esc(x.etat_txt)}</span>`:(x.bientot_fini&&x.jours!=null?`<span class="ar-pastille">Plus que ${x.jours} jour${x.jours>1?"s":""}</span>`:"");
-  return `<button type="button" class="ar-t" data-ar="${esc(x.id)}" aria-label="${esc((x.serie?x.serie+" : ":"")+x.titre)}"><div class="ar-img">${x.image?`<img src="${esc(x.image)}" alt="" loading="lazy" decoding="async">`:""}${p}</div>
+  return `<button type="button" class="ar-t" data-ar="${esc(x.id)}" aria-label="${esc((x.serie?x.serie+" : ":"")+x.titre)}"><div class="ar-img">${vide(x)}${x.image?`<img src="${esc(x.image)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:""}${p}</div>
     <b>${esc(x.serie&&x.serie!==x.titre?x.serie+" · "+x.titre:x.titre)}</b><small>${esc([x.duree,x.langues].filter(Boolean).join(" · "))}</small></button>`;
 }
 function ligne(x,detail){
-  return `<div class="ar-ligne"><div class="ar-mini">${x.image?`<img src="${esc(x.image)}" alt="" loading="lazy">`:""}</div><div class="ar-txt"><b>${esc(x.serie&&x.serie!==x.titre?x.serie+" · "+x.titre:x.titre)}</b>${detail}</div></div>`;
+  return `<div class="ar-ligne"><div class="ar-mini">${vide(x,1)}${x.image?`<img src="${esc(x.image)}" alt="" loading="lazy" onerror="this.remove()">`:""}</div><div class="ar-txt"><b>${esc(x.serie&&x.serie!==x.titre?x.serie+" · "+x.titre:x.titre)}</b>${detail}</div></div>`;
+}
+/* pwa-suite-20261224 (vitrine) : sur l'accueil, UNE rangée (« Pour toi » ARTE, à défaut le premier rayon non vide) et « Tout voir » ;
+   onglets, « À choisir », file, médiathèque ARTE et « Introuvables » sont dans la rubrique (feuille du bas). */
+function accueil(s){
+  const R=D.rayons.find(r=>r.cle==="pour_toi"&&r.items.length)||D.rayons.find(r=>r.items.length);
+  if(!R){s.innerHTML=`<h2 id="ar-h">Documentaires ARTE<button type="button" class="plus" data-ar-tout>Tout voir</button></h2>`;return}
+  s.innerHTML=`<h2 id="ar-h">Documentaires ARTE<span class="n"> ${R.items.length}</span><button type="button" class="plus" data-ar-tout>Tout voir</button></h2><div class="ar-rangee">${R.items.slice(0,12).map(tuile).join("")}</div>`;
+}
+function rubrique(){
+  if(!D||!window.designFeuille)return;
+  const dl=window.designFeuille("ar-rubrique","Documentaires ARTE");rendre(dl.querySelector(".d-feuille-c"));if(!dl.open)dl.showModal();
 }
 function rendre(s){
   const d=D,R=d.rayons.find(r=>r.cle===RAYON&&r.items.length)||d.rayons.find(r=>r.items.length)||d.rayons[0];
   if(R)RAYON=R.cle;
-  let h=`<h2 id="ar-h">Documentaires ARTE</h2><p class="sous">${esc(d.gouts||"Choisis, ils se téléchargent aux heures creuses.")}</p>`;
+  let h=`<p class="sous">${esc(d.gouts||"Choisis, ils se téléchargent aux heures creuses.")}</p>`;
   h+=`<div class="ar-onglets" role="tablist" aria-label="Rayons ARTE">${d.rayons.map(r=>`<button type="button" role="tab" aria-selected="${r.cle===RAYON}" data-ar-rayon="${r.cle}">${esc(r.nom)}</button>`).join("")}</div>`;
   h+=R&&R.items.length?`<div class="ar-rangee" role="tabpanel">${R.items.map(tuile).join("")}</div>`:`<p class="ar-vide">Rien dans ce rayon pour l'instant.</p>`;
   if(d.choix.length){h+=`<h3>À choisir</h3>`+d.choix.map(x=>`<div class="ar-choix"><b>${esc(x.serie&&x.serie!==x.titre?x.serie+" · "+x.titre:x.titre)}</b>
@@ -102,7 +127,7 @@ function fiche(id){
   const x=trouver(id);if(!x||!window.designFeuille)return;
   const dl=window.designFeuille("ar-fiche",x.serie&&x.serie!==x.titre?x.serie:x.titre);const c=dl.querySelector(".d-feuille-c");
   const pris=["en-file","en-cours","attente","telecharge","choix"].includes(x.etat);
-  c.innerHTML=`${x.image?`<div class="ar-grande"><img src="${esc(x.image)}" alt=""></div>`:""}
+  c.innerHTML=`<div class="ar-grande">${vide(x)}${x.image?`<img src="${esc(x.image)}" alt="" onerror="this.remove()">`:""}</div>
     ${x.serie&&x.serie!==x.titre?`<p class="ar-meta"><b>${esc(x.titre)}</b></p>`:""}
     <p class="ar-meta">${esc([x.duree,x.annee,x.langues].filter(Boolean).join(" · "))}</p>
     ${x.etat_txt?`<p class="ar-etat">${esc(x.etat_txt)}</p>`:""}
@@ -124,11 +149,12 @@ async function demander(corps,b){
   return d;
 }
 document.addEventListener("click",ev=>{
-  const o=ev.target.closest("[data-ar-rayon]");if(o){RAYON=o.dataset.arRayon;try{localStorage.setItem("arte-rayon",RAYON)}catch(e){}rendre(document.getElementById("s-arte"));return}
+  if(ev.target.closest("[data-ar-tout]")){rubrique();return}
+  const o=ev.target.closest("[data-ar-rayon]");if(o){RAYON=o.dataset.arRayon;try{localStorage.setItem("arte-rayon",RAYON)}catch(e){}const f=document.getElementById("ar-rubrique");if(f)rendre(f.querySelector(".d-feuille-c"));return}
   const t=ev.target.closest(".ar-t[data-ar]");if(t){fiche(t.dataset.ar);return}
   const a=ev.target.closest("[data-ar-a]");if(!a)return;
   const corps={action:a.dataset.arA,id:a.dataset.id};if(a.dataset.hash)corps.hash=a.dataset.hash;
-  const dl=a.closest("dialog");if(dl)dl.close();
+  const dl=a.closest("dialog#ar-fiche");if(dl)dl.close();
   demander(corps,a);
 });
 document.addEventListener("submit",ev=>{

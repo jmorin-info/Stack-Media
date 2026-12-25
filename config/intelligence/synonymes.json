@@ -1,0 +1,32 @@
+{
+ "_lisezmoi": "intelligence-20261224 (D-10) : synonymes et sujets pour comprendre une demande sans modèle distant. Modifiable à la main ; relu à chaque construction de l'index (scripts/intelligence/recherche.py). Clés et valeurs en minuscules, sans accents de préférence (la comparaison les retire). « sujets » : un mot de la demande -> mots cherchés dans les titres, résumés et mots-clés. « genres » : un mot -> genres TMDb (français). « types » : mots qui disent film, série ou documentaire.",
+ "sujets": {
+  "guerre": ["guerre", "seconde guerre mondiale", "1939", "1945", "nazi", "resistance", "front", "soldat", "bataille", "war", "world war"],
+  "espace": ["espace", "cosmos", "astronomie", "planete", "nasa", "fusee", "lune", "mars", "univers", "astronaute", "space", "galaxie"],
+  "animaux": ["animal", "animaux", "faune", "sauvage", "oiseau", "ocean", "baleine", "loup", "nature", "wildlife"],
+  "nature": ["nature", "foret", "montagne", "ocean", "climat", "paysage", "faune", "flore", "ecologie"],
+  "histoire": ["histoire", "antiquite", "moyen age", "empire", "roi", "reine", "revolution", "siecle", "archeologie", "pharaon", "rome"],
+  "art": ["art", "peintre", "peinture", "musee", "sculpture", "artiste", "cinema", "cineaste", "musique", "compositeur"],
+  "musique": ["musique", "concert", "chanteur", "chanteuse", "rock", "jazz", "opera", "compositeur", "orchestre"],
+  "science": ["science", "scientifique", "physique", "chimie", "biologie", "cerveau", "medecine", "genetique", "intelligence artificielle", "ia"],
+  "societe": ["societe", "politique", "economie", "travail", "famille", "jeunesse", "ville", "migration", "justice"],
+  "geopolitique": ["geopolitique", "chine", "russie", "etats unis", "europe", "afrique", "moyen orient", "diplomatie", "conflit", "ukraine"],
+  "cuisine": ["cuisine", "gastronomie", "chef", "recette", "vin", "repas"],
+  "voyage": ["voyage", "pays", "ile", "route", "desert", "aventure", "exploration"],
+  "crime": ["crime", "enquete", "meurtre", "police", "mafia", "proces", "tueur", "braquage"],
+  "noel": ["noel", "christmas", "pere noel", "reveillon", "sapin", "grinch"],
+  "sport": ["sport", "football", "rugby", "tennis", "jeux olympiques", "boxe", "course", "velo"],
+  "dinosaures": ["dinosaure", "dinosaures", "jurassique", "prehistoire", "fossile"],
+  "mer": ["mer", "ocean", "plongee", "marin", "bateau", "sous marin", "corail"]
+ },
+ "genres": {
+  "action": ["Action"], "aventure": ["Aventure"], "comedie": ["Comédie"], "drole": ["Comédie"], "rire": ["Comédie"],
+  "drame": ["Drame"], "horreur": ["Horreur"], "peur": ["Horreur"], "thriller": ["Thriller"], "policier": ["Crime"],
+  "science fiction": ["Science-Fiction"], "sf": ["Science-Fiction"], "fantastique": ["Fantastique"], "dessin anime": ["Animation", "Familial"],
+  "animation": ["Animation"], "famille": ["Familial"], "familial": ["Familial"], "romance": ["Romance"], "romantique": ["Romance"],
+  "western": ["Western"], "guerre": ["Guerre"], "historique": ["Histoire"], "musical": ["Musique"], "documentaire": ["Documentaire"], "docu": ["Documentaire"]
+ },
+ "types": {
+  "film": ["film", "films", "long metrage"], "serie": ["serie", "series", "episode", "episodes", "saison"], "documentaire": ["documentaire", "documentaires", "docu", "docus", "reportage"]
+ }
+}

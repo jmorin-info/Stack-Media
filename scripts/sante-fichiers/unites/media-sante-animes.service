@@ -1,6 +1,7 @@
 [Unit]
-Description=Santé des fichiers : jusqu'à 3 saisons d'animé en doublage anglais seul par nuit, japonais + ST FR ou MULTi avec japonais, pistes vérifiées avant et après (sante-fichiers-20261224)
+Description=Santé des fichiers : jusqu'à 3 saisons (plafond commun de la nuit, séries en sous-titres IA ou en échecs répétés sautées) d'animé en doublage anglais seul par nuit, japonais + ST FR ou MULTi avec japonais, pistes vérifiées avant et après (sante-fichiers-20261224)
 After=media-stack.service local-fs.target
+OnFailure=media-notifier-echec@%n.service
 
 [Service]
 Type=oneshot

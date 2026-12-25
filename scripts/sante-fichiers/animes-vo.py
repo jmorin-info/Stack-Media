@@ -31,6 +31,12 @@ ETAT_INTEG = RACINE + "/config/integrite/etat.json"
 ATTENTE_VERROU_S = 45 * 60
 REESSAI_J = 7                # saison sans version convenable : nouvel essai une semaine plus tard
 FR = {"fre", "fra", "fr", "french"}
+# coherence-20261225 (constat 14) : plafond commun de la nuit (classe « defaut » : correction de langue), et deux gardes par série
+FILE_PLAFOND = "sante-animes"
+ST_IA_MANIFESTE = RACINE + "/config/sous-titres-ia/manifeste.json"
+ST_IA_VERROU = "/run/lock/sous-titres-ia.lock"
+ST_IA_RECENT_S = 72 * 3600     # sous-titres générés depuis moins de 3 jours : la série est « en cours de traitement »
+ECHECS_MAX, ECHECS_FENETRE_S = 3, 48 * 3600   # 3 prises en échec ou plus en 48 h sur la série : on ne la touche pas
 
 
 def lire(p, defaut):
@@ -98,6 +104,50 @@ def occupee(sid, num, file_sonarr, tickets):
         if tk.get("genre") == "tv" and int(tk.get("id", -1)) == sid and (num in (tk.get("faits") or [])
                 or (tk.get("etat") != "envoye" and tk.get("saison") in (None, num))):
             return "ticket « Meilleure qualité » en cours sur la série (%s)" % tk.get("etat")
+    return ""
+
+
+def _verrou_tenu(chemin):
+    try:
+        with open(chemin, "a") as f:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(f, fcntl.LOCK_UN)
+                return False
+            except OSError:
+                return True
+    except OSError:
+        return False
+
+
+def garde_serie(chemin_serie, echecs_dates, maintenant=None, manifeste=None, verrou_tenu=None):
+    """Série à ne pas toucher cette nuit -> raison, sinon ''. (1) sous-titres IA en cours ou récents sur ses fichiers (les remplacer
+    jetterait ce travail) ; (2) prises en échec répétées (ex. une série : des centaines de « downloadFailed » en un jour)."""
+    t = maintenant or time.time()
+    dossier = os.path.basename((chemin_serie or "").rstrip("/"))
+    man = lire(ST_IA_MANIFESTE, {}) if manifeste is None else manifeste
+    tenu = _verrou_tenu(ST_IA_VERROU) if verrou_tenu is None else verrou_tenu
+    import datetime
+    for x in (man.get("fichiers") or []) if isinstance(man, dict) else []:
+        v = x.get("video") or ""
+        if dossier and ("/%s/" % dossier) in v:
+            if tenu:
+                return "sous-titres IA en cours de génération sur la série"
+            try:
+                quand = datetime.datetime.fromisoformat(x.get("date")).timestamp()
+            except (TypeError, ValueError):
+                quand = 0
+            if t - quand < ST_IA_RECENT_S:
+                return "sous-titres IA générés depuis moins de 3 jours sur la série"
+    n = 0
+    for d in echecs_dates:
+        try:
+            if t - datetime.datetime.fromisoformat(str(d).replace("Z", "+00:00")).timestamp() < ECHECS_FENETRE_S:
+                n += 1
+        except ValueError:
+            pass
+    if n >= ECHECS_MAX:
+        return "%d prises en échec sur la série en 48 h : pas de nouvel essai tant que la cause n'est pas réglée" % n
     return ""
 
 
@@ -228,9 +278,11 @@ def passage(appliquer, n):
     etat = lire(ETAT, {})
     file_, eps = file_saisons(sonarr)
     print("file : %s" % ", ".join(file_))
-    faits, cache = 0, {}
+    faits, cache, gardes_series, vues = 0, {}, {}, set()
     while faits < n:
-        cle = prochaine(file_, etat)
+        cle = prochaine([c for c in file_ if c not in vues], etat)
+        if cle:
+            vues.add(cle)
         if not cle:
             print("rien à tenter maintenant")
             break
@@ -244,6 +296,20 @@ def passage(appliquer, n):
                 ecrire(ETAT, etat)
             faits -= 1
             continue
+        if sid not in gardes_series:
+            try:
+                ech = [x.get("date") for x in sonarr("GET", "/history/series?seriesId=%d&eventType=4" % sid) or []]
+                chemin_s = sonarr("GET", "/series/%d" % sid).get("path")
+                gardes_series[sid] = garde_serie(chemin_s, ech)
+            except Exception as x:                        # historique illisible : prudence, on ne touche pas la série
+                gardes_series[sid] = "historique Sonarr illisible (%s)" % type(x).__name__
+        if gardes_series[sid]:
+            print("%s : %s : passe son tour" % (cle, gardes_series[sid]), flush=True)
+            etat[cle] = dict(etat.get(cle) or {}, statut="attente", t=time.time(), date=time.strftime("%F %T"), message=gardes_series[sid])
+            if appliquer:
+                ecrire(ETAT, etat)
+            faits -= 1
+            continue
         autres = [int(c.split(":")[2]) for c in file_ if c != cle and c.split(":")[1] == str(sid)]
         ex = examiner(Q, A, RL, sonarr, db, cle, eps.get(cle, set()), autres, cache)
         print("%s : %s : %s" % (ex.get("titre", cle), ex["statut"], ex["message"][:300]), flush=True)
@@ -251,8 +317,17 @@ def passage(appliquer, n):
              "refus": ex.get("refus", [])}
         if ex["statut"] == "pret" and appliquer:
             r = ex["release"]
-            ok, g = A.quota_ok(radarr, sonarr, r["indexer"])
-            if not ok:
+            titre_p = "%s S%02d" % (ex.get("titre") or "série %d" % sid, num)
+            okp, raison_p = Q.plafond_autoriser(FILE_PLAFOND, "saison", r.get("size") or 0, "defaut", titre_p)
+            ok, g = (A.quota_ok(radarr, sonarr, r["indexer"]) if okp else (False, 0))
+            if not okp:
+                e.update(statut="attente", message=raison_p or "plafond commun de la nuit")
+                print("  -> %s : %s" % (e["statut"], e["message"][:200]), flush=True)
+                etat[cle] = e
+                if appliquer:
+                    ecrire(ETAT, etat)
+                break                                       # plafond atteint : plus rien cette nuit
+            elif not ok:
                 e.update(statut="attente", message="quota de prises (%s grabs/h)" % g)
             else:
                 db.execute("INSERT INTO tentatives VALUES (?,?,?,?)", (-sid, ex["hash"], Q.horodatage(), "serie S%d sante-fichiers" % num))
@@ -265,6 +340,7 @@ def passage(appliquer, n):
                     e.update(statut="attente" if res == "differee" else "echec", message="Sonarr : %s (%s)" % (res, "; ".join(raisons)[:200]))
                 else:
                     p = {"cle": cle, "type": "saison", "vague": "sante-fichiers-20261224"}
+                    Q.plafond_noter(FILE_PLAFOND, "saison", r.get("size") or 0, titre_p, "defaut")
                     st, msg, entree = RL.remplacer(radarr, sonarr, db, p, ex, False)
                     e.update(statut=st, message=msg, retour=(entree or {}).get("retour"))
             print("  -> %s : %s" % (e["statut"], e["message"][:200]), flush=True)

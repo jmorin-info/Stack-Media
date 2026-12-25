@@ -1236,7 +1236,15 @@ PROPRES_STATION = {
     "media-box-sonde.timer": "sonde de retour de la pause d'absence de la box (box-absence-20261224) : compare la clé SSH de la box à config/kodi-ssh/known_hosts, que le kit de la box ne remplit pas (il garde la sienne) ; ailleurs elle garderait la pause et alerterait. La pause elle-même (drop-ins ExecCondition) suit les unités posées et se lève à la main (scripts/box-absence.py --retour)",
     "media-qualite-a-choisir.timer": "versions « à choisir » (audit-expert-integration-20261224) : bâtie sur le relevé des versions réelles et l'audit qualité, eux-mêmes propres à la station",
     "media-qualite-a-choisir-decisions.path": "décisions « à choisir » de la page (audit-expert-integration-20261224) : va avec media-qualite-a-choisir",
+    "media-bazarr-films-vo.timer": "sous-titres français des films en VO (coherence-20261225) : rattrapage du stock de la station (Ma liste, anticiper), pas encore essayé ailleurs",
+    "media-qualite-controle-arrivee.timer": "contrôle après arrivée (coherence-20261225) : sonde Dolby Vision dovi_tool x86-64 non publiée, file des remux et base qualité propres à la station, pas encore essayé ailleurs",
+    "media-sorties-monde.timer": "dates de sortie mondiales (sorties-monde-20261224) : unités rangées sous scripts/sorties/ (le kit ne pose que scripts/media-*), passe par Ombi (facultatif dans le kit), pas encore essayé ailleurs ; premier candidat à porter dans le kit",
+    "media-veille-nouveautes.timer": "veille des nouveautés des indexeurs (sorties-monde-20261224) : branchée sur les gardes de remplacement de la station (plafond de nuit, garde d'espace, budget des indexeurs de qualite_lib), pas encore essayé ailleurs",
     "media-versions-reelles.timer": "relevé des versions chez les indexeurs (versions-reelles-20261224) : budget d'indexeurs de la station, pas encore essayé ailleurs",
+    "media-intelligence-decisions.timer": "journal des décisions (intelligence-20261224) : unités rangées sous scripts/intelligence/, relit les traces de la file de qualité (scripts/qualite) propre à la station, pas encore essayé ailleurs",
+    "media-intelligence-jour.timer": "goûts, habitudes, anticipation et recherche locale (intelligence-20261224) : unités sous scripts/intelligence/, bâties sur le relevé Kodi, les versions réelles et les disques de la station, pas encore essayé ailleurs",
+    "media-intelligence-superviseur.timer": "superviseur de cohérence (intelligence-20261224) : unités sous scripts/intelligence/, rejoue les invariants des minuteries et réglages de la station d'origine, pas encore essayé ailleurs",
+    "media-preparer-suite.timer": "préparer la suite de ce qu'on regarde (intelligence-20261224) : unités sous scripts/intelligence/, branchée sur les gardes de la station (budget des indexeurs de qualite_lib, plafond de nuit, échelle d'espace), pas encore essayé ailleurs",
 }
 UNITE_CONTROLE = """[Unit]
 Description=Pile media : auto-controle de nuit du kit d'installation (installer.sh --verifier)

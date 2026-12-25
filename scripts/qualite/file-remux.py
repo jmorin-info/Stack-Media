@@ -6,6 +6,8 @@ par le controle d'integrite, a remplacer par une MEILLEURE version conforme, par
 regles de langue, release en cache AllDebrid, ancien fichier en corbeille Radarr). Differences, volontaires :
   - la release doit etre un REMUX avec piste SANS PERTE (TrueHD, DTS-HD MA, DTS:X) quand la file l'exige (motif « sans-perte ») ;
     pas de cut « Extended / Unrated / Director's » si le fichier actuel n'en est pas un (la duree changerait) ;
+  - coherence-20261225 (accord de jmorin, 25/12) : 5 remux par nuit pour la file, 35 sur 7 jours, ne comptant que SES envois
+    (journal file-remux-envois.jsonl), toujours sous le plafond commun de la nuit et la garde d'espace. Avant :
   - qualite-decisions-20261224 (decision D1 de jmorin, 24/12) : jusqu'a 3 remplacements par NUIT (qualite_lib.rythme() : par_nuit),
     partages avec l'audit du vendredi (meme table `remplacements`, nuit de 12:00 a 12:00), et jamais au-dela du plafond de 7 jours
     glissants de l'audit (lu dans media-qualite-audit.service.d : 21/7 j) ; garde d'espace : rien si le Trident a moins de 300 Go libres
@@ -30,7 +32,10 @@ import qualite_lib as Q
 import ameliorer as A
 
 FILE = Q.DONNEES + '/file-remux.json'
-PART_PROPRE = 21                     # qualite-decisions-20261224 : 3 par nuit x 7 (avant : 3 par 7 jours) ; la vraie borne est le plafond de nuit
+PART_PROPRE = 35                     # coherence-20261225 (accord de jmorin, 25/12) : 5 par nuit x 7 (avant : 21) ; ne compte que les envois de la file
+PAR_NUIT_FILE = 5                    # coherence-20261225 : 5 remux par nuit pour la file, ses PROPRES envois seulement (l'audit et les autres files ne
+                                     # comptent plus) ; toujours sous le plafond commun (config/plafond-nuit.json : 8 films, 400 Go) et la garde d'espace
+ENVOIS = Q.DONNEES + '/file-remux-envois.jsonl'   # journal des envois de la file (la table `remplacements` perd la marque « file-remux » à la clôture)
 MAX_EXAMENS = 12                     # examens (1 recherche chacun, 25 s d'ecart) par passage (avant : 6 ; jusqu'a 3 envois par nuit desormais)
 RETENTE_J = 7                        # « aucune meilleure version » : nouvel examen apres 7 jours
 CUT = re.compile(r'\b(extended|unrated|director.?s|final cut|imax|theatrical)\b', re.I)
@@ -54,6 +59,36 @@ def ecrire(d):
     os.makedirs(Q.DONNEES, exist_ok=True)
     tmp = FILE + '.tmp'
     json.dump(d, open(tmp, 'w'), ensure_ascii=False, indent=1); os.replace(tmp, FILE)
+
+def envois_propres(depuis):
+    """Nombre d'envois de la FILE depuis `depuis` (datetime). Journal amorcé depuis file-remux.json (champ « envoye ») au premier appel."""
+    if not os.path.exists(ENVOIS):
+        try:
+            lignes = [json.dumps({'date': e['envoye'], 'id': e['id'], 'amorce': True}) for e in charger()['films'] if e.get('envoye')]
+            with open(ENVOIS, 'a') as f:
+                f.write(''.join(x + '\n' for x in lignes))
+        except OSError:
+            pass
+    lim = depuis.strftime('%Y-%m-%d %H:%M:%S'); n = 0
+    try:
+        for l in open(ENVOIS):
+            try:
+                n += json.loads(l).get('date', '') >= lim
+            except ValueError:
+                continue
+    except OSError:
+        pass
+    return n
+
+def noter_envoi(film_id, remplacement):
+    with open(ENVOIS, 'a') as f:
+        f.write(json.dumps({'date': Q.horodatage(), 'id': film_id, 'remplacement': remplacement}) + '\n')
+
+def propres_nuit():
+    return envois_propres(Q.debut_nuit())
+
+def propres_7j():
+    return envois_propres(Q.maintenant() - datetime.timedelta(days=7))
 
 def remplacements_7j(db, propres=False):
     lim = (Q.maintenant() - datetime.timedelta(days=7)).strftime('%Y-%m-%d %H:%M:%S')
@@ -106,7 +141,7 @@ def etat_cmd():
     d = charger(); db = A.init_db()
     print(f"plafond audit {plafond_audit()}/7 j : {remplacements_7j(db)} en cours de fenetre ; part de la file {PART_PROPRE} : {remplacements_7j(db, True)} ; prochaine place : {prochaine_place(db) or 'maintenant'}")
     ok, libre, seuil = Q.garde_espace_remplacement('file-remux --etat', ecrire=False)
-    print(f"cette nuit : {Q.remplacements_nuit(db)}/{Q.rythme()['par_nuit']} remplacements ; disque des corbeilles (pool) {libre:.0f} Go libres (seuil {seuil}) : {'ok' if ok else 'GARDE D ESPACE : aucun remplacement'}")
+    print(f"file : {propres_nuit()}/{PAR_NUIT_FILE} envois cette nuit, {propres_7j()}/{PART_PROPRE} sur 7 jours ; toutes files : {Q.remplacements_nuit(db)} remplacements cette nuit ; disque des corbeilles (pool) {libre:.0f} Go libres (seuil {seuil}) : {'ok' if ok else 'GARDE D ESPACE : aucun remplacement'}")
     for e in d['films']: print(f"{e['id']:>5} {e.get('titre','?')[:38]:<38} {e['motif']:<15} {e['etat']:<9} {e.get('message','')[:100]}")
 
 def ajouter(ids, motif, prio=5):
@@ -125,10 +160,9 @@ def passage(simuler, n, ids=None):
     if not simuler:
         if subprocess.run(['systemctl', 'is-active', '--quiet', 'media-qualite-audit.service']).returncode == 0:
             L('audit hebdomadaire en cours : passage ignore'); return
-        pl = plafond_audit(); utilises = remplacements_7j(db)
-        if utilises >= pl: L(f'plafond audit atteint ({utilises}/{pl}) : prochaine place {prochaine_place(db)}'); print('plafond atteint'); return
-        if remplacements_7j(db, True) >= PART_PROPRE: L('part de la file atteinte'); print('part atteinte'); return
-        if Q.remplacements_nuit(db) >= Q.rythme()['par_nuit']: L(f"plafond de la nuit atteint ({Q.remplacements_nuit(db)}/{Q.rythme()['par_nuit']})"); print('plafond de la nuit atteint'); return
+        # coherence-20261225 : la file ne compte plus que SES envois (5 par nuit, 35 sur 7 jours) ; plafond commun et garde d'espace inchangés
+        if propres_7j() >= PART_PROPRE: L(f'part de la file atteinte ({propres_7j()}/{PART_PROPRE} sur 7 jours)'); print('part atteinte'); return
+        if propres_nuit() >= PAR_NUIT_FILE: L(f'plafond de la nuit de la file atteint ({propres_nuit()}/{PAR_NUIT_FILE})'); print('plafond de la nuit atteint'); return
         ok, libre, seuil = Q.garde_espace_remplacement('file-remux', classe='defaut')   # début de passage : seuil le plus bas des classes de la file
         if not ok: L(f'garde d espace : disque des corbeilles (pool) {libre:.0f} Go libres < {seuil} Go : aucun remplacement'); print('garde d espace'); return
         g = Q.grabs_derniere_heure(radarr)
@@ -139,15 +173,16 @@ def passage(simuler, n, ids=None):
     maintenant = time.time()
     att = [e for e in d['films'] if e['etat'] == 'attente' or (e['etat'] == 'aucune' and maintenant - e.get('dernier_examen', 0) > RETENTE_J * 86400)]
     if ids: att = [e for e in d['films'] if e['id'] in ids]
-    att.sort(key=lambda e: (e.get('prio', 5), e.get('dernier_examen', 0)))     # prio 1 = langue (P1) / fichier defectueux, 3 = langue inconnue (P3), 4 = gain de qualite (P4)
+    bt = Q.bientot('file-remux')                    # intelligence-20261224 : à classe égale, ce qui sera regardé bientôt passe d'abord
+    att.sort(key=lambda e: (e.get('prio', 5), Q.rang_bientot(bt, e.get('id')), e.get('dernier_examen', 0)))     # prio 1 = langue (P1) / fichier defectueux, 3 = langue inconnue (P3), 4 = gain de qualite (P4)
     examines, envoyes = 0, 0
     for e in att[:(n if simuler else MAX_EXAMENS)]:
         if not simuler and examines:
             ok, det = Q.budget_requetes(8, fond=True)       # budget de fond verifie avant CHAQUE examen supplementaire
             if not ok: L(f'budget de fond depasse ({det}) : arret du passage'); break
             # qualite-decisions-20261224 : apres un envoi, toutes les gardes sont relues avant l'examen suivant
-            if Q.remplacements_nuit(db) >= Q.rythme()['par_nuit'] or remplacements_7j(db) >= plafond_audit() or remplacements_7j(db, True) >= PART_PROPRE:
-                L('plafond de la nuit (ou des 7 jours) atteint : fin du passage'); break
+            if propres_nuit() >= PAR_NUIT_FILE or propres_7j() >= PART_PROPRE:
+                L('plafond de la nuit (ou des 7 jours) de la file atteint : fin du passage'); break
             ok, libre, seuil = Q.garde_espace_remplacement('file-remux', classe='defaut' if e.get('motif') in ('tronque', 'allegee', 'integrite-audio', 'langue') else 'qualite')
             if not ok: L(f'garde d espace : disque des corbeilles (pool) {libre:.0f} Go libres < {seuil} Go : fin du passage'); break
             g = Q.grabs_derniere_heure(radarr)
@@ -165,6 +200,7 @@ def passage(simuler, n, ids=None):
         if etat == 'envoye':
             e['etat'] = 'envoye'; e['envoye'] = Q.horodatage()
             t['etat'], t['message'] = etat, msg; A.ecrire_ticket(t)           # suivi + ntfy a l'import par media-ameliorer
+            noter_envoi(e['id'], t.get('remplacement'))
             if t.get('remplacement'):
                 db.execute("UPDATE remplacements SET detail=COALESCE(detail||' ','')||'file-remux' WHERE id=?", (t['remplacement'],)); db.commit()
             Q.ntfy('Remux : ' + e['titre'], msg, 3, 'sparkles', categorie='meilleure', **Q.options_film_id(e['id']))

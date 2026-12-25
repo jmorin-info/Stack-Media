@@ -24,7 +24,8 @@ RX_REJET = re.compile(r"(?<![a-z0-9])(cam|hdcam|camrip|telesync|hdts|tsrip|telec
 SERVICES = [("ATVP", "Apple TV+"), ("iT", "iTunes"), ("AMZN", "Amazon"), ("NF", "Netflix"), ("DSNP", "Disney+"), ("HMAX", "Max"), ("MAX", "Max"),
             ("PCOK", "Peacock"), ("PMTP", "Paramount+"), ("HULU", "Hulu"), ("CRAV", "Crave"), ("CR", "Crunchyroll"), ("ADN", "ADN"),
             ("MYCANAL", "Canal+"), ("CANAL", "Canal+"), ("TF1", "TF1+"), ("FRTV", "France TV"), ("ARTE", "Arte")]
-EDITIONS = [(r"extended|version[ ._-]?longue", "Version longue"), (r"director'?s[ ._-]?cut|dc(?![a-z0-9])", "Director's Cut"), (r"unrated", "Non censurée"),
+EDITIONS = [(r"extended|version[ ._-]?longue|ultimate[ ._-]?(?:cut|edition)|uncut", "Version longue"), (r"director'?s[ ._-]?cut|dc(?![a-z0-9])", "Director's Cut"),
+            (r"final[ ._-]?cut", "Final Cut"), (r"unrated", "Non censurée"),
             (r"imax", "IMAX"), (r"theatrical", "Cinéma"), (r"remastered", "Remasterisée"), (r"criterion", "Criterion"), (r"open[ ._-]?matte", "Open Matte")]
 LANGUES_NOM = {"fre": "VF", "eng": "anglais", "jpn": "japonais", "spa": "espagnol", "ger": "allemand", "ita": "italien", "kor": "coréen",
                "chi": "chinois", "por": "portugais", "rus": "russe", "dut": "néerlandais", "pol": "polonais", "swe": "suédois", "dan": "danois",

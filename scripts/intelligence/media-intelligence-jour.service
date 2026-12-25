@@ -1,0 +1,12 @@
+[Unit]
+Description=Intelligence de la pile : goûts et habitudes par profil, anticipation (suite, sorties, place, priorité), index de recherche (lecture seule ; propositions coupées) (intelligence-20261224)
+Documentation=file:///srv/media-stack/plan/INTELLIGENCE-20261224.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/intelligence/usage.py --appliquer
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/intelligence/anticiper.py --appliquer
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/intelligence/recherche.py --appliquer
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=15min

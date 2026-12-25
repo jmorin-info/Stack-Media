@@ -7,7 +7,7 @@
    Aucun mot de passe ni code (décision de jmorin : réseau de la maison sans mot de passe). */
 (()=>{"use strict";
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const DEF=[{id:"parent",nom:"Parent",teinte:"#D4A54A",couleur:"laiton",enfant:false,supprimable:false},{id:"camille",nom:"Camille",teinte:"#6E4A6B",couleur:"prune",enfant:false,supprimable:true},
+const DEF=[{id:"parent",nom:"Parent",teinte:"#D4A54A",couleur:"laiton",enfant:false,supprimable:false},
   {id:"enfants",nom:"Enfants",teinte:"#2B4A7A",couleur:"bleu",enfant:true,supprimable:true}];
 let REG=null;try{REG=JSON.parse(LS.get("profils-reg")||"null")}catch(e){}
 const liste=()=>(REG&&Array.isArray(REG.profils)&&REG.profils.length?REG.profils:DEF);
@@ -49,16 +49,16 @@ const CSS=`
 .pf-av{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-weight:700;flex:none;width:32px;height:32px;font-size:15px;line-height:1}
 .pf-av.pf-l{width:84px;height:84px;font-size:36px;border-radius:50%}   /* revue design (24) : rond partout */
 .pf-av.pf-m{width:40px;height:40px;font-size:18px}
-#qui-regarde{position:fixed;inset:0;z-index:2147483000;background:radial-gradient(120% 80% at 50% 0%,#1a1712 0%,#000 60%);color:#F2EEE6;color:var(--t1,#F2EEE6);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;overflow:auto}
-#qui-regarde h2{font-size:clamp(24px,5vw,34px);font-weight:600;margin:0 0 28px;letter-spacing:-.01em}
+#qui-regarde{position:fixed;inset:0;z-index:2147483000;background:radial-gradient(120% 80% at 50% 0%,#1a1712 0%,#000 60%);color:#F2EEE6;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;overflow:auto}
+#qui-regarde h2{color:#F2EEE6;font-size:clamp(24px,5vw,34px);font-weight:600;margin:0 0 28px;letter-spacing:-.01em}
 #qui-regarde .pf-grille{display:flex;flex-wrap:wrap;gap:22px 12px;justify-content:center;max-width:640px;list-style:none;margin:0;padding:0}
 #qui-regarde .pf-choix{background:none;border:0;color:inherit;display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px;border-radius:26px;min-width:96px;min-height:44px;cursor:pointer;font:inherit}
-#qui-regarde .pf-choix:hover .pf-av,#qui-regarde .pf-choix:focus-visible .pf-av{outline:3px solid var(--t1,#F2EEE6);outline-offset:3px}
+#qui-regarde .pf-choix:hover .pf-av,#qui-regarde .pf-choix:focus-visible .pf-av{outline:3px solid #F2EEE6;outline-offset:3px}
 #qui-regarde .pf-choix:focus-visible{outline:none}
-#qui-regarde .pf-nom{font-size:16px;color:var(--t2,#B3ADA2)}
-#qui-regarde .pf-choix:hover .pf-nom,#qui-regarde .pf-choix:focus-visible .pf-nom{color:var(--t1,#F2EEE6)}
-#qui-regarde .pf-gerer{margin-top:34px;background:none;border:1px solid var(--s3,#26262A);color:var(--t2,#B3ADA2);border-radius:999px;padding:0 20px;min-height:44px;font:inherit;font-size:15px;cursor:pointer}
-#qui-regarde .pf-note{margin:14px 0 0;color:var(--t3,#96918A);font-size:13px;text-align:center;max-width:420px}
+#qui-regarde .pf-nom{font-size:16px;color:#F2EEE6}
+#qui-regarde .pf-choix:hover .pf-nom,#qui-regarde .pf-choix:focus-visible .pf-nom{color:#FFFFFF}
+#qui-regarde .pf-gerer{margin-top:34px;background:none;border:1px solid #3a3a40;color:#B3ADA2;border-radius:999px;padding:0 20px;min-height:44px;font:inherit;font-size:15px;cursor:pointer}
+#qui-regarde .pf-note{margin:14px 0 0;color:#B3ADA2;font-size:13px;text-align:center;max-width:420px}
 #d-avatar .d-ini.pf-ini{width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
 .pf-ligne{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 16px;background:transparent;border:0;color:var(--t1);text-align:left;font:inherit;cursor:pointer}
 .pf-ligne+.pf-ligne{box-shadow:inset 0 1px 0 var(--s3)}

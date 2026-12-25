@@ -83,12 +83,13 @@ def construire():
         if mieux:
             meilleur = max(mieux)
         groupe = 1 if sd else 2
-        lignes.append({'id': f['id'], 'titre': f['title'], 'annee': f.get('year'), 'res': e['res'], 'qualite': e['qualite'],
+        lignes.append({'id': f['id'], 'tmdb': f.get('tmdbId'), 'titre': f['title'], 'annee': f.get('year'), 'res': e['res'], 'qualite': e['qualite'],
                        'son': att.get('codec') or '?', 'canaux': att.get('canaux'), 'groupe': groupe, 'connu': bool(mieux),
                        'meilleur_connu': meilleur[1] if meilleur else None, 'tier_connu': meilleur[0] if meilleur else None,
                        'ailleurs': f['id'] in ailleurs, 'popularite': (f.get('popularity') or 0)})
     # gain réel : SD d'abord ; à l'intérieur, une meilleure version CONNUE d'abord (plus grand palier connu), puis les autres par popularité
-    lignes.sort(key=lambda x: (x['groupe'], 0 if x['connu'] else 1, -(x['tier_connu'] or 0), -x['popularite'], x['titre']))
+    bt = Q.bientot('file-pire')                     # intelligence-20261224 : à groupe égal, ce qui sera regardé bientôt passe d'abord
+    lignes.sort(key=lambda x: (x['groupe'], Q.rang_bientot(bt, x['id'], 'film-%s' % x.get('tmdb')), 0 if x['connu'] else 1, -(x['tier_connu'] or 0), -x['popularite'], x['titre']))
     return lignes
 
 

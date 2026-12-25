@@ -1,0 +1,11 @@
+[Unit]
+Description=Superviseur de cohérence de la pile média : invariants rejoués, une phrase au bilan du matin s'il y a quelque chose (intelligence-20261224)
+Documentation=file:///srv/media-stack/plan/INTELLIGENCE-20261224.md
+After=media-stack.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/intelligence/superviseur.py --appliquer
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=10min

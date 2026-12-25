@@ -1,0 +1,10 @@
+[Unit]
+Description=Journal des décisions de la station, en clair et par titre (relecture des traces des files, lecture seule) (intelligence-20261224)
+Documentation=file:///srv/media-stack/plan/INTELLIGENCE-20261224.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/intelligence/journal-decisions.py --appliquer
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=5min

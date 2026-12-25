@@ -1,0 +1,12 @@
+[Unit]
+Description=Sous-titres français externes des films en VO qui n'en ont pas : 15 recherches Bazarr par passage, 60 s d'écart (coherence-20261225)
+Documentation=file:///srv/media-stack/scripts/bazarr-films-vo.py
+After=media-stack.service local-fs.target network-online.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/bazarr-films-vo.py --appliquer
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=2h

@@ -388,10 +388,10 @@ try:
     verif("original d'abord : plus de recommandation automatique de la version allégée", "recoMobile" not in js and "reco?" not in js)
     # pwa-design-20261223b (audit produit, point 4) : un seul « Regarder » (l'original, dans VLC) au premier niveau
     verif("« Regarder » (original, VLC) et « Télécharger » (original) en rangée du haut", 'data-t="vlc">${ic("play")} Regarder' in js and "Télécharger dans VLC (${esc(o.taille_txt" in js)
-    verif("version allégée jamais présélectionnée (aucun bouton principal)", 'Télécharger la version allégée (${esc(T.taille_txt||"")})`)}' in js and 'class="prim" data-t="convertir"' not in js
-          and 'class="prim" data-ts' not in js)
-    verif("version allégée rangée sous « Autres choix »", js.index("Version allégée (qualité réduite)") > js.index('<details class="plus"${ouvert?" open":""}>'))
-    verif("saison : fichiers originaux d'abord, version allégée sous « Autres choix »", js.index("Télécharger la saison en pleine qualité") < js.index("Autres choix : version allégée de la saison"))
+    # pwa-suite-20261224 (décision de jmorin, 24/12) : plus aucune version allégée ni conversion proposée par la page
+    verif("version allégée : plus proposée nulle part (film, saison)", "${travailHtml(m)}" not in js and "Autres choix : version allégée" not in js
+          and "Autres choix : Infuse, Safari, version allégée" not in js and 'data-t="ici">' not in js)
+    verif("saison : fichiers originaux, taille et durée estimée dites", "Télécharger la saison en pleine qualité" in js and "estimation(totO,true)" in js)
     verif("« Regarder ici » lit l'original si Safari le peut (MP4 H.264/HEVC)", 'data-t="ici-orig"' in js and "directSafari" in js)
     vl = open(os.path.join(APP, "vlc.py"), encoding="utf-8").read()
     verif("plus aucun conseil « prends la version mobile » (page et contrôle)", "prends la version mobile" not in js + vl and "la version mobile (MP4 1080p" not in vl

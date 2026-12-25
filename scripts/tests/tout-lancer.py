@@ -73,6 +73,14 @@ SERIES = [
     ("audit-expert", [PY, "-I", TESTS + "/audit-expert-test.py"], 120, True, "nuit"),   # audit-expert-integration-20261224 : garde du son, contrôle après arrivée et retour automatique (simulés), piste d'origine
     ("listes-regles", [PY, "-I", PILE + "/scripts/qualite/preuve/controle-listes-regles.py", "--verifier"], 300, False, "nuit"),   # audit-expert-integration-20261224 (constat 6) : une règle v2 active ne change le rang d'aucun film possédé hors de la liste rendue dans plan/ (Radarr GET seulement)
     ("a-choisir", [PY, "-I", TESTS + "/a-choisir-test.py"], 60, True, "nuit"),   # audit-expert-integration-20261224 : décisions de la page (prendre -> ticket aux heures creuses, garder -> plus reproposée, clé inconnue -> ignorée)
+    ("chaine-image", [PY, "-I", TESTS + "/chaine-image-test.py"], 60, True, "nuit"),   # chaine-image-20261225 : profil image, « ce que ta chaîne en fait », avertissement FEL, réglages DV lus dans une sauvegarde (archives synthétiques), build relevé
+    ("coherence-qualite", [PY, "-I", TESTS + "/coherence-qualite-test.py"], 60, True, "nuit"),   # coherence-20261225 (constats 13, 14) : épisode seul hors saisons au plafond ; sante-animes sous le plafond, séries en sous-titres IA ou en échecs répétés sautées
+    ("controle-arrivee", [PY, "-I", TESTS + "/controle-arrivee-test.py"], 60, True, "nuit"),   # coherence-20261225 : contrôle après arrivée (nom contre mesure de toutes les pistes), contrôle des remplacements jamais « ok » sans mesure, sondes sur toutes les pistes vidéo, son de la VO
+    ("liens-sous-titres", [PY, "-I", TESTS + "/liens-sous-titres-test.py"], 30, True, "nuit"),   # coherence-20261225 (constat 4) : liens VLC / Infuse avec le .srt français (paramètre sub), relus comme VLC iOS et Infuse les lisent
+    ("file-remux-rythme", [PY, "-I", TESTS + "/file-remux-rythme-test.py"], 30, True, "nuit"),   # coherence-20261225 : file des remux à 5 par nuit, 35 sur 7 jours, ses envois seulement, sous le plafond commun et la garde d espace
+    ("bazarr-films-vo", [PY, "-I", TESTS + "/bazarr-films-vo-test.py"], 30, True, "nuit"),   # coherence-20261225 : sous-titres français externes des films en VO par Bazarr (choix, ordre, relances, ligne du bilan)
+    ("sorties-monde", [PY, "-I", TESTS + "/sorties-monde-test.py"], 60, True, "nuit"),   # sorties-monde-20261224 : dates mondiales, veille des nouveautés (flux simulés : CAM écarté, film suivi + cache -> une recherche, sans hash -> rien), ligne du bilan
+    ("priorite-bientot", [PY, "-I", TESTS + "/priorite-bientot-test.py"], 60, True, "nuit"),   # intelligence-20261224 (suite 1) : ordre « regardé bientôt » dans les files de qualité (0 inversion de classe, même nombre examiné ; absent / périmé / coupé = ordre d avant)
     ("sous-titres-ia", [PY, "-I", TESTS + "/sous-titres-ia-test.py"], 120, True, "nuit"),   # sous-titres-ia-20261224 : non-écrasement, manifeste, retour exact, mise en forme, filtres, génériques fabriqués (aucun modèle, aucune vidéo)
     ("sante-fichiers", [PY, "-I", TESTS + "/sante-fichiers-test.py"], 60, True, "nuit"),   # sante-fichiers-20261224 : règles du contrôle « Santé des fichiers » (niveaux à traiter / information, replis de langue, version longue, bonus courts, « ... » dans un titre, profils Bazarr vides, recontrôle des sous-titres) sur des sorties ffprobe fabriquées
     ("kit-suite", [PY, "-I", PILE + "/installation/serveur/tests/test-kit-suite.py"], 120, True, "nuit"),   # kit-suite-20261224 : kit d'installation (profils du foyer aux noms génériques, sujets ntfy par profil, fiche de la chaîne home cinéma, chaque unité media-* posée par le kit ou rangée « propre à la station »)
@@ -82,6 +90,15 @@ SERIES = [
     # test-publication-etiquette.sh, installer-windows.Tests.ps1)
     ("pwa-profils", [PY, "-I", TESTS + "/pwa-profils-20261224-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : profils du foyer (migration, registre, TV, séances, vus par profil)
     ("pwa-recap", [PY, "-I", TESTS + "/pwa-recap-20261224-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : récap (bandes-annonces locales, plages, profil de spectateur)
+    ("pwa-regarder", [PY, "-I", TESTS + "/pwa-regarder-20261224-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : essais hors ligne (dossiers temporaires)
+    ("pwa-arte", [PY, "-I", TESTS + "/pwa-arte-20261224-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : essais hors ligne (dossiers temporaires)
+    ("pwa-box-absente", [PY, "-I", TESTS + "/pwa-box-absente-20261224-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : essais hors ligne (dossiers temporaires)
+    ("pwa-dispo-reelles", [PY, "-I", TESTS + "/pwa-dispo-reelles-20261224-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : essais hors ligne (dossiers temporaires)
+    ("pwa-journal-erreurs", [PY, "-I", TESTS + "/pwa-journal-erreurs-20261224-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : essais hors ligne (dossiers temporaires)
+    ("pwa-une", [PY, "-I", TESTS + "/pwa-une-20261224-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : essais hors ligne (dossiers temporaires)
+    ("pwa-monde", [PY, "-I", TESTS + "/pwa-monde-20261224-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : essais hors ligne (dossiers temporaires)
+    ("pwa-retour", [PY, "-I", TESTS + "/pwa-retour-20261224-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : essais hors ligne (dossiers temporaires)
+    ("pwa-son", [PY, "-I", TESTS + "/pwa-son-20261224-tests.py"], 120, True, "nuit"),   # pwa-suite-20261224 : une seule source pour le son (dossier temporaire)
     ("kit-box-hors-ligne", [PY, "-I", PILE + "/installation/box/tests/tests-hors-ligne.py"], 120, True, "nuit"),   # kit box : EDID, questionnaire, configuration générée
     ("kit-diagnostic", ["/bin/bash", PILE + "/installation/serveur/tests/test-diagnostic.sh"], 120, True, "nuit"),   # kit serveur : aucun secret dans le diagnostic
     ("kit-images", [PY, "-I", PILE + "/installation/serveur/tests/test-images.py"], 120, True, "nuit"),   # kit serveur : téléchargement des images (doublures)
@@ -89,6 +106,7 @@ SERIES = [
     ("kit-substitutions", [PY, "-I", PILE + "/installation/serveur/tests/test-substitutions.py"], 120, True, "nuit"),   # kit serveur : remplacements d'adresses
     ("socle", [PY, "-I", TESTS + "/socle-20261224-test.py"], 120, True, "nuit"),   # socle-20261224 : liens de compatibilité, Trident et liens de dossiers, seuils d'espace, messages du bilan
     ("socle-suite", [PY, "-I", TESTS + "/socle-suite-20261224-test.py"], 120, True, "nuit"),   # socle-suite-20261224 : plafond commun des remplacements par nuit, garde d'espace des remplacements
+    ("intelligence", [PY, "-I", TESTS + "/intelligence-test.py"], 120, True, "nuit"),   # intelligence-20261224 : superviseur, journal des décisions, anticipation, goûts et habitudes, recherche locale (fausse pile, sans réseau)
     ("rapatriement-banc", [PY, "-I", TESTS + "/rapatriement/banc.py", "{travail}"], 3600, False, "nuit"),
     ("telecommande+modele", [PY, "-I", TESTS + "/telecommande-tests.py"], 1200, True, "hebdo"),
     ("assistant-notes+modele", [PY, "-I", TESTS + "/assistant-notes-tests.py"], 1200, True, "hebdo"),

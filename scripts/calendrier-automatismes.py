@@ -32,6 +32,8 @@ RESSOURCES = {
     "remplacements-langue": "indexeurs debrideur verrou-qualite trident",
     "son-animation": "indexeurs debrideur verrou-qualite trident",                 # son-animation-20261224 : même mécanique que remplacements-langue
     "qualite-a-choisir": "debrideur",                                               # audit-expert-integration-20261224 : mesures des versions à choisir, tickets de prise
+    "bazarr-films-vo": "",                                                           # coherence-20261225 : 15 recherches Bazarr (fournisseurs sur Internet), lecture des fiches Radarr / Bazarr
+    "qualite-controle-arrivee": "debrideur",                                         # coherence-20261225 : lecture de 24-48 images par fichier arrivé (conteneur de sonde) ; écrit file-remux.json sous le verrou commun (non bloquant : réessai)
     "qualite-retour-son": "trident",                                                # audit-expert-integration-20261224 : remet l'ancienne version (son perdu) depuis la corbeille
     "versions-reelles": "indexeurs debrideur",                                        # versions-reelles-20261224 : relevé en lecture seule (recherches + cache)
     "repli-series": "indexeurs verrou-qualite", "repli-demandes": "indexeurs verrou-qualite", "ameliorer": "indexeurs verrou-qualite",
@@ -47,6 +49,8 @@ RESSOURCES = {
     "box-telemetrie": "box", "seance": "box", "tv-veille": "tv", "controle-nuit": "", "bilan-matin": "", "ecoute-langues": "cpu debrideur trident",
     "qualite-preuve": "indexeurs debrideur",   # qualite-preuve-20261223 : 2 recherches interactives, vérification de cache, 4 lectures partielles
     "dv-cm": "debrideur trident",   # dv-cm-20261224 : lectures partielles (3 x 48 images) des fichiers DV / HDR / 4K, 1 hybride local lu en entier, gardes de lecture et de transfert
+    "sorties-monde": "",       # sorties-monde-20261224 : dates par pays via le portail de demandes (aucune requête d'indexeur)
+    "veille-nouveautes": "flux-indexeurs",   # sorties-monde-20261224 : 1 requête de flux par indexeur et par passage (3 toutes les 30 min), comptées dans le budget commun ; recherche Radarr seulement pour un film suivi dont une bonne version en cache vient de paraître
     "arte-catalogue": "",   # arte-20261224 : ~110 requêtes vers arte.tv une fois par jour (Internet seulement, aucune ressource de la pile)
     "arte-file": "",        # arte-20261224 : téléchargements ARTE (Internet, écriture sur le pool WD) ; s'efface d'elle-même devant toute lecture ou tout transfert (gardes de dv-cm)
 }

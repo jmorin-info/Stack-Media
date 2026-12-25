@@ -1,0 +1,10 @@
+[Unit]
+Description=Superviseur de cohérence : chaque matin à 07:14 (après le contrôle de la nuit et le relevé des disques, avant le bilan de 07:30)
+
+[Timer]
+OnCalendar=*-*-* 07:14:00
+RandomizedDelaySec=60
+Persistent=true
+
+[Install]
+WantedBy=timers.target

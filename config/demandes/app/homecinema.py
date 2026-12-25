@@ -59,11 +59,22 @@ def images_films(chemin=None):
             continue
         if t in out and str(out[t]["_d"]) >= str(x.get("date") or ""):
             continue
+        ch = x.get("chaine") if isinstance(x.get("chaine"), dict) else {}
         out[t] = {"court": x.get("court"), "phrase": x.get("phrase") or "", "_d": x.get("date") or "",
+                  "chaine": ch.get("phrase") or "", "son_vo": x.get("son_vo") or "",
                   "alertes": [y.get("texte") for y in x.get("signalements") or [] if y.get("gravite") == "a-regarder" and y.get("texte")][:2]}
     for v in out.values():
         v.pop("_d", None)
     return out
+
+
+def reglages_dv():
+    """pwa-suite-20261224 : « Ta chaîne d'image » (reglages-dv.json, résumé daté de la sauvegarde de la box ; la box n'est jamais interrogée)."""
+    d = _lire("reglages-dv.json")
+    if not isinstance(d, dict) or not d.get("reglages"):
+        return None
+    return {k: d.get(k) for k in ("releve_du", "mention", "build", "lignee", "phrase", "conforme", "conseils")} | {
+        "reglages": [{k: r.get(k) for k in ("cle", "libelle", "valeur", "ecart")} for r in d["reglages"] if isinstance(r, dict)]}
 
 
 def donnees():
@@ -76,13 +87,17 @@ def donnees():
         m = (m, os.stat(FICHE_IMAGE).st_mtime)
     except OSError:
         m = (m, None)
+    try:
+        m = (m, os.stat(os.path.join(DOSSIER, "reglages-dv.json")).st_mtime)
+    except OSError:
+        m = (m, None)
     with _V:
         if _C["v"] is not None and _C["m"] == m:
             return _C["v"]
     ch, ex, dv = (_lire(n) for n in noms)
     images = images_films()
     if not ch:
-        v = {"ok": False, "images": images}
+        v = {"ok": False, "images": images, "dvreg": reglages_dv()}
     else:
         fm = ch.get("formats") or {}
         films = {}
@@ -98,7 +113,7 @@ def donnees():
                      "avec_perte": ((ex or {}).get("films") or {}).get("dts_avec_perte"),
                      "series": [x.get("serie") for x in ((ex or {}).get("series") or {}).get("liste") or []]},
              "dv": (dv or {}).get("compte") or {}, "quand": (ex or {}).get("quand"),
-             "films": films, "images": images, "sons": {c: phrase(CODECS[c], fm.get(CODECS[c])) for c in CODECS if fm.get(CODECS[c])}}
+             "films": films, "images": images, "dvreg": reglages_dv(), "sons": {c: phrase(CODECS[c], fm.get(CODECS[c])) for c in CODECS if fm.get(CODECS[c])}}
     with _V:
         _C.update(m=m, v=v)
     return v

@@ -10,8 +10,6 @@ os.environ["DEMANDES_ETAT"] = os.path.join(TMP, "etat.db")
 os.environ["FOYER_TV_RETOUR_H"] = "6"
 sys.path.insert(0, os.path.abspath(APP))
 foyer = importlib.import_module("foyer")
-# second profil adulte du socle (son identifiant n'est pas écrit ici : le kit le remplace à l'installation)
-B = [p["id"] for p in foyer.SOCLE if not p["enfant"] and p["id"] not in foyer.PROTEGES][0]
 OK = KO = 0
 
 
@@ -28,8 +26,13 @@ def verifier(nom, cond):
 verifier("première migration écrit", foyer.initialiser() is True)
 verifier("deuxième migration n'écrit rien", foyer.initialiser() is False)
 foyer._CACHE["t"] = 0
+verifier("socle : le titulaire et Enfants, aucun autre prénom écrit dans le code", [p["id"] for p in foyer.SOCLE] == ["parent", "enfants"])
+# second adulte : créé comme dans la page (nom neutre)
+c_, r_ = foyer.modifier({"action": "creer", "nom": "Adulte deux", "couleur": "prune", "enfant": False})
+B = r_["profil"]["id"]
+foyer._CACHE["t"] = 0
 ids = [p["id"] for p in foyer.liste()]
-verifier("socle Parent, le 2e adulte, Enfants", ids == ["parent", B, "enfants"])
+verifier("registre : Parent, Enfants, puis le 2e adulte", ids == ["parent", "enfants", B])
 verifier("Enfants est enfant", foyer.enfant("enfants") and not foyer.enfant(B))
 verifier("filtre d'le 2e adulte = parent", foyer.filtre(B) == "parent")
 verifier("TOUS dynamique", B in foyer.TOUS and len(foyer.TOUS) == 3)

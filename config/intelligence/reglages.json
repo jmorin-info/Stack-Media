@@ -1,0 +1,15 @@
+{
+ "_lisezmoi": "intelligence-20261224 : réglages des tâches media-intelligence-* (scripts/intelligence/). Modifiable à la main, relu à chaque passage. Fichier absent : mêmes valeurs dans le code. Rien ici ne peut déclencher un téléchargement ni toucher un fichier de jmorin : les propositions restent des listes à valider.",
+ "superviseur": {
+  "relance_sure": ["media-homepage-etat.service", "media-disques-releve.service", "media-collections.service",
+                   "media-intelligence-decisions.service", "media-intelligence-jour.service"],
+  "_relance_sure": "SEULES tâches que le superviseur relance d'office quand elles ont manqué un passage : idempotentes, sans indexeur, sans box, sans écriture dans la médiathèque. Toute autre tâche manquée est seulement signalée."
+ },
+ "propositions": {
+  "priorite_bientot_branchee": true,
+  "_priorite_bientot_branchee": "BRANCHÉ le 24/12 (demande transmise par le coordinateur, chantier qualité : qualite_lib.bientot ; file-remux, son-animation, file-pire, sante-fichiers). Faux = ordre d'avant. Vrai = les files de qualité (file-remux, son-animation, synchronisation des sous-titres) liraient anticiper/priorite.json pour passer d'abord, à priorité égale, ce qui sera regardé bientôt. Demande un changement dans scripts/qualite (autre chantier) et l'accord de jmorin.",
+  "preparer_suite": "EN SERVICE depuis le 24/12 (accord de jmorin relayé : « tout automatiser ») pour les séries en cours seulement : épisode suivant diffusé et absent (Sonarr, épisode seul), sous-titres FR de l'épisode suivant (Bazarr), lien vérifié. Films (suites de saga comprises) : proposition seulement. Arrêt : systemctl disable --now media-preparer-suite.timer",
+  "decaler_taches_lourdes": false,
+  "_decaler_taches_lourdes": "COUPÉ. Proposition de décaler les tâches lourdes programmées aux heures où l'on regarde (usage/habitudes.json) ; aucune minuterie n'est déplacée."
+ }
+}

@@ -284,7 +284,9 @@ def construire(films=None):
     # (les compteurs de lecture de Kodi ne sont relevés que depuis le 13/12 : la dernière lecture départage aussi)
     # accord de jmorin (24/12, « ok pour tout ») : les animés japonais (Ghibli) entrent dans la file APRÈS les autres films : VF meilleure
     # pour le profil Enfants, sans rien perdre sur la VO japonaise (piste de jmorin : même rang de codec ou mieux, contrôlé par juger)
-    out.sort(key=lambda x: (x['groupe'] != 'a-chercher', x['anime'], -x['vus'], x['derniere_lecture'] == '', not x['enfants'], -x['ecart'], x['titre']))
+    bt = Q.bientot('son-animation')                 # intelligence-20261224 : à groupe égal, ce qui sera regardé bientôt passe d'abord
+    out.sort(key=lambda x: (x['groupe'] != 'a-chercher', x['anime'], Q.rang_bientot(bt, x['id'], 'film-%s' % x['tmdb']), -x['vus'],
+                            x['derniere_lecture'] == '', not x['enfants'], -x['ecart'], x['titre']))
     for i, x in enumerate(out):
         x['rang'] = i
     return out

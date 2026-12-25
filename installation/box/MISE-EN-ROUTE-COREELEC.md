@@ -115,6 +115,7 @@ Informations vérifiées le 23/12/2026 sur les sources citées.
 | **CoreELEC 21.3-Omega « Amlogic-ng » officielle** (04/11/2025) : `CoreELEC-Amlogic-ng.arm-21.3-Omega-Generic.img.gz` | **conseillé** : version stable, même branche Kodi 21 que le kit | coreelec.org / github.com/CoreELEC/CoreELEC/releases |
 | Build **avdvplus R10** (06/09/2026), basé sur la 21.3 | seulement avec un téléviseur **Dolby Vision**, pour le profil 7 FEL ; exige `dovi.ko` et `dovi5.ko` (liens du guide `/t/51231`) ; pas d'aide sur le forum officiel | https://github.com/avdvplus/Builds/releases |
 | CoreELEC 22 « Piers » (rc2 du 10/11/2026) | **non** : pré-version ; le kit refuse toute version autre que 21 | |
+| Builds **cpm** (A14 stable du 02/03/2025, A15-HEVC pré-version du 27/12/2025) | **non** : avdvplus est un fork direct de cpm et en reprend le travail jusqu'en R10 ; une build cpm serait un retour en arrière (non maintenue, A15 limitée au HEVC). Lignée : cpm → avdvplus | `plan/COREELEC-CPM-20261225.md` |
 
 - Guide du forum pour l'AM6B+ : https://discourse.coreelec.org/t/51231 (09/11/2025), branche « ng » 21.3 pour le FEL Dolby Vision.
 - **SSH dès le premier démarrage** (sans écran) : ajouter `coreelec='quiet ssh'` dans `config.ini` de la partition COREELEC (https://wiki.coreelec.org/coreelec:ssh).

@@ -1,0 +1,10 @@
+[Unit]
+Description=Contrôle après arrivée : toutes les heures à :05 de 06:05 à 23:05 (sauf 13:05 et 14:05), jamais la nuit (passages de la file des remux, intégrité, rapatriement) ni à côté de l’écoute des langues
+
+[Timer]
+OnCalendar=*-*-* 06..12,15..23:05:00
+RandomizedDelaySec=2min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

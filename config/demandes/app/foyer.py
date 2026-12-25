@@ -20,9 +20,10 @@ VERROU = threading.RLock()
 COURANT = threading.local()          # profil de données de la requête en cours (posé par serveur.py, lu par les modules)
 COULEURS = {"laiton": "#D4A54A", "bleu": "#2B4A7A", "prune": "#6E4A6B", "sauge": "#4F7A5A", "cuivre": "#9A5B3C", "ardoise": "#4A5A6E"}
 SOCLE = [{"id": "parent", "nom": "Parent", "couleur": "laiton", "enfant": False},
-         {"id": "camille", "nom": "Camille", "couleur": "prune", "enfant": False},
          {"id": "enfants", "nom": "Enfants", "couleur": "bleu", "enfant": True}]
 PROTEGES = ("parent",)               # ne peut pas être supprimé (décision de jmorin)
+# pwa-suite-20261224 : le second adulte n'est plus écrit dans le code (il partirait sur GitHub) ; il vit dans le registre
+# data/profils/profils.json (créé le 24/12, conservé tel quel). Une installation neuve part du titulaire et du profil Enfants.
 MAX_PROFILS = 8
 TV_RETOUR_H = float(E.get("FOYER_TV_RETOUR_H", "6"))   # sans activité de la TV pendant ce délai, la TV revient à « Parent »
 ID_OK = re.compile(r"^[a-z][a-z0-9-]{1,23}$")

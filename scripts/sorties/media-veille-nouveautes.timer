@@ -1,0 +1,10 @@
+[Unit]
+Description=Veille des nouveautés : toutes les 30 min (xx:10 et xx:40) ; 3 requêtes par passage au débit relevé (flux le plus rapide : ~35 publications/h)
+
+[Timer]
+OnCalendar=*-*-* *:10,40:00
+RandomizedDelaySec=60
+Persistent=false
+
+[Install]
+WantedBy=timers.target

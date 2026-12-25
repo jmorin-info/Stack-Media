@@ -1,0 +1,10 @@
+[Unit]
+Description=Veille des nouveautés chez les indexeurs (flux des dernières publications, 1 requête par indexeur) -> nouveautes.json (sorties-monde-20261224)
+After=media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/sorties/veille-nouveautes.py --appliquer
+Nice=10
+TimeoutStartSec=20min

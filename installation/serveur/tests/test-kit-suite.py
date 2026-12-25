@@ -217,7 +217,10 @@ class Unites(unittest.TestCase):
         suivies = subprocess.run(["git", "-C", DEPOT, "ls-files", "scripts"], capture_output=True, text=True).stdout.split()
         unites = {os.path.basename(f) for f in suivies if re.match(r"^scripts/media[-.][^/]*\.(service|timer|path|slice)$", f)}
         self.assertTrue(unites)
-        oubliees = sorted(unites - self.connues())
+        # unités rangées dans un sous-dossier (scripts/sorties/, scripts/sante-fichiers/unites/…) : le kit ne les pose pas, elles doivent être classées
+        rangees = {os.path.basename(f) for f in suivies if re.match(r"^scripts/.+/media[-.][^/]*\.(service|timer|path|slice)$", f)
+                   and not f.startswith("scripts/archives/")}   # archives : unités échues, jamais publiées
+        oubliees = sorted((unites | rangees) - self.connues())
         self.assertEqual(oubliees, [], "unités du dépôt ni posées par le kit ni marquées « propres à la station » (kit.py PROPRES_STATION)")
         for u in kit.COMPLET:
             self.assertIn(u, unites, "COMPLET cite une unité absente du dépôt")

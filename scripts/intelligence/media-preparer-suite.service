@@ -1,0 +1,11 @@
+[Unit]
+Description=Préparer la suite de ce qu'on regarde : épisode suivant (Sonarr, épisode seul), sous-titres FR de l'épisode suivant (Bazarr), liens vérifiés ; gardes budget, plafond, espace, lecture (intelligence-20261224)
+Documentation=file:///srv/media-stack/plan/INTELLIGENCE-20261224.md
+After=media-stack.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/intelligence/preparer-suite.py --appliquer
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=10min

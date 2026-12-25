@@ -132,7 +132,8 @@ for c in "$(sec COREELEC_HOST media.env)" "$(sec COREELEC_HOST_SECOURS media.env
 if [[ -z $H ]]; then log "box injoignable (en veille ?) : sauvegarde reportée"; exit 0; fi
 [[ $(rssh hostname) == CoreELEC ]] || die "l'hôte $H n'est pas la CoreELEC attendue : arrêt (rien lu)"
 rssh "grep -qi coreelec /etc/os-release" || die "os-release non CoreELEC : arrêt"
-log "box $H : hostname et os-release CoreELEC vérifiés ($(rssh "sed -n 's/^VERSION=\"\(.*\)\"/\1/p' /etc/os-release"))"
+OSV=$(rssh "sed -n 's/^VERSION=\"\(.*\)\"/\1/p' /etc/os-release" | tr -cd 'A-Za-z0-9._-' | cut -c1-80 || true)
+log "box $H : hostname et os-release CoreELEC vérifiés ($OSV)"
 
 if [[ $MODE == --appliquer ]]; then
   if [[ $IGN == 0 && -e $VERROU ]]; then log "KODI-VERROU présent ($(cut -c1-60 "$VERROU")) : sauvegarde reportée"; exit 0; fi
@@ -187,10 +188,17 @@ done
 rssh 'for d in /storage/.kodi/addons/*/; do n=$(basename "$d"); v=$(sed -n "s/.*<addon[^>]* version=\"\([^\"]*\)\".*/\1/p" "$d/addon.xml" 2>/dev/null | head -1); echo "$n ${v:-?}"; done' > "$PREM/$NOM.addons.txt" || true
 chmod 600 "$PREM/$NOM.addons.txt"
 
+# chaine-image-20261225 (P-6, P-7) : build relevé (os-release) + résumé des réglages Dolby Vision lus dans l'archive qu'on vient de prendre
+# (aucune requête de plus vers la box) -> box-….build.json à côté de l'archive, config/demandes/data/home-cinema/reglages-dv.json pour la page.
+# Sans effet sur la sauvegarde si cela échoue.
+python3 -I "$PILE/scripts/reglages-dv-box.py" --appliquer --archive "$PREM/$NOM.tar.zst" --build "${OSV:-inconnu}" \
+  | sed 's/^/  réglages DV : /' || log "  réglages DV : résumé non écrit (sans effet sur la sauvegarde)"
+
 # copie vers les autres destinations (écriture temporaire, droits, somme contrôlée)
 for d in "${DESTS[@]:1}"; do
   cp -p "$PREM/$NOM.tar.zst" "$d/$NOM.tar.zst.tmp" && chmod 600 "$d/$NOM.tar.zst.tmp" && mv -f "$d/$NOM.tar.zst.tmp" "$d/$NOM.tar.zst"
   cp -p "$PREM/$NOM.tar.zst.sha256" "$PREM/$NOM.addons.txt" "$d/"
+  [[ -e $PREM/$NOM.build.json ]] && cp -p "$PREM/$NOM.build.json" "$d/"
   ( cd "$d" && sha256sum -c --quiet "$NOM.tar.zst.sha256" ) || die "copie corrompue vers $d"
   log "copie vers $d : somme vérifiée"
 done
@@ -198,7 +206,7 @@ done
 # rétention : on garde les $KEEP plus récentes de chaque destination (motif strict box-*.tar.zst et fichiers associés)
 for d in "${DESTS[@]}"; do
   mapfile -t anciennes < <(archives_de "$d" | head -n -"$KEEP")
-  for a in "${anciennes[@]}"; do [[ -n $a ]] || continue; b=${a%.tar.zst}; rm -f -- "$a" "$a.sha256" "$b.addons.txt"; log "rétention : supprimée $(basename "$a") de $d"; done
+  for a in "${anciennes[@]}"; do [[ -n $a ]] || continue; b=${a%.tar.zst}; rm -f -- "$a" "$a.sha256" "$b.addons.txt" "$b.build.json"; log "rétention : supprimée $(basename "$a") de $d"; done
 done
 
 taille=$(stat -c %s "$PREM/$NOM.tar.zst")

@@ -1,8 +1,8 @@
 [Unit]
-Description=Décision « à choisir » déposée par la page (audit-expert-integration-20261224)
+Description=Décision « à choisir » déposée par la page (decisions/*.json ; les sous-dossiers traitees/ et ignorees/ ne déclenchent rien) (audit-expert-integration-20261224)
 
 [Path]
-DirectoryNotEmpty=/srv/media-stack/config/demandes/data/qualite/decisions
+PathExistsGlob=/srv/media-stack/config/demandes/data/qualite/decisions/*.json
 Unit=media-qualite-a-choisir-decisions.service
 
 [Install]

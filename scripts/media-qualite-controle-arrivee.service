@@ -1,0 +1,12 @@
+[Unit]
+Description=Contrôle APRÈS arrivée des prises non mesurées avant (page, Radarr / Sonarr en direct) : promesses du nom contre la mesure de toutes les pistes (coherence-20261225)
+Documentation=file:///srv/media-stack/scripts/qualite/controle-arrivee.py
+After=media-stack.service local-fs.target
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/qualite/controle-arrivee.py --appliquer
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=50min

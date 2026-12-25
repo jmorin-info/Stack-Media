@@ -480,6 +480,7 @@ $("main").insertBefore(panneau,$("main").firstChild);
 let coucheRech=null;
 function ouvrirRecherche(){
   document.body.classList.add("d-cherche");titreEcran();
+  $$("nav.vues [aria-current]").forEach(x=>{x.dataset.dCour=x.getAttribute("aria-current");x.removeAttribute("aria-current")});   /* revue design n° 14 : aucun onglet allumé en recherche */
   const ab=$("#as-barre");if(ab&&ab.parentNode!==panneau)panneau.appendChild(ab);
   raccourcis();q.focus();scrollTo({top:0});
   if(!coucheRech){coucheRech={fermer:()=>fermerRecherche(true)};pousser(coucheRech)}
@@ -487,6 +488,7 @@ function ouvrirRecherche(){
 function fermerRecherche(parRetour){
   if(q.value){const ef=$("#effacer");if(ef)ef.click();else{q.value="";q.dispatchEvent(new Event("input"))}}
   document.body.classList.remove("d-cherche");titreEcran();q.blur();
+  $$("nav.vues [data-d-cour]").forEach(x=>{if(!x.hasAttribute("aria-current"))x.setAttribute("aria-current",x.dataset.dCour);delete x.dataset.dCour});
   if(coucheRech&&parRetour!==true){const c=coucheRech;coucheRech=null;retirer(c)}else coucheRech=null;
 }
 window.designRecherche={ouvrir:ouvrirRecherche,fermer:fermerRecherche};
@@ -782,7 +784,7 @@ function ficheReplis(){
   $$("#f-options .opt.tel:not(.tel-saison)",c).forEach(el=>{const p=el.querySelector(":scope>p.n");const h=el.querySelector(":scope>h4");
     if(p&&h&&!p.dataset.dAide&&!h.querySelector(".d-aide")){const A=aide(p,p.innerHTML,"Explication : Regarder ici et Télécharger");if(A){A.bulle.dataset.dAide="1";p.replaceWith(A.bulle);h.appendChild(A.bouton)}}});
   /* « Autres choix » : même aspect que les replis */
-  $$("#f-corps details.plus:not(.d-repli)",c).forEach(d=>{d.classList.add("d-repli");const s=d.querySelector("summary");if(s&&!s.querySelector(".d-res")){s.innerHTML='<span>Autres façons de regarder</span><span class="d-res">'+(d.closest(".tel-saison")?"version allégée":"Infuse, Safari, version allégée")+'</span>'}});   // pwa-flux-20261223 : l'original est en haut ; ici les choix secondaires
+  $$("#f-corps details.plus:not(.d-repli)",c).forEach(d=>{d.classList.add("d-repli");const s=d.querySelector("summary");if(s&&!s.querySelector(".d-res")){s.innerHTML='<span>Autres façons de regarder</span><span class="d-res">'+(d.closest(".tel-saison")?"":"Infuse, Safari")+'</span>'}});   // pwa-flux-20261223 : l'original est en haut ; ici les choix secondaires
   /* pas de jargon au premier niveau : la ligne technique du fichier (remux, HDR, Atmos, poids) et les pistes passent dans « Version et pistes » */
   $$("#f-options .opt",c).forEach(o=>{const h=o.querySelector(":scope>h4");if(!h||!/Dans ta médiathèque/.test(h.textContent)||o.querySelector(":scope>.d-fichier"))return;
     const q=o.querySelector(":scope>.q"),n=o.querySelector(":scope>.n");if(!q)return;const t=q.textContent;
@@ -1348,7 +1350,8 @@ document.body.insertAdjacentHTML("afterbegin",`<svg xmlns="http://www.w3.org/200
 
 /* ---------- B1 : affiches : sans « % pour toi » ; images en fondu ---------- */
 {const t0=window.tuile;if(typeof t0==="function")window.tuile=function(o,mode){
-  if(o&&o.affinite!=null&&mode==="sugg"){o=Object.assign({},o);delete o.affinite}return t0.call(this,o,mode)}}
+  /* pwa-suite-20261224 (vitrine, arbitrage du 24/12) : « % pour toi » rétabli sous les affiches, comme le 22/12 */
+  return t0.call(this,o,mode)}}
 try{if(typeof VIT!=="undefined"&&VIT&&VIT.maj&&typeof rendreVitrine==="function")rendreVitrine()}catch(e){}
 function fondu(im){
   if(im.dataset.dF||!im.closest(".tuile .vis"))return;im.dataset.dF="1";

@@ -105,7 +105,25 @@ def choisir(cands, moment, week_end, graine, aime_pas=frozenset(), vus=frozenset
                     if sagas.get(k):
                         sag.add(sagas[k])
                     break
-    return pris
+    # pwa-suite-20261224 (cohérence, constat 4) : d'abord ce qui se lit tout de suite chez lui ; un titre absent (à demander) au plus,
+    # jamais en première position ; les places libérées vont à d'autres titres lisibles
+    absents = [c for c in pris if not c.get("lisible")]
+    lis = [c for c in pris if c.get("lisible")]
+    for c in absents[1:]:
+        cles.discard((c.get("type"), int(c.get("tmdb") or 0)))
+    reste = sorted((c for L in par_sorte.values() for c in L if c.get("lisible")), key=lambda c: (-(c.get("poids") or 0), _h(graine, c)))
+    for c in reste:
+        if len(lis) + min(1, len(absents)) >= n:
+            break
+        if ok(c):
+            k = (c.get("type"), int(c.get("tmdb") or 0))
+            lis.append(c)
+            cles.add(k)
+            if sagas.get(k):
+                sag.add(sagas[k])
+    if absents:
+        lis.insert(min(2, len(lis)) if lis else 0, absents[0])
+    return lis
 
 
 # ---------------------------------------------------------------- candidats (caches de la page seulement)

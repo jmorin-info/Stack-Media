@@ -15,6 +15,9 @@
   .wr-c ol{margin:0;padding-left:1.3em}.wr-c li{margin:3px 0}.wr-c li small{color:var(--dim)}
   .wr-aff{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}.wr-aff figure{margin:0;flex:none;width:74px;text-align:center;font-size:.72rem;color:var(--dim)}
   .wr-aff img,.wr-aff .vide-a{width:74px;height:111px;object-fit:cover;border-radius:8px;display:block;background:var(--card2)}
+  .wr-aff .vide-a.m-teinte{background:hsl(var(--h) 22% 13%);color:#F2EEE6;display:flex;align-items:flex-end;padding:6px;box-sizing:border-box}
+  .wr-aff .vide-a.m-teinte b{font-size:12px;font-weight:600;line-height:1.2;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+  html[data-theme="clair"] .wr-aff .vide-a.m-teinte{background:hsl(var(--h) 24% 82%);color:#15100A}
   .wr-aff figcaption{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
   .wr-gros{font-size:1.6rem;font-weight:800}
   .wr-src{font-size:.82rem;color:var(--dim);margin:10px 0 0}.wr-src b{color:var(--txt)}
@@ -45,7 +48,8 @@
     try{localStorage.setItem("bilan-vue",VUE_W)}catch(x){}majQui();$("#wr-corps").innerHTML=`<p class="vide">Chargement…</p>`;chargerW()});
   majQui();
   const pct=v=>v==null?"—":v+" %";
-  function affiches(l,cle){return l.length?`<div class="wr-aff">${l.map(x=>`<figure>${urlOk(x.poster)?`<img src="${esc(x.poster)}" alt="" loading="lazy">`:`<span class="vide-a"></span>`}<figcaption title="${esc(x.titre)}">${esc(x.titre)}</figcaption><figcaption>${esc(cle(x))}</figcaption></figure>`).join("")}</div>`:`<p class="detail wr-vide">Rien sur la période.</p>`}
+  const teinteT=t=>{let h=0;for(const c of String(t||""))h=(h*31+c.charCodeAt(0))%360;return h};   /* revue design n° 10 : cadre teinté d'après le titre */
+  function affiches(l,cle){return l.length?`<div class="wr-aff">${l.map(x=>`<figure>${urlOk(x.poster)?`<img src="${esc(x.poster)}" alt="" loading="lazy">`:`<span class="vide-a m-teinte" style="--h:${teinteT(x.titre)}"><b>${esc(x.titre)}</b></span>`}<figcaption title="${esc(x.titre)}">${esc(x.titre)}</figcaption><figcaption>${esc(cle(x))}</figcaption></figure>`).join("")}</div>`:`<p class="detail wr-vide">Rien sur la période.</p>`}
   function liste(l,f){return l.length?`<ol>${l.map(x=>`<li>${esc(x.nom)} <small>${esc(f(x))}</small></li>`).join("")}</ol>`:`<p class="detail wr-vide">Rien sur la période.</p>`}
   function rendreW(){
     const C=$("#wr-corps");
@@ -76,7 +80,7 @@
     if(!SF||SF.absent){s2.hidden=true;return}s2.hidden=false;
     if(!SF.pret&&!SF.progression){C.innerHTML=`<p class="vide">${esc(SF.message||"Pas encore de contrôle.")}</p>`;return}
     const p=SF.progression||{},dn=p.derniere_nuit||{},pb=SF.problemes||[];
-    $("#c-sf").textContent=SF.n_problemes?" "+SF.n_problemes:"";
+    $("#c-sf").textContent=pb.length?" "+pb.length:"";   /* pwa-suite-20261224 (cohérence, constat 9) : le même nombre que « Voir les N signalements » */
     const vis=TOUT_SF?pb:pb.slice(0,12);
     C.innerHTML=`<p class="sous">Chaque nuit, la station vérifie un lot de fichiers : lisibles (liens AllDebrid, début, milieu, fin), durée comparée à TMDb, pistes audio et sous-titres selon tes règles, sous-titres décalés, doublons. Rien n'est jamais corrigé tout seul.</p>
       <div class="detail">${+p.controles} / ${+p.total} fichiers contrôlés (${+p.pct} %)${dn.debut_txt?" · dernière nuit : "+(+dn.fichiers)+" fichier(s), "+String(dn.go_lus||0).replace(".",",")+" Go lus, "+esc(dn.arret||""):""}</div>

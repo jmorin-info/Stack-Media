@@ -15,7 +15,7 @@ non vérifié...) : elles la classent « à choisir ». Ce script :
                      retour arrière par film : python3 -I scripts/versions-prendre.py --retour <ticket> --appliquer) ;
      décision illisible ou de clé inconnue : ignorée, journalisée, rangée dans decisions/ignorees/, jamais exécutée.
 
-Usage : python3 -I a-choisir.py --simuler | --passage [--max-mesures N] | --decisions | --etat
+Usage : python3 -I a-choisir.py --simuler | --passage [--max-mesures N] | --decisions | --etat | --annuler <clé>|tout
   --passage : décisions, liste (mesures : 8 au plus par passage, gardées 14 jours), prises en attente si heures creuses.
 """
 import datetime, glob, importlib.util, json, os, re, sqlite3, subprocess, sys, time
@@ -305,7 +305,32 @@ def proposable(cle, garde=None, prises=None):
     """Une candidate gardée (« garder ») ou déjà demandée (« prendre ») n'est plus reproposée ; une AUTRE candidate du même film peut l'être."""
     garde = lire(GARDE, {}) if garde is None else garde
     prises = lire(PRISES, {}) if prises is None else prises
-    return cle not in garde and cle not in prises
+    return cle not in garde and (cle not in prises or prises[cle].get('etat') == 'a-revoir')
+
+
+PROFIL_SANS_MAJ = 10          # profil Radarr « Local (sans mise à niveau) » : aucune file ne remplace ces films
+
+
+def carte_remux(film, e, rel, m, cm, motif, cle, h):
+    """Carte d'un remux du disque prenable (mesuré chez le débrideur) -> (entrée de la liste, interne)."""
+    mf = film['movieFile']
+    pv = Q.entree_pistes(mf['path']) or {}
+    son_p, son_c = e.get('audio'), cm['audio']
+    p_im, c_im = texte_image(e['res'], e['dv'], e['hdr']), texte_image(m.get('h') or 0, m.get('dv'), m.get('hdr'))
+    p_son, c_son = texte_son(son_p, ((pv.get('attendue') or {}).get('codec')) or ''), texte_son(son_c)
+    p_ed = texte_edition(e.get('edition'))
+    fp = {'im': p_im, 'tier': e['tier'], 'son': p_son, 'son_rang': son_p, 'ed': p_ed, 'ed_etat': '', 'master': None}
+    fc = {'im': c_im, 'tier': cm['tier'], 'son': c_son, 'son_rang': son_c, 'ed': '', 'ed_etat': '', 'hybride': False, 'cadre_txt': ''}
+    gagne, perd = phrases(fp, fc)
+    taille = m.get('taille') or rel['size'] or 0
+    entree = {'cle': cle, 'tmdb': film['tmdbId'], 'titre': film['title'], 'annee': film.get('year'),
+              'possede': {'texte': f'{p_im}, son {p_son}', 'image': p_im, 'son': p_son, 'edition': p_ed, 'taille_go': round(e['taille'] / 1e9)},
+              'candidate': {'texte': f'{c_im}, son {c_son} (mesuré)', 'image': c_im, 'son': c_son, 'edition': 'remux du disque',
+                            'taille_go': round(taille / 1e9), 'debit_mbits': m.get('debit_video')},
+              'gagne': gagne, 'perd': perd, 'raison': raison_claire(motif)}
+    interne = {'film_id': film['id'], 'hash': h, 'guid': rel.get('guid'), 'indexer_id': rel.get('indexerId'), 'release': rel['title'],
+               'indexeur': rel.get('indexer'), 'taille': taille, 'res': m.get('h') or 0, 'tier': cm['tier']}
+    return entree, interne
 
 
 def construire(radarr, max_mesures):
@@ -317,10 +342,13 @@ def construire(radarr, max_mesures):
     mesures = lire(MESURES, {})
     lus = 0
     films_out, connues, normaux = [], {}, {}
+    en_cours = {int(v.get('tmdb') or 0) for v in prises.values() if v.get('etat') in ('attente', 'envoye')}   # une prise par film à la fois
     for fid, versions in sources().items():
         try:
             film = radarr('GET', f'/movie/{fid}')
         except Exception:
+            continue
+        if film.get('tmdbId') in en_cours:
             continue
         e = S.etat(Q, db, film) if film.get('hasFile') else None
         if not e:
@@ -328,6 +356,7 @@ def construire(radarr, max_mesures):
         mi = (film['movieFile'].get('mediaInfo') or {})
         duree = Q.duree_s(mi.get('runTime'))
         meilleure = None
+        remux = []                                      # coherence-20261225 (constat 1) : remux du disque « remplace », gardés pour la carte
         for h, x in versions.items():
             cle = f"{film['tmdbId']}-{h[:16]}"
             if not proposable(cle, garde, prises):
@@ -335,6 +364,8 @@ def construire(radarr, max_mesures):
             rel = release(x)
             v0, motif0 = X.juger(Q, film, e, rel, True)
             Q.REGLES_V2_FORCE.clear()
+            if v0 == 'remplace' and 'remux' in str(x.get('qualite') or '').lower():
+                remux.append((Q.tier_release(rel)[0], h, x, rel))
             if v0 != 'a-choisir':
                 continue
             m = mesures.get(h)
@@ -390,13 +421,57 @@ def construire(radarr, max_mesures):
             entree = {'cle': cle, 'tmdb': film['tmdbId'], 'titre': film['title'], 'annee': film.get('year'),
                       'possede': {'texte': f'{p_im}, son {p_son}', 'image': p_im, 'son': p_son, 'edition': p_ed, 'taille_go': round(e['taille'] / 1e9)},
                       'candidate': {'texte': f'{c_im}, son {c_son} (mesuré)', 'image': c_im, 'son': c_son, 'edition': ed_aff,
-                                    'taille_go': round((m.get('taille') or rel['size'] or 0) / 1e9)},
+                                    'taille_go': round((m.get('taille') or rel['size'] or 0) / 1e9), 'debit_mbits': m.get('debit_video')},
                       'gagne': gagne, 'perd': perd, 'raison': raison_claire(motif)}
+            rv = (prises.get(cle) or {})
+            if rv.get('etat') == 'a-revoir' and rv.get('revoir'):        # prise refusée par la mesure avant la prise : la carte revient, dite telle quelle
+                entree['perd'] = 'Tu perds ' + rv['revoir'] + (' ; ' + perd[len('Tu perds '):] if perd.startswith('Tu perds ') else '.')
+                entree['raison'] = RAISON_REVOIR
             interne = {'film_id': fid, 'hash': h, 'guid': rel.get('guid'), 'indexer_id': rel.get('indexerId'), 'release': rel['title'],
                        'indexeur': rel.get('indexer'), 'taille': m.get('taille') or rel['size'], 'res': m.get('h') or 0, 'tier': cm['tier']}
             if not meilleure or cm['tier'] > meilleure[2]['tier']:
                 meilleure = (entree, interne, cm)
-        if meilleure:
+        sans_file = film.get('qualityProfileId') == PROFIL_SANS_MAJ or not film.get('monitored')
+        rx = None
+        if remux and (meilleure or sans_file):
+            for _, h, x, rel in sorted(remux, key=lambda r: -r[0])[:2]:        # le meilleur remux prenable (deux essais au plus)
+                cle = f"{film['tmdbId']}-{h[:16]}"
+                m = mesures.get(h)
+                if not m or time.time() - m.get('_t', 0) > MESURE_VALIDE_S:
+                    if lus >= max_mesures or SIMULER:
+                        continue
+                    m = MAP.mesurer(film['tmdbId'], h); m['_t'] = time.time(); mesures[h] = m; lus += 1
+                if m.get('erreur'):
+                    continue
+                tier, dv = Q.tier_release(rel)
+                c = {'rel': rel, 'tier': tier, 'dv': dv, 'audio': Q.rang_audio_release(rel['title']), 'gain_edition': 0}
+                v, motif, cm = Q.juger_mesure(film, c, m, e, duree)
+                if v == 'non':
+                    continue
+                rx = carte_remux(film, e, rel, m, cm, motif, cle, h)
+                break
+        if rx and meilleure:                            # les deux face à face : remux par défaut, IMAX (ou autre) de streaming proposé
+            card, autre = rx[0], meilleure[0]
+            card['defaut'] = 'remux'
+            card['autre'] = dict(autre['candidate'], cle=autre['cle'], gagne=autre['gagne'], perd=autre['perd'], raison=autre['raison'])
+            d1, d2 = card['candidate'].get('debit_mbits'), card['autre'].get('debit_mbits')
+            propre = card['autre'].get('edition') or 'sa version propre'
+            card['face_a_face'] = {
+                'defaut': 'Remux du disque : image et son du disque' + (f', {d1:.0f} Mb/s' if d1 else '') + ' (choix par défaut).',
+                'autre': f"{autre['candidate'].get('image')} : {propre}" + (f', {d2:.0f} Mb/s' if d2 else '')
+                         + (f', environ {d1 / d2:.0f} fois moins de débit que le remux' if d1 and d2 and d1 / d2 >= 1.5 else '') + '.'}
+            card['raison'] = ("Le remux du disque est le choix par défaut (image et son du disque, débit le plus haut). "
+                              "L'autre version est proposée à côté pour ce qu'elle a en propre ; tu choisis l'une ou l'autre, ou tu gardes ton fichier.")
+            soeurs = [card['cle'], autre['cle']]
+            films_out.append(card)
+            connues[card['cle']] = dict(rx[1], soeurs=soeurs); connues[autre['cle']] = dict(meilleure[1], soeurs=soeurs)
+        elif rx and sans_file:                          # film « sans mise à niveau » : aucune file ne prendra ce remux seule
+            card = rx[0]
+            card['defaut'] = 'remux'
+            card['raison'] = ("Ce film est réglé « sans mise à niveau » : aucune file ne prendra ce remux toute seule. "
+                              "Il est proposé ici ; rien n'est pris sans ton choix.")
+            films_out.append(card); connues[card['cle']] = dict(rx[1], soeurs=[card['cle']])
+        elif meilleure:
             films_out.append(meilleure[0]); connues[meilleure[0]['cle']] = meilleure[1]
     ecrire(MESURES, mesures)
     films_out.sort(key=lambda x: (x['titre']))
@@ -405,10 +480,19 @@ def construire(radarr, max_mesures):
 
 # ------------------------------------------------------------------------------------------------ décisions
 def ranger(p, sous):
+    """Range une décision hors de decisions/*.json (le chemin surveillé) : traitees/ ou ignorees/. Si le déplacement échoue, le fichier est
+    renommé sur place en .json.non-range : il ne correspond plus au motif surveillé, donc le service ne repart jamais en boucle."""
     if SIMULER:
         return
-    d = os.path.join(DECISIONS, sous); os.makedirs(d, exist_ok=True)
-    os.replace(p, os.path.join(d, time.strftime('%Y%m%d-%H%M%S-') + os.path.basename(p)))
+    try:
+        d = os.path.join(DECISIONS, sous); os.makedirs(d, exist_ok=True)
+        os.replace(p, os.path.join(d, time.strftime('%Y%m%d-%H%M%S-') + os.path.basename(p)))
+    except OSError as e:
+        L(f'{os.path.basename(p)} : rangement impossible ({type(e).__name__}) : renommé en .non-range')
+        try:
+            os.replace(p, p + '.non-range')
+        except OSError:
+            pass
 
 
 def decisions():
@@ -423,37 +507,84 @@ def decisions():
             L(f'décision ignorée (illisible ou clé inconnue) : {os.path.basename(p)}')
             ranger(p, 'ignorees'); continue
         if d['decision'] == 'garder':
-            garde[cle] = {'quand': d.get('quand') or Q.horodatage(), 'profil': d.get('profil')}
+            for k in (connues[cle].get('soeurs') or [cle]):         # garder mon fichier : aucune des versions de la carte n'est reproposée
+                garde[k] = {'quand': d.get('quand') or Q.horodatage(), 'profil': d.get('profil')}
             L(f'{cle} : garder (la même version ne sera plus proposée)')
         else:
+            avant = prises.get(cle) or {}
             prises[cle] = dict(connues[cle], cle=cle, tmdb=int(cle.split('-')[0]), profil=d.get('profil'), demande=d.get('quand') or Q.horodatage(),
-                               etat='attente', message='prise aux heures creuses (02:00-06:00), sous le plafond de la nuit')
+                               etat='attente', message='prise aux heures creuses (02:00-06:00), sous le plafond de la nuit',
+                               accepte_perte_vo=avant.get('etat') == 'a-revoir')   # repris en connaissance de cause sur la carte « à revoir »
             L(f'{cle} : prendre (en attente des heures creuses)')
-        liste['films'] = [x for x in liste.get('films', []) if x.get('cle') != cle]
+        liste['films'] = [x for x in liste.get('films', []) if cle not in (x.get('cle'), (x.get('autre') or {}).get('cle'))]
         ranger(p, 'traitees'); faits += 1
     if faits:
         ecrire(GARDE, garde); ecrire(PRISES, prises); ecrire(LISTE, dict(liste, genere=datetime.datetime.now().isoformat(timespec='seconds')))
     return faits
 
 
+LIB_RANG = {6: 'TrueHD Atmos (sans perte, avec objets)', 5: 'DTS:X (sans perte, avec objets)', 4: 'TrueHD (sans perte)', 3: 'sans perte',
+            2: 'Dolby Digital Plus Atmos (avec perte)', 1: 'son compressé (avec perte)', 0: 'son inconnu'}
+RAISON_REVOIR = ("La lecture faite juste avant la prise a montré que la version originale serait moins bonne que la tienne : "
+                 "rien n'a été remplacé. Si tu la prends quand même, elle le sera.")
+
+
+def verifier_vo(film, m):
+    """Mesure avant la prise : la piste en VERSION ORIGINALE mesurée chez le débrideur ne doit pas être d'un rang inférieur à celle du fichier
+    possédé (table des pistes). -> (ok, phrase). Son du fichier possédé inconnu : à revoir (rien n'est pris à l'aveugle)."""
+    vo = Q.code_langue((film.get('originalLanguage') or {}).get('name'))
+    e = Q.entree_pistes((film.get('movieFile') or {}).get('path')) or {}
+    vo = e.get('vo') or vo
+    poss = [Q.rang_audio([x[2] or '']) for x in e.get('pistes') or [] if len(x) > 2 and x[1] == vo]
+    if not poss:
+        return False, "le son en version originale de ton fichier n'est pas connu : comparaison impossible"
+    p_vo = max(poss)
+    mes = [Q.rang_piste(x) for x in m.get('pistes') or [] if Q.norm_langue(x.get('langue')) == vo]
+    if not mes:
+        mes = [Q.rang_piste(x) for x in m.get('pistes') or [] if Q.norm_langue(x.get('langue')) in ('und', '', None)]
+    if not mes:
+        return False, 'la version originale (%s) serait absente de la nouvelle version (mesuré)' % vo
+    c_vo = max(mes)
+    perte = (p_vo >= 3 and c_vo < 3) or (p_vo in (6, 5, 2) and c_vo not in (6, 5, 2)) or (c_vo < p_vo and bool(Q.perte_son(p_vo, c_vo)))
+    if perte:
+        return False, 'la version originale passerait de %s à %s (mesuré)' % (LIB_RANG.get(p_vo, p_vo), LIB_RANG.get(c_vo, c_vo))
+    return True, 'version originale : %s, comme ton fichier ou mieux (mesuré)' % LIB_RANG.get(c_vo, c_vo)
+
+
 def prendre(radarr, maintenant=None):
     """Prises en attente, aux heures creuses seulement : plafond commun (classe manuel), nouvelle mesure, ticket de « Choisir la version »."""
     h = (maintenant or datetime.datetime.now()).hour
     prises = lire(PRISES, {})
-    att = [p for p in prises.values() if p.get('etat') == 'attente']
+    att = sorted((p for p in prises.values() if p.get('etat') == 'attente'), key=lambda p: (p.get('classe') or 'manuel') != 'manuel')   # demandes de jmorin d'abord
     if not att or not (HEURES_CREUSES[0] <= h < HEURES_CREUSES[1]):
         return 0
     MAP = module('map', ICI + '/mesure_avant_prise.py')
     n = 0
     for p in att:
-        ok, msg = Q.plafond_autoriser('a-choisir', 'film', p.get('taille') or 0, p.get('classe') or 'manuel', p.get('release', ''))
+        ok, msg = Q.plafond_autoriser('a-choisir', 'film', (p.get('taille') or 0) / 1e9, p.get('classe') or 'manuel', p.get('release', ''))
         if not ok:
             p['message'] = 'plafond de la nuit : ' + msg; continue
         m = MAP.mesurer(p['tmdb'], p['hash'])
         if m.get('erreur'):
-            p['message'] = "plus disponible chez le débrideur pour l'instant : nouvel essai la nuit suivante"; continue
+            p['message'] = "mesure avant la prise impossible (%s) : rien n'est pris, nouvel essai la nuit suivante" % str(m['erreur'])[:80]; continue
         film = radarr('GET', f"/movie/{p['film_id']}")
+        ok_vo, phrase = verifier_vo(film, m)
+        if not ok_vo and not p.get('accepte_perte_vo'):
+            p.update(etat='a-revoir', revoir=phrase, message="prise refusée par la mesure avant la prise : " + phrase + " ; rien n'a été remplacé")
+            L(f"{p['cle']} : à revoir : {phrase}")
+            if not SIMULER:
+                Q.ntfy('Remplacement à vérifier : %s (prise refusée, version originale moins bonne)' % film.get('title'),
+                       "%s : %s. Rien n'a été remplacé ; la carte est de nouveau dans « À choisir »." % (film.get('title'), phrase), 2)
+            continue
         mf = film.get('movieFile') or {}
+        p['ancien_chemin'], p['ancien_fichier_id'] = mf.get('path'), mf.get('id')     # pour le contrôle du son après arrivée
+        p['ancien_dv'] = None
+        try:
+            S = module('sim', ICI + '/preuve/simuler-regles-v2.py')
+            db = sqlite3.connect(f'file:{Q.DB}?mode=ro', uri=True, timeout=30); db.row_factory = sqlite3.Row
+            p['ancien_dv'] = (S.etat(Q, db, film) or {}).get('dv')
+        except Exception:
+            pass
         if not p.get('guid'):                                  # relevé sans identifiant Radarr : UNE recherche du film, dans le budget de fond
             okb, _ = Q.budget_requetes(4, fond=True)
             if not okb:
@@ -480,15 +611,69 @@ def prendre(radarr, maintenant=None):
     return n
 
 
+def controler(radarr, maintenant=None):
+    """Contrôle APRÈS ARRIVÉE, comme tout remplacement (audit-expert, E1 / c1_son_controle_apres) : quand le ticket est fini, le son du nouveau
+    fichier est comparé à celui d'avant et au son promis (Q.controle_son_apres). Problème + règle active : retour arrière automatique par
+    versions-prendre.py --retour (nouvelle version à la corbeille, ancienne remise) ; règle en mesure : alerte seulement."""
+    prises = lire(PRISES, {})
+    n = 0
+    for k, p in prises.items():
+        if p.get('etat') != 'envoye' or not p.get('ticket'):
+            continue
+        t = lire(os.path.join(TICKETS, p['ticket'] + '.json'), {})
+        if t.get('etat') in ('echec', 'refuse', 'annule'):
+            p.update(etat='echec', message='ticket %s : %s' % (t.get('etat'), (t.get('message') or '')[:160])); n += 1; continue
+        if t.get('etat') not in ('fini', 'alerte'):
+            continue
+        film = radarr('GET', f"/movie/{p['film_id']}")
+        S = module('sim', ICI + '/preuve/simuler-regles-v2.py')
+        db = sqlite3.connect(f'file:{Q.DB}?mode=ro', uri=True, timeout=30); db.row_factory = sqlite3.Row
+        e = S.etat(Q, db, film) if film.get('hasFile') else None
+        if not e or (film.get('movieFile') or {}).get('id') == p.get('ancien_fichier_id'):
+            continue
+        r = {'ancien_chemin': p.get('ancien_chemin'), 'release': p.get('release'), 'ancien_dv': p.get('ancien_dv')}
+        pb = Q.controle_son_apres(r, e) if Q.regle_v2('c1_son_controle_apres') != 'coupe' else None
+        retour = f"python3 -I {Q.RACINE}/scripts/versions-prendre.py --retour {p['ticket']} --appliquer"
+        if pb and Q.regle_v2('c1_son_controle_apres') == 'actif' and not SIMULER:
+            rr = subprocess.run(['python3', '-I', Q.RACINE + '/scripts/versions-prendre.py', '--retour', p['ticket'], '--appliquer'],
+                                capture_output=True, text=True, timeout=1800)
+            p.update(etat='retour' if rr.returncode == 0 else 'alerte', controle=pb,
+                     message=('son après arrivée : %s ; retour fait (ancienne version remise)' % pb) if rr.returncode == 0
+                     else ('son après arrivée : %s ; retour impossible, à faire : %s' % (pb, retour)))
+            Q.ntfy('Remplacement à vérifier : %s' % film['title'], '%s : %s' % (film['title'], p['message']), 2)
+        elif pb:
+            p.update(etat='alerte', controle=pb, message='son après arrivée : %s ; retour possible : %s' % (pb, retour))
+        else:
+            p.update(etat='fini', controle='son contrôlé après arrivée : rien de perdu', message='en place et contrôlée ; retour possible 30 jours : ' + retour)
+        L(f"{k} : {p['message']}"); n += 1
+    if n:
+        ecrire(PRISES, prises)
+    return n
+
+
+def annuler(quoi):
+    """--annuler <clé> | tout : retire de prises.json les prises EN ATTENTE (rien n'a encore été demandé à Radarr) ; la version redevient proposable."""
+    prises = lire(PRISES, {})
+    cles = [k for k, p in prises.items() if p.get('etat') == 'attente' and (quoi == 'tout' or k == quoi)]
+    for k in cles:
+        L(f'{k} : prise annulée avant envoi ({prises[k].get("release")})')
+        del prises[k]
+    ecrire(PRISES, prises)
+    print(f'{len(cles)} prise(s) annulée(s)' + ('' if cles or quoi == 'tout' else ' : clé inconnue ou déjà envoyée (après envoi : versions-prendre.py --retour <ticket> --appliquer)'))
+    return len(cles)
+
+
 def main():
     global SIMULER
     a = sys.argv[1:]
-    if not ({'--simuler', '--passage', '--decisions', '--etat'} & set(a)):
+    if not ({'--simuler', '--passage', '--decisions', '--etat', '--annuler'} & set(a)):
         print(__doc__); sys.exit(2)
     if '--etat' in a:
         print(json.dumps({'liste': len(lire(LISTE, {}).get('films', [])), 'garde': len(lire(GARDE, {})),
                           'prises': {k: v.get('etat') for k, v in lire(PRISES, {}).items()}}, ensure_ascii=False, indent=1)); return
     SIMULER = '--simuler' in a
+    if '--annuler' in a:
+        annuler(a[a.index('--annuler') + 1]); return
     if '--decisions' in a:
         decisions(); return
     radarr = Q.Arr('radarr')
@@ -507,6 +692,7 @@ def main():
     ecrire(LISTE, {'genere': datetime.datetime.now().isoformat(timespec='seconds'), 'films': films})
     L(f'liste : {len(films)} film(s) à choisir ({lus} mesure(s) chez le débrideur)')
     prendre(radarr)
+    controler(radarr)
 
 
 if __name__ == '__main__':

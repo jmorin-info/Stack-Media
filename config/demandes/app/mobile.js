@@ -68,8 +68,9 @@ function lienDl(url,html,cls){   // vrai lien (geste de l'utilisateur) : Safari 
    Par Tailscale (certificat public) ou en http, l'origine de la page est gardée telle quelle : jamais l'adresse de la maison hors de la maison. */
 const absVlc=p=>{const h=location.hostname;return location.protocol==="https:"&&(h==="10.0.0.10"||h==="media.maison")?`http://${h}:8480${p}`:location.origin+p};
 window.absVlc=absVlc;
-const vlcUrl=a=>ios?`vlc-x-callback://x-callback-url/stream?url=${encodeURIComponent(a)}`:android?`intent:${a}#Intent;package=org.videolan.vlc;type=video/*;end`:`vlc://${a}`;
-const infuseUrl=a=>`infuse://x-callback-url/play?url=${encodeURIComponent(a)}`;
+/* pwa-suite-20261224 (cohérence, constat 4) : sous-titres français externes passés au lecteur (paramètre sub), seulement si la règle les veut */
+const vlcUrl=(a,srt)=>ios?`vlc-x-callback://x-callback-url/stream?url=${encodeURIComponent(a)}`+(srt?`&sub=${encodeURIComponent(srt)}`:""):android?`intent:${a}#Intent;package=org.videolan.vlc;type=video/*;end`:`vlc://${a}`;
+const infuseUrl=(a,srt,nom)=>`infuse://x-callback-url/play?url=${encodeURIComponent(a)}`+(nom?`&filename=${encodeURIComponent(nom)}`:"")+(srt?`&sub=${encodeURIComponent(srt)}`:"");
 const conseilDebit=m=>!m?"":m<=8?"passe aussi en 4G":m<=20?"bonne 4G, 5G ou Wi-Fi":m<=40?"Wi-Fi conseillé":"Wi-Fi rapide conseillé, ou télécharge-le dans VLC pour le regarder hors connexion";   // pwa-flux-20261223 : information neutre
 const vlcDl=(lien,nom)=>`vlc-x-callback://x-callback-url/download?url=${encodeURIComponent(absVlc(lien))}&filename=${encodeURIComponent(nom||"")}`;
 function consigneIos(){
@@ -81,6 +82,17 @@ function liensApps(lien){   // pwa-vlc-20261222 : un toucher = contrôle (fichie
   return `<button type="button" data-t="vlc">${ic("play")} VLC</button>${ios?`<button type="button" data-t="infuse">${ic("play")} Infuse</button>`:`<button type="button" data-t="copier" data-l="${esc(absVlc(lien))}">${ic("file-down")} Copier le lien</button>`}`;
 }
 
+/* pwa-suite-20261224 : toujours l'original ; taille et durée estimée dites ; trop lourd pour la connexion vue : le dire, proposer le Wi-Fi */
+function estimation(oct,saison){
+  if(!oct)return "";
+  const go=oct/1e9,min=Math.max(1,Math.round(oct/25e6/60));   // hypothèse : environ 25 Mo/s sur le Wi-Fi de la maison
+  const t=min<60?min+" min":Math.floor(min/60)+" h"+(min%60?" "+String(min%60).padStart(2,"0"):"");
+  const cx=navigator.connection||{},mobile=cx.type==="cellular"||(cx.effectiveType&&cx.effectiveType!=="4g")||cx.saveData;
+  let p=`${saison?"Saison entière : fichiers originaux, ":"Fichier original de "}${String(Math.round(go*10)/10).replace(".",",")} Go, environ ${t} en Wi-Fi à la maison.`;
+  if(mobile&&go>1)p+=" Tu sembles être en données mobiles : c'est lourd pour cette connexion, mieux vaut le prendre plus tard en Wi-Fi.";
+  else if(go>LOURD/1e9)p+=" Hors de la maison, c'est long : mieux vaut le prendre en Wi-Fi.";
+  return p;
+}
 function travailHtml(m){
   const T=m.travail;
   if(!T)return `<button type="button" data-t="convertir"${m.possible&&!m.quota_plein?"":" disabled"}>${ic("smartphone")} Préparer une version allégée (${esc(m.taille_est_txt)})</button>
@@ -113,9 +125,9 @@ function rendre(el,d,cle){
   const ici=d.ici||{},o=d.original||{},m=d.mobile||{},dir=directSafari(d);   // pwa-flux-20261223 : original d'abord
   const bVlc=`<button type="button" class="prim" data-t="vlc">${ic("play")} Regarder</button>`;   // pwa-design-20261223b : l'original, dans VLC (dit dans la ligne sous le titre du bloc)
   let bIci="";
+  /* pwa-suite-20261224 (décision de jmorin) : plus de conversion, ni à la volée ni « version allégée » : « Regarder ici » seulement quand
+     Safari lit l'ORIGINAL tel quel ; sinon VLC / Infuse lisent l'original. Le code serveur de conversion reste en place, inatteignable d'ici. */
   if(dir)bIci=`<button type="button" class="prim" data-t="ici-orig" data-l="${esc(o.lien)}">${ic("play")} Regarder ici</button>`;
-  else if(ici.etat==="ok")bIci=`<button type="button" data-t="ici">${ic("play")} Regarder ici</button>`;
-  else if(ici.etat==="verification")bIci=`<button type="button" disabled>${ic("loader-circle")} Vérification…</button>`;
   const reg=dir?bIci:bVlc;   // pwa-design-20261223b : un seul « Regarder » au premier niveau (l'original) ; l'autre façon passe dans le repli
   const bAutre=dir?bVlc.replace(' class="prim"',""):bIci;
   const ext=String(o.ext||"").toUpperCase(),nomDl=(d.nom||"video")+"."+(o.ext||"mkv");
@@ -123,18 +135,18 @@ function rendre(el,d,cle){
     :lienDl(o.lien+"?dl=1",`${ic("download")} Télécharger (${esc(o.taille_txt||"?")})`);   // un seul bouton principal : regarder
   let expl=`Pleine qualité : fichier original ${esc(ext)} de ${esc(o.taille_txt||"?")}${o.debit_mbps?` · ${o.debit_mbps} Mb/s`:""}.`;
   if(dir)expl+=" « Regarder ici » lit l'original directement dans Safari.";
-  let conv="";   // phrase visible (l'explication générale passe derrière (i) avec design.js)
-  if(!dir&&ici.etat==="ok")conv=`« Regarder ici » passe par une conversion à la volée (Safari ne lit pas ce ${esc(ext)} tel quel : son ramené en stéréo${ici.debit_mbps>=40?", Wi-Fi conseillé":""}) ; pleine qualité : VLC, fichier original.`;
-  else if(!dir&&ici.etat==="non")conv=`Regarder ici non proposé (${esc(ici.raison||"format non lisible")}) : VLC lit l'original.`;
+  let conv="";
+  if(!dir)conv=`Safari ne lit pas ce ${esc(ext)} tel quel : VLC ou Infuse lisent l'original, sans rien changer.`;
   if(ios&&!lisibleIos(o.ext))expl+=` « Télécharger dans VLC » garde l'original pour le regarder hors connexion.`;
   if((o.taille||0)>LOURD)expl+=` Fichier lourd : vérifie la place libre (Réglages › Général › Stockage).`;
+  const est=estimation(o.taille);
   const orig=lienDl(o.lien+"?dl=1",`${ic("file-down")} Fichier original dans Safari (${esc(o.taille_txt||"?")}${o.ext?", "+esc(ext):""})`);
   el.innerHTML=`<h4>${ic("smartphone","l")} Sur ce téléphone <small>${esc(d.nom||"")}${d.duree_txt?" · "+esc(d.duree_txt):""}</small></h4>
     <div class="tete">${reg}</div><div class="bts">${dl}</div>${stAlerte(cle)}
     <div class="lect" id="tel-lec-${cle}"></div>
-    <details class="plus"${ouvert?" open":""}><summary>${ic("ellipsis")} Autres choix : Infuse, Safari, version allégée</summary>
+    ${est?`<p class="tel-est" style="margin:8px 0 0;font-size:14px;line-height:1.45;color:var(--t2)">${esc(est)}</p>`:""}
+    <details class="plus"${ouvert?" open":""}><summary>${ic("ellipsis")} Autres choix : Infuse, Safari</summary>
     ${bAutre?`<div class="bts d-autre">${bAutre}</div>`:""}<p class="n">${expl}</p>${conv?`<p class="n conv">${conv}</p>`:""}${consigneIos()}
-    ${ici.etat==="ok"?`<div class="rang"><b>${ic("play","l")} Regarder ici</b><p class="n">${esc(ici.choix||"")}${ici.sous_titres?"":" (sans sous-titres)"} · flux à la volée, un seul à la fois.</p>${ici.note?`<p class="n">${esc(ici.note)}</p>`:""}</div>`:""}
     <div class="rang"><b>${ic("monitor-play","l")} Regarder dans VLC / Infuse</b>
       <div class="bts">${liensApps(o.lien)}</div>
       <p class="n">Meilleure qualité : lecture directe du fichier original (MKV, TrueHD, DTS, pistes multiples), sans rien enregistrer.</p>
@@ -145,8 +157,6 @@ function rendre(el,d,cle){
       ${ios?`<p class="n">VLC enregistre l'original dans sa propre bibliothèque et le lit hors connexion (tous formats). Garder l'écran de VLC ouvert pendant le téléchargement.</p>`:""}
       <div class="bts">${orig}${ios&&autonome?`<button type="button" data-t="copier" data-l="${esc(absu(o.lien+"?dl=1"))}">${ic("share")} Copier le lien</button>`:""}</div>
       ${(o.taille||0)>LOURD?`<p class="n alerte">${esc(o.taille_txt||"")} : très lourd pour un téléphone, vérifie la place libre (Réglages › Général › Stockage).</p>`:""}</div>
-    <div class="rang"><b>${ic("smartphone","l")} Version allégée (qualité réduite)</b>
-      <div class="bts" id="tel-trav-${cle}">${travailHtml(m)}</div></div>
     </details>
     <button type="button" class="pourquoi" data-t="pourquoi">VLC ou le téléchargement n'a pas marché ? Pourquoi</button>`;
 }
@@ -211,15 +221,14 @@ async function chargerSaison(c,ids,num,sn){
   const dlEp=e=>ios&&!lisibleIos(e.ext)?`<a class="bt" href="${esc(vlcDl(e.lien+"?dl=1",(e.nom||"episode")+"."+(e.ext||"mkv")))}"><span>${ic("download")} ${E(e.id)} dans VLC</span><span>${esc(e.taille_txt||"")}</span></a>`
     :lienDl(e.lien+"?dl=1",`<span>${ic("download")} ${E(e.id)}</span><span>${esc(e.taille_txt||"")}</span>`);
   if(eps.length)h+=`<p class="n">Télécharger la saison en pleine qualité (fichiers originaux${ios&&eps.some(e=>!lisibleIos(e.ext))?", enregistrés dans VLC pour les regarder hors connexion":""}) : un toucher par épisode${totO>LOURD?" ; vérifie la place libre":""}.</p><div class="liste">${eps.map(dlEp).join("")}</div>`;
-  h+=`<details class="plus"${c.querySelector("details.plus[open]")?" open":""}><summary>${ic("ellipsis")} Autres choix : version allégée de la saison (${esc(r.mobile_est_txt)})</summary>`;
-  if(reste>0)h+=`<button type="button" data-ts="1"${r.quota_plein?" disabled":""}>${ic("smartphone")} Préparer la saison en version allégée${prets.length||r.en_file?` (${reste} restant${reste>1?"s":""})`:""} · ${esc(r.mobile_est_txt)}</button>
+  if(false)h+=`<button type="button" data-ts="1"${r.quota_plein?" disabled":""}>${ic("smartphone")} Préparer la saison en version allégée${prets.length||r.en_file?` (${reste} restant${reste>1?"s":""})`:""} · ${esc(r.mobile_est_txt)}</button>
     <p class="n">${r.quota_plein?"Dossier des versions allégées plein (100 Go) : supprime des versions ou attends la purge.":"Qualité réduite (MP4 1080p, son stéréo), seulement si la place manque : préparée sur la station (à partir de 3 épisodes : la nuit, dès 23 h), jamais sans ta demande."}</p>`;
-  if(r.en_file)h+=`<p class="n">${ic("loader-circle")} ${r.en_file} épisode${r.en_file>1?"s":""} en préparation ou en file d'attente.</p>`;
-  if(prets.length)h+=`<p class="n">${prets.length} version${prets.length>1?"s":""} allégée${prets.length>1?"s":""} prête${prets.length>1?"s":""} :</p><div class="liste">${prets.map(e=>lienDl(e.travail.lien+"?dl=1",`<span>${ic("download")} ${E(e.id)}</span><span>${esc(e.travail.taille_txt||"")}</span>`)).join("")}</div>`;
-  h+=`</details>`;
+  if(false)h+=`<p class="n">${ic("loader-circle")} ${r.en_file} épisode${r.en_file>1?"s":""} en préparation ou en file d'attente.</p>`;
+  if(false)h+=`<p class="n">${prets.length} version${prets.length>1?"s":""} allégée${prets.length>1?"s":""} prête${prets.length>1?"s":""} :</p><div class="liste">${prets.map(e=>lienDl(e.travail.lien+"?dl=1",`<span>${ic("download")} ${E(e.id)}</span><span>${esc(e.travail.taille_txt||"")}</span>`)).join("")}</div>`;
+  if(eps.length&&totO)h+=`<p class="n">${esc(estimation(totO,true))}</p>`;
   h+=consigneIos();
   c.innerHTML=h;c.dataset.ids=ids.join(",");
-  clearTimeout(pollS);if(r.en_file)pollS=setTimeout(()=>chargerSaison(c,ids,num,sn),15000);
+  clearTimeout(pollS);
   c._args=[ids,num,sn];
 }
 document.addEventListener("click",async ev=>{
@@ -299,7 +308,7 @@ const noter=c=>{try{fetch("/w/mobile/essai",{method:"POST",keepalive:true,creden
 function altHtml(v){   // ce qu'on peut faire à la place (pwa-flux-20261223 : l'original en pleine qualité, jamais la version allégée en avant)
   const r=[];
   if(ios&&v.lien_dl)r.push(`<a class="bt" href="${esc(vlcDl(v.lien_dl,(v.nom||"video")+"."+(v.ext||"mkv")))}">${ic("download")} Télécharger dans VLC (${esc(v.taille_txt||"")})</a>`);
-  if(v.ici)r.push(`<button type="button" data-t="ici">${ic("play")} Regarder ici</button>`);
+  /* pwa-suite-20261224 : plus de « Regarder ici » par conversion à la volée (décision de jmorin) */
   return r.length?`<div class="bts">${r.join("")}</div>`:"";
 }
 async function controleVlc(el,app,b){
@@ -314,7 +323,8 @@ async function controleVlc(el,app,b){
   const mes=await mesurer(v.lien+"?mesure=1"),deb=v.debit_mbps||0;
   if(mes)noter({type,id,quoi:"mesure",mesure:mes,debit:deb,titre:v.titre||"",app});
   const tropLent=mes&&deb&&mes<deb*0.8,juste=mes&&deb&&!tropLent&&mes<deb*1.3;
-  const a=absVlc(v.lien),url=app==="Infuse"?infuseUrl(a):vlcUrl(a),autre=app==="Infuse"?vlcUrl(a):infuseUrl(a);
+  const srt=v.srt&&v.st_fr_voulus?absVlc(v.srt):"",nomF=(v.nom||"")+(v.ext?"."+v.ext:"");
+  const a=absVlc(v.lien),url=app==="Infuse"?infuseUrl(a,srt,nomF):vlcUrl(a,srt),autre=app==="Infuse"?vlcUrl(a,srt):infuseUrl(a,srt,nomF);
   const ligne=`${esc(v.taille_txt||"")}${deb?` · ${deb} Mb/s en moyenne`:""}${mes?` · ta connexion : ~${String(mes).replace(".",",")} Mb/s`:""}`;
   let tete,cls="",corps="";
   if(tropLent){cls="att";tete=`${ic("triangle-alert","l")} Ta connexion est plus lente que ce fichier`;
@@ -325,7 +335,8 @@ async function controleVlc(el,app,b){
     ${v.copie?`<p class="n">${esc(v.copie)}</p>`:""}
     <div class="bts"><a class="bt${tropLent?"":" prim"}" data-vlc-ouvrir="${app}" href="${esc(url)}">${ic("play")} ${tropLent?"Ouvrir quand même dans ":"Ouvrir dans "}${app}</a>${ios?`<a class="bt" data-vlc-ouvrir="${app==="Infuse"?"VLC":"Infuse"}" href="${esc(autre)}">${app==="Infuse"?"VLC":"Infuse"}</a>`:""}</div>
     <p class="n">Si ${app} ne s'ouvre pas : vérifie qu'il est installé (App Store : ${app==="Infuse"?"Infuse":"« VLC for Mobile »"})${autonome?" ; depuis l'icône de l'écran d'accueil, touche « Ouvrir » quand l'iPhone le demande":""}. Lien valable 48 h.</p>
-    <p class="n">Sous-titres : ${app} prend la piste par défaut (souvent l'anglais) : bulle › Sous-titres › « French ».${v.srt?` Sous-titres français à part : <a href="${esc(v.srt)}">fichier .srt</a> (« Regarder ici » et la version allégée les incrustent).`:""}</p></div>`;
+    <p class="n">${!v.st_fr_voulus?"Sous-titres : aucun n'est nécessaire (piste française).":srt?`Sous-titres français : envoyés à ${app} avec la vidéo. Hors connexion : télécharge aussi <a href="${esc(v.srt)}?dl=1" download="${esc((v.nom||"video")+".fr.srt")}">le fichier de sous-titres</a> (même nom que la vidéo).`
+      :`Sous-titres français à choisir dans le lecteur : ${app==="Infuse"?"une fois pour toutes dans Infuse, Réglages › Sous-titres : Français ; sinon pendant la lecture, bulle › « French »":"pendant la lecture, bulle › Sous-titres › « French »"}.`}</p></div>`;
   z.dataset.d=JSON.stringify({type,id,titre:v.titre||""});
 }
 document.addEventListener("click",ev=>{   // ouverture réelle de VLC / Infuse : notée, pour savoir ensuite si l'application a bien demandé le fichier

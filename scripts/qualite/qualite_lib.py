@@ -111,14 +111,15 @@ def base():
     return c
 
 # ---------------------------------------------------------------- sonde Dolby Vision reelle
-HOTE_VERS_CONTENEUR = (('/srv/media/trident/Films', '/data/trident/films'), ('/srv/media/library', '/data/library'), ('/srv/media/debrid', '/mnt/debrid'))
+HOTE_VERS_CONTENEUR = (('/srv/media/trident/Films', '/data/trident/films'), ('/srv/media/trident/Séries', '/data/trident/series'), ('/srv/media/library', '/data/library'), ('/srv/media/debrid', '/mnt/debrid'))
 def _docker_sonde(commande, chemin, delai):
     base_cmd = ['docker', 'run', '--rm', '--network', 'none', '--user', f'{PUID}:{PGID}', '--cap-drop', 'ALL',
         '--security-opt', 'no-new-privileges', '--read-only', '--tmpfs', '/tmp:size=64m', '--memory', '768m', '--cpus', '1',
         '--cpu-shares', '64', '--blkio-weight', '10',
         '-v', f'{DOVI_TOOL}:/usr/local/bin/dovi_tool:ro',
         '-v', '/srv/media/library:/data/library:ro,rslave', '-v', '/srv/media/debrid:/mnt/debrid:ro,rslave',
-        '-v', '/srv/media/trident/Films:/data/trident/films:ro', '--entrypoint', 'sh', IMAGE_SONDE, '-c']
+        '-v', '/srv/media/trident/Films:/data/trident/films:ro', '-v', '/srv/media/trident/Séries:/data/trident/series:ro',   # coherence-20261225 : épisodes (contrôle après arrivée)
+        '--entrypoint', 'sh', IMAGE_SONDE, '-c']
     return subprocess.run(base_cmd + [commande, 'sh', chemin], capture_output=True, text=True, timeout=delai)
 
 SCRIPT_SONDE = r'''
@@ -132,7 +133,24 @@ for SS in 300 60 0; do
   [ -s /tmp/rpu.bin ] && break
 done
 [ -s /tmp/rpu.bin ] && dovi_tool info -i /tmp/rpu.bin --summary 2>&1 | head -12
+# coherence-20261225 : TOUTES les pistes vidéo (Dolby Vision rangé dans une 2e piste : la box n'en lit qu'une, donc HDR10)
+V0=$(ffprobe -v error -select_streams v:0 -show_entries stream=index -of csv=p=0 "$F" | head -1)
+for I in $(ffprobe -v error -select_streams v -show_entries stream=index,codec_name -of csv=p=0 "$F" | sed -n 's/^\([0-9]*\),hevc$/\1/p'); do
+  [ "$I" = "$V0" ] && continue
+  echo "=====PISTE $I"
+  rm -f /tmp/s.hevc /tmp/r2.bin
+  timeout 90 ffmpeg -v quiet -ss 300 -i "$F" -map 0:$I -c copy -bsf:v hevc_mp4toannexb -frames:v 48 -f hevc /tmp/s.hevc
+  dovi_tool extract-rpu /tmp/s.hevc -o /tmp/r2.bin >/dev/null 2>&1 && dovi_tool info -s -i /tmp/r2.bin 2>&1 | grep -m1 Profile
+done
 '''
+
+def dv_piste_separee(sortie):
+    """Profil Dolby Vision lu dans une piste vidéo AUTRE que la première (« 7-MEL », « 8 »…), ou None. Pure."""
+    for bloc in (sortie or '').split('=====PISTE ')[1:]:
+        m = re.search(r'Profile:\s*(\d+)(?:\s*\((FEL|MEL)\))?', bloc)
+        if m:
+            return m.group(1) + ('-' + m.group(2) if m.group(2) else '')
+    return None
 
 def sonde_fichier(chemin_conteneur, avec_rpu=True):
     """Retourne {dv: 'aucun'|'5'|'7-FEL'|'7-MEL'|'7-?'|'8'|'autre:N', hdr, hauteur, codec, erreur}.
@@ -146,6 +164,8 @@ def sonde_fichier(chemin_conteneur, avec_rpu=True):
     if sortie.startswith('ERREUR') or not sortie.strip():
         res['erreur'] = (sortie.strip() or p.stderr.strip())[:200] or 'sortie vide'; return res
     entete, _, resume = sortie.partition('=====RPU')
+    resume, _, autres = resume.partition('=====PISTE ')
+    res['dv_separe'] = dv_piste_separee('=====PISTE ' + autres) if autres else None    # info : la box lit la 1re piste (HDR10)
     try:
         s = json.loads(entete)['streams'][0]
     except Exception:
@@ -265,7 +285,7 @@ REGLES_V2_ETAT = DONNEES + '/regles-v2-etat.json'
 def _etat_regles_illisible(cause):
     """audit-expert-integration-20261224 : fichier de règles absent ou illisible -> valeurs du code (protections actives) ; une ligne pour le
     bilan du matin (même format que dv-perdu.json : ligne_bilan + quand), écrite au plus une fois par heure."""
-    if REGLES_V2_FORCE:
+    if REGLES_V2_FORCE or 'QUALITE_REGLES_V2' in os.environ:   # fichier surchargé (essais) : jamais d'état écrit dans la vraie pile
         return
     try:
         anc = json.load(open(REGLES_V2_ETAT))
@@ -293,6 +313,50 @@ def secours_sans_dts():
         return (json.load(open(CHAINE_DECODAGE)).get('secours_sans_dts') or {}).get('actif') is True
     except (OSError, ValueError, AttributeError):
         return False
+
+# chaine-image-20261225 (P-4) : clé « image » du même profil, LUE POUR L'AFFICHAGE ET UN AVERTISSEMENT SEULEMENT. Le classement des
+# versions (tier_fichier : FEL > MEL > P8 > HDR10) n'en dépend PAS (banc 500/500 inchangé) ; si la chaîne déclarée ne lit plus la FEL
+# (fel_traitee = false, par exemple après un changement de build), une ligne au bilan dit que l'avantage FEL devient théorique.
+CHAINE_IMAGE_FORCE = None            # tests : dictionnaire imposé
+AVERT_FEL_ETAT = DONNEES + '/chaine-image-avertissement.json'
+
+def chaine_image():
+    """Section « image » du profil de la chaîne ({} si absente ou illisible)."""
+    if CHAINE_IMAGE_FORCE is not None:
+        return dict(CHAINE_IMAGE_FORCE)
+    try:
+        d = json.load(open(CHAINE_DECODAGE)).get('image')
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+def avertissement_fel(img=None):
+    """Texte de l'avertissement si la chaîne déclarée ne lit plus la FEL, sinon None (« à vérifier » ne déclenche rien)."""
+    img = chaine_image() if img is None else img
+    if img.get('fel_traitee') is False:
+        return ("la chaîne déclarée (%s) ne lit plus la couche FEL du Dolby Vision : le classement des versions est inchangé, mais l'avantage "
+                "des remux FEL devient théorique tant que la box ne la lit pas" % (img.get('build') or 'build inconnu'))
+    return None
+
+def avertir_chaine_image(maintenant=None, envoyer=None):
+    """Une ligne au bilan (règle « chaine-image », classe B), au plus une fois par jour, tant que fel_traitee = false. -> texte ou None."""
+    t = avertissement_fel()
+    if not t:
+        return None
+    jour = time.strftime('%Y-%m-%d', time.localtime(maintenant or time.time()))
+    try:
+        if json.load(open(AVERT_FEL_ETAT)).get('jour') == jour:
+            return t
+    except (OSError, ValueError, AttributeError):
+        pass
+    if (envoyer or ntfy)('Chaîne image : FEL non lue par la box', t[0].upper() + t[1:] + '.', 2):
+        try:
+            with open(AVERT_FEL_ETAT + '.tmp', 'w') as f:
+                json.dump({'jour': jour}, f)
+            os.replace(AVERT_FEL_ETAT + '.tmp', AVERT_FEL_ETAT)
+        except OSError:
+            pass
+    return t
 
 # Sources déjà sur disque (aucune lecture de fichier vidéo) : table des pistes (pistes-audio.py, 05:50) et fiche image (dv-cm.py, nuit).
 PISTES_AUDIO = RACINE + '/config/demandes/data/pistes-audio.json'
@@ -1386,3 +1450,50 @@ def plafond_noter(file, genre, go=0, titre='', classe=None):
         _plafond().noter(file, genre, go, titre, classe)
     except Exception:
         pass
+
+
+# ---------------------------------------------------------------- intelligence-20261224 (suite 1) : ordre « regardé bientôt »
+# Les files de qualité passent d'abord, À L'INTÉRIEUR d'une même classe, les titres que l'on va regarder bientôt
+# (config/demandes/data/intelligence/anticiper/priorite.json, écrit par media-intelligence-jour à 06:05 et 17:05). Aucune règle de
+# classement, aucun plafond ne change : seul l'ordre de passage bouge. Fichier absent, illisible, plus vieux que 36 h, ou interrupteur
+# propositions.priorite_bientot_branchee = false dans config/intelligence/reglages.json : ordre d'avant, à l'identique.
+PRIORITE_BIENTOT = RACINE + '/config/demandes/data/intelligence/anticiper/priorite.json'
+REGLAGES_INTELLIGENCE = RACINE + '/config/intelligence/reglages.json'
+BIENTOT_VALIDE_S = 36 * 3600
+BIENTOT_LOIN = 10 ** 6
+BIENTOT_FORCE = None            # essais : contenu simulé de priorite.json (l'interrupteur et la date ne sont alors pas lus)
+
+def bientot(file):
+    """{'ids': {id Radarr: rang} (ordre_par_file[file]), 'cles': {'film-<tmdb>' | 'serie-<tmdb>': rang}} ; vide = ordre d'avant."""
+    vide = {'ids': {}, 'cles': {}}
+    try:
+        if BIENTOT_FORCE is not None:
+            p = BIENTOT_FORCE
+        else:
+            try:
+                r = json.load(open(REGLAGES_INTELLIGENCE))
+            except (OSError, ValueError):
+                r = {}
+            if (r.get('propositions') or {}).get('priorite_bientot_branchee') is False:
+                return vide
+            p = json.load(open(PRIORITE_BIENTOT))
+            if time.time() - float(p.get('maj') or 0) > BIENTOT_VALIDE_S:
+                return vide
+        ids = {}
+        for n, i in enumerate((p.get('ordre_par_file') or {}).get(file) or []):
+            ids.setdefault(int(i), n)
+        cles = {}
+        for n, t in enumerate(p.get('titres') or []):
+            if isinstance(t, dict) and t.get('cle'):
+                cles.setdefault(str(t['cle']), n)
+        return {'ids': ids, 'cles': cles}
+    except Exception:
+        return vide
+
+def rang_bientot(b, ident=None, cle=None):
+    """Rang « bientôt » d'un titre (0 = le plus proche) ; BIENTOT_LOIN s'il n'est pas dans la liste (même valeur pour tous : ordre d'avant)."""
+    if ident is not None and ident in b['ids']:
+        return b['ids'][ident]
+    if cle and cle in b['cles']:
+        return len(b['ids']) + b['cles'][cle]
+    return BIENTOT_LOIN

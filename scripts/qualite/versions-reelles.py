@@ -131,13 +131,58 @@ def analyser(film, r):
 CLE = lambda x: (x['tier'], x['son'], x['pref_langue'], x['score'], x['sources'] or 0)
 
 
+_MESURES = None
+
+
+def mesures_connues():
+    """coherence-20261225 (constat 3) : mesures déjà faites chez le débrideur, par empreinte (aucune nouvelle lecture) :
+    config/qualite/a-choisir/mesures.json et config/qualite/mesure-avant-prise/mesures.jsonl. Les plus récentes l'emportent."""
+    global _MESURES
+    if _MESURES is None:
+        _MESURES = {}
+        for h, m in (lire(Q.DONNEES + '/a-choisir/mesures.json', {}) or {}).items():
+            if isinstance(m, dict) and not m.get('erreur') and m.get('pistes') is not None and len(h) == 40:
+                _MESURES[h.lower()] = m
+        try:
+            for l in open(Q.DONNEES + '/mesure-avant-prise/mesures.jsonl'):
+                try:
+                    x = json.loads(l)
+                    if isinstance(x.get('mesure'), dict) and not x['mesure'].get('erreur') and x.get('hash'):
+                        _MESURES[x['hash'].lower()] = x['mesure']
+                except ValueError:
+                    pass
+        except OSError:
+            pass
+    return _MESURES
+
+
+def son_vo_mesure(m):
+    """Rang du son de la VERSION ORIGINALE d'après les pistes mesurées (pas la première piste) : VO = langue non française la plus
+    présente ; si toutes les pistes sont françaises (film français), la française. None si aucune piste."""
+    p = m.get('pistes') or []
+    if not p:
+        return None
+    langs = [Q.norm_langue(x.get('langue')) for x in p]
+    autres = [l for l in langs if l not in ('fre', 'und', '', None)]
+    vo = max(set(autres), key=autres.count) if autres else 'fre'
+    r = [Q.rang_piste(x) for x, l in zip(p, langs) if l == vo]
+    return max(r) if r else max(Q.rang_piste(x) for x in p)
+
+
 def libelle(x):
     if not x:
         return '—'
-    dv = {'7-FEL': 'DV FEL', '7-MEL': 'DV MEL', '7-?': 'DV P7', '8': 'DV P8', '5': 'DV P5'}.get(x.get('dv'), '' if x.get('dv') in (None, 'aucun') else 'DV')
-    son = {6: 'TrueHD Atmos', 5: 'DTS:X', 4: 'TrueHD', 3: 'sans perte', 2: 'DD+ Atmos'}.get(x['son'], 'son avec perte')
+    m = mesures_connues().get((x.get('hash') or '').lower())
+    dvv, sonv, mes = x.get('dv'), x['son'], ''
+    if m:                                         # la mesure l'emporte sur le nom (le nom d'un MULTi dit souvent le codec de la VF)
+        dvv = m.get('dv') or dvv
+        sv = son_vo_mesure(m)
+        sonv = sv if sv is not None else sonv
+        mes = ' (mesuré)'
+    dv = {'7-FEL': 'DV FEL', '7-MEL': 'DV MEL', '7-?': 'DV P7', '8': 'DV P8', '5': 'DV P5'}.get(dvv, '' if dvv in (None, 'aucun') else 'DV')
+    son = {6: 'TrueHD Atmos', 5: 'DTS:X', 4: 'TrueHD', 3: 'sans perte', 2: 'DD+ Atmos'}.get(sonv, 'son avec perte')
     ed = {'imax': ' IMAX'}.get(x['edition'].split(':')[0], ' longue' if x['longue'] else '')
-    return '%s%s %s, %s%s, %s' % (x['qualite'], (' ' + dv) if dv else '', son, 'MULTi/VF' if x['francais'] else 'VO', ed, x['indexeur'])
+    return '%s%s %s%s, %s%s, %s' % (x['qualite'], (' ' + dv) if dv else '', son, mes, 'MULTi/VF' if x['francais'] else 'VO', ed, x['indexeur'])
 
 
 def resumer(film, rels, etat):
@@ -356,6 +401,17 @@ def constat(recalcul=False):
     G = {'imax_disque': [], 'imax_streaming': [], 'imax_introuvable': [], 'longue_trouvee': [], 'longue_introuvable': [],
          'attendu_existe': [], 'attendu_rien': []}
     page, lignes = {}, []
+    veille = {}                                   # sorties-monde-20261224 : meilleures versions vues par la veille des nouveautés (sans recherche)
+    try:
+        for l in open(DONNEES + '/veille.jsonl'):
+            try:
+                x = json.loads(l)
+                if not veille.get(x['film_id']) or x['release']['tier'] >= veille[x['film_id']]['release']['tier']:
+                    veille[x['film_id']] = x
+            except (ValueError, KeyError):
+                pass
+    except OSError:
+        pass
     for k, v in sorted(index.items(), key=lambda kv: kv[1]['titre']):
         s = v['resume']
         b, fr, im, imd, lg = s.get('meilleure'), s.get('meilleure_fr'), s.get('meilleure_imax'), s.get('meilleure_imax_disque'), s.get('meilleure_longue')
@@ -372,7 +428,9 @@ def constat(recalcul=False):
                                  'tier': b['tier'], 'imax': b['imax']},
             'meilleure_fr': fr and {'texte': libelle(fr), 'prenable': fr.get('en_cache')},
             'imax': im and {'texte': libelle(im), 'disque': bool(imd), 'prenable': (imd or im).get('en_cache')},
-            'mieux_que_possede': s.get('mieux_existe'), 'mieux_ou': s.get('mieux_ou') or []}
+            'mieux_que_possede': s.get('mieux_existe'), 'mieux_ou': s.get('mieux_ou') or [],
+            'vu_par_la_veille': (lambda x: x and x['quand'] > (v.get('date') or '') and {'texte': libelle(x['release']), 'quand': x['quand'],
+                                                                                         'indexeur': x['release'].get('indexeur')})(veille.get(int(k)))}
         lignes.append('| %s | %s | %s | %s | %s | %s |' % (
             v['titre'], p.get('qualite', '—'), libelle(b), ', '.join(s.get('mieux_ou') or []) or ('—' if not s.get('mieux_existe') else '?'),
             prenable(b), ('oui : ' + libelle(imd or im)) if im else 'non'))

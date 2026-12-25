@@ -158,6 +158,14 @@ def a_traiter(cat):
             if p.get("cat") == cat and p.get("niveau", "a-traiter") == "a-traiter":
                 out.append((cle, r, p))
                 break
+    # intelligence-20261224 : ce qui sera regardé bientôt passe d'abord ; le reste garde l'ordre d'avant (clé)
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/qualite")
+        import qualite_lib as Q
+        bt = Q.bientot("sante-fichiers")
+        out.sort(key=lambda x: Q.rang_bientot(bt, None, ("film-%s" if x[1].get("type") == "movie" else "serie-%s") % x[1].get("tmdb")))
+    except Exception:
+        pass
     return out
 
 

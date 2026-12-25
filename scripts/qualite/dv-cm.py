@@ -25,6 +25,8 @@ Usage :
   dv-cm.py --appliquer [--echantillon|--nuit|--fichier ...] [--n N] [--jusqua HH:MM] [--pause S] [--hybrides N]
                                                        lit et écrit l'inventaire config/qualite/dv-cm.json (fusion, écriture atomique)
   dv-cm.py --etat                                      résumé de l'inventaire (lecture seule)
+  dv-cm.py --recalculer [--appliquer]                  (chaine-image-20261225, P-3) recalcule « ce que ta chaîne en fait » de chaque fiche
+                                                       d'après config/home-cinema/chaine-decodage.json (clé image) ; aucune lecture de média
   dv-cm.py --retour [--appliquer]                      retour arrière : inventaire mis de côté dans la sauvegarde, minuterie arrêtée et
                                                        retirée ; sans --appliquer, dit ce qui serait fait
 --echantillon : 30 titres répartis (12 films du Trident, 8 films chez le débrideur, 10 épisodes), graine fixe 20261224.
@@ -101,6 +103,16 @@ if grep -q smpte2084 /tmp/p.json; then
   done
 fi
 echo "HDR10P $N $T"
+# coherence-20261225 : TOUTES les pistes vidéo. Un Dolby Vision rangé dans une 2e piste n'est pas lu par la box (une seule piste vidéo : HDR10)
+V0=$(ffprobe -v error -select_streams v:0 -show_entries stream=index -of csv=p=0 "$F" | head -1)
+for I in $(ffprobe -v error -select_streams v -show_entries stream=index,codec_name -of csv=p=0 "$F" | sed -n 's/^\([0-9]*\),hevc$/\1/p'); do
+  [ "$I" = "$V0" ] && continue
+  echo "=====PISTE $I"
+  rm -f /tmp/s.hevc /tmp/r2.bin
+  timeout 90 ffmpeg -v quiet -ss "${P%% *}" -i "$F" -map 0:$I -c copy -bsf:v hevc_mp4toannexb -frames:v 24 -f hevc /tmp/s.hevc
+  dovi_tool extract-rpu /tmp/s.hevc -o /tmp/r2.bin >/dev/null 2>&1 && dovi_tool info -s -i /tmp/r2.bin 2>&1 | grep -m1 Profile
+  rm -f /tmp/s.hevc /tmp/r2.bin
+done
 echo "=====RPU"
 grep -q dv_profile /tmp/p.json || exit 0
 echo "POSITIONS $P"
@@ -211,7 +223,23 @@ def analyser_fiche(ffjson, mi, hdr10p, nom=''):
                                                 'SSA': 'SSA (texte)'}.get(fmt, fmt), 'image': fmt in ('PGS', 'VobSub', 'DVB Subtitle'),
                                      'langue': Q.norm_langue(t.get('Language')), 'force': t.get('Forced') == 'Yes', 'defaut': t.get('Default') == 'Yes',
                                      'titre': (t.get('Title') or '')[:40]})
+    f['son_vo'] = son_vo_fiche(f['audio'])
     return f
+
+
+def son_vo_fiche(audio):
+    """coherence-20261225 : le son à NOMMER est celui de la VO (langue non française la plus présente), pas la première piste. Pure.
+    -> {'langue', 'libelle'} de la meilleure piste de cette langue, ou None."""
+    a = [x for x in audio or [] if 'comment' not in (x.get('titre') or '').lower()]
+    if not a:
+        return None
+    langs = [x.get('langue') or 'und' for x in a]
+    autres = [l for l in langs if l not in ('fre', 'und')]
+    vo = max(sorted(set(autres)), key=autres.count) if autres else langs[0]
+    cands = [x for x in a if (x.get('langue') or 'und') == vo]
+    b = max(cands, key=lambda x: (bool(x.get('objets')) * 2 + bool(x.get('sans_perte')), x.get('canaux') or 0))
+    can = {8: '7.1', 6: '5.1', 2: '2.0', 1: '1.0'}.get(b.get('canaux'), str(b.get('canaux') or '?'))
+    return {'langue': vo, 'libelle': '%s %s' % (b.get('format') or '?', can)}
 
 
 SEUIL_REMUX_MBITS = {2160: 30.0, 1080: 15.0}   # en dessous, un « remux » est suspect (les remux UHD tournent à 40-80 Mb/s)
@@ -246,6 +274,8 @@ def signalements(f, m, nom=''):
             s('faux-remux', f'« Remux » annoncé, vidéo réencodée ({enc})')
         elif seuil and f.get('debit_video') and f['debit_video'] < seuil:
             s('faux-remux', f"« Remux » annoncé, débit vidéo bas ({f['debit_video']} Mb/s)")
+    if f.get('dv_piste_separee') and m.get('profil') in (None, 'aucun'):
+        s('dv-piste-separee', 'Dolby Vision dans une piste séparée (profil %s), lu comme HDR10 par la box' % f['dv_piste_separee'])
     if m.get('profil') == '7' and not m.get('couche'):
         s('p7-sans-couche', 'profil 7 : couche d\'amélioration ' + ('absente ou illisible' if m.get('erreur') else 'non identifiée (ni FEL ni MEL)'))
     return out
@@ -263,6 +293,8 @@ def analyser_sortie(sortie, nom=''):
     avant, _, reste = s.partition('=====RPU')
     entete, _, apres = avant.partition('=====MEDIAINFO')
     mi_txt, _, hp = apres.partition('=====HDR10P')
+    hp, _, autres = hp.partition('=====PISTE ')
+    m['dv_separe'] = Q.dv_piste_separee('=====PISTE ' + autres) if autres else None     # coherence-20261225
     try:
         ffj = json.loads(entete)
         flux = (ffj.get('streams') or [{}])[0]
@@ -273,6 +305,7 @@ def analyser_sortie(sortie, nom=''):
     except ValueError:
         mi = {}
     m['image'] = analyser_fiche(ffj, mi, hp, nom)
+    m['image']['dv_piste_separee'] = m['dv_separe']
     dv = [x for x in (flux.get('side_data_list') or []) if 'dv_profile' in x]
     if not dv:
         m['profil'] = 'aucun'
@@ -379,6 +412,53 @@ def court(m):
     lp = {'7': 'P7 ' + (m.get('couche') or ''), '5': 'P5'}.get(p, 'P' + p).strip()
     t = f"DV {lp} · CM {m['cm']}" if m.get('cm') else f'DV {lp}'
     return t + (f" · master {m['mastering_max']} nits" if m.get('mastering_max') else '')
+
+
+# ------------------------------------------------------------------------------------------------ P-3 (chaine-image-20261225) : ce que ta chaîne en fait
+CM_APPEND_DIT = {'Off': 'coupé', 'On': 'actif', 'Auto': 'en automatique', 'Auto 2': 'en automatique (Auto 2)'}
+
+
+def chaine(m, img):
+    """Ce que la chaîne de lecture (profil P-2, clé « image » de config/home-cinema/chaine-decodage.json) fait de CE fichier, en mots simples.
+    -> {'phrase', 'elements', 'fel', 'releve_du', 'build'} ou None (profil absent). Affichage seulement : rien n'est décidé d'après lui."""
+    if not img:
+        return None
+    build = img.get('build') or 'la box'
+    tvled = img.get('mode_dv') == 'TV-led'
+    els, fel = [], None
+    p, f = m.get('profil'), (m.get('image') or {})
+    if p and p != 'aucun':
+        if p == '7' and m.get('couche') == 'FEL':
+            ft = img.get('fel_traitee')
+            fel = {True: 'lue', False: 'non_lue'}.get(ft, 'a_verifier')
+            els.append({'lue': f'couche complète (FEL) lue par la box ({build})',
+                        'non_lue': f'couche complète (FEL) ignorée par la box ({build}) : seule l\'image de base est affichée',
+                        'a_verifier': f'couche complète (FEL) : la box ({build}) sait la lire, pas encore vérifié à l\'écran'}[fel])
+        elif p == '7':
+            els.append('couche MEL : complément minime, sans différence visible')
+        if m.get('cm'):
+            ajout = img.get('cmv40_append') or 'Off'
+            if m['cm'] == '2.9':
+                els.append('réglages Content Mapping v2.9 du fichier transmis tels quels (ajout CM v4.0 %s)' % CM_APPEND_DIT.get(ajout, ajout)
+                           if ajout == 'Off' else 'réglages Content Mapping v2.9 du fichier, complétés par la box en v4.0 (ajout CM v4.0 %s)' % CM_APPEND_DIT.get(ajout, ajout))
+            else:
+                els.append('réglages Content Mapping v4.0 du fichier transmis tels quels')
+        els.append('la TV calcule l\'image pour son écran (mode TV-led)' if tvled else f"rendu Dolby Vision fait par la box ({img.get('mode_dv') or '?'})")
+    elif f.get('transfert') == 'PQ' and f.get('hdr10plus'):
+        els.append('HDR10+ converti en Dolby Vision par la box' if img.get('hdr10plus_convert') is True else
+                   'HDR10+ : la TV (sans HDR10+) l\'affiche en HDR10 ; la conversion en Dolby Vision de la box est coupée')
+    elif f.get('transfert') == 'PQ':
+        els.append('HDR10 envoyé tel quel, affiché en HDR10 par la TV' if img.get('vs10') == 'Off' else 'HDR10 converti en Dolby Vision par la box (VS10)')
+    elif f.get('transfert') == 'HLG':
+        els.append('HLG envoyé tel quel, affiché en HLG par la TV' if img.get('vs10') == 'Off' else 'HLG converti en Dolby Vision par la box (VS10)')
+    elif f:
+        els.append('SDR envoyé tel quel' if img.get('vs10') == 'Off' else 'SDR converti par la box (VS10)')
+    else:
+        return None
+    d = img.get('releve_du') or ''
+    ddmm = '%s/%s' % (d[8:10], d[5:7]) if len(d) >= 10 else '?'
+    ph = 'Ta chaîne : ' + ' ; '.join(els) + ' (réglages de la box relevés le %s).' % ddmm
+    return {'phrase': ph, 'elements': els, 'fel': fel, 'releve_du': d or None, 'build': img.get('build')}
 
 
 # ------------------------------------------------------------------------------------------------ A-9 : son appauvri (table des pistes, lecture seule)
@@ -677,7 +757,13 @@ def chiffres(titres):
 def ecrire_inventaire(inv, chemin=None):
     """Écrit fiche-image.json (tous les fichiers lus) et dv-cm.json (Dolby Vision seulement), atomiquement."""
     tous = inv.get('titres') or {}
+    img = Q.chaine_image()                           # P-3 : profil de la chaîne, recalculé à chaque écriture (un profil changé vaut pour tout)
     for e in tous.values():                         # règles de signalement recalculées à chaque écriture (une règle corrigée vaut pour tout)
+        c = chaine(e, img)
+        if c:
+            e['chaine'] = c
+        else:
+            e.pop('chaine', None)
         if e.get('image'):
             gardes_h = [x for x in (e.get('signalements') or []) if x.get('code', '').startswith('hybride')]
             e['signalements'] = signalements(e['image'], e, nom_de(e)) + gardes_h
@@ -685,7 +771,8 @@ def ecrire_inventaire(inv, chemin=None):
     fiche = dict(commun, titres=tous, chiffres=chiffres(tous), resume=resume(tous), lisez_moi=(
         'Fiche image, son et sous-titres (dv-cm-20261224, A-2/A-3/A-7/A-14/A-15) : une entrée par fichier (clé service:fichier_id:taille), '
         'Dolby Vision, HDR10, HLG et 4K. Champs : voir plan/DV-CM-20261224.md § 6. « phrase » et « court » se montrent tels quels ; '
-        '« signalements » = points à regarder (affichage seulement).'))
+        '« signalements » = points à regarder (affichage seulement). « chaine » (chaine-image-20261225) = ce que la chaîne de lecture fait '
+        'de ce fichier : « phrase » à montrer telle quelle, « elements » (liste), « fel » (lue / a_verifier / non_lue / null), « releve_du ».'))
     _ecrire(fiche, FICHE)
     if FICHE == os.path.join(Q.DONNEES, 'fiche-image.json'):       # copie lue par la page (conteneur media-demandes : data/ seulement)
         Q.copier_pour_page(FICHE, 'fiche-image.json')
@@ -823,6 +910,12 @@ def principal(a):
         print(json.dumps(resume(inv.get('titres') or {}), ensure_ascii=False, indent=1)); return 0
     if '--retour' in a:
         return retour('--appliquer' in a)
+    if '--recalculer' in a:                          # P-3 : réécrit les champs calculés (chaine, signalements) sans lire aucun fichier vidéo
+        inv = lire_inventaire()
+        if '--appliquer' in a:
+            ecrire_inventaire(inv)
+        n = sum(1 for e in (inv.get('titres') or {}).values() if chaine(e, Q.chaine_image()))
+        print(f"{n} fiche(s) avec « ce que ta chaîne en fait »{'' if '--appliquer' in a else ' (simulation : rien écrit)'}"); return 0
     if not ('--simuler' in a or '--appliquer' in a):
         print('usage : voir l\'en-tête du script (--simuler, --appliquer, --etat, --retour)', file=sys.stderr); return 2
     appliquer = '--appliquer' in a
@@ -902,6 +995,7 @@ def principal(a):
     if appliquer:
         inv['dernier_passage'] = {'date': Q.horodatage(), 'mode': mode, 'lus': faits, 'prevus': len(choix)}
         ecrire_inventaire(inv)
+        Q.avertir_chaine_image()                    # P-4 : une ligne au bilan si la chaîne déclarée ne lit plus la FEL (rien sinon)
     Q.log(f'{faits} titre(s) lu(s) sur {len(choix)}')
     return 0
 

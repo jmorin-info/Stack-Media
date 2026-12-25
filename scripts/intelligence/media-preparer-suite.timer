@@ -1,0 +1,11 @@
+[Unit]
+Description=Préparer la suite : 06:20 (après le calcul de 06:05) et 16:20 (avant la soirée, avant la baisse du budget de 17 h)
+
+[Timer]
+OnCalendar=*-*-* 06:20:00
+OnCalendar=*-*-* 16:20:00
+RandomizedDelaySec=120
+Persistent=false
+
+[Install]
+WantedBy=timers.target

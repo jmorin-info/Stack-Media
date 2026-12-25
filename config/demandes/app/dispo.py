@@ -15,6 +15,7 @@ les DISPO_PAUSE secondes au plus, DISPO_RECH_HEURE par heure au plus ; une seule
 Aucun secret n'est journalisé."""
 import datetime, hashlib, json, os, queue, re, sqlite3, threading, time, unicodedata
 import urllib.error, urllib.parse, urllib.request
+import monde   # pwa-suite-20261224 : dates de sortie mondiales (/data/sorties/monde.json)
 
 E = os.environ
 CTX = {}
@@ -618,10 +619,47 @@ def local(genre, tmdb):
 
 
 # ---------------------------------------------------------------- décision et composition du statut
+# pwa-suite-20261224 (demande du coordinateur) : le calendrier ne suffit plus. Le relevé des versions RÉELLES (agent de qualité, copie
+# /data/qualite/versions-reelles.json) prime : un film dont une vraie version existe (jamais CAM, TELESYNC ou screener : REJET) est vérifié
+# même si TMDb annonce une sortie vidéo plus tard. Sans relevé : règles du calendrier, plus la sortie vidéo française. Le coût reste celui de
+# la file de vérification (plafonds et délais de dispo.py, budget commun) : rien de plus n'est lancé d'office.
+REELLES = os.environ.get("VERSIONS_REELLES", "/data/qualite/versions-reelles.json")
+_REEL = {"m": None, "v": {}}
+
+
+def version_reelle(tmdb):
+    """-> True si le relevé dit qu'une vraie version existe (CAM / TELESYNC exclus), False s'il dit le contraire, None sans relevé."""
+    try:
+        mt = os.stat(REELLES).st_mtime
+        if _REEL["m"] != mt:
+            with open(REELLES, encoding="utf-8") as f:
+                _REEL.update(m=mt, v=(json.load(f) or {}).get("films") or {})
+    except (OSError, ValueError, AttributeError):
+        return None
+    x = _REEL["v"].get(str(tmdb))
+    if not isinstance(x, dict):
+        return None
+    t = ((x.get("meilleure") or {}).get("texte") or "") + " " + ((x.get("meilleure_fr") or {}).get("texte") or "")
+    if not t.strip():
+        return False
+    return not REJET.search(t.lower().replace(".", " "))
+
+
 def doit_chercher(genre, m):
     a = aujourdhui()
     if genre == "movie":
-        cin = jour(m.get("cin_fr")) or jour(m.get("cin_monde")) or jour(m.get("sortie"))
+        r = version_reelle(m.get("tmdb") or m.get("id")) if (m.get("tmdb") or m.get("id")) else None
+        if r:
+            return True
+        if jour(m.get("vid_fr")) and jour(m.get("vid_fr")) <= a:
+            return True
+        # pwa-suite-20261224 : la date qui compte est la première date MONDIALE (souvent les États-Unis), plus la seule date française.
+        # « peut_exister » (station) remplace le délai compté depuis la salle française ; sans lui : délai depuis la première salle mondiale.
+        pe = monde.peut_exister(m.get("tmdb") or m.get("id"))
+        if pe:
+            return pe <= a
+        salles = [x for x in (jour(m.get("cin_fr")), jour(m.get("cin_monde")), jour(m.get("sortie"))) if x]
+        cin = min(salles) if salles else None
         vid = jour(m.get("vid_monde"))
         if vid and vid <= a:
             return True
@@ -646,6 +684,12 @@ def composer(genre, tmdb, m, loc, vf):
         cin = jour(m.get("cin_fr")) or jour(m.get("cin_monde")) or jour(m.get("sortie"))
         vid = jour(m.get("vid_fr")) or jour(m.get("vid_monde"))
         sortie = cin or vid
+        mp = monde.phrase(tmdb, a)   # pwa-suite-20261224 : « Sorti le 12/12 aux États-Unis · en France le 08/01 »
+        if mp:
+            base["sortie_monde"] = mp
+            pe = monde.peut_exister(tmdb)
+            if pe and pe > a:
+                sortie = pe
     else:
         cin, vid, sortie = None, None, jour(m.get("sortie"))
     if loc and loc["code"] == "encours":
@@ -662,10 +706,13 @@ def composer(genre, tmdb, m, loc, vf):
             det = "Au cinéma depuis le %s" % long_fr(cin)
             vid_txt = long_fr(vid) if vid and vid > a else None
             det += " (sortie vidéo prévue le %s)" % vid_txt if vid_txt else " (sortie vidéo : date inconnue)"
+            if base.get("sortie_monde"):
+                det = base["sortie_monde"] + " · au cinéma, pas encore de bonne version"
             return dict(base, code="cinema", badge="Au cinéma", date=iso(vid if vid and vid > a else cin), date_fr=long_fr(vid) if vid and vid > a else "", detail=det)
         if sortie:
             return dict(base, code="bientot", badge="Bientôt · %s" % court(sortie), date=iso(sortie), date_fr=long_fr(sortie),
-                        detail="Pas encore sorti — sortie le %s" % long_fr(sortie))
+                        detail=(base["sortie_monde"] + " · bonne version attendue vers le %s" % long_fr(sortie)) if base.get("sortie_monde")
+                        else "Pas encore sorti — sortie le %s" % long_fr(sortie))
         return dict(base, code="bientot", badge="Bientôt", detail="Pas encore sorti — date inconnue")
     # sorti : disponible ou non
     if vf is None:
@@ -679,6 +726,8 @@ def composer(genre, tmdb, m, loc, vf):
     extra = ""
     if genre == "movie" and cin and cin <= a and not (jour(m.get("vid_monde")) and jour(m["vid_monde"]) <= a):
         extra = " (au cinéma depuis le %s)" % long_fr(cin)
+    if base.get("sortie_monde"):
+        extra = " · " + base["sortie_monde"]
     return dict(base, code="indispo", badge="Pas encore dispo", detail="Sorti mais pas encore disponible (VF/VO)%s" % extra, verifie=vf.get("maj"))
 
 

@@ -3,8 +3,11 @@
 
 Prévient UNE fois (notification « Box : … », politique des notifications : bilan du matin, jamais sonnante) quand paraît :
   - une version d'avdvplus au-delà de R10 (github.com/avdvplus/Builds, tags « avdvplus_R<n> », n > 10) ;
-  - la version FINALE de CoreELEC 22 (github.com/CoreELEC/CoreELEC, tag « 22.x-Piers » sans alpha/beta/rc, prerelease false).
-Rien n'est installé ni téléchargé, rien n'est envoyé à la box. Requêtes sortantes : 2 GET vers l'API publique GitHub (sans jeton, sans
+  - la version FINALE de CoreELEC 22 (github.com/CoreELEC/CoreELEC, tag « 22.x-Piers » sans alpha/beta/rc, prerelease false) ;
+  - (chaine-image-20261225, P-1) une version de cpm publiée après A15-HEVC du 27/12/2025 (github.com/cpm-code-2025/xbmc et
+    github.com/cpm-code/xbmc ; cpm est la lignée dont avdvplus est le fork : plan/COREELEC-CPM-20261225.md). Information seulement :
+    on reste en avdvplus R10 ; un dépôt cpm illisible ne fait pas échouer la veille.
+Rien n'est installé ni téléchargé, rien n'est envoyé à la box. Requêtes sortantes : 4 GET vers l'API publique GitHub (sans jeton, sans
 aucune information de la maison : seul l'en-tête User-Agent « media-bilan »), au plus UNE FOIS PAR JOUR (jour mémorisé dans l'état) ;
 les autres passages du jour réaffichent le dernier résultat sans réseau.
 
@@ -24,6 +27,9 @@ AVDV_INSTALLEE = 10
 RE_AVDV = re.compile(r"^avdvplus_R(\d{1,3})$")
 RE_CE22_FINALE = re.compile(r"^22\.\d+(\.\d+)?-Piers$")
 RE_TAG = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
+CPM_DEPOTS = ("cpm-code-2025/xbmc", "cpm-code/xbmc")
+CPM_CONNUE = "2025-12-27"                 # A15-HEVC (pré-version, 21.3) : dernière version cpm connue au 24/12/2026 ; A14 stable du 02/03/2025
+RE_TAG_CPM = re.compile(r"^[A-Za-z0-9._-]{1,100}$")      # tags cpm longs (« CoreELEC-Amlogic-ng.arm-21.2-Omega_20250302082815.A14 »)
 
 
 def lire_etat():
@@ -44,7 +50,7 @@ def ecrire_etat(d):
     os.replace(tmp, ETAT)
 
 
-def releases(depot):
+def releases(depot, motif=RE_TAG):
     """Liste [{tag, nom, date, pre}] (sans brouillons, tags sûrs) ; lève OSError / ValueError si le réseau ou la réponse fait défaut."""
     req = urllib.request.Request("%s/repos/%s/releases?per_page=20" % (GH, depot),
                                  headers={"Accept": "application/vnd.github+json", "User-Agent": "media-bilan"})
@@ -53,7 +59,28 @@ def releases(depot):
     if not isinstance(d, list):
         raise ValueError("réponse inattendue")
     return [{"tag": x.get("tag_name"), "nom": str(x.get("name") or x.get("tag_name"))[:80], "date": (x.get("published_at") or "")[:10],
-             "pre": bool(x.get("prerelease"))} for x in d if not x.get("draft") and RE_TAG.match(str(x.get("tag_name") or ""))]
+             "pre": bool(x.get("prerelease"))} for x in d if not x.get("draft") and motif.match(str(x.get("tag_name") or ""))]
+
+
+def analyser_cpm(par_depot):
+    """P-1 : {dépôt: liste de releases ou None (illisible)} -> (nouveautés [(clé, titre, corps)], lignes). Pur (testé hors ligne)."""
+    out, lignes, toutes = [], [], []
+    for depot, rs in par_depot.items():
+        if rs is None:
+            lignes.append("cpm (%s) : dépôt illisible aujourd'hui" % depot)
+            continue
+        toutes += [dict(r, depot=depot) for r in rs]
+    if toutes:
+        r = sorted(toutes, key=lambda x: x["date"])[-1]
+        lignes.append("cpm : dernière version %s du %s (lignée d'avdvplus ; on reste en avdvplus R%d)" % (r["nom"][:60], r["date"] or "?", AVDV_INSTALLEE))
+    elif any(v is not None for v in par_depot.values()):
+        lignes.append("cpm : aucune version publiée")
+    for r in sorted((x for x in toutes if (x["date"] or "") > CPM_CONNUE), key=lambda x: x["date"]):
+        out.append(("cpm:%s:%s" % (r["depot"], r["tag"]), "Box : nouvelle version cpm %s" % r["nom"][:50],
+                    "cpm a publié %s (%s%s). Pour information : la box reste en avdvplus R%d, qui reprend le travail de cpm ; rien n'est installé. "
+                    "Voir plan/COREELEC-CPM-20261225.md. Lien : https://github.com/%s/releases/tag/%s"
+                    % (r["nom"][:60], r["date"] or "date inconnue", ", pré-version" if r["pre"] else "", AVDV_INSTALLEE, r["depot"], r["tag"])))
+    return out, lignes
 
 
 def analyser(avdv, ce):
@@ -109,6 +136,14 @@ def passage(appliquer, maintenant=None, envoyer=notifier):
             ecrire_etat(e)
         return 0
     nouv, lignes = analyser(avdv, ce)
+    cpm = {}
+    for depot in CPM_DEPOTS:                # P-1 : cpm en plus ; un dépôt absent ou illisible n'empêche pas le reste
+        try:
+            cpm[depot] = releases(depot, RE_TAG_CPM)
+        except (OSError, ValueError, urllib.error.URLError):
+            cpm[depot] = None
+    n2, l2 = analyser_cpm(cpm)
+    nouv += n2; lignes += l2
     annoncees = set(e.get("annoncees") or [])
     for cle, titre, corps in nouv:
         if cle in annoncees:

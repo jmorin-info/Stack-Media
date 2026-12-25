@@ -41,6 +41,7 @@ const CSS=`
 #recap ol.rc-top li{display:flex;align-items:center;gap:14px;min-height:64px}
 #recap ol.rc-top .n{font-size:clamp(40px,10vw,64px);font-weight:800;width:1.1em;text-align:right;color:#D4A54A;line-height:1;flex:none}
 #recap ol.rc-top img,#recap ol.rc-top .vide{width:44px;height:66px;object-fit:cover;border-radius:6px;background:#1A1A1D;flex:none}
+#recap ol.rc-top .vide.m-teinte{background:hsl(var(--h) 22% 13%);display:grid;place-items:center;color:rgba(242,238,230,.7)}#recap ol.rc-top .vide.m-teinte .ic{width:20px;height:20px}
 #recap ol.rc-top .t{font-size:clamp(18px,4.6vw,24px);font-weight:700;line-height:1.15;overflow-wrap:anywhere}
 #recap ol.rc-top small{display:block;font-size:14px;font-weight:500;color:rgba(242,238,230,.65);margin-top:2px}
 #recap .rc-affiche{width:min(46vw,220px);aspect-ratio:2/3;object-fit:cover;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.6);margin:0 0 22px}
@@ -74,7 +75,8 @@ function ecrans(d){
     ${d.reconstitue?`<span class="rc-recon rc-a" style="animation-delay:.5s">En partie reconstitué : la station ne mesure les séances que depuis le 19/12/2026</span>`:""}`});
   E.push({h:`<p class="rc-sur rc-a">${an?"Ton année":"Ton mois"} en chiffres</p><p class="rc-geant rc-z" data-compte="${Math.round(d.heures||0)}">${Math.round(d.heures||0)}</p><p class="rc-txt rc-a" style="margin-top:0">heures devant la TV${d.reconstitue?" (dont "+nb(d.heures_reconstituees)+" h reconstituées)":""}</p>
     <div class="rc-chiffres">${[[d.n_films,"film"],[d.n_episodes,"épisode"],[d.jours_actifs,"jour"]].map(([v,l],i)=>`<div class="rc-a" style="animation-delay:${.35+i*.15}s"><b>${+v||0}</b><span>${l}${(+v||0)>1?"s":""}</span></div>`).join("")}</div>`});
-  const top=(l,titre,f)=>l&&l.length?{fond:(l.find(x=>x.ba)||{}).ba,h:`<p class="rc-sur rc-a">${titre}</p><ol class="rc-top">${l.map((x,i)=>({x,i})).reverse().map(({x,i},k)=>`<li class="rc-a" style="animation-delay:${.25+k*.55}s;order:${i}"><span class="n">${i+1}</span>${x.poster?`<img src="${esc(x.poster)}" alt="">`:`<span class="vide"></span>`}<span class="t">${esc(x.titre)}<small>${esc(f(x))}</small></span></li>`).join("")}</ol>`}:null;
+  const teinteT=t=>{let h=0;for(const c of String(t||""))h=(h*31+c.charCodeAt(0))%360;return h};   /* revue design n° 10 : cadre teinté d'après le titre */
+  const top=(l,titre,f)=>l&&l.length?{fond:(l.find(x=>x.ba)||{}).ba,h:`<p class="rc-sur rc-a">${titre}</p><ol class="rc-top">${l.map((x,i)=>({x,i})).reverse().map(({x,i},k)=>`<li class="rc-a" style="animation-delay:${.25+k*.55}s;order:${i}"><span class="n">${i+1}</span>${x.poster?`<img src="${esc(x.poster)}" alt="">`:`<span class="vide m-teinte" style="--h:${teinteT(x.titre)}"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg></span>`}<span class="t">${esc(x.titre)}<small>${esc(f(x))}</small></span></li>`).join("")}</ol>`}:null;
   E.push(top(d.top_films,"Tes films les plus regardés",x=>x.fois>1?x.fois+" fois":nb(x.heures)+" h"));
   E.push(top(d.top_series,"Tes séries les plus regardées",x=>x.episodes+" épisode"+(x.episodes>1?"s":"")+" · "+nb(x.heures)+" h"));
   const s=d.serie_annee;if(s)E.push({h:`<p class="rc-sur rc-a">${an?"Ta série de l'année":"Ta série du mois"}</p>${s.poster?`<img class="rc-affiche rc-z" src="${esc(s.poster)}" alt="">`:""}<h2 class="rc-grand rc-a">${esc(s.titre)}</h2><p class="rc-txt rc-a" style="animation-delay:.3s">${s.episodes} épisode${s.episodes>1?"s":""}, ${nb(s.heures)} h.</p>`});

@@ -536,6 +536,8 @@ def construire_profils(R):
                 for n in f.get("pays") or []:
                     rj["pays"][n] = rj["pays"].get(n, 0) + pj
                 continue
+            if not etoiles and s.get("raison") == "demandé":
+                P["verbes"].setdefault(f.get("titre"), "demandé")   # pwa-suite-20261224 (cohérence, constat 4) : demandé n'est pas « regardé »
             if etoiles:
                 w = max(w, 0.8) * COEF_NOTE.get(etoiles, 1.0)
                 P["verbes"][f.get("titre")] = "adoré" if etoiles == 5 else "aimé" if etoiles == 4 else "regardé"
@@ -610,8 +612,10 @@ def affinite(P, f, liens):
         aimes = [t for t, _ in meilleurs if verbes.get(t) in ("adoré", "aimé")]
         if aimes:      # notes-20261222 : « Parce que tu as adoré Arrival » passe avant « regardé »
             raisons.append("Parce que tu as %s « %s »" % (verbes[aimes[0]], aimes[0]))
-        else:
-            raisons.append("Parce que tu as regardé %s" % " et ".join("« %s »" % t for t, _ in meilleurs))
+        else:   # pwa-suite-20261224 : la raison n'est écrite que si elle est vraie (vu = vu ; seulement demandé = « demandé »)
+            v0 = verbes.get(meilleurs[0][0]) or "regardé"
+            memes = [t for t, _ in meilleurs if (verbes.get(t) or "regardé") == v0]
+            raisons.append("Parce que tu as %s %s" % (v0, " et ".join("« %s »" % t for t in memes)))
     p_sc, qui = 0.0, []
     for n in (f.get("realisateurs") or []):
         if n in P["personnes"]:
@@ -665,6 +669,10 @@ def evenement_film(f):
     cin = jour(f.get("cin_fr")) or jour(f.get("cin_monde")) or jour(f.get("sortie"))
     vid = jour(f.get("vid_fr")) or jour(f.get("vid_monde"))
     fr = bool(f.get("cin_fr") or f.get("vid_fr"))
+    mo = sys.modules.get("monde")   # pwa-suite-20261224 : date mondiale d'abord (« Sorti le 12/12 aux États-Unis · en France le 08/01 »)
+    mp = mo.phrase(f.get("tmdb") or f.get("id"), a) if mo else ""
+    if mp and (cin and cin >= a - datetime.timedelta(days=28) or vid and a - datetime.timedelta(days=21) <= vid <= a + datetime.timedelta(days=150)):
+        return {"quoi": "video" if vid and vid <= a else "cinema", "date": (vid if vid and vid <= a else cin or vid).isoformat(), "texte": mp}
     if cin and cin > a:
         return {"quoi": "cinema", "date": cin.isoformat(), "texte": "Au cinéma le %s" % court(cin) + ("" if fr else " (date hors France)")}
     if cin and cin >= a - datetime.timedelta(days=28) and not (vid and vid <= a):

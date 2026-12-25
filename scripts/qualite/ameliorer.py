@@ -556,7 +556,7 @@ def traiter_serie(radarr, sonarr, prowlarr, db, t, simuler, complement=False, fo
         def admissible(c):
             if anime:      # jamais en dessous du meilleur episode actuel ; gain de qualite OU apport des ST francais
                 return c['tier'] >= e['max'] and (c['tier'] > e['min'] or (veut_st_fr and c['st_fr']) or e['manquants'] > 0)
-            return c['tier'] > e['min'] or (e['manquants'] and c['tier'] >= e['max'])
+            return c['tier'] >= e['max'] and (c['tier'] > e['min'] or e['manquants'] > 0)   # coherence-20261225 (constat 15) : un pack ne baisse jamais un épisode (cas réel : deux épisodes d'une série)
         choisi, essais, indet, poussees, refus = None, 0, False, 0, []
         for c in cands:
             if not admissible(c):
@@ -659,9 +659,46 @@ def suivre_serie(sonarr, t):
             p, e = termines[0]
             return 'termine', f"Passé de {p['avant']} à {e['libelle']}" + (f" (saison {p['saison']})" if t.get('saison') else '')
         return 'termine', f"{len(termines)} saisons améliorées : {termines[0][0]['avant']} -> {termines[0][1]['libelle']}"
+    if not file_:                                   # coherence-20261225 (constat 8) : état honnête au lieu d'« Envoyé » pendant 12 h
+        v = verdict_envois(sonarr, t)
+        if v:
+            return 'echec', v
     if time.time() - t['debut'] > 12 * 3600 and not file_:
         return 'echec', 'Aucun import après 12 h : voir Sonarr (Activité).'
     return 'envoye', t.get('message', '')
+
+ECHECS_SERIE_MAX = 3            # prises marquées en échec depuis l'envoi (débrideur : pack pas en cache) : on arrête là
+DELAI_SANS_PRISE_S = 1800       # 30 min après l'envoi sans aucune prise ni file : Sonarr n'a rien pris
+
+
+def verdict_envois(sonarr, t, maintenant=None):
+    """Ticket série sans rien en file : 'echec' avec la cause si Sonarr a vu >= 3 prises échouer depuis l'envoi, ou n'a rien pris en 30 min.
+    -> message ou None. Les dates Sonarr sont en UTC ('...Z')."""
+    import datetime as _dt
+    debut = t.get('debut') or 0
+    maintenant = maintenant or time.time()
+    def depuis(evt):
+        try:
+            h = sonarr('GET', f"/history/series?seriesId={t['id']}&eventType={evt}") or []
+        except Exception:
+            return None
+        n = 0
+        for x in h:
+            try:
+                if _dt.datetime.fromisoformat(str(x.get('date')).replace('Z', '+00:00')).timestamp() >= debut - 60:
+                    n += 1
+            except ValueError:
+                pass
+        return n
+    echecs = depuis(4)
+    if echecs is not None and echecs >= ECHECS_SERIE_MAX:
+        return (f"{echecs} prises marquées en échec depuis l'envoi (marquées par le client du débrideur, en général : version absente de son cache) : arrêté. "
+                "Nouvel essai par la file habituelle, une saison à la fois, sous le budget des indexeurs.")
+    if maintenant - debut > DELAI_SANS_PRISE_S:
+        grabs = depuis(1)
+        if grabs == 0:
+            return "Sonarr n'a rien pris depuis l'envoi (aucune prise, rien en file) : demande close, rien n'a changé."
+    return None
 
 # ----------------------------------------------------------------------------- cycle
 def init_db():
@@ -691,7 +728,7 @@ def cycle():
             etat, msg = 'echec', 'Indexeurs indisponibles pendant plus de 6 h : demande abandonnée (relancer plus tard).'; change = True
         t['etat'], t['message'] = etat, msg
         if change or avant_etat != 'envoye': ecrire_ticket(t)      # pas d'ecriture inutile (le .path systemd relance le cycle a chaque ecriture)
-        if etat != avant_etat or etat == 'envoye': L(f"ticket {genre}:{t['id']} « {t.get('titre')} » : {avant_etat} -> {etat} : {msg}")
+        if etat != avant_etat or (etat == 'envoye' and change): L(f"ticket {genre}:{t['id']} « {t.get('titre')} » : {avant_etat} -> {etat} : {msg}")   # coherence-20261225 : plus une ligne toutes les 3 min
         if etat == 'termine': notifier('Meilleure qualité : ' + t['titre'], msg, 3, 'sparkles')
         elif etat in ('aucune', 'echec', 'refuse') and avant_etat != etat: notifier('Meilleure qualité : ' + (t.get('titre') or ''), msg, 3, 'information_source')
 

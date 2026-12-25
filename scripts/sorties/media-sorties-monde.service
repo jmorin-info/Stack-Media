@@ -1,0 +1,10 @@
+[Unit]
+Description=Dates de sortie mondiales des titres attendus -> config/demandes/data/sorties/monde.json (sorties-monde-20261224)
+After=media-stack.service
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/sorties/sorties-monde.py --appliquer
+Nice=10
+TimeoutStartSec=20min

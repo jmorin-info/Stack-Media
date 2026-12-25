@@ -38,6 +38,10 @@ except Exception as _e:    # module absent ou cassé : la page fonctionne sans c
 import versions   # pwa-versions-20261222 : « Choisir la version » (versions.py) : /w/versions*, /api/versions*, /versions.js
 import homecinema   # pwa-suite-20261224 : données home cinéma en lecture seule (/w/home-cinema)
 import une     # pwa-suite-20261224 : « À la une » multiple et automatique (/w/une, /api/une)
+import journal   # pwa-suite-20261224 : erreurs JavaScript de la page -> journal local (/w/journal-erreur)
+import son_lib   # pwa-suite-20261224 : une seule source pour le son (pistes-audio.json)
+import monde   # pwa-suite-20261224 : dates mondiales, « Vient de sortir »
+import retour   # pwa-suite-20261224 : « À ton retour » (réglages et essais, cases mémorisées)
 import arte   # pwa-suite-20261224 : « Documentaires ARTE » (/w/arte*, lecture des fichiers de la station, demandes déposées)
 import regarder   # pwa-suite-20261224 : « Regarder » et « Versions et qualité » d'un film (/w/regarder/versions, lecture seule)
 import recap   # pwa-suite-20261224 : récap « Ton année » (/w/recap, /w/recap/ba/<tmdb>.mp4 : bandes-annonces locales par plages, /recap.js)
@@ -143,6 +147,8 @@ STATIQUES["/profils.js"] = ("profils.js", "text/javascript")
 STATIQUES["/affiche.js"] = ("affiche.js", "text/javascript")
 STATIQUES["/regarder.js"] = ("regarder.js", "text/javascript")   # pwa-suite-20261224 : « Versions et qualité »
 STATIQUES["/arte.js"] = ("arte.js", "text/javascript")   # pwa-suite-20261224 : « Documentaires ARTE »
+STATIQUES["/retour.js"] = ("retour.js", "text/javascript")   # pwa-suite-20261224 : « À ton retour »
+STATIQUES["/vitrine.js"] = ("vitrine.js", "text/javascript")   # pwa-suite-20261224 : accueil vitrine
 STATIQUES["/paquet.js"] = ("paquet.js", "text/javascript")   # revue fluidité (1) : servi depuis la mémoire (_versions)   # pwa-suite-20261224 : affichage « cinéma »   # pwa-suite-20261224 : profils du foyer côté page   # design-20261222 : couche de design de la page
 
 
@@ -166,6 +172,9 @@ HOTES_OK = _hotes()
 
 def log(m):
     print(time.strftime("%Y-%m-%d %H:%M:%S ") + m, flush=True)
+
+
+journal.LOG[0] = log   # pwa-suite-20261224
 
 
 # ---------------------------------------------------------------- état (jetons consommés, journal des suppressions)
@@ -1603,6 +1612,12 @@ class H(BaseHTTPRequestHandler):
                 return
             if arte.route(self, "GET", chemin):   # pwa-suite-20261224 : « Documentaires ARTE »
                 return
+            if retour.route(self, "GET", chemin):   # pwa-suite-20261224 : « À ton retour »
+                return
+            if monde.route(self, "GET", chemin):   # pwa-suite-20261224 : « Vient de sortir »
+                return
+            if regarder.route_choix(self, "GET", chemin):   # pwa-suite-20261224 : « À choisir » (audit d'expert)
+                return
             if chemin in STATIQUES:     # manifeste, service worker, icônes : publics (rien de sensible)
                 f, ct = STATIQUES[chemin]
                 if chemin == "/paquet.js":
@@ -1723,6 +1738,12 @@ class H(BaseHTTPRequestHandler):
             if foyer.route(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224
                 return
             if arte.route(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224 : demandes ARTE déposées
+                return
+            if retour.route(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224 : case « Vu » / « Pas bon »
+                return
+            if regarder.route_choix(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224 : décision « À choisir »
+                return
+            if journal.route(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224 : erreurs de la page (local seulement)
                 return
             oublier_titres()   # pwa-suite-20261224 : une action ou un webhook peut changer la liste « En cours »
             m = re.fullmatch(r"/a/(garder|supprimer)/([A-Za-z0-9_.\-]+)", self.path)

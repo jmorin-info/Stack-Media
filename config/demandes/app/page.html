@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mes demandes</title>
+<script>/* pwa-suite-20261224 : erreurs JavaScript -> journal LOCAL de la station (/w/journal-erreur ; 5 par page au plus, sans identifiant personnel) */
+(function(){var n=0,vus={};function app(){var u=navigator.userAgent||"",m;var a=/iPhone/.test(u)?"iPhone":/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)?"iPad":/Android/.test(u)?"Android":/Windows/.test(u)?"Windows":/Mac OS X/.test(u)?"Mac":/Linux/.test(u)?"Linux":"autre";
+var v=(m=/OS (\d+)[_.](\d+)/.exec(u))?" · iOS "+m[1]+"."+m[2]:(m=/Android (\d+)/.exec(u))?" · Android "+m[1]:"";var b=/CriOS|Chrome\//.test(u)&&!/Edg/.test(u)?"Chrome":/Edg/.test(u)?"Edge":/Firefox|FxiOS/.test(u)?"Firefox":/Safari/.test(u)?"Safari":"navigateur";
+var inst=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone?" · page installée":"";return a+v+" · "+b+inst}
+function env(msg,src,l,c,pile){try{msg=String(msg||"").slice(0,300);var k=msg+"|"+src+"|"+l;if(!msg||vus[k]||n>=5)return;vus[k]=1;n++;
+fetch("/w/journal-erreur",{method:"POST",credentials:"same-origin",keepalive:true,headers:{"Content-Type":"application/json","X-Requested-With":"demandes"},
+body:JSON.stringify({message:msg,source:String(src||"").split("?")[0].slice(-200),ligne:l||"",colonne:c||"",pile:String(pile||"").slice(0,800),page:(location.pathname+(document.body&&document.body.dataset.vue?" · "+document.body.dataset.vue:"")).slice(0,120),appareil:app()})}).catch(function(){})}catch(e){}}
+window.addEventListener("error",function(e){if(e&&e.message)env(e.message,e.filename,e.lineno,e.colno,e.error&&e.error.stack)});
+window.addEventListener("unhandledrejection",function(e){var r=e&&e.reason;env("promesse rejetée : "+(r&&r.message||r),"",0,0,r&&r.stack)});})();</script>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -365,7 +374,9 @@ body.cherche #as-barre,body.cherche #aide-bandeau{display:none}
 /* rétrospective : accent laiton au lieu du violet/orange */
 .wr-hero{background:linear-gradient(135deg,#2a2112 0%,#6b5224 55%,#D4A54A 120%)!important}
 /* toast : retour clair après une action */
-#msg{background:#0d0d0ff5;border:1px solid #3a3a40;border-left:3px solid var(--accent);border-radius:12px;font-size:.92rem;line-height:1.35;cursor:pointer;box-shadow:var(--ombre);animation:ux-monte .18s ease-out}
+#msg{background:#0d0d0ff5;border:1px solid #3a3a40;border-left:3px solid var(--accent);border-radius:12px;font-size:.92rem;line-height:1.35;cursor:pointer;box-shadow:var(--ombre);animation:m-toast .2s cubic-bezier(.2,.8,.2,1)}
+@keyframes m-toast{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}   /* revue design n° 6 : plus de saut de 69 px */
+#msg.m-sort{opacity:0;transition:opacity .12s linear}
 #msg.ok{border-left-color:var(--ok)}
 #msg.err{border-left-color:var(--bad)}
 /* alignements : grille de 4 px, marges de page homogènes */
@@ -566,7 +577,7 @@ const ANNEE=new Date().getFullYear();
 const ICO_SUPPR=ic("trash-2");
 $("#ombi").href=location.protocol+"//"+location.hostname+":3579/";
 
-function msg(t,type){const m=$("#msg");m.textContent=t;m.className=type||(/^(échec|erreur|impossible|refus|introuvable)|injoignable|indisponible/i.test(t)?"err":"");m.style.display="block";clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display="none",type==="err"||m.className==="err"?9000:5500)}
+function msg(t,type){const m=$("#msg");m.textContent=t;m.className=type||(/^(échec|erreur|impossible|refus|introuvable)|injoignable|indisponible/i.test(t)?"err":"");m.style.display="block";clearTimeout(msg.t);msg.t=setTimeout(()=>{m.classList.add("m-sort");setTimeout(()=>{if(m.classList.contains("m-sort")){m.style.display="none";m.classList.remove("m-sort")}},120)},type==="err"||m.className==="err"?9000:5500)}
 $("#msg").addEventListener("click",()=>{$("#msg").style.display="none"});
 function dur(s){return s<90?s+" s":s<5400?Math.round(s/60)+" min":Math.floor(s/3600)+" h "+String(Math.floor(s%3600/60)).padStart(2,"0")}
 function hm(min){return min<60?min+" min":Math.floor(min/60)+" h "+String(min%60).padStart(2,"0")}
@@ -1166,6 +1177,6 @@ chargerVue();chargerVitrine();chargerReprendre();chargerListe();chargerSagas();
 <script src="/vus.js?v=7"></script><!-- pwa-vus-20261222 : état vu / non vu, Mes notes, « Annuler » (vus.py ; écritures sur la box par scripts/vus-appliquer.py) -->
 <script src="/collec.js?v=5"></script><script src="/retro.js?v=2"></script><!-- collections-20261219 : onglet Collections ; Bilan : rétrospective et santé des fichiers (collec.py, retro.py) -->
 <script src="/versions.js?v=2"></script><!-- pwa-versions-20261222 : « Choisir la version » (versions.py) -->
-<script src="/recap.js?v=1"></script><script src="/affiche.js?v=3"></script><!-- pwa-suite-20261224 : À la une vivante (bande-annonce locale muette), logos (recap.py) --><!-- pwa-suite-20261224 : récap « Ton année » (recap.py) --><script src="/design.js?v=20"></script><script src="/regarder.js?v=1"></script><script src="/arte.js?v=1"></script><!-- pwa-suite-20261224 : « Documentaires ARTE » (arte.py) --><!-- pwa-suite-20261224 : « Versions et qualité » (regarder.py) --><!-- pwa-design-20261223b : v=15, puis 16 (lot F ; options 16, mobile 10, tv 9, vus 6) --><!-- design-20261222 : couche de design (jetons, navigation, accueil, fiche…) ; à charger en dernier -->
+<script src="/recap.js?v=1"></script><script src="/affiche.js?v=3"></script><!-- pwa-suite-20261224 : À la une vivante (bande-annonce locale muette), logos (recap.py) --><!-- pwa-suite-20261224 : récap « Ton année » (recap.py) --><script src="/design.js?v=20"></script><script src="/regarder.js?v=1"></script><script src="/arte.js?v=1"></script><script src="/retour.js?v=1"></script><!-- pwa-suite-20261224 : « À ton retour » (retour.py) --><script src="/vitrine.js?v=1"></script><!-- pwa-suite-20261224 : accueil vitrine (ordre, tuiles, rayons) --><!-- pwa-suite-20261224 : « Documentaires ARTE » (arte.py) --><!-- pwa-suite-20261224 : « Versions et qualité » (regarder.py) --><!-- pwa-design-20261223b : v=15, puis 16 (lot F ; options 16, mobile 10, tv 9, vus 6) --><!-- design-20261222 : couche de design (jetons, navigation, accueil, fiche…) ; à charger en dernier -->
 </body>
 </html>

@@ -102,5 +102,48 @@ tout = json.dumps([R.vue(10), R.vue(11)], ensure_ascii=False)
 verifier("aucun nom d'outil (Radarr, Sonarr, AllDebrid, indexeur, débrideur)",
          not any(m in tout for m in ("Radarr", "Sonarr", "AllDebrid", "indexeur", "débrideur")))
 
+print("7b. éditions")
+CIBLES[20] = {"arr_id": 9, "nom": "Le Hobbit", "duree": 169, "titre": {"movieFile": {"mediaInfo": {"runTime": "3:02:10"}}},
+              "actuelles": [version(edition="Version longue", nom="The.Hobbit.2012.EXTENDED.2160p.UHD.BluRay.REMUX")]}
+d = R.vue(20)
+verifier("libellé clair : Version longue (Extended)", d["versions"][0]["edition"] == "Version longue (Extended)")
+ac = [x for x in d["versions"] if x.get("autre_edition")]
+verifier("autre édition : version cinéma avec sa durée et la tienne", len(ac) == 1 and ac[0]["texte"] == "Durée 2 h 49 (la tienne : 3 h 02)"
+         and "rien n'est téléchargé" in ac[0]["etat"] and not ac[0]["possedee"])
+verifier("Unrated : version longue", R.edition({"edition": "Non censurée"}) == "Version longue (Unrated)")
+CIBLES[21] = {"arr_id": 10, "nom": "Film", "duree": 120, "actuelles": [version()]}
+verifier("version cinéma possédée : aucune autre édition proposée ici", not any(x.get("autre_edition") for x in R.vue(21)["versions"]))
+
+print("8. « À choisir » (audit d'expert)")
+os.environ["A_CHOISIR"] = os.path.join(TMP, "a-choisir.json")
+R.A_CHOISIR = os.environ["A_CHOISIR"]
+R.DECISIONS = os.path.join(TMP, "decisions")
+verifier("fichier absent : liste vide, sans erreur", R.a_choisir() == {"ok": True, "genere": None, "films": []})
+ecrire(R.A_CHOISIR, {"genere": "2026-12-24T22:00:00", "films": [
+    {"cle": "157-hybride1", "tmdb": 157, "titre": "Dune", "annee": 2021, "possede": {"texte": "4K HDR10, TrueHD Atmos", "taille_go": 62},
+     "candidate": {"texte": "4K Dolby Vision hybride, DD+ Atmos"}, "gagne": "Dolby Vision", "perd": "Son sans perte", "raison": "Hybride non vérifié"},
+    {"cle": "../../x", "tmdb": 1, "titre": "piège"}]})
+L = R.a_choisir()["films"]
+verifier("une carte valide, la clé douteuse écartée", [x["cle"] for x in L] == ["157-hybride1"] and L[0]["perd"] == "Son sans perte")
+ok, m = R.decider("157-hybride1", "garder", "adulte1")
+d = json.load(open(os.path.join(R.DECISIONS, "157-hybride1.json")))
+verifier("décision déposée (forme du contrat)", ok and d["decision"] == "garder" and d["tmdb"] == 157 and d["profil"] == "adulte1" and isinstance(d["quand"], int))
+verifier("aucun fichier temporaire laissé", not any(x.endswith(".tmp") for x in os.listdir(TMP) + os.listdir(R.DECISIONS)))
+verifier("film décidé marqué", R.a_choisir()["films"][0]["decide"] is True)
+verifier("décision invalide refusée", not R.decider("157-hybride1", "supprimer", "")[0] and not R.decider("../x", "prendre", "")[0]
+         and not R.decider("999-absent", "prendre", "")[0])
+
+print("8b. face à face : remux par défaut, autre édition à côté (autre.cle)")
+json.dump({"films": [{"cle": "299537-remux", "tmdb": 299537, "titre": "Captain Marvel", "defaut": "remux",
+           "possede": {"texte": "4K WEB"}, "candidate": {"texte": "4K remux", "edition": "remux du disque", "taille_go": 50, "debit_mbits": 48.9},
+           "autre": {"cle": "299537-imax", "texte": "4K WEB IMAX", "edition": "IMAX (mesurée)", "taille_go": 17, "debit_mbits": 15.0},
+           "face_a_face": {"defaut": "Remux du disque, 49 Mb/s", "autre": "IMAX, 15 Mb/s"}}]}, open(R.A_CHOISIR, "w"))
+os.utime(R.A_CHOISIR, (os.path.getmtime(R.A_CHOISIR) + 50,) * 2)
+F = R.a_choisir()["films"][0]
+verifier("carte : autre édition, débit et face à face transmis", F["autre"]["cle"] == "299537-imax" and F["candidate"]["debit_mbits"] == 48.9 and F["face_a_face"]["autre"] == "IMAX, 15 Mb/s")
+verifier("« prendre l'autre » : décision acceptée avec autre.cle", R.decider("299537-imax", "prendre", "adulte1")[0]
+         and json.load(open(os.path.join(R.DECISIONS, "299537-imax.json")))["tmdb"] == 299537)
+verifier("film marqué décidé après « prendre l'autre »", R.a_choisir()["films"][0]["decide"] is True)
+verifier("« garder » refusé avec autre.cle (seulement avec la clé de la carte)", not R.decider("299537-imax", "garder", "")[0])
 print("regarder : %d ok, %d échec(s)" % (OK, KO))
 sys.exit(1 if KO else 0)
