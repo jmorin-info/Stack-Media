@@ -3,7 +3,10 @@
 La station écrit le journal (contrat plan/ia-autour-20261225/NOTIFICATIONS-DONNEES.md, JOURNAL-NUIT.md) ; la page LIT et n'écrit que les gestes
 « lu » : un fichier par geste sous /data/intelligence/notifications/decisions/. Rien n'est jamais effacé, rien n'est envoyé.
   GET  /w/notifications?depuis=<n>  -> {ok, non_lus, total, groupes[{jour, items[…]}], suite (n suivant)|null}
-  POST /w/notifications/lu          {ids[], lu: true|false} ou {tout: true} -> {ok, non_lus}
+  POST /w/notifications/lu          {ids[], lu: true|false} ou {tout: true} -> {ok, non_lus, nouveaux}
+                                    {ouvert: true} : le centre vient d'être ouvert (la pastille repart de zéro, les « non lus » restent)
+La pastille compte « nouveaux » : ce qui est apparu depuis la dernière ouverture du centre (tous appareils du profil), plus les pannes graves non
+closes. Mémoire de l'ouverture : /data/profils/notifs-ouvert-<profil>.json (écrit par la page seule ; « lu » n'en dépend pas).
   GET  /w/nuit?date=AAAA-MM-JJ      -> {ok, nuit{…}|null, nuits[{nuit, libelle, texte}]}   (adultes seulement)
 Regroupement : par jour ; plus de 3 éléments du même type le même jour = une ligne dépliable. Lecture tolérante : fichier absent, abîmé ou d'un
 autre type = liste vide, jamais une erreur. Toutes les dates sont des nombres."""
@@ -17,9 +20,9 @@ NUITS = os.path.join(RACINE, "intelligence", "decisions", "nuits")
 PROFIL_OK = re.compile(r"[a-z][a-z0-9-]{1,23}")
 ID_OK = re.compile(r"[A-Za-z0-9_-]{3,60}")
 LIEN_OK = re.compile(r"#(fiche/(movie|tv)/\d{1,9}|nuit/\d{4}-\d\d-\d\d|notifications)")
-TYPES = ("sortie", "episode", "arrivee", "montee", "probleme", "info", "date", "annonce", "nuit")
+TYPES = ("sortie", "episode", "arrivee", "montee", "probleme", "info", "date", "annonce", "nuit", "ensemble")   # « ensemble » : proposition « À voir ensemble » (lot ensemble2)
 PLURIEL = {"sortie": "sorties", "episode": "nouveaux épisodes", "arrivee": "arrivées chez toi", "montee": "meilleures versions", "date": "dates changées",
-           "annonce": "annonces", "probleme": "problèmes", "info": "nouvelles", "nuit": "nuits"}
+           "annonce": "annonces", "probleme": "problèmes", "info": "nouvelles", "nuit": "nuits", "ensemble": "propositions à voir ensemble"}
 JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
 PAR_PAGE = 20
@@ -176,10 +179,32 @@ def page(profil, depuis=0, maintenant=None):
             out.append({"jour": j["jour"], "items": its})
     if n > depuis + PAR_PAGE:
         suite = depuis + PAR_PAGE
-    return {"ok": True, "non_lus": sum(not e["lu"] for e in L), "total": len(L), "groupes": out, "suite": suite}
+    return {"ok": True, "non_lus": sum(not e["lu"] for e in L), "nouveaux": nouveaux(profil, L), "total": len(L), "groupes": out, "suite": suite}
+
+
+def _fichier_ouvert(profil):
+    return os.path.join(RACINE, "profils", "notifs-ouvert-%s.json" % profil)
+
+
+def nouveaux(profil, L):
+    """Identifiants, et non dates : un élément calculé après l'ouverture mais daté d'avant reste nouveau."""
+    connus = {x for x in l_(lire(_fichier_ouvert(profil)).get("ids")) if isinstance(x, str)}
+    return sum(1 for e in L if e.get("grave") is True and e.get("clos") is not True or not e["lu"] and e["id"] not in connus)
+
+
+def ouvrir(profil, maintenant=None):
+    p = _fichier_ouvert(profil)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    tmp = "%s.%s.tmp" % (p, secrets.token_hex(4))
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"profil": profil, "quand": int(maintenant or time.time()), "ids": [e["id"] for e in elements(profil)]}, f, ensure_ascii=False)
+    os.replace(tmp, p)
+    return True
 
 
 def noter(profil, c, maintenant=None):
+    if c.get("ouvert") is True:
+        return ouvrir(profil, maintenant)
     t = int(maintenant or time.time())
     if c.get("tout") is True:
         g = {"profil": profil, "action": "tout_lu", "avant": t, "quand": t}
@@ -271,7 +296,8 @@ def route(h, meth, chemin):
         except OSError:
             h.envoyer(200, {"ok": False, "message": "Pas enregistré pour l'instant. Réessaie dans un moment."})
             return True
-        h.envoyer(200 if bon else 400, {"ok": bon, "non_lus": page(p)["non_lus"]} if bon else {"ok": False, "message": "Cette demande n'a pas été comprise."})
+        r = page(p)
+        h.envoyer(200 if bon else 400, {"ok": bon, "non_lus": r["non_lus"], "nouveaux": r["nouveaux"]} if bon else {"ok": False, "message": "Cette demande n'a pas été comprise."})
         return True
     q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(h.path).query))
     if chemin == "/w/nuit":

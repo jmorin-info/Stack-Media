@@ -53,13 +53,19 @@ import vues    # pwa-suite-20261224 (lot Cohérence) : ce que chaque profil a vu
 import memesaga    # pwa-suite-20261224 (lot Recherche) : « Dans la même saga » (/w/meme-saga, lecture seule)
 import titres    # pwa-suite-20261224 (lot Recherche) : un titre de la médiathèque est reconnu avant une personne
 import filtre_enfants    # pwa-suite-20261224 (lot Cohérence) : filtre commun du profil Enfants sur toute réponse de lecture
+import ce_soir    # pwa-suite-20261224 (lot Ce soir) : « Ce soir » (/w/ce-soir) et « Du même réalisateur » (/w/meme-realisateur), lecture seule
+import ensemble    # pwa-suite-20261224 (lot À voir ensemble) : liste commune des deux adultes (/w/ensemble)
 import dejavu    # pwa-suite-20261224 (lot Déjà vu) : « Déjà vu » en lot sur une saga (/w/deja-vu)
 import gestes    # pwa-suite-20261224 (lot Goûts) : « Pas pour moi », « Tes goûts » (/w/gouts*)
 import notifs    # pwa-suite-20261224 (lot Notifications) : centre et « Cette nuit » (/w/notifications, /w/nuit)
 import accueil   # pwa-suite-20261224 (lot Accueil) : rayons de l'accueil (/w/accueil, lecture seule)
 import sorties_cal   # pwa-suite-20261224 (lot 2) : Sorties (/w/sorties, /w/sorties/agenda.ics, lecture seule)
 import mediatheque   # pwa-suite-20261224 (lot 1) : vue « Médiathèque » (/w/mediatheque, lecture seule)
+import sante   # pwa-suite-20261224 (lot Épisode et santé) : « Santé de la médiathèque » (/w/sante, lecture seule)
 import serie   # pwa-suite-20261224 (lot A) : fiche d'une série, qualité par saison (/w/serie/saisons, lecture seule)
+import series_tele   # lot Télé (26/12) : séries de la télé sans identifiant TMDb (fiche, relevé local)
+import versions_ici   # lot Versions (26/12) : choisir entre les fichiers déjà présents (/w/versions-ici)
+import mes_disques   # lot « Mes disques » (26/12) : copies de ses propres disques déposées sur la station (/w/mes-disques)
 import regarder   # pwa-suite-20261224 : « Regarder » et « Versions et qualité » d'un film (/w/regarder/versions, lecture seule)
 import recap   # pwa-suite-20261224 : récap « Ton année » (/w/recap, /w/recap/ba/<tmdb>.mp4 : bandes-annonces locales par plages, /recap.js)
 import foyer   # pwa-suite-20261224 : profils du foyer (titulaire, second adulte, Enfants…) et profil actif de la TV : /w/profils, /w/tv/profil, /api/tv/profil
@@ -163,15 +169,21 @@ STATIQUES["/design.js"] = ("design.js", "text/javascript")
 STATIQUES["/profils.js"] = ("profils.js", "text/javascript")
 STATIQUES["/affiche.js"] = ("affiche.js", "text/javascript")
 STATIQUES["/regarder.js"] = ("regarder.js", "text/javascript")
+STATIQUES["/versions_ici.js"] = ("versions_ici.js", "text/javascript")   # lot Versions (26/12) : bloc « Tes versions »
+STATIQUES["/mes_disques.js"] = ("mes_disques.js", "text/javascript")   # lot « Mes disques » (26/12)
 STATIQUES["/sorties.js"] = ("sorties.js", "text/javascript")   # pwa-suite-20261224 (lot 2) : Sorties, agenda et mois
 STATIQUES["/push.js"] = ("push.js", "text/javascript")   # push-20261225 : Réglages › Notifications
 STATIQUES["/memesaga.js"] = ("memesaga.js", "text/javascript")   # pwa-suite-20261224 (lot Recherche)
 STATIQUES["/dejavu.js"] = ("dejavu.js", "text/javascript")   # pwa-suite-20261224 (lot Déjà vu)
+STATIQUES["/ensemble.js"] = ("ensemble.js", "text/javascript")   # pwa-suite-20261224 (lot À voir ensemble)
+STATIQUES["/ce_soir.js"] = ("ce_soir.js", "text/javascript")   # pwa-suite-20261224 (lot Ce soir)
 STATIQUES["/gestes.js"] = ("gestes.js", "text/javascript")   # pwa-suite-20261224 (lot Goûts)
 STATIQUES["/notifs.js"] = ("notifs.js", "text/javascript")   # pwa-suite-20261224 (lot Notifications)
 STATIQUES["/accueil.js"] = ("accueil.js", "text/javascript")   # pwa-suite-20261224 (lot Accueil)
 STATIQUES["/navigation.js"] = ("navigation.js", "text/javascript")   # pwa-suite-20261224 (lot 1) : barre du bas à cinq entrées, Médiathèque, Demandes
+STATIQUES["/sante.js"] = ("sante.js", "text/javascript")   # pwa-suite-20261224 (lot Épisode et santé)
 STATIQUES["/serie.js"] = ("serie.js", "text/javascript")   # pwa-suite-20261224 (lot A) : fiche d'une série   # pwa-suite-20261224 : « Versions et qualité »
+STATIQUES["/demandes.js"] = ("demandes.js", "text/javascript")   # pwa-suite-20261224 (lot Demandes) : groupes de la vue Demandes
 STATIQUES["/arte.js"] = ("arte.js", "text/javascript")   # pwa-suite-20261224 : « Documentaires ARTE »
 STATIQUES["/retour.js"] = ("retour.js", "text/javascript")   # pwa-suite-20261224 : « À ton retour »
 STATIQUES["/vitrine.js"] = ("vitrine.js", "text/javascript")
@@ -1606,6 +1618,9 @@ class H(BaseHTTPRequestHandler):
             if not isinstance(c, dict):     # pwa-bugs-20261222 : null, [], "x" : toutes les routes attendent un objet
                 raise CorpsInvalide("objet attendu")
             self._corps = c
+            chemin_ = self.path.split("?")[0]
+            if chemin_ != "/w/action" and series_tele.refuse_corps(chemin_, c):   # lot Télé (26/12) : ni note, ni version, ni copie
+                raise CorpsInvalide("série sans TMDb")
         if not brut and isinstance(c, dict) and self.path.startswith(("/w/", "/api/")):   # pwa-suite-20261224 : /api/* aussi
             if self.path.startswith("/w/"):
                 self.autorise_web()
@@ -1769,6 +1784,8 @@ class H(BaseHTTPRequestHandler):
             chemin = self.path.split("?")[0]
             if filtre_enfants.garde(self, chemin):   # lot Cohérence : un titre refusé au profil Enfants s'arrête ici, quelle que soit la route
                 return
+            if series_tele.route(self, chemin):   # lot Télé (26/12) : séries sans TMDb : jamais demandées à TMDb ni à Sonarr
+                return
             if foyer.route(self, "GET", chemin):   # pwa-suite-20261224 : /w/profils, /w/tv/profil, /api/tv/profil
                 return
             if recap.route(self, "GET", chemin):   # pwa-suite-20261224 : récap
@@ -1781,13 +1798,19 @@ class H(BaseHTTPRequestHandler):
                 return
             if push.route(self, "GET", chemin) or notifs.route(self, "GET", chemin) or gestes.route(self, "GET", chemin) or memesaga.route(self, "GET", chemin) or dejavu.route(self, "GET", chemin):   # push-20261225, lot Notifications
                 return
+            if ensemble.route(self, "GET", chemin):   # pwa-suite-20261224 (lot À voir ensemble)
+                return
+            if ce_soir.route(self, "GET", chemin):   # pwa-suite-20261224 (lot Ce soir)
+                return
             if accueil.route(self, "GET", chemin):   # pwa-suite-20261224 (lot Accueil) : Reprendre, Nouveau chez toi, Pour toi, Collections
                 return
             if images_loc.route(self, "GET", chemin):   # pwa-suite-20261224 (lot Accueil) : images locales en lecture seule
                 return
             if mediatheque.route(self, "GET", chemin):   # pwa-suite-20261224 (lot 1) : vue « Médiathèque »
                 return
-            if serie.route(self, "GET", chemin):   # pwa-suite-20261224 (lot A) : qualité par saison
+            if serie.route(self, "GET", chemin) or sante.route(self, "GET", chemin):   # pwa-suite-20261224 (lot A) : qualité par saison ; (lot Épisode et santé) : /w/sante
+                return
+            if mes_disques.route(self, "GET", chemin) or versions_ici.route(self, "GET", chemin):   # lot Versions (26/12)
                 return
             if regarder.route(self, "GET", chemin):   # pwa-suite-20261224 : feuille « Versions et qualité »
                 return
@@ -1928,6 +1951,8 @@ class H(BaseHTTPRequestHandler):
                 return
             if retour.route(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224 : case « Vu » / « Pas bon »
                 return
+            if mes_disques.route(self, "POST", self.path.split("?")[0]) or versions_ici.route(self, "POST", self.path.split("?")[0]):   # lot Versions (26/12)
+                return
             if regarder.route_choix(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224 : décision « À choisir »
                 return
             if facon.route(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224 (lot 5) : « Ma façon de regarder »
@@ -1943,6 +1968,8 @@ class H(BaseHTTPRequestHandler):
             if assistant.route(self, "POST", self.path.split("?")[0]):   # assistant-20261219
                 return
             if push.route(self, "POST", self.path.split("?")[0]) or notifs.route(self, "POST", self.path.split("?")[0]) or gestes.route(self, "POST", self.path.split("?")[0]) or dejavu.route(self, "POST", self.path.split("?")[0]):   # push-20261225, lot Notifications
+                return
+            if ensemble.route(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224 (lot À voir ensemble)
                 return
             if vus.route(self, "POST", self.path.split("?")[0]):   # pwa-vus-20261222 : /w/vus/marquer, /w/vus/annuler, /w/vus/masquer
                 return
@@ -1982,6 +2009,8 @@ class H(BaseHTTPRequestHandler):
                 if self.headers.get("X-Requested-With") != "demandes" or "json" not in self.headers.get("Content-Type", "") or not self.origine_ok():   # C-1
                     return self.envoyer(403, {"ok": False, "message": "requête refusée"})
                 c = self.corps_json()
+                if series_tele.refuse_corps("/w/action", c):   # lot Télé (26/12)
+                    return self.envoyer(200, {"ok": False, "refuse": True, "message": series_tele.MESSAGE})
                 r = options.action(c)        # « telecharger » (film, saison, épisode) : options.py
                 r = r if r is not None else portail.action(c)        # Demander / Me prévenir, garde-fous profil Enfants et anti-répétition de « Relancer »
                 if isinstance(r, dict) and r.get("ok") and c.get("action") in ("demander", "prevenir") and str(c.get("tmdb", "")).isdigit():
@@ -2156,6 +2185,9 @@ def main():
     reperes.init({"log": log, "arr": arr, "dispo": dispo})
     sorties_cal.init({})   # pwa-suite-20261224 (lot 2)
     mediatheque.init({"titres": titres_demandes})   # pwa-suite-20261224 (lot 1)
+    mes_disques.init({"log": log})   # lot « Mes disques » (26/12)
+    series_tele.init({"log": log, "dispo": dispo})   # lot Télé (26/12)
+    versions_ici.init({"log": log, "dispo": dispo})   # lot Versions (26/12)
     serie.init({"log": log, "dispo": dispo})   # pwa-suite-20261224 (lot A)   # reperes-20261219
     for m_ in (collec, retro):   # collections-20261219 (lecture seule)
         if m_:

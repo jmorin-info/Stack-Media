@@ -173,6 +173,7 @@ def construire():
     w(dec + "3.json", {"action": "ajouter", "genre": "movie", "tmdb": 22, "profil": "parent", "quand": ts(21)})
     w(dec + "4.json", {"action": "retirer", "genre": "movie", "tmdb": 22, "profil": "second", "quand": ts(22)})
     w(dec + "5.txt", "pas une décision")
+    w(dec + "6.json", {"action": "ajouter", "genre": "movie", "tmdb": 20, "profil": "parent", "quand": ts(21, 21)})   # Parent dit oui : 20 accepté ; 23 reste une proposition
     # « vu » d'avant le journal, note, « Déjà vu » en lot
     w("etat/vus-anciens.json", {"source": "box-x.tar.zst", "profils": {"master": {"films": [{"tmdb": 24, "titre": "Arrivé hier", "quand": "2025-03-19"}],
                                                                                  "episodes": [{"tmdb_serie": 100, "s": 1, "e": 1, "quand": "2025-04-01"}]}}})
@@ -400,6 +401,12 @@ class Essais(unittest.TestCase):
         self.assertTrue(t[20]["ni_l_un_ni_l_autre"])
         self.assertIn("Vous ne l'avez vu ni l'un ni l'autre", t[20]["phrase"])
         self.assertEqual(t[20]["propose_par"], {"id": "second", "nom": "Camille"})
+        self.assertEqual((t[20]["etat"], t[20]["attend"], t[20]["propose_t"], t[20]["quand"]), ("accepte", None, ts(20), "2026-12-20"))
+        self.assertEqual((t[23]["etat"], t[23]["attend"]), ("propose", "second"))   # Parent propose, Camille doit répondre
+        self.assertIn("Vous êtes d'accord tous les deux", t[20]["phrase"])
+        self.assertIn("En attente de la réponse de Camille", t[23]["phrase"])
+        self.assertIsNone(t[23]["ce_soir"])
+        self.assertEqual([x["tmdb"] for x in e["titres"]], [20, 23])       # le dernier geste d'abord (comme la page)
         self.assertFalse(t[23]["ni_l_un_ni_l_autre"])
         self.assertEqual([v["nom"] for v in t[23]["vu_par"]], ["Camille"])
         self.assertEqual(t[20]["ce_soir"]["groupe"], "parent+second")
@@ -409,6 +416,118 @@ class Essais(unittest.TestCase):
         avant = duo[t[20]["ce_soir"]["creneau"]][:x["rang"] - 1]
         self.assertTrue(all(y["source"] in ("reprendre", "suite") for y in avant))   # seules les reprises en cours passent devant
         self.assertIn("proposé par Camille", x["raison"])
+
+    def test_ensemble_meme_regle_que_la_page(self):
+        """etats() de la station = etats() de la page (app/ensemble.py), sur des suites de gestes tirées au hasard autour des délais."""
+        import ast, random
+        import ensemble
+        app = os.environ.get("ENSEMBLE_APP") or os.path.join(os.path.dirname(os.path.dirname(SCRIPTS)), "config/demandes/app/ensemble.py")
+        with open(app, encoding="utf-8") as f:
+            arbre = ast.parse(f.read())
+        garde = [n for n in arbre.body if isinstance(n, ast.FunctionDef) and n.name == "etats"
+                 or isinstance(n, ast.Assign) and any(isinstance(c, ast.Tuple) and "REFUS_S" in [x.id for x in c.elts if isinstance(x, ast.Name)] for c in n.targets)]
+        self.assertEqual(len(garde), 2)
+        ns = {}
+        exec(compile(ast.Module(body=garde, type_ignores=[]), app, "exec"), ns)
+        self.assertEqual((ns["REFUS_S"], ns["REMETTRE_S"]), (ensemble.REFUS_S, ensemble.REMETTRE_S))
+        hasard = random.Random(20261226)
+        pas = (1, 30, 300, 599, 600, 601, 3600, 86399, 86400, 86401, 200000)
+        for _ in range(3000):
+            t, L = 1798000000, []
+            for _ in range(hasard.randint(1, 9)):
+                t += hasard.choice(pas)
+                L.append({"action": hasard.choice(("ajouter", "retirer")), "genre": hasard.choice(("movie", "tv")), "tmdb": hasard.choice((1, 2)),
+                          "profil": hasard.choice(("parent", "second", "second", "parent", "enfants")), "quand": t})
+            fin = t + hasard.choice((0, 10, 599, 601, 86399, 86401))
+            page = ns["etats"](["parent", "second"], [{"action": x["action"], "k": (x["genre"], x["tmdb"]), "profil": x["profil"], "quand": x["quand"]} for x in L], fin)
+            station = {k: {c: v for c, v in e.items() if c != "le"} for k, e in ensemble.etats(["parent", "second"], L, fin).items()}
+            self.assertEqual(station, page, L)
+
+    def test_ensemble_parcours(self):
+        """Proposition, accord, pas ce soir, oui finalement, retrait, Annuler, délais, autres profils et fichiers abîmés, lus par la station."""
+        import tempfile as tf
+        import donnees, ensemble
+        M = int(float(os.environ["FONCTIONS_MAINTENANT"]))
+        avant, ensemble.DOSSIER = ensemble.DOSSIER, tf.mkdtemp(prefix="ensemble-", dir=TMP)
+        D = donnees.Donnees()
+        n = [0]
+
+        def geste(p, a, t, quand, g="movie"):
+            n[0] += 1
+            w(os.path.relpath(os.path.join(ensemble.DOSSIER, "%03d.json" % n[0]), TMP), {"action": a, "genre": g, "tmdb": t, "profil": p, "quand": quand})
+
+        def etat():
+            return {x["tmdb"]: (x["etat"], x["attend"], x["propose_par"]["id"]) for x in ensemble.calculer(D)["titres"]}
+        try:
+            self.assertEqual(etat(), {})                                           # aucun fichier : liste vide
+            geste("parent", "ajouter", 21, M - 5000)
+            self.assertEqual(etat(), {21: ("propose", "second", "parent")})       # proposition : Camille doit répondre
+            geste("parent", "ajouter", 21, M - 4900)
+            self.assertEqual(etat(), {21: ("propose", "second", "parent")})       # double toucher : rien ne change
+            geste("second", "ajouter", 21, M - 4800)
+            self.assertEqual(etat(), {21: ("accepte", None, "parent")})           # accord
+            geste("second", "ajouter", 22, M - 4000)
+            self.assertEqual(etat()[22], ("propose", "parent", "second"))         # l'inverse : Parent doit répondre
+            geste("parent", "retirer", 22, M - 3900)
+            self.assertNotIn(22, etat())                                          # pas ce soir : hors de la liste
+            geste("parent", "ajouter", 22, M - 3000)
+            self.assertEqual(etat()[22], ("accepte", None, "second"))             # oui finalement (moins d'un jour après)
+            geste("second", "ajouter", 24, M - 3 * 86400)
+            geste("parent", "retirer", 24, M - 3 * 86400 + 60)
+            geste("parent", "ajouter", 24, M - 3 * 86400 + 60 + 86401)
+            self.assertEqual(etat()[24], ("propose", "second", "parent"))         # « oui » plus d'un jour après : nouvelle proposition, de Parent
+            geste("parent", "retirer", 21, M - 2000)
+            self.assertNotIn(21, etat())                                          # retrait d'un titre accepté
+            geste("parent", "ajouter", 21, M - 2000 + 600)
+            self.assertEqual(etat()[21], ("accepte", None, "parent"))             # Annuler dans les dix minutes : accepté de nouveau
+            geste("second", "retirer", 21, M - 1000)
+            geste("second", "ajouter", 21, M - 1000 + 601)
+            self.assertEqual(etat()[21], ("propose", "parent", "second"))         # après dix minutes : une nouvelle proposition
+            geste("parent", "ajouter", 1, M - 500)
+            geste("parent", "retirer", 1, M - 400)
+            self.assertNotIn(1, etat())                                           # proposition retirée par celui qui propose
+            geste("enfants", "ajouter", 2, M - 300)
+            geste("inconnu", "ajouter", 2, M - 300)
+            self.assertNotIn(2, etat())                                           # ni Enfants ni un profil hors du couple
+            geste("parent", "ajouter", 100, M - 200, "tv")
+            self.assertEqual(etat()[100], ("propose", "second", "parent"))        # une série aussi
+            ref = etat()
+            for nom, contenu in (("x1.json", "{abîmé"), ("x2.json", "[1, 2]"), ("x3.json", json.dumps({"action": "ajouter", "genre": "movie", "tmdb": 3, "profil": "parent", "quand": M, "x": "y" * 5000})),
+                                 ("x4.json", json.dumps({"action": "ajouter", "genre": "movie", "tmdb": "007", "profil": "parent", "quand": M})),
+                                 ("x5.json", json.dumps({"action": "ajouter", "genre": "movie", "tmdb": True, "profil": "parent", "quand": M})),
+                                 ("x6.json", json.dumps({"action": "ajouter", "genre": "movie", "tmdb": 3, "profil": "parent", "quand": "hier"})),
+                                 ("x7.json", json.dumps({"action": "ajouter", "genre": "movie", "tmdb": 3, "profil": "", "quand": M})),
+                                 ("x8.json", json.dumps({"action": "garder", "genre": "movie", "tmdb": 3, "profil": "parent", "quand": M})),
+                                 ("x9.json.tmp", json.dumps({"action": "retirer", "genre": "movie", "tmdb": 22, "profil": "parent", "quand": M})),
+                                 ("x10.json", json.dumps({"action": "retirer", "genre": "film", "tmdb": 22, "profil": "parent", "quand": M})),
+                                 ("x11.json", "\u0000" * 10), ("x12.json", "[" * 3000 + "]" * 3000)):
+                w(os.path.relpath(os.path.join(ensemble.DOSSIER, nom), TMP), contenu)
+            os.makedirs(os.path.join(ensemble.DOSSIER, "x13.json"))
+            self.assertEqual(etat(), ref)                                         # fichiers abîmés, trop gros, d'une autre forme : ignorés
+            geste("parent", "ajouter", 22, M - 100, "movie")
+            w(os.path.relpath(os.path.join(ensemble.DOSSIER, "999.json"), TMP), json.dumps({"action": "ajouter", "genre": "movie", "tmdb": "23", "profil": "parent", "quand": M - 50}))
+            self.assertEqual(etat()[23], ("propose", "second", "parent"))         # tmdb écrit en texte : lu comme la page
+            # « Ce soir » de la station : seule la proposition acceptée passe devant
+            import ce_soir, reprises, sagas
+            S_ = sagas.calculer(D)
+            R_ = reprises.calculer(D, S_)
+            shutil_rm = __import__("shutil").rmtree
+            shutil_rm(ensemble.DOSSIER)
+            os.makedirs(ensemble.DOSSIER)
+            geste("second", "ajouter", 20, M - 100)
+            E1 = ensemble.calculer(D)
+            duo = [x for l in ce_soir.calculer(D, S_, R_, E1)[0]["propositions"]["parent+second"]["creneaux"].values() for x in l]
+            self.assertFalse(any(x["tmdb"] == 20 and x["source"] == "ensemble" for x in duo), duo)   # proposition sans réponse : pas devant
+            self.assertIsNone(E1["titres"][0]["ce_soir"])
+            geste("parent", "ajouter", 20, M - 50)
+            E2 = ensemble.calculer(D)
+            duo = [x for l in ce_soir.calculer(D, S_, R_, E2)[0]["propositions"]["parent+second"]["creneaux"].values() for x in l]
+            self.assertTrue(any(x["tmdb"] == 20 and x["source"] == "ensemble" for x in duo))          # acceptée : devant
+            self.assertEqual(E2["titres"][0]["ce_soir"]["groupe"], "parent+second")
+            for g in ("parent", "famille"):                                                          # les autres groupes ne bougent pas
+                self.assertEqual(ce_soir.calculer(D, S_, R_, E1)[0]["propositions"][g], ce_soir.calculer(D, S_, R_, E2)[0]["propositions"][g])
+        finally:
+            ensemble.DOSSIER = avant
 
     def test_calendrier_enfants_classification_francaise(self):
         c = lire("calendrier.json")

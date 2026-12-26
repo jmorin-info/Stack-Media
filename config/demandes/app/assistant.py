@@ -1434,7 +1434,8 @@ def route(h, meth, chemin):
             h.envoyer(400, {"ok": False, "message": err})
             return True
         texte, profil, ctx = dem
-        if h.profil_impose() == "enfants":
+        fe = sys.modules.get("filtre_enfants")
+        if fe.actif(h) if fe else h.profil_impose() == "enfants":      # pwa-verif-20261226 : en-tête X-Profil compris
             profil = "enfants"
         if limite(h.client_address[0]):
             h.envoyer(429, {"ok": False, "message": "Trop de demandes : patiente une minute."})

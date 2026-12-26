@@ -575,12 +575,17 @@ def decider(cle, decision, profil, ticket=None, confirme_perte=False):
                   else "C'est noté : tu gardes ta version actuelle.")
 
 
+def _enfants(h):
+    fe = sys.modules.get("filtre_enfants")      # pwa-verif-20261226 : cookie, identifiant, en-tête X-Profil ou ?profil=
+    return fe.actif(h) if fe else h.profil_impose() == "enfants"
+
+
 def route_choix(h, meth, chemin):
     if chemin not in ("/w/a-choisir", "/w/a-choisir/decision"):
         return False
     if not h.exiger_web():
         return True
-    if h.profil_impose() == "enfants":
+    if _enfants(h):
         h.envoyer(200, {"ok": False, "films": [], "message": "Réservé aux profils adultes."})
         return True
     if chemin == "/w/a-choisir" and meth == "GET":

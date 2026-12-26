@@ -613,7 +613,7 @@ def route(h, meth, chemin_):
             return True
         if not _post_ok(h, strict=True):
             return True
-        if h.profil_impose() == "enfants":
+        if h.profil_impose() == "enfants" or enfant(qui() or ""):
             h.envoyer(403, {"ok": False, "message": "Les profils se gèrent depuis un profil adulte."})
             return True
         code, r = modifier(h.corps_json() or {})

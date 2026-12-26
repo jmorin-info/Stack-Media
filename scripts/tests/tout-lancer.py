@@ -64,9 +64,9 @@ SERIES = [
     ("suppressions", [PY, "-I", TESTS + "/suppressions-test.py"], 120, True, "nuit"),   # verrous, corbeille du Trident (purge), doublons : cas limites (disque absent, arrêt au milieu, chemin inattendu)
     ("rouge-bout-en-bout", [PY, "-I", TESTS + "/rouge-bout-en-bout-test.py"], 120, True, "nuit"),   # rouge fabriqué : lanceur -> ntfy (faux, local) -> bilan du matin
     ("erreurs-unites", [PY, "-I", TESTS + "/erreurs-unites-test.py"], 60, True, "nuit"),   # environnement-20261225 : journal des échecs des unités (faux journal)
-    ("adresses-tailscale", [PY, "-I", TESTS + "/adresses-tailscale-test.py"], 60, True, "nuit"),   # liens-tailscale-20261225 : règles du contrôle des adresses servies par Tailscale (doublures) ; le vrai passage est dans controle-nuit.py (06:25)
-    ("doublons-liens", [PY, "-I", TESTS + "/doublons-liens-test.py"], 60, True, "nuit"),   # liens-tailscale-20261225 : doublons-liste.py ignore les liens symboliques (dossier fictif)
     ("liens-telephone", [PY, "-I", TESTS + "/liens-telephone-test.py"], 60, True, "nuit"),   # liens-tailscale-20261225 : aucun lien envoyé au téléphone ne garde l'adresse de la maison (faux ntfy local)
+    ("doublons-liens", [PY, "-I", TESTS + "/doublons-liens-test.py"], 60, True, "nuit"),   # liens-tailscale-20261225 : doublons-liste.py ignore les liens symboliques (dossier fictif)
+    ("adresses-tailscale", [PY, "-I", TESTS + "/adresses-tailscale-test.py"], 60, True, "nuit"),   # liens-tailscale-20261225 : règles du contrôle des adresses servies par Tailscale (doublures) ; le vrai passage est dans controle-nuit.py (06:25)
     ("trailers-echecs", [PY, "-I", TESTS + "/trailers-echecs-test.py"], 60, True, "nuit"),   # environnement-20261225 : bandes-annonces, échecs retenus et correspondance 7 jours (hors ligne)
     ("notifs-politique", [PY, "-I", TESTS + "/notifs-politique-tests.py"], 120, True, "nuit"),   # notifs-20261223 : politique des notifications (table, pannes qui sonnent, essais, doublons, saison regroupée, textes simples, bilan), faux ntfy local
     ("bilan-profils", [PY, "-I", TESTS + "/bilan-profils-tests.py"], 120, True, "nuit"),   # bilan-profils-20261224 : bilan du matin et notifications par profil (à qui revient un titre, bilans de Parent et de Camille, points déjà signalés, sources absentes, sujets, « Ta semaine », journées réelles des 22-24/12 figées), faux ntfy local
@@ -88,6 +88,8 @@ SERIES = [
     ("bazarr-series-vo", [PY, "-I", TESTS + "/bazarr-series-vo-test.py"], 30, True, "nuit"),   # qualite-lot-20261225 : sous-titres français externes des épisodes en VO (30 par jour, recalés écartés, file prioritaire respectée, minuterie hors 17-23 h)
     ("garder-vf-series", [PY, "-I", TESTS + "/garder-vf-series-test.py"], 30, True, "nuit"),   # qualite-lot-20261225 : autre version d une série prise en gardant la VF À CÔTÉ (dossier voisin, accompagnants, épisodes prouvés seulement, refus si occupé ou autre disque, image 4:3 progressive)
     ("corbeille-jours", [PY, "-I", TESTS + "/corbeille-jours-test.py"], 30, True, "nuit"),   # qualite-lot-20261225 point 3 : durée réelle de la corbeille Radarr/Sonarr lue à un endroit (repli 14), « Revenir » jamais promis après la purge
+    ("kodi-nfo", [PY, "-I", TESTS + "/kodi-nfo-test.py"], 60, True, "nuit"),   # kodi-nfo-20261225 : NFO d'épisode des nouveaux fichiers sans fiche (numérotation inconnue de TMDb), rattrapage sans remise en file sans fin (faux Kodi, faux Sonarr)
+    ("arrivee-disques", [PY, "-I", TESTS + "/arrivee-disques-test.py"], 600, True, "nuit"),   # arrivee-disques : rangement des copies de ses propres disques (bac à sable, faux Radarr/Sonarr/Kodi)
     ("guid-sans-cle", [PY, "-I", TESTS + "/guid-sans-cle-test.py"], 30, True, "nuit"),   # coherence-20261225 : jamais la clé d un indexeur dans un ticket ni un fichier (adresse reconstruite à la prise)
     ("a-choisir-pertes", [PY, "-I", TESTS + "/a-choisir-pertes-test.py"], 60, True, "nuit"),   # coherence-20261225 : toutes les pertes mesurées sur la carte, confirmation des pertes graves (b6), retours depuis la page
     ("bilan-nuit-ordre", [PY, "-I", TESTS + "/bilan-nuit-ordre-test.py"], 60, True, "nuit"),   # coherence-20261225 : bilan, ce qui a changé des fichiers d abord, regroupements, ligne du plafond, Foyer
@@ -152,6 +154,17 @@ SERIES = [
     ("pwa-recherche", [PY, "-I", TESTS + "/pwa-recherche-20261226-tests.py"], 60, True, "nuit"),   # pwa-suite-20261224 (lot Recherche) : titre avant personne, « Dans la même saga » (hors ligne)
     ("pwa-dejavu", [PY, "-I", TESTS + "/pwa-dejavu-20261226-tests.py"], 60, True, "nuit"),   # pwa-suite-20261224 (lot Déjà vu) : « Déjà vu » en lot sur une saga (hors ligne)
     ("pwa-coherence", [PY, "-I", TESTS + "/pwa-coherence-20261226-tests.py"], 60, True, "nuit"),   # pwa-suite-20261224 (lot Cohérence) : même « vu » partout, Bilan par profil, filtre Enfants (hors ligne)
+    ("sous-titres-ranger", [PY, "-I", TESTS + "/sous-titres-ranger-test.py"], 60, True, "nuit"),   # renommage des sous-titres externes (hors ligne)
+    ("pwa-sante2", [PY, "-I", TESTS + "/pwa-sante2-20261226-tests.py"], 90, True, "nuit"),   # Santé : chiffres justes et détail (hors ligne)
+    ("pwa-disques", [PY, "-I", TESTS + "/pwa-disques-20261226-tests.py"], 600, True, "nuit"),   # « Mes disques » (hors ligne)
+    ("pwa-tele", [PY, "-I", TESTS + "/pwa-tele-20261226-tests.py"], 120, True, "nuit"),   # séries de la télé sans TMDb (hors ligne)
+    ("pwa-ensemble", [PY, "-I", TESTS + "/pwa-ensemble-20261226-tests.py"], 90, True, "nuit"),   # « À voir ensemble » (hors ligne)
+    ("pwa-versions-chez-toi", [PY, "-I", TESTS + "/pwa-versions-chez-toi-20261226-tests.py"], 90, True, "nuit"),   # « Tes versions », fichiers déjà présents (hors ligne)
+    ("pwa-verif", [PY, "-I", TESTS + "/pwa-verif-20261226-tests.py"], 90, True, "nuit"),   # règle « Reprendre » commune, filtre Enfants (hors ligne)
+    ("pwa-defauts", [PY, "-I", TESTS + "/pwa-defauts-20261226-tests.py"], 90, True, "nuit"),   # défauts de la revue du 25/12 (hors ligne)
+    ("pwa-soir", [PY, "-I", TESTS + "/pwa-soir-20261226-tests.py"], 90, True, "nuit"),   # « Ce soir », même réalisateur, Collections par lots (hors ligne)
+    ("pwa-demandes", [PY, "-I", TESTS + "/pwa-demandes-20261226-tests.py"], 60, True, "nuit"),   # pwa-suite-20261224 (lot Cohérence) : même « vu » partout, Bilan par profil, filtre Enfants (hors ligne)
+    ("pwa-episode-sante", [PY, "-I", TESTS + "/pwa-episode-sante-20261226-tests.py"], 60, True, "nuit"),   # pwa-suite-20261224 (lot Cohérence) : même « vu » partout, Bilan par profil, filtre Enfants (hors ligne)
     ("kit-box-hors-ligne", [PY, "-I", PILE + "/installation/box/tests/tests-hors-ligne.py"], 120, True, "nuit"),   # kit box : EDID, questionnaire, configuration générée
     ("kit-diagnostic", ["/bin/bash", PILE + "/installation/serveur/tests/test-diagnostic.sh"], 120, True, "nuit"),   # kit serveur : aucun secret dans le diagnostic
     ("kit-images", [PY, "-I", PILE + "/installation/serveur/tests/test-images.py"], 120, True, "nuit"),   # kit serveur : téléchargement des images (doublures)

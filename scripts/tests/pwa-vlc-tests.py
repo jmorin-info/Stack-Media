@@ -230,6 +230,7 @@ evs = [{"t": t0 - 7200, "ev": "demarrage", "cause": "ok"},
        {"t": t0 - 3000, "ev": "ouverture", "cause": "ok", "titre": "Titans", "cle": "ep:2", "app": "VLC"},
        {"t": t0 - 2990, "ev": "lecture", "cause": "ok", "titre": "Titans", "cle": "ep:2", "app": "VLC"},
        {"t": t0 - 1000, "ev": "demarrage", "cause": "ok"},
+       {"t": t0 - 999, "ev": "coupure", "cause": "coupure", "titre": "Titans", "cle": "ep:2", "app": "VLC"},      # pwa-verif-20261226 : envoi encore ouvert au redémarrage
        {"t": t0 - 500, "ev": "refus", "cause": "lien_expire", "titre": "Fury", "app": "VLC"},
        {"t": t0 - 400, "ev": "flux", "cause": "lien_streaming_perdu", "app": "VLC"},
        {"t": t0 - 300, "ev": "mesure", "cause": "trop_lourd", "titre": "Dune", "mesure": 12.0, "debit": 61},
@@ -238,11 +239,12 @@ evs = [{"t": t0 - 7200, "ev": "demarrage", "cause": "ok"},
 a = vlc.analyser(evs, t0)
 causes = [e["cause"] for e in a]
 verif("ouverture sans requête de VLC -> vlc_pas_ouvert", causes[0] == "vlc_pas_ouvert", causes)
-verif("lecture puis redémarrage -> coupure", "coupure" in causes, causes)
+verif("envoi ouvert au redémarrage -> coupure, une seule fois", causes.count("coupure") == 1 and "ok" not in causes, causes)
+verif("lecture puis redémarrage, transfert gardé par la porte -> pas de coupure", [e["cause"] for e in vlc.analyser([e for e in evs if e["ev"] in ("lecture", "demarrage")], t0)] == ["ok"])
 verif("ouverture de moins de 2 min : pas encore jugée", not any(e.get("titre") == "Récent" for e in a))
 verif("requêtes de la station elle-même (essais) ignorées", not any(e.get("acces") == "station" for e in a))
 b = vlc.bilan(evs, t0 - 86400)
-verif("compteurs par cause", b["par_cause"] == {"vlc_pas_ouvert": 1, "coupure": 1, "lien_expire": 1, "lien_streaming_perdu": 1, "trop_lourd": 1} and b["redemarrages"] == 2, b)
+verif("compteurs par cause", b["par_cause"] == {"vlc_pas_ouvert": 1, "coupure": 1, "lien_expire": 1, "lien_streaming_perdu": 1} and b["mesures"] == 1 and b["redemarrages"] == 2, b)
 verif("phrase en clair pour chaque cause", all(vlc.en_clair(e)["phrase"] for e in a))
 with open(vlc.JOURNAL, "w") as f:
     for e in evs:
@@ -250,7 +252,7 @@ with open(vlc.JOURNAL, "w") as f:
 sortie = subprocess.run([sys.executable, "-I", os.path.join(ARGS.app, "vlc.py"), "--bilan", vlc.JOURNAL, "24"], capture_output=True, text=True, timeout=30)
 try:
     js = json.loads(sortie.stdout)
-    verif("--bilan (contrôle de nuit) : JSON", js["echecs"] == 5 and "vlc_pas_ouvert" in js["phrases"], js)
+    verif("--bilan (contrôle de nuit) : JSON", js["echecs"] == 4 and "vlc_pas_ouvert" in js["phrases"], js)
 except ValueError:
     verif("--bilan (contrôle de nuit) : JSON", False, sortie.stdout + sortie.stderr)
 d = vlc.diagnostic()

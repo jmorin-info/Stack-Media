@@ -210,7 +210,7 @@ body.enfants nav.vues a[data-v="bilan"],body.enfants nav.vues a[data-v="gardes"]
 .kpi b{display:block;font-size:28px;font-variant-numeric:tabular-nums}.kpi span{color:var(--dim);font-size:14px}
 .barres{display:flex;align-items:flex-end;gap:4px;height:120px;margin:10px 0 2px;padding:0 2px;border-bottom:1px solid var(--line)}
 .barres div{flex:1;background:var(--info);border-radius:4px 4px 0 0;min-height:2px;position:relative}.barres div.auj{background:var(--accent)}
-.barres-l{display:flex;gap:4px;font-size:12px;color:var(--dim)}.barres-l span{flex:1;text-align:center;overflow:hidden;white-space:nowrap}
+.barres-l{display:flex;gap:4px;font-size:12px;color:var(--dim)}.barres-l span{flex:1 1 0;min-width:0;display:flex;justify-content:center;white-space:nowrap}.barres-l span:last-child{justify-content:flex-end}
 .jauges{display:grid;gap:6px;margin:6px 0}.jauge{display:grid;grid-template-columns:9em 1fr 3em;gap:8px;align-items:center;font-size:14px}
 .jauge i{display:block;height:10px;border-radius:6px;background:var(--line);overflow:hidden}.jauge i b{display:block;height:100%;background:var(--violet)}.jauge em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
 .ligne-b{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}
@@ -475,6 +475,8 @@ nav.vues #tv-pastille{position:relative!important;right:auto!important;bottom:au
 #fiche:focus,#fiche:focus-visible,#ba:focus,#ba:focus-visible{outline:none}
 .fiche-txt,.fiche-in>div{overflow-wrap:anywhere}
 .bloc.gerer [data-a="garder"]{white-space:nowrap}
+/* lot Télé (26/12) : série sans identifiant TMDb : rien à demander, à noter ni à remplacer (les scripts posent ces entrées sur toute fiche) */
+#fiche[data-sans-tmdb] :is(.vx-entree,#nt-bloc,#nt-statut,.lire){display:none!important}
 /* « Meilleure qualité » : une seule fois par fiche (la carte « Dans ta médiathèque » la propose déjà) */
 #f-corps:has(.opt [data-o="ameliorer"]) .bloc.gerer [data-a="ameliorer"]{display:none}
 </style>
@@ -821,10 +823,11 @@ function rendreBilan(){
     const P=s.parts||{};
     const jg=(nom,v)=>`<div class="jauge"><span>${esc(nom)}</span><i><b style="width:${+v||0}%"></b></i><em>${+v||0} %</em></div>`;
     $("#b-maj").textContent="Calculé le "+new Date(s.maj*1000).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+". Les heures sont celles vraiment regardées ; un titre marqué « vu » compte, sans ajouter de temps.";
-    $("#b-stats").innerHTML=`<div class="kpis"><div class="kpi"><b>${String(s.heures_12s).replace(".",",")} h</b><span>vues en 12 semaines</span></div><div class="kpi"><b>${s.films_vus}</b><span>films vus</span></div><div class="kpi"><b>${s.episodes_vus}</b><span>épisodes vus</span></div><div class="kpi"><b>${s.heures_total} h</b><span>au total</span></div></div>
-      <div class="bloc"><h4>Heures par semaine</h4><div class="barres" role="img" aria-label="Heures vues par semaine sur 12 semaines">${s.semaines.map((w,i)=>`<div class="${i===s.semaines.length-1?"auj":""}" style="height:${Math.round(100*w.heures/mx)}%" title="Semaine du ${esc(w.libelle)} : ${w.heures} h, ${w.films} film(s), ${w.episodes} épisode(s)"></div>`).join("")}</div>
+    const pt=(n,q,m)=>`<div class="kpi"><b>${+n||0}</b><span>${q}${+n>1?"s vus":" vu"}${+m?`, dont ${+m} marqué${+m>1?"s":""} à la main`:""}</span></div>`;   /* regardé à la télé / marqué vu : dit à part */
+    $("#b-stats").innerHTML=`<div class="kpis">${+s.heures_12s?`<div class="kpi"><b>${String(s.heures_12s).replace(".",",")} h</b><span>devant la télé en 12 semaines</span></div>`:""}${pt(s.films_vus,"film",s.films_marques)}${pt(s.episodes_vus,"épisode",s.episodes_marques)}${+s.heures_total?`<div class="kpi"><b>${s.heures_total} h</b><span>devant la télé au total</span></div>`:""}</div>
+      ${s.semaines.every(w=>!+w.heures)?`<p class="detail">Aucun temps mesuré sur les 12 dernières semaines.</p>`:`<div class="bloc"><h4>Heures par semaine</h4><div class="barres" role="img" aria-label="Heures vues par semaine sur 12 semaines">${s.semaines.map((w,i)=>`<div class="${i===s.semaines.length-1?"auj":""}" style="height:${Math.round(100*w.heures/mx)}%" title="Semaine du ${esc(w.libelle)} : ${w.heures} h, ${w.films} film(s), ${w.episodes} épisode(s)"></div>`).join("")}</div>
         <div class="barres-l" aria-hidden="true">${s.semaines.map((w,i)=>`<span>${i%3===2||i===s.semaines.length-1?esc(w.debut.slice(8,10)+"/"+w.debut.slice(5,7)):""}</span>`).join("")}</div>
-        <div class="detail">Cette semaine : ${s.semaines[s.semaines.length-1].films} film(s), ${s.semaines[s.semaines.length-1].episodes} épisode(s).</div></div>
+        <div class="detail">Cette semaine, à la télé : ${(w=>[w.films?w.films+(w.films>1?" films":" film"):"",w.episodes?w.episodes+(w.episodes>1?" épisodes":" épisode"):""].filter(Boolean).join(" et ")||"rien pour l'instant")(s.semaines[s.semaines.length-1])}.</div></div>`}
       ${(s.genres||[]).length?`<div class="bloc"><h4>Genres (12 mois)</h4><div class="jauges">${s.genres.map(g=>jg(g.nom,g.pct)).join("")}</div></div>`:""}
       ${s.n90?`<div class="bloc"><h4>Image, son et source (90 jours, ${s.n90} lectures)</h4><div class="jauges">${jg("4K",P.k4)}${jg("Dolby Vision",P.dv)}${jg("Atmos",P.atmos)}${jg("DTS:X",P.dtsx)}${jg("En streaming",P.A)}${jg("Sur le disque",P.H)}${P.U?jg("Disque USB de la box",P.U):""}</div></div>`:""}`;
     const enc=s.en_cours||[];$("#c-encours-s").textContent=enc.length?" "+enc.length:"";
@@ -952,6 +955,8 @@ document.addEventListener("pointerdown",()=>{window.navClavier=false},true);
 /* pwa-bugs-20261222 : numéro de la fiche affichée ; une réponse arrivée après l'ouverture d'une autre fiche (ou après la fermeture) est ignorée
    (avant : la fiche précédente, plus lente, remplaçait la nouvelle ; ses options, sa note et son bloc « Gérer » s'y ajoutaient) */
 window.ficheN=0;
+/* lot Télé (26/12) : série de la bibliothèque de la télé sans identifiant TMDb (series_tele.py, numéros à partir de 900 000 000) : ni demande, ni liste, ni note, ni autre version */
+window.sansTmdb=o=>!!o&&o.type==="tv"&&+o.tmdb>=9e8;
 /* revue fluidité (7) : /w/fiche préchargée dès l'appui sur une tuile (lecture seule, gardée 20 s) */
 const FPRE=new Map();
 document.addEventListener("pointerdown",e=>{const b=e.target.closest('[data-a="fiche"][data-k]');if(!b)return;const o=CARTES.get(b.dataset.k);if(!o||!o.tmdb||!o.type)return;
@@ -965,9 +970,9 @@ function ficheEchec(o,texte){
 async function ficheTMDb(o){
   const dlg=$("#fiche");
   if(!o.tmdb){msg("Pas de fiche pour ce titre.");return false}
-  const n=++window.ficheN;
+  const n=++window.ficheN,seule=window.sansTmdb(o);dlg.toggleAttribute("data-sans-tmdb",seule);
   /* revue fluidité (7) : en-tête tout de suite depuis les données de la tuile (image, titre, année), le reste arrive ensuite */
-  const fondT=/^https?:\/\//.test(o.fanart||"")?o.fanart:(/^https?:\/\//.test(o.poster||"")?o.poster:"");
+  const fondT=urlOk(o.fanart)||urlOk(o.poster);
   $("#f-corps").innerHTML=`<div class="fiche-haut"${fondT?` style="background-image:url('${esc(fondT).replace(/'/g,"%27")}')"`:""}></div><div class="fiche-in f-provisoire"><h3>${esc(o.titre||"")}</h3>${o.annee?`<div class="meta">${o.type==="tv"?"Série":"Film"} · ${+o.annee}</div>`:""}</div><div class="fiche-txt" style="padding-top:12px"><p class="f-charge" aria-live="polite">Chargement…</p></div>`;
   if(!dlg.open){dlg.showModal();if(!window.navClavier)dlg.focus({preventScroll:true})}   // lot 7 : sans clavier, le focus va à la fiche et non à la croix (pas d'anneau doré)
   let f;
@@ -985,7 +990,7 @@ async function ficheTMDb(o){
   else if(f.code==="verif")act+=`<button class="prim" data-a="demander" data-k="${k}">Demander quand même</button>`;
   const so=f.sorties||{},bo=so.bonne||null;
   if(!mien&&f.code!=="bib"&&bo&&bo.etat==="attendu")act+=`<button class="liste" data-a="liste_auto" data-k="${k}" aria-pressed="${!!f.auto}" title="Reste dans Ma liste ; demandé tout seul le jour de la sortie numérique, avec une notification">${f.auto?ic("check","l")+" Demande auto à la sortie":"Demander auto à la sortie"}</button>`;
-  act+=`<button class="liste" data-a="${f.dans_liste?"liste_retirer":"liste_ajouter"}" data-k="${k}" aria-pressed="${!!f.dans_liste}">${f.dans_liste?ic("check","l")+" Dans ma liste":ic("plus")+" Ma liste"}</button>`;
+  if(!seule)act+=`<button class="liste" data-a="${f.dans_liste?"liste_retirer":"liste_ajouter"}" data-k="${k}" aria-pressed="${!!f.dans_liste}">${f.dans_liste?ic("check","l")+" Dans ma liste":ic("plus")+" Ma liste"}</button>`;
   if(o._sec==="pourtoi"&&VIT.source_pour_toi==="gouts")act+=`<button data-a="ignorer" data-k="${k}">Ne plus proposer</button>`;
   const plates=(f.plateformes||[]).length?`<div class="plates"><span style="background:none;padding:0">En streaming en France :</span>${f.plateformes.map(p=>`<span>${urlOk(p.logo)?`<img src="${esc(p.logo)}" alt="">`:""}${esc(p.nom)}</span>`).join("")}</div>`:"";
   const genres=(f.genres||[]).slice(0,3).map(g=>g.charAt(0).toUpperCase()+g.slice(1)).join(", ");
@@ -993,12 +998,13 @@ async function ficheTMDb(o){
   const q=f.qualite||[];
   const qual=`<div class="bloc"${f.qualite_source==="mediatheque"?` data-hc-titre="${esc(f.titre||o.titre||"")}" data-hc-annee="${esc(f.annee||o.annee||"")}" data-hc-type="${esc(f.type||o.type||"")}" data-hc-tmdb="${esc(f.tmdb||o.tmdb||"")}"`:""}><h4>Qualité et langue</h4>
      ${q.length?`<div class="badges">${badgesTech(q)}</div><div class="detail">${f.qualite_source==="mediatheque"?"Version dans ta médiathèque":"Version trouvable tout de suite (vérifiée)"}${f.langue_dispo?" · "+esc(f.langue_dispo):""}</div>`:f.langue_dispo?`<div class="detail">Disponible : ${esc(f.langue_dispo)}</div>`:""}
-     <div class="detail">Langue prévue : <strong>${esc(f.langue_prevue||"")}</strong></div>${f.vise&&f.qualite_source!=="mediatheque"?`<div class="detail">${esc(f.vise)}</div>`:""}</div>`;
+     ${seule?(f.langue_prevue?`<div class="detail">Langue : <strong>${esc(f.langue_prevue)}</strong></div>`:""):`<div class="detail">Langue prévue : <strong>${esc(f.langue_prevue||"")}</strong></div>`}${f.vise&&f.qualite_source!=="mediatheque"?`<div class="detail">${esc(f.vise)}</div>`:""}</div>`;
   const jal=(so.jalons||[]).length||bo?`<div class="bloc"><h4>Sorties</h4>${(so.jalons||[]).length?`<ul class="jalons">${so.jalons.map(x=>`<li class="${x.passe?"passe":""}"><span class="d">${esc(x.date_txt)}</span><span>${esc(x.quoi)}${x.estime?" <small>(estimation)</small>":""}</span></li>`).join("")}</ul>`:""}
      ${bo&&bo.texte?`<span class="bonne ${bo.etat==="dispo"?"dispo":""}">${esc(bo.texte)}</span>`:""}${f.type==="movie"&&(so.jalons||[]).length?`<div class="detail" style="margin-top:6px">Dates annoncées ; le Blu-ray et le 4K UHD ne sont pas distingués.</div>`:""}</div>`:"";
-  const cast=(f.casting||[]).length?`<div class="bloc"><h4>${f.realisation&&f.realisation.length?"De "+esc(f.realisation.join(", "))+" · avec":"Avec"}</h4><div class="casting">${f.casting.map(c=>`<span>${esc(c.nom)}${c.role?`<small>${esc(c.role)}</small>`:""}</span>`).join("")}</div></div>`:"";
+  const eq=(f.realisation||[]).map(n=>({nom:n,role:"Réalisation"})),dist=f.casting||[];   // lot Ce soir : chaque nom ouvre la recherche (ce_soir.js) ; le nom reste seul dans le premier nœud (résumé « Équipe » de design.js)
+  const cast=eq.length||dist.length?`<div class="bloc"><h4>${eq.length?"De "+esc(f.realisation.join(", "))+(dist.length?" · avec":""):"Avec"}</h4><div class="casting">${eq.concat(dist).map(c=>`<span><button type="button" class="pers" data-pers="${esc(c.nom)}" title="Chercher ses titres">${esc(c.nom)}</button>${c.role?`<small>${esc(c.role)}</small>`:""}</span>`).join("")}</div></div>`:"";
   const fond=urlOk(f.fanart)?`background-image:url('${esc(f.fanart)}')`:"";
-  $("#f-corps").innerHTML=`<div class="fiche-haut" id="f-haut" style="${fond}"><button type="button" class="lire" data-a="ba-ici" data-k="${k}">${ic("play")} Bande-annonce</button></div>
+  $("#f-corps").innerHTML=`<div class="fiche-haut" id="f-haut" style="${fond}">${seule?"":`<button type="button" class="lire" data-a="ba-ici" data-k="${k}">${ic("play")} Bande-annonce</button>`}</div>
     <div class="fiche-in">${urlOk(f.poster)?`<img src="${esc(f.poster)}" alt="">`:""}<div><h3 id="f-titre">${esc(f.titre)}</h3>
       ${f.tagline?`<div class="tagline">${esc(f.tagline)}</div>`:""}
       <div class="meta">${meta}</div><div class="meta">${esc(genres)}${f.saga?" · "+esc(f.saga):""}</div>
@@ -1193,15 +1199,15 @@ $("#f-annee").value=FILT.annee;
 document.querySelectorAll(".puce[data-fc]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.fc===FCAL.mode)));
 chargerVue();chargerVitrine();chargerReprendre();chargerListe();chargerSagas();
 </script>
-<script src="/options.js?v=17"></script><script src="/mobile.js?v=12"></script><script src="/garder.js?v=5"></script><!-- rapatriement-20261219 : carte « Garder sur le disque » (garder_disque.py) --><!-- portails-20261219 : Regarder / Télécharger, épisodes, tailles, provenance A/H (options.py) -->
-<script src="/tv.js?v=10"></script><script src="/remote.js?v=5"></script><!-- registre-20261219 : Lire sur la TV, télécommande, aide et Quoi de neuf (tv.py) -->
+<script src="/options.js?v=18"></script><script src="/mobile.js?v=13"></script><script src="/garder.js?v=6"></script><!-- rapatriement-20261219 : carte « Garder sur le disque » (garder_disque.py) --><!-- portails-20261219 : Regarder / Télécharger, épisodes, tailles, provenance A/H (options.py) -->
+<script src="/tv.js?v=11"></script><script src="/remote.js?v=5"></script><!-- registre-20261219 : Lire sur la TV, télécommande, aide et Quoi de neuf (tv.py) -->
 <script src="/tvlg.js?v=1"></script><!-- pwa-tvlg-20261222 : allumer / éteindre la TV LG (tvlg.py ; exécution par la station) -->
 <!-- assistant-20261219 : Demande à l'assistant (assistant.py), micro, actions TV confirmées -->
-<script src="/notes.js?v=8"></script><!-- notes-20261222 : notes, statut gardé / supprimé, page Gardés (notes.py) -->
-<script src="/vus.js?v=7"></script><!-- pwa-vus-20261222 : état vu / non vu, Mes notes, « Annuler » (vus.py ; écritures sur la box par scripts/vus-appliquer.py) -->
-<script src="/collec.js?v=5"></script><!-- collections-20261219 : onglet Collections ; Bilan : rétrospective et santé des fichiers (collec.py, retro.py) -->
+<script src="/notes.js?v=9"></script><!-- notes-20261222 : notes, statut gardé / supprimé, page Gardés (notes.py) -->
+<script src="/vus.js?v=8"></script><!-- pwa-vus-20261222 : état vu / non vu, Mes notes, « Annuler » (vus.py ; écritures sur la box par scripts/vus-appliquer.py) -->
+<script src="/collec.js?v=6"></script><!-- collections-20261219 : onglet Collections ; Bilan : rétrospective et santé des fichiers (collec.py, retro.py) -->
 <script src="/versions.js?v=3"></script><!-- pwa-versions-20261222 : « Choisir la version » (versions.py) -->
-<script src="/memesaga.js?v=1"></script><script src="/affiche.js?v=3"></script><!-- pwa-suite-20261224 : À la une vivante (bande-annonce locale muette), logos (recap.py) --><!-- pwa-suite-20261224 : récap « Ton année » (recap.py) --><script src="/design.js?v=27"></script><script src="/regarder.js?v=6"></script><script src="/serie.js?v=1"></script><!-- pwa-suite-20261224 (lot A) : fiche d'une série, qualité par saison (serie.py) --><!-- pwa-suite-20261224 : « À ton retour » (retour.py) --><script src="/vitrine.js?v=5"></script><script src="/navigation.js?v=2"></script><script src="/accueil.js?v=1"></script><script src="/notifs.js?v=1"></script><script src="/gestes.js?v=1"></script><script src="/dejavu.js?v=1"></script><script src="/sorties.js?v=1"></script><!-- pwa-suite-20261224 (lot 2) : Sorties (sorties.js, sorties_cal.py) --><!-- pwa-suite-20261224 (lot 1) : barre du bas à cinq entrées, Médiathèque, Demandes (navigation.js, mediatheque.py) --><script src="/intel.js?v=3"></script><!-- pwa-suite-20261224 (lot 2) : intelligence de la station (intelligence.py) --><!-- pwa-suite-20261224 : accueil vitrine (ordre, tuiles, rayons) --><!-- pwa-suite-20261224 : « Documentaires ARTE » (arte.py) --><!-- pwa-suite-20261224 : « Versions et qualité » (regarder.py) --><!-- pwa-design-20261223b : v=15, puis 16 (lot F ; options 16, mobile 10, tv 9, vus 6) --><!-- design-20261222 : couche de design (jetons, navigation, accueil, fiche…) ; à charger en dernier -->
-<script data-plus-tard src="/retro.js?v=3"></script><script data-plus-tard src="/recap.js?v=1"></script><script data-plus-tard src="/assistant.js?v=6"></script><script data-plus-tard src="/arte.js?v=1"></script><script data-plus-tard src="/retour.js?v=2"></script><script data-plus-tard src="/facon.js?v=1"></script><script data-plus-tard src="/guide.js?v=1"></script><script data-plus-tard src="/voyage.js?v=1"></script><script data-plus-tard src="/gardees.js?v=1"></script><script data-plus-tard src="/lexique_textes.js?v=1"></script><script data-plus-tard src="/lexique.js?v=2"></script><script data-plus-tard src="/push.js?v=1"></script><!-- pwa-suite-20261224 (lot 4) : chargés après l'ouverture (paquet-suite.js) : Bilan, récap, assistant, ARTE, « À ton retour » -->
+<script src="/memesaga.js?v=2"></script><script src="/affiche.js?v=5"></script><!-- pwa-suite-20261224 : À la une vivante (bande-annonce locale muette), logos (recap.py) --><!-- pwa-suite-20261224 : récap « Ton année » (recap.py) --><script src="/design.js?v=29"></script><script src="/regarder.js?v=7"></script><script src="/serie.js?v=2"></script><script src="/versions_ici.js?v=2"></script><!-- pwa-suite-20261224 (lot A) : fiche d'une série, qualité par saison (serie.py) --><!-- pwa-suite-20261224 : « À ton retour » (retour.py) --><script src="/vitrine.js?v=5"></script><script src="/navigation.js?v=4"></script><script src="/demandes.js?v=1"></script><script src="/accueil.js?v=2"></script><script src="/notifs.js?v=3"></script><script src="/gestes.js?v=1"></script><script src="/dejavu.js?v=1"></script><script src="/ce_soir.js?v=2"></script><script src="/ensemble.js?v=1"></script><script src="/sorties.js?v=2"></script><!-- pwa-suite-20261224 (lot 2) : Sorties (sorties.js, sorties_cal.py) --><!-- pwa-suite-20261224 (lot 1) : barre du bas à cinq entrées, Médiathèque, Demandes (navigation.js, mediatheque.py) --><script src="/intel.js?v=3"></script><!-- pwa-suite-20261224 (lot 2) : intelligence de la station (intelligence.py) --><!-- pwa-suite-20261224 : accueil vitrine (ordre, tuiles, rayons) --><!-- pwa-suite-20261224 : « Documentaires ARTE » (arte.py) --><!-- pwa-suite-20261224 : « Versions et qualité » (regarder.py) --><!-- pwa-design-20261223b : v=15, puis 16 (lot F ; options 16, mobile 10, tv 9, vus 6) --><!-- design-20261222 : couche de design (jetons, navigation, accueil, fiche…) ; à charger en dernier -->
+<script data-plus-tard src="/retro.js?v=4"></script><script data-plus-tard src="/recap.js?v=1"></script><script data-plus-tard src="/assistant.js?v=7"></script><script data-plus-tard src="/arte.js?v=1"></script><script data-plus-tard src="/retour.js?v=2"></script><script data-plus-tard src="/facon.js?v=1"></script><script data-plus-tard src="/guide.js?v=1"></script><script data-plus-tard src="/voyage.js?v=1"></script><script data-plus-tard src="/gardees.js?v=1"></script><script data-plus-tard src="/lexique_textes.js?v=1"></script><script data-plus-tard src="/lexique.js?v=2"></script><script data-plus-tard src="/push.js?v=1"></script><script data-plus-tard src="/sante.js?v=2"></script><script data-plus-tard src="/mes_disques.js?v=1"></script><!-- pwa-suite-20261224 (lot 4) : chargés après l'ouverture (paquet-suite.js) : Bilan, récap, assistant, ARTE, « À ton retour » -->
 </body>
 </html>

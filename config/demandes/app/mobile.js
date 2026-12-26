@@ -181,7 +181,7 @@ function creer(parent,type,id,cle,apres){
 }
 
 /* pwa-suite-20261224 (lot E) : version gardée à côté (gardees.js) : même bloc « Sur ce téléphone », type « mv » */
-window.blocTelephoneVersion=(parent,ident)=>creer(parent,"mv",ident,"mv"+ident,n=>parent.appendChild(n));
+window.blocTelephoneVersion=(parent,ident,type)=>creer(parent,type||"mv",ident,(type||"mv")+"-v"+ident,n=>parent.appendChild(n));   /* lot Versions : aussi « ev » (épisode), « movie » et « ep » (principale) */
 
 /* film : appelé par options.js après chaque rendu du bloc d'options */
 window.blocTelephone=function(el,o,d){

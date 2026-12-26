@@ -5,7 +5,7 @@ GET /w/home-cinema  (auth web) -> chaîne (TV, lecteur, barre), formats décodé
 Sources : /data/home-cinema/chaine-decodage.json, exposition-dts.json, dv-perdu.json (écrits chaque matin à 07:05 par home-cinema-releve.py).
 Fichier absent ou illisible : la carte et la ligne ne s'affichent pas (rien d'alarmant, aucune erreur visible).
 """
-import json, os, re, threading, time, unicodedata
+import json, os, re, sys, threading, time, unicodedata
 
 DOSSIER = os.environ.get("HOME_CINEMA_DOSSIER", "/data/home-cinema")
 # fiche image par fichier (chantier dv-cm-20261224, plan/DV-CM-20261224.md § 6) : config/qualite/fiche-image.json n'est pas monté dans le
@@ -119,10 +119,20 @@ def donnees():
     return v
 
 
+def pour_enfants(v):
+    """Profil Enfants (pwa-verif-20261226) : seulement les titres marqués « enfants » (les films sont rangés par nom, le filtre commun ne les reconnaît pas)."""
+    A = sys.modules.get("accueil")
+    L = [x for x in (A.index_titres() if A else []) if isinstance(x, dict) and x.get("enfants") is True and str(x.get("cle") or "").startswith("film-")]
+    ids, noms = {x["cle"][5:] for x in L}, {norm("%s (%s)" % (x.get("titre"), x.get("annee"))) for x in L}
+    return dict(v, films={k: c for k, c in (v.get("films") or {}).items() if k in noms}, images={k: c for k, c in (v.get("images") or {}).items() if k in ids},
+                dts=dict(v.get("dts") or {}, series=[]))
+
+
 def route(h, meth, chemin):
     if chemin != "/w/home-cinema" or meth != "GET":
         return False
     if not h.exiger_web():
         return True
-    h.envoyer(200, donnees())
+    fe, v = sys.modules.get("filtre_enfants"), donnees()
+    h.envoyer(200, pour_enfants(v) if (fe.actif(h) if fe else h.profil_impose() == "enfants") else v)
     return True

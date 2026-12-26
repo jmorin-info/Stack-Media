@@ -237,9 +237,10 @@ function majLigne(){
   const parts=[];
   if(e)parts.push(`<span class="vu-p ${e.c}">${ic(e.i)} <b>${esc(e.t)}</b></span>`);
   else if(FI.d&&FI.d.kodi===false&&!enfants())parts.push(`<span class="vu-p">${ic("wifi-off")} État vu : télé injoignable</span>`);
-  parts.push(ni?`<span class="vu-p note ${n}">${ic(ni.i)} Ta note : <b>${esc(ni.l)}</b></span>`:n==="moyen"?`<span class="vu-p note">${ic("star")} Ta note : <b>Moyen</b></span>`:`<span class="vu-p">${ic("star")} Pas encore noté</span>`);
+  const seule=window.sansTmdb&&window.sansTmdb(FI.o);   // lot Télé (26/12) : série sans identifiant TMDb, pas de note
+  if(!seule)parts.push(ni?`<span class="vu-p note ${n}">${ic(ni.i)} Ta note : <b>${esc(ni.l)}</b></span>`:n==="moyen"?`<span class="vu-p note">${ic("star")} Ta note : <b>Moyen</b></span>`:`<span class="vu-p">${ic("star")} Pas encore noté</span>`);
   l.innerHTML=parts.join("")+`<span class="vu-plus" aria-hidden="true">${ic("ellipsis")}</span>`;
-  l.setAttribute("aria-label",(e?e.t+". ":"")+(ni?"Ta note : "+ni.l+". ":"Pas encore noté. ")+"Ouvrir les actions : "+(enfants()?"note":"vu, non vu, note, reprendre"));
+  l.setAttribute("aria-label",(e?e.t+". ":"")+(seule?"":ni?"Ta note : "+ni.l+". ":"Pas encore noté. ")+"Ouvrir les actions : "+(seule?"vu, non vu, reprendre":enfants()?"note":"vu, non vu, note, reprendre"));
 }
 function majBlocNote(){
   const b=document.getElementById("nt-bloc");if(!b)return;
@@ -382,9 +383,10 @@ function menuTitre(){
   if(!FI)return;
   const o=FI.o,d=FI.d,items=[];
   const n=niveauDuBloc();
+  if(!(window.sansTmdb&&window.sansTmdb(o))){
   items.push({titre:"Ta note"},{html:`<div class="vf-notes" role="group" aria-label="Ta note">${NIV.map(x=>`<button type="button" data-vn="${x.k}" aria-pressed="${n===x.k}">${ic(x.i)}<span>${esc(x.l)}</span></button>`).join("")}</div>`});
   if(n)items.push({ic:"x",l:"Retirer ma note",fn:()=>noteDepuisFeuille(o,"aucune",n)});
-  items.push({ic:"list-checks",l:"Toutes mes notes",sous:"changer ou retirer une note, par niveau",fn:()=>ouvrirMesNotes()});
+  items.push({ic:"list-checks",l:"Toutes mes notes",sous:"changer ou retirer une note, par niveau",fn:()=>ouvrirMesNotes()});}
   if(!enfants()&&d&&d.connu){
     items.push({titre:"Vu sur la télé"});
     if(o.type==="movie"){const f=d.film||{};
@@ -404,7 +406,7 @@ function menuTitre(){
       items.push({html:`<p style="margin:4px 12px 8px;color:var(--dim);font-size:12px">Un épisode : touche le rond devant son numéro, ou appui long sur la ligne.</p>`});
     }
   }else if(!enfants()&&d&&d.message)items.push({html:`<p style="margin:4px 12px 8px;color:var(--dim);font-size:14px">${esc(d.message)}</p>`});
-  if(!enfants()){
+  if(!enfants()&&!(window.sansTmdb&&window.sansTmdb(o))){
     items.push({titre:"Accueil"});
     if(window.goutsOuvrir)items.push({ic:"eye-off",l:"Pas pour moi",sous:"ce titre, un genre ou une personne ; rien n'est supprimé",fn:()=>window.goutsOuvrir(o)});
     items.push({ic:"eye-off",l:"Retirer de « Reprendre »",sous:"sur cette page seulement ; revient s'il est relu",fn:()=>masquer(o,"reprendre")});
@@ -529,7 +531,7 @@ function creerMN(){
 }
 const normT=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 function ligneMN(o,i){
-  const img=/^https?:\/\//.test(o.poster||"")?`<img class="aff" data-mnfiche src="${esc(o.poster)}" alt="" loading="lazy">`:`<button type="button" class="aff" data-mnfiche aria-label="Fiche de ${esc(o.titre)}"><span>${esc(o.titre)}</span></button>`;
+  const img=urlOk(o.poster)?`<img class="aff" data-mnfiche src="${esc(o.poster)}" alt="" loading="lazy">`:`<button type="button" class="aff" data-mnfiche aria-label="Fiche de ${esc(o.titre)}"><span>${esc(o.titre)}</span></button>`;
   return `<article class="mn-ligne" data-i="${i}">${img}<div><button type="button" class="t" data-mnfiche>${esc(o.titre)}${o.annee?` <span>(${+o.annee})</span>`:""}</button>
     <div class="q"></div><div class="nt-rang" role="group" aria-label="Note de ${esc(o.titre)}">${NIV.map(x=>`<button type="button" data-vn="${x.k}" aria-pressed="false" aria-label="${esc(x.l)}">${ic(x.i)}<span class="nt-l">${esc(x.l)}</span></button>`).join("")}</div></div></article>`;
 }

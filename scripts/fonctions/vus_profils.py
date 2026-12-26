@@ -5,11 +5,13 @@ Contrat pour la page : plan/coherence-20261225/CONTRAT-VUS.md. Dates en epoch (m
 import datetime, os
 
 import fonctions_commun as F
+import regle_reprise
 
 FORME = ("totaux{films_vus, episodes_vus, series_commencees, series_finies, temps_s, temps_films_s, temps_episodes_s, temps_non_identifie_s} ; "
          "films[{cle, tmdb, titre, annee, enfants, chez_toi, quand (epoch)|null, origine, temps_s}] ; series[{cle, tmdb|null, tvdb|null, titre, enfants, chez_toi, "
          "vus, vus_presents, presents, finie, temps_s, quand (epoch)|null, dernier_vu{s, e}, prochain{s, e, etat reprendre|chez_toi|pas_chez_toi|a_venir, "
-         "date (epoch)|null, libelle}|null, episodes[{s, e, quand (epoch)|null, origine, temps_s}]}] ; "
+         "date (epoch)|null, libelle, pct?, reste_min?, non_vus?}|null, episodes[{s, e, quand (epoch)|null, origine, temps_s}]}] ; "
+         "entames[{genre movie|tv, tmdb, s|null, e|null, pct, t (epoch), pos, duree, reste_min}] (positions gardées, avant la règle regle_reprise.py) ; "
          "origine : journal (séance mesurée), tele (compté lu par la télé), marque (geste « vu »), note")
 ORDRE = ("journal", "tele", "sauvegarde", "marque", "note")
 
@@ -29,31 +31,43 @@ def _preuve(V, pid, k):
     return ("tele" if src == "sauvegarde" else src), t or _ep(j)
 
 
-def prochain(D, pid, t):
-    """Épisode à regarder après le plus avancé des épisodes vus : None si rien n'est vu ou si rien ne suit."""
+def _donnees_serie(D, pid, t):
+    """(vus {(s, e): date|None}, entames {(s, e): position}, connus {(s, e): la|a_venir|absent}, dernière lecture réelle|None) pour regle_reprise."""
     V, pre = D.vus, "tv:%d:" % t
-    par = V.par.get(pid, {})
     se = lambda k: tuple(int(x) for x in k.split(":")[2:])
-    vus = [se(k) for k, v in par.items() if k.startswith(pre) and v == "vu" and se(k)[0] > 0]
-    ec = [(V.quand.get((pid, k)), se(k), v) for k, v in par.items() if k.startswith(pre) and isinstance(v, tuple) and se(k)[0] > 0]
-    der = max(vus) if vus else None
-    nom = lambda s, e: "S%d É%d" % (s, e)
-    ec = [x for x in ec if not der or x[1] > der]
-    if ec:
-        _, (s, e), v = max(ec, key=lambda x: (x[0], x[1]))
-        return {"s": s, "e": e, "etat": "reprendre", "date": None, "libelle": "Reprendre %s, reste %s" % (nom(s, e), F.duree_txt(max(1, v[3])))}
-    if not der:
+    cles = [k for k, v in V.par.get(pid, {}).items() if k.startswith(pre) and v == "vu"]
+    vus = {se(k): _preuve(V, pid, k)[1] for k in cles}
+    L = [q or _ep(j) for j, q in (V.derniere_lecture(pid, k) for k in cles) if j]
+    connus = {k: "la" if etat in F.PRESENT else "a_venir" if etat == "a_venir" else "absent" for k, etat in V.episodes.get(t, {}).items()}
+    return vus, {se(k): en for (q, k), en in V.entames.items() if q == pid and k.startswith(pre)}, connus, max(L, default=None)
+
+
+def prochain(D, pid, t):
+    """Épisode à regarder (règle commune : regle_reprise.choisir) ; None si rien n'est vu ni commencé, ou si rien ne suit."""
+    vus, ents, connus, lecture = _donnees_serie(D, pid, t)
+    p = regle_reprise.choisir(vus, ents, connus, lecture)
+    if not p:
         return None
     dates = {(x["s"], x["e"]): x.get("date") for x in D.calendrier if x.get("serie") == (D.series_tmdb.get(t) or {}).get("id")}
-    for (s, e), etat in sorted(V.episodes.get(t, {}).items()):
-        if s > 0 and (s, e) > der:
-            j = F.jour(dates.get((s, e)))
-            if etat in F.PRESENT:
-                return {"s": s, "e": e, "etat": "chez_toi", "date": None, "libelle": "Prochain épisode : %s" % nom(s, e)}
-            if etat == "a_venir":
-                return {"s": s, "e": e, "etat": "a_venir", "date": _ep(j), "libelle": "Prochain épisode : %s%s" % (nom(s, e), " le %s" % F.date_fr(j) if j else ", date à venir")}
-            return {"s": s, "e": e, "etat": "pas_chez_toi", "date": None, "libelle": "Suite pas encore chez toi : %s" % nom(s, e)}
-    return None
+    j = F.jour(dates.get((p["s"], p["e"]))) if p["etat"] == "a_venir" else None
+    return dict(p, date=_ep(j), libelle=regle_reprise.libelle(p, F.duree_txt(p["reste_min"]) if p.get("reste_min") else "", F.date_fr(j) if j else ""))
+
+
+def non_vus_avant(D, pid, t):
+    """Nombre d'épisodes présents et non vus des saisons d'avant celle du dernier vu."""
+    vus, _, connus, _ = _donnees_serie(D, pid, t)
+    return len(regle_reprise.non_vus(vus, connus)[1])
+
+
+def entames(D, pid, enfant=False):
+    """Positions gardées du profil, avant la règle : la page la rejoue quand un geste ou une séance arrive après le calcul."""
+    L = []
+    for (q, k), en in D.vus.entames.items():
+        if q == pid and regle_reprise.PCT_MIN <= en["pct"] < regle_reprise.PCT_MAX:
+            m = k.split(":")
+            if not enfant or (D.film if m[0] == "movie" else D.serie)(int(m[1]))["enfants"]:
+                L.append(dict({"genre": m[0], "tmdb": int(m[1]), "s": int(m[2]) if m[0] == "tv" else None, "e": int(m[3]) if m[0] == "tv" else None}, **en))
+    return sorted(L, key=lambda x: -x["t"])
 
 
 def calculer(D):
@@ -105,5 +119,5 @@ def calculer(D):
                     "totaux": {"films_vus": len(films), "episodes_vus": sum(x["vus"] for x in L), "series_commencees": len(L),
                                "series_finies": sum(1 for x in L if x["finie"]), "temps_s": tf + te, "temps_films_s": tf, "temps_episodes_s": te,
                                "temps_non_identifie_s": tn},
-                    "films": films, "series": L}
+                    "films": films, "series": L, "entames": entames(D, pid, bool(p.get("enfant")))}
     return out

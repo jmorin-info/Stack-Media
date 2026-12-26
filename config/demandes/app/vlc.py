@@ -23,6 +23,7 @@ E = os.environ
 CTX = {}
 DATA = E.get("MOBILE_DATA", "/data/mobile")
 JOURNAL = E.get("VLC_JOURNAL", DATA + "/lectures.jsonl")
+DIRECTS = os.path.join(os.path.dirname(JOURNAL) or ".", "envois-directs.json")   # envois faits par la page elle-même, ouverts en ce moment
 FLUX_FICHIER = E.get("VLC_FLUX_FICHIER", os.path.join(os.path.dirname(DATA.rstrip("/")) or "/data", "flux-liens.json"))
 RAPATRIEMENT = E.get("VLC_RAPATRIEMENT_ETAT", "/data/rapatriement/etat.json")
 TTL_FLUX = 3 * 3600          # 40 min avant : trop court pour reprendre un film après une pause ou rouvrir VLC
@@ -51,7 +52,7 @@ CAUSES = {
     "plus_dans_mediatheque": ("Le titre n'a plus de fichier dans la médiathèque (remplacé ou supprimé).", "Rouvre la fiche : la nouvelle version s'affichera."),
     "profil_enfants": ("Profil Enfants : ce titre est réservé au profil Parent.", "Passe sur le profil Parent."),
     "occupe": ("Trop de lectures en même temps sur la station.", "Ferme les autres lectures (TV, autre téléphone) puis réessaie."),
-    "trop_lourd": ("Le fichier est plus lourd que ce que ta connexion pouvait faire passer : VLC s'arrêtait pour charger.",
+    "trop_lourd": ("Le fichier est plus lourd que ce que ta connexion pouvait faire passer : VLC risque de s'arrêter pour charger.",
                    "Wi-Fi rapide conseillé, ou « Télécharger dans VLC » en Wi-Fi pour le regarder ensuite hors connexion (fichier original, pleine qualité)."),   # pwa-flux-20261223
     "vlc_pas_ouvert": ("VLC n'a jamais demandé le fichier : l'application ne s'est pas ouverte (VLC pas installé, ou l'iPhone a bloqué l'ouverture).",
                        "Vérifie que « VLC for Mobile » est installé (App Store). Depuis l'icône de l'écran d'accueil, accepte « Ouvrir dans VLC » ; sinon ouvre la page dans Safari."),
@@ -59,7 +60,7 @@ CAUSES = {
                 "Rouvre la fiche et relance VLC : il reprend où tu en étais."),
     "service": ("La station n'a pas pu répondre (service momentanément indisponible).", "Réessaie dans une minute."),
 }
-ECHECS = set(CAUSES) - {"ok"}
+ECHECS = set(CAUSES) - {"ok", "trop_lourd"}      # pwa-verif-20261226 : une mesure de débit informe, ce n'est pas une lecture ratée
 COURT = {"lien_expire": "lien expiré", "lien_invalide": "lien abîmé", "lien_streaming_expire": "lien de streaming expiré",
          "lien_streaming_perdu": "lien de streaming perdu", "debrideur_refuse": "refusé par le service de streaming", "source_absente": "fichier absent",
          "source_lente": "fichier trop lent", "format_refuse": "format refusé", "plus_dans_mediatheque": "plus dans la médiathèque",
@@ -74,6 +75,7 @@ def init(ctx):
     except OSError:
         pass
     journal("demarrage", "ok")
+    coupes_au_redemarrage()
     accrocher_flux()
 
 
@@ -195,11 +197,55 @@ def occupe(h, titre=""):
 def lecture(h, r, jeton, code):
     """Première requête reçue d'une même lecture (VLC envoie des dizaines de requêtes Range : une ligne par lecture et par 10 min)."""
     app = appli(h.headers.get("User-Agent"))
+    h._lecture = {"titre": str(r.get("titre") or "")[:120], "app": app, "acces": acces(h), "cle": "%s:%s" % (r.get("genre"), r.get("id"))}
     if "mesure=1" in (h.path or "") or _deja(("lecture", jeton[-12:], app), 600):   # mesure de débit faite par la page : pas une lecture
         return
     rg = (h.headers.get("Range") or "")[:40]
     journal("lecture", "ok", r.get("titre"), app=app, acces=acces(h), code=code, plage=rg, cle="%s:%s" % (r.get("genre"), r.get("id")),
             dl=("dl=1" in (h.path or "")) or None)
+
+
+# pwa-verif-20261226 : media-porte envoie les octets et survit au redémarrage de la page : aucune lecture n'est coupée. Seul un envoi fait par la page
+# elle-même (sans la porte) l'est : ceux qui sont ouverts sont notés sur disque, et ceux qui y restent au démarrage suivant ont été coupés.
+_OUVERTS = {}
+
+
+def _ecrire_ouverts():
+    try:
+        with open(DIRECTS + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(list(_OUVERTS.values()), f, ensure_ascii=False)
+        os.replace(DIRECTS + ".tmp", DIRECTS)
+    except OSError:
+        pass
+
+
+def envoi_debut(h, nom):
+    """Un envoi direct commence -> repère à rendre à envoi_fin."""
+    i, d = object(), dict(getattr(h, "_lecture", None) or {"titre": str(nom or "")[:120], "app": appli(h.headers.get("User-Agent")), "acces": acces(h)})
+    with _LOCK:
+        _OUVERTS[i] = d
+        _ecrire_ouverts()
+    return i
+
+
+def envoi_fin(i):
+    with _LOCK:
+        if _OUVERTS.pop(i, None) is not None:
+            _ecrire_ouverts()
+
+
+def coupes_au_redemarrage():
+    try:
+        with open(DIRECTS, encoding="utf-8") as f:
+            L = json.load(f)
+        os.remove(DIRECTS)
+    except (OSError, ValueError):
+        return
+    vus = set()
+    for x in L if isinstance(L, list) else []:      # VLC ouvre plusieurs connexions pour une lecture : une seule ligne
+        if isinstance(x, dict) and (x.get("cle"), x.get("titre"), x.get("app")) not in vus:
+            vus.add((x.get("cle"), x.get("titre"), x.get("app")))
+            journal("coupure", "coupure", x.get("titre"), app=x.get("app"), acces=x.get("acces"), cle=x.get("cle"))
 
 
 def _deja(cle, duree):
@@ -311,7 +357,7 @@ def verifier(h, genre, ident):
     m = sys.modules["mobile"]
     base = {"ok": False, "genre": genre, "id": ident}
     try:
-        r = m.resoudre(genre, ident)
+        genre, ident, r = m.resoudre_choisi(h, genre, ident)   # lot Versions (26/12) : la version retenue pour ce profil
         m.verifie_profil(h, r)
     except m.Refus as e:
         c = cause_refus(str(e))
@@ -365,9 +411,8 @@ def verifier(h, genre, ident):
 def analyser(evs, maintenant=None):
     """Rattache chaque ouverture demandée par la page à ce qui a suivi. -> liste d'essais {t, titre, app, acces, cause}."""
     maintenant = maintenant or time.time()
-    demarrages = [e["t"] for e in evs if e.get("ev") == "demarrage"]
     evs = [e for e in evs if e.get("acces") != "station"]   # requêtes de la station elle-même (essais, agents) : pas des essais de jmorin
-    essais = []
+    essais, mesures = [], {}
     for i, e in enumerate(evs):
         ev = e.get("ev")
         if ev == "ouverture":
@@ -377,15 +422,17 @@ def analyser(evs, maintenant=None):
             if maintenant - e["t"] < 120:
                 continue      # trop tôt pour conclure
             essais.append(dict(e, cause="vlc_pas_ouvert"))
-        elif ev in ("refus", "flux"):
+        elif ev in ("refus", "flux", "coupure"):
             essais.append(e)
         elif ev == "lecture":
-            if any(e["t"] < d <= e["t"] + 3 * 3600 for d in demarrages) and not e.get("dl"):
-                essais.append(dict(e, cause="coupure"))
-            else:
+            apres = next((x for x in evs[i + 1:] if x.get("cle") and x.get("cle") == e.get("cle") and x.get("ev") in ("lecture", "coupure")), {})
+            if apres.get("ev") != "coupure":      # coupée : la ligne « coupure » la remplace
                 essais.append(e)
         elif ev == "mesure" and e.get("cause") == "trop_lourd":
-            essais.append(e)
+            k = e.get("cle") or e.get("titre")
+            if e["t"] - mesures.get(k, 0) > 600:  # la page mesure deux fois (vérification, puis ouverture) : une seule ligne
+                essais.append(e)
+            mesures[k] = e["t"]
     return essais
 
 
@@ -405,6 +452,7 @@ def bilan(evs, depuis):
         if e.get("cause") in ECHECS:
             n[e["cause"]] = n.get(e["cause"], 0) + 1
     return {"essais": len(ess), "echecs": sum(n.values()), "par_cause": dict(sorted(n.items(), key=lambda x: -x[1])),
+            "mesures": sum(1 for e in ess if e.get("ev") == "mesure"),
             "lectures_ok": sum(1 for e in ess if e.get("cause") == "ok" and e.get("ev") == "lecture"),
             "redemarrages": sum(1 for e in evs if e.get("ev") == "demarrage" and e["t"] >= depuis)}
 
@@ -532,7 +580,7 @@ def route(h, meth, chemin, q):
     m = sys.modules["mobile"]
     if meth in ("GET", "HEAD"):
         if chemin == "/w/mobile/verifier":
-            genre = {"movie": "movie", "ep": "ep"}.get(q.get("type"))
+            genre = q.get("type") if q.get("type") in ("movie", "ep", "mv", "ev") else None
             if not genre:
                 raise m.Refus("type inconnu")
             h.envoyer(200, verifier(h, genre, m.entier(q.get("id"))))
@@ -563,7 +611,7 @@ def route(h, meth, chemin, q):
         return False
     if meth == "POST" and chemin == "/w/mobile/essai":
         c = h.corps_json() or {}
-        genre = {"movie": "movie", "ep": "ep"}.get(c.get("type"))
+        genre = c.get("type") if c.get("type") in ("movie", "ep", "mv", "ev") else None
         if not genre:
             raise m.Refus("type inconnu")
         ident = m.entier(c.get("id"))

@@ -122,6 +122,12 @@ def _resoudre(genre, ident):
                 "langue": ((t.get("originalLanguage") or {}).get("name") or ""), "tmdb": t.get("tmdbId") or 0, "taille": int(f.get("size") or 0),
                 "duree_s": _duree_info(f, t),
                 "anime": "anim" in " ".join(t.get("genres") or []).lower()}
+    L = sys.modules.get("series_tele")
+    if genre == "ep" and L and L.est(ident):   # lot Télé (26/12) : épisode d'une série sans TMDb
+        r = L.fichier(ident)
+        if not r:
+            raise Refus("pas de fichier dans la médiathèque")
+        return r
     if genre == "ep":
         e = arr("tv", "episode/%d" % ident)
         if not e or not e.get("episodeFileId"):
@@ -131,7 +137,7 @@ def _resoudre(genre, ident):
         if not s or not f or not f.get("path"):
             raise Refus("pas de fichier dans la médiathèque")
         nom = "%s - S%02dE%02d - %s" % (s.get("title") or "serie", e.get("seasonNumber") or 0, e.get("episodeNumber") or 0, e.get("title") or "")
-        return {"genre": "ep", "id": ident, "chemin": f["path"], "titre": "%s S%02dE%02d" % (s.get("title") or "", e.get("seasonNumber") or 0, e.get("episodeNumber") or 0),
+        return {"genre": "ep", "id": ident, "s": e.get("seasonNumber"), "e": e.get("episodeNumber"), "chemin": f["path"], "titre": "%s S%02dE%02d" % (s.get("title") or "", e.get("seasonNumber") or 0, e.get("episodeNumber") or 0),
                 "nom": nom_propre(nom.rstrip(" -")), "langue": ((s.get("originalLanguage") or {}).get("name") or ""), "tmdb": s.get("tmdbId") or 0,
                 "taille": int(f.get("size") or 0), "duree_s": _duree_info(f, e), "anime": "anim" in " ".join(s.get("genres") or []).lower()}
     if genre == "mv":   # pwa-suite-20261224 (lot E) : version gardée à côté (versions-gardees.json) ; le chemin vient du fichier de la station
@@ -151,7 +157,37 @@ def _resoudre(genre, ident):
         return {"genre": "mv", "id": ident, "chemin": x["fichier"], "titre": "%s (%s)" % (t.get("title") or "", x.get("libelle") or ""),
                 "nom": nom_propre(nom), "langue": ((t.get("originalLanguage") or {}).get("name") or ""), "tmdb": tmdb, "taille": taille,
                 "duree_s": int(t.get("runtime") or 0) * 60, "anime": "anim" in " ".join(t.get("genres") or []).lower(), "version": x["id"]}
+    if genre == "ev":   # lot Versions (26/12) : épisode d'un dossier voisin « - Version <…> » : numéro Sonarr de l'épisode * 100 + rang du dossier
+        e = arr("tv", "episode/%d" % (ident // 100))
+        s = arr("tv", "series/%d" % e["seriesId"]) if e else None
+        vi = sys.modules.get("versions_ici")
+        x = vi.fichier_episode(s.get("tmdbId"), ident % 100, e.get("seasonNumber"), e.get("episodeNumber")) if s and vi else None
+        if not x:
+            raise Refus("version introuvable")
+        code = "S%02dE%02d" % (e.get("seasonNumber") or 0, e.get("episodeNumber") or 0)
+        try:
+            taille = os.path.getsize(chemin_sur(x[0]))
+        except OSError:
+            taille = 0
+        return {"genre": "ev", "id": ident, "chemin": x[0], "titre": "%s %s (%s)" % (s.get("title") or "", code, x[1]), "nom": nom_propre("%s - %s - %s" % (s.get("title") or "serie", code, x[1])),
+                "langue": ((s.get("originalLanguage") or {}).get("name") or ""), "tmdb": s.get("tmdbId") or 0, "taille": taille, "duree_s": int(e.get("runtime") or s.get("runtime") or 0) * 60,
+                "anime": "anim" in " ".join(s.get("genres") or []).lower()}
     raise Refus("type inconnu")
+
+
+def resoudre_choisi(h, genre, ident):
+    """Lot Versions : le fichier retenu pour ce profil quand le titre a plusieurs versions CHEZ SOI -> (genre, ident, r) ; sinon le fichier demandé."""
+    r = resoudre(genre, ident)
+    vi = sys.modules.get("versions_ici")
+    if vi and genre in ("movie", "ep"):
+        try:
+            c = vi.a_lire("movie" if genre == "movie" else "tv", r["tmdb"], r.get("s"), r.get("e"), h.profil_impose() == "enfants")
+            if c and c["n"] is not None:
+                g, i = ("mv", r["tmdb"] * 100 + c["n"]) if genre == "movie" else ("ev", ident * 100 + c["n"])
+                return g, i, resoudre(g, i)
+        except Exception as x:
+            log("versions_ici : %s" % type(x).__name__)
+    return genre, ident, r
 
 
 def _duree_info(f, t):
@@ -166,9 +202,14 @@ def _duree_info(f, t):
     return int(t.get("runtime") or 0) * 60
 
 
+def _enfants(h):
+    fe = sys.modules.get("filtre_enfants")      # pwa-verif-20261226 : cookie, identifiant, en-tête X-Profil ou ?profil=
+    return fe.actif(h) if fe else h.profil_impose() == "enfants"
+
+
 def verifie_profil(h, r):
     """Profil Enfants imposé (cookie) : seulement les titres autorisés pour ce profil, comme la fiche."""
-    if h.profil_impose() == "enfants":
+    if _enfants(h):
         o = sys.modules["options"]
         if not r.get("tmdb") or not o.ok_enfants_complet("movie" if r["genre"] in ("movie", "mv") else "tv", r["tmdb"]):
             raise Refus("Profil Enfants : titre réservé au profil Parent.")
@@ -190,7 +231,7 @@ def lire_jeton(t):
         if not hmac.compare_digest(s.encode(), signer(p).encode()):
             raise ValueError
         d = json.loads(base64.urlsafe_b64decode(p + "=" * (-len(p) % 4)))
-        if d["g"] not in ("movie", "ep", "mv") or not isinstance(d["i"], int) or d["x"] < time.time():
+        if d["g"] not in ("movie", "ep", "mv", "ev") or not isinstance(d["i"], int) or d["x"] < time.time():
             raise ValueError
         return d["g"], d["i"]
     except (ValueError, KeyError, TypeError, AttributeError):
@@ -298,7 +339,8 @@ def estimation(r, s):
 
 # ---------------------------------------------------------------- vues
 def info(h, genre, ident):
-    r = resoudre(genre, ident)
+    voulu = (genre, ident)
+    genre, ident, r = resoudre_choisi(h, genre, ident)
     verifie_profil(h, r)
     chemin_sur(r["chemin"])           # refus immédiat si hors liste blanche
     s = sonde(r)
@@ -313,7 +355,7 @@ def info(h, genre, ident):
            "file": len([e for e in travaux() if e.get("etat") in ("attente", "en_cours")]),
            "quota_plein": utilise() + est > QUOTA,
            "conv_min": max(1, round(((s or {}).get("duree_s") or r["duree_s"]) / 4 / 60))}   # mesuré le 22/12 : ~4 fois le temps réel (1080p, CPU, 8 cœurs)
-    return {"ok": True, "genre": genre, "id": ident, "titre": r["titre"], "nom": r["nom"], "duree_txt": duree_txt((s or {}).get("duree_s") or r["duree_s"]),
+    return {"ok": True, "genre": voulu[0], "id": voulu[1], "titre": r["titre"], "nom": r["nom"], "duree_txt": duree_txt((s or {}).get("duree_s") or r["duree_s"]),
             "ici": ici, "original": {"taille": r["taille"], "taille_txt": taille_txt(r["taille"]), "ext": ext.lstrip("."),
                                      "debit_mbps": sys.modules["vlc"].debit_fichier(r, s),   # pwa-vlc-20261222 : poids et débit sur la ligne VLC
                                      "lien": "/w/mobile/f/%s/%s" % (jeton(genre, ident), sys.modules["vlc"].nom_url(r["nom"] + ext))},   # pwa-vlc-20261222 : nom ASCII (double décodage, apostrophes, « & »)
@@ -348,6 +390,7 @@ def servir(h, reel, nom_fichier, attachment, mime):
     if not _SEM.acquire(timeout=10):   # pwa-vlc-20261222 : 3 -> 10 s
         sys.modules["vlc"].occupe(h, nom_fichier)
         return h.envoyer(503, {"erreur": "trop de lectures simultanées"})
+    envoi = None
     try:
         try:
             h.connection.settimeout(600)   # pwa-vlc-20261222 : VLC en pause n'avale plus rien ; avant, 30 s puis coupure (essai : pause de 50 s = connexion perdue)
@@ -386,6 +429,7 @@ def servir(h, reel, nom_fichier, attachment, mime):
         h.end_headers()
         if h.command == "HEAD":
             return
+        envoi = sys.modules["vlc"].envoi_debut(h, nom_fichier)   # pwa-verif-20261226 : envoi direct, coupé si la page redémarre pendant ce temps
         with open(reel, "rb") as f:
             f.seek(debut)
             reste = fin - debut + 1
@@ -399,6 +443,8 @@ def servir(h, reel, nom_fichier, attachment, mime):
         pass
     finally:
         _SEM.release()
+        if envoi:
+            sys.modules["vlc"].envoi_fin(envoi)
 
 
 # pwa-flux-20261223:debut — « sers ce fichier » à media-porte (en-têtes signés, valables 2 min ; aucun octet envoyé ici)
@@ -520,7 +566,7 @@ def saison_info(h, ids):
     eps, total_orig, total_est = [], 0, 0
     for i in ids:
         try:
-            r = resoudre("ep", i)
+            g, i2, r = resoudre_choisi(h, "ep", i)
             verifie_profil(h, r)
             chemin_sur(r["chemin"])
         except Refus as e:
@@ -533,7 +579,7 @@ def saison_info(h, ids):
         ext = os.path.splitext(r["chemin"])[1].lower()   # pwa-flux-20261223 : l'ORIGINAL d'abord (lien du fichier, nom, format) ; version allégée seulement en second choix
         eps.append({"id": i, "ok": True, "taille_est": est, "taille_txt": taille_txt(r["taille"]), "travail": vue_travail(tr) if tr else None,
                     "taille": r["taille"], "ext": ext.lstrip("."), "nom": r["nom"],
-                    "lien": "/w/mobile/f/%s/%s" % (jeton("ep", i), sys.modules["vlc"].nom_url(r["nom"] + ext))})
+                    "lien": "/w/mobile/f/%s/%s" % (jeton(g, i2), sys.modules["vlc"].nom_url(r["nom"] + ext))})
     ok = [e for e in eps if e.get("ok")]
     return {"ok": True, "episodes": eps, "nb": len(ok), "original_txt": taille_txt(total_orig), "mobile_est_txt": "~" + taille_txt(total_est),
             "prets": sum(1 for e in ok if (e["travail"] or {}).get("etat") == "pret"),
@@ -594,7 +640,7 @@ def route(h, meth, chemin):
                 h.envoyer(200, saison_info(h, ids_saison(q.get("ids", ""))))
                 return True
             if chemin == "/w/mobile/info":
-                genre = {"movie": "movie", "ep": "ep", "mv": "mv"}.get(q.get("type"))   # lot E : « mv » = version gardée (info et fichier original seulement)
+                genre = {"movie": "movie", "ep": "ep", "mv": "mv", "ev": "ev"}.get(q.get("type"))   # lot E : « mv » = version gardée (info et fichier original seulement)
                 if not genre:
                     raise Refus("type inconnu")
                 h.envoyer(200, info(h, genre, entier(q.get("id"))))
@@ -657,7 +703,7 @@ def route(h, meth, chemin):
         elif chemin == "/w/mobile/hls/arret":
             h.envoyer(200, arreter_hls(c.get("flux")))   # pwa-flux-20261223 : n'arrête QUE le flux de cette page (avant : le flux en cours, quel qu'il soit)
         elif chemin in ("/w/mobile/annuler", "/w/mobile/supprimer"):
-            if h.profil_impose() == "enfants":
+            if _enfants(h):
                 raise Refus("Profil Enfants : action réservée au profil Parent.")
             ok = marquer(str(c.get("travail") or ""), "annule" if chemin.endswith("annuler") else "supprimer")
             h.envoyer(200, {"ok": ok, "message": "Fait." if ok else "Introuvable."})

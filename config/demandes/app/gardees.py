@@ -7,20 +7,27 @@ import os
 import re
 
 SOURCE = os.environ.get("VERSIONS_GARDEES", "/data/qualite/versions-gardees.json")
+RATTACHEES = os.environ.get("VERSIONS_RATTACHEES") or os.path.join(os.path.dirname(SOURCE), "versions-rattachees.json")   # lot « Mes disques » (26/12)
 RACINE = "/data/library/movies/"
 RX_ID = re.compile(r"^(\d{1,9})-[a-z0-9_-]{1,24}$")
-_CACHE = {"m": None, "d": {}}
+_CACHE, _CACHE_R = {"m": None, "d": {}}, {"m": None, "d": {}}
 
 
 def _lire():
+    """Versions gardées, plus les secondes copies reliées à leur film par la station (versions-rattacher.py : même forme, rang 50 et plus)."""
+    d, r = _source(SOURCE, _CACHE, RACINE), _source(RATTACHEES, _CACHE_R, (RACINE, "/data/trident/films/"), 50)
+    return {t: d.get(t, []) + [x for x in r.get(t, []) if x["fichier"] not in {y["fichier"] for y in d.get(t, [])}] for t in {**d, **r}} if r else d
+
+
+def _source(source, cache, racines, rang=0):
     try:
-        m = os.stat(SOURCE).st_mtime
+        m = os.stat(source).st_mtime
     except OSError:
         return {}
-    if _CACHE["m"] == m:
-        return _CACHE["d"]
+    if cache["m"] == m:
+        return cache["d"]
     try:
-        with open(SOURCE, encoding="utf-8") as f:
+        with open(source, encoding="utf-8") as f:
             d = json.load(f)
     except (OSError, ValueError):
         return {}
@@ -33,12 +40,13 @@ def _lire():
             if not isinstance(x, dict) or not RX_ID.match(str(x.get("id") or "")) or str(x["id"]).split("-")[0] != str(tm):
                 continue
             f = str(x.get("fichier") or "")
-            if not f.startswith(RACINE) or ".." in f.split("/") or os.path.normpath(f) != f or "\x00" in f:
+            if not f.startswith(racines) or ".." in f.split("/") or os.path.normpath(f) != f or "\x00" in f:
                 continue
-            bons.append(dict(x, n=i))
+            if rang + i < 100:                                       # deux chiffres au plus dans les jetons du téléphone
+                bons.append(dict(x, n=rang + i))
         if bons:
             out[int(tm)] = bons
-    _CACHE.update(m=m, d=out)
+    cache.update(m=m, d=out)
     return out
 
 

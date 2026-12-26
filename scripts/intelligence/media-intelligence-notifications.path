@@ -1,9 +1,12 @@
 [Unit]
-Description=Centre de notifications : recalcul dès qu'une décision « lu » ou une préférence est écrite par la page
+Description=Centre de notifications : recalcul dès qu'une décision « lu » ou une préférence est écrite par la page, ou que « À voir ensemble » change
 
 [Path]
 PathChanged=/srv/media-stack/config/demandes/data/intelligence/notifications/decisions
 PathChanged=/srv/media-stack/config/demandes/data/intelligence/notifications/preferences
+# lot ensemble2 (26/12) : ensemble.json réécrit par le calcul des fonctions (lui-même relancé par media-fonctions-ensemble.path dès qu'une
+# décision « À voir ensemble » arrive) : la proposition apparaît, ou disparaît après la réponse, en quelques secondes.
+PathChanged=/srv/media-stack/config/demandes/data/fonctions/ensemble.json
 Unit=media-intelligence-notifications.service
 
 [Install]

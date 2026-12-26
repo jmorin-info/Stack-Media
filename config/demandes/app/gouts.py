@@ -467,6 +467,26 @@ def est_anime(f):
 
 
 # ---------------------------------------------------------------- profils
+def vus_communs(profil="parent"):
+    """{"movie:<tmdb>" | "tv:<tmdb>"} vraiment vus par ce profil (data/fonctions/vus/<profil>.json, calcul de la station) ; None si le fichier manque."""
+    try:
+        with open(os.path.join(os.path.dirname(DB), "fonctions", "vus", "%s.json" % profil), encoding="utf-8") as f:
+            d = json.load(f)
+        return {"movie:%s" % x.get("tmdb") for x in d["films"]} | {"tv:%s" % x.get("tmdb") for x in d["series"] if x.get("vus")}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def verbe(s, vus):
+    """Ce qu'on peut dire d'un titre non noté (pwa-verif-20261226) : « regardé » seulement s'il est vu ; None : rien de vrai à dire."""
+    r = s.get("raison") or ""
+    if s.get("cle") in vus if vus is not None else re.match(r"vu\b|\d+ épisode\(s\) vu", r):
+        return "regardé"
+    if "commencé" in r:
+        return "commencé"
+    return "mis dans ta liste" if s.get("favori") else "demandé" if "demandé" in r else None
+
+
 def construire_profils(R):
     sig, vus, poss, gbib, kodi_ok = historique()
     for d in demandes_pool():
@@ -507,7 +527,7 @@ def construire_profils(R):
                 continue
             deja.add(cle)
             graines.append({"cle": cle, "type": gt, "tmdb": tm, "titre": f.get("titre"), "poids": 1.0, "poids_final": 1.0, "date": None, "raison": "noté", "fiche": f})
-    profils = {}
+    profils, vus_c = {}, vus_communs()
     COEF_NOTE = {3: 0.8, 4: 1.4, 5: 2.0}
     for p in PROFILS:
         P = {"genres": {}, "personnes": {}, "sagas": {}, "mots": {}, "anime": 0.0, "graines": [], "masse": 0.0,
@@ -536,8 +556,8 @@ def construire_profils(R):
                 for n in f.get("pays") or []:
                     rj["pays"][n] = rj["pays"].get(n, 0) + pj
                 continue
-            if not etoiles and s.get("raison") == "demandé":
-                P["verbes"].setdefault(f.get("titre"), "demandé")   # pwa-suite-20261224 (cohérence, constat 4) : demandé n'est pas « regardé »
+            if not etoiles and verbe(s, vus_c):
+                P["verbes"].setdefault(f.get("titre"), verbe(s, vus_c))   # pwa-suite-20261224 (cohérence, constat 4) : demandé ou mis dans la liste n'est pas « regardé »
             if etoiles:
                 w = max(w, 0.8) * COEF_NOTE.get(etoiles, 1.0)
                 P["verbes"][f.get("titre")] = "adoré" if etoiles == 5 else "aimé" if etoiles == 4 else "regardé"
@@ -613,9 +633,10 @@ def affinite(P, f, liens):
         if aimes:      # notes-20261222 : « Parce que tu as adoré Arrival » passe avant « regardé »
             raisons.append("Parce que tu as %s « %s »" % (verbes[aimes[0]], aimes[0]))
         else:   # pwa-suite-20261224 : la raison n'est écrite que si elle est vraie (vu = vu ; seulement demandé = « demandé »)
-            v0 = verbes.get(meilleurs[0][0]) or "regardé"
-            memes = [t for t, _ in meilleurs if (verbes.get(t) or "regardé") == v0]
-            raisons.append("Parce que tu as %s %s" % (v0, " et ".join("« %s »" % t for t in memes)))
+            v0 = next((verbes[t] for t, _ in meilleurs if verbes.get(t)), None)
+            memes = [t for t, _ in meilleurs if verbes.get(t) == v0]
+            if v0:
+                raisons.append("Parce que tu as %s %s" % (v0, " et ".join("« %s »" % t for t in memes)))
     p_sc, qui = 0.0, []
     for n in (f.get("realisateurs") or []):
         if n in P["personnes"]:

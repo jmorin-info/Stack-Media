@@ -475,6 +475,8 @@ def calendrier():
     except Exception as e:
         note("Cohérence", "Calendrier des minuteries", False, "vérification impossible (%s)" % type(e).__name__, grave=False)
         return
+    r = d.get("retards") or []         # automatismes-20261226 : une minuterie arrêtée ou bloquée ne produit aucun échec, donc aucune alerte
+    note("Cohérence", "Minuteries en retard", not r, "; ".join(r[:4]) if r else "aucune")
     n = d.get("nouvelles") or []
     note("Cohérence", "Calendrier des minuteries", not n, ("%d collision(s) nouvelle(s) : %s ; voir plan/CALENDRIER-AUTOMATISMES-20261223.md" % (len(n), "; ".join(n[:3])))
          if n else "%d collision(s) connue(s), aucune nouvelle (référence du %s)" % (d.get("total", 0), d.get("reference") or "—"), grave=False)

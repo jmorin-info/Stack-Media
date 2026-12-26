@@ -99,6 +99,8 @@ def ajouter(genre, tmdb, portee, action, saison=None, episode=None, titre="", re
         finally:
             c.close()
     _MEMO.clear()
+    if mod("series_tele"):
+        mod("series_tele").oublier()
     signaler()
     return i
 
@@ -301,6 +303,11 @@ def etat(genre, tmdb):
     fin = recentes(genre, tmdb)
     out = {"ok": True, "type": genre, "tmdb": tmdb, "kodi": True, "connu": False, "attente": [_resume_action(a) for a in att],
            "terminees": [_resume_action(a) for a in fin], "menage": phrase_menage(genre, tmdb)}
+    L = mod("series_tele")
+    if genre == "tv" and L and L.est(tmdb):   # lot Télé (26/12) : série sans TMDb ; télé éteinte : dernier état relevé
+        eps, vif = L.episodes(tmdb)
+        out.update(kodi=vif, connu=bool(eps), menage="Rien n'est supprimé : cette série n'est jamais proposée à la suppression.")
+        return _etat_serie(out, eps, att) if eps else dict(out, message="Cette série n'est plus dans la bibliothèque de la télé : rien à marquer.")
     try:
         ids = _ids(genre)
     except Exception as e:
@@ -328,6 +335,10 @@ def etat(genre, tmdb):
         out.update(kodi=False, message="La télé ne répond pas : l'état vu s'affichera à son retour.")
         log("lecture Kodi (détail) : %s" % type(e).__name__)
         return out
+    return _etat_serie(out, eps, att)
+
+
+def _etat_serie(out, eps, att):
     par = {}
     for e in eps:
         s = int(e.get("season") or 0)

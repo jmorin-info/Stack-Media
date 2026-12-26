@@ -276,14 +276,18 @@ def stats(qui=None):
     ht = max(ht, round(sum(s["heures"] for s in semaines)))
     ec = [{"titre": s["titre"], "tmdb": int(s["tmdb"]) if s["tmdb"].isdigit() else 0, "vus": s["vus"], "total": s["total"], "reste": s["total"] - s["vus"],
            "der": court(jour(s["der"])) if jour(s["der"]) else ""} for s in enc[:12]]
+    fm = em = 0
     if V:                                     # contrat « vus » : la donnée commune fait foi pour les totaux et les séries en cours
         T = V["totaux"]
         fv, evv, ht = T["films_vus"], T["episodes_vus"], round((T.get("temps_s") or 0) / 3600)
+        if source == "journal" and hasattr(rt, "separer"):      # « marqués » : geste ou note, sans séance (même règle que la rétrospective)
+            mq = rt.separer(evs)[1]
+            fm, em = (sum(1 for e in evs if e["type"] == t and mq(e)) for t in ("movie", "episode"))
         L = sorted((s for s in V["series"].values() if not s.get("finie") and s.get("presents")), key=lambda s: -(s.get("quand") or 0))
         ec = [{"titre": s.get("titre") or "", "tmdb": s.get("tmdb") or 0, "vus": s.get("vus_presents") or 0, "total": s["presents"], "reste": s["presents"] - (s.get("vus_presents") or 0),
                "der": court(datetime.date.fromtimestamp(s["quand"])) if s.get("quand") else "", "suite": (s.get("prochain") or {}).get("libelle") or ""} for s in L[:12]]
     return {"pret": True, "maj": V["maj"] if V else r["maj"], "heures_total": ht, "films_vus": fv,
-            "episodes_vus": evv, "semaines": semaines,
+            "episodes_vus": evv, "films_marques": fm, "episodes_marques": em, "semaines": semaines,
             "heures_12s": round(sum(s["heures"] for s in semaines), 1), "source_semaines": source,
             "genres": [{"nom": g, "pct": round(100 * n / tg)} for g, n in sorted(genres.items(), key=lambda kv: -kv[1])[:8]],
             "parts": {k: (round(100 * v / n90) if n90 else 0) for k, v in parts.items()}, "n90": n90,
@@ -517,8 +521,8 @@ def bilan(profil):
         return {"absent": True}
     fy = sys.modules.get("foyer")
     qui = fy.donnees(profil) if fy else "parent"
-    if fy and qui != profil and fy.connu(profil) and not fy.enfant(profil):
-        qui = profil                          # ?profil=camille sans en-tête : son bilan, pas celui de Parent
+    if fy and not fy.qui() and qui != profil and fy.connu(profil) and not fy.enfant(profil):
+        qui = profil                          # ?profil=camille SANS en-tête seulement : la page envoie ?profil=parent pour tout adulte, l'en-tête X-Profil fait foi
     def f():
         pause, arretees = series_pause()
         return {"stats": stats(qui), "pause": pause, "arretees": arretees, "sante": sante(), "maj": int(time.time())}

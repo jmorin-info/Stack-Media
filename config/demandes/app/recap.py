@@ -129,7 +129,7 @@ def donnees(profil, cle, vue_foyer):
         x["ba"] = ba_url(x.get("tmdb"))
     d["top_films"] = (d.get("films") or [])[:5]
     d["top_series"] = (d.get("series") or [])[:5]
-    d["serie_annee"] = d["top_series"][0] if d["top_series"] else None
+    d["serie_annee"] = {k: v for k, v in d["top_series"][0].items() if k != "type"} if d["top_series"] else None   # montrée en grand : sans « type », l'affiche d'origine reste
     # mois le plus cinéphile (récap d'une année) : d'après les périodes du même profil
     if d.get("type") == "annee":
         mois = [p for p in d.get("periodes") or [] if len(p.get("cle", "")) == 7 and p["cle"].startswith(d["periode"])]

@@ -5,7 +5,8 @@ Lecture seule, aucune requête vers un indexeur, la box ou la TV :
   - /data/qualite/series-releve.json (écrit par la station : une ligne par épisode, agrégat par saison, repères) ;
   - la liste des séries de Sonarr déjà en mémoire (dispo.titres_arr) pour passer du TMDb à la série du relevé ;
   - le journal de visionnage de la station (retro.evenements) pour l'épisode suivant quand la box ne le dit pas (pause, autre profil).
-Route : GET /w/serie/saisons?tmdb=N -> {ok, titre, saisons[], total{saisons, presents, diffuses}, suivant, releve}.
+Routes : GET /w/serie/saisons?tmdb=N -> {ok, titre, saisons[], total{saisons, presents, diffuses}, suivant, releve} ;
+  GET /w/serie/episodes?tmdb=N&saison=S -> {ok, tmdb, saison, episodes{"<e>": {ft[[terme, valeur, précision]], langues_connues}}, releve} (présents seulement).
 Repères (un seul, en mots) : « Absente », « Incomplète », « En cours », « Mélangée », « En dessous du reste ». Saison 0 (spéciaux) ignorée."""
 import json, os, re, sys, threading, time
 
@@ -37,7 +38,7 @@ def releve():
     try:
         with open(RELEVE, encoding="utf-8") as f:
             d = json.load(f)
-        if not isinstance(d.get("series"), dict):
+        if not isinstance(d, dict) or not isinstance(d.get("series"), dict):
             d = None
     except (OSError, ValueError):
         d = None
@@ -53,8 +54,8 @@ def image_txt(x):
     if not s:
         return "", ""
     m = re.match(r"(\d{3,4})p", s)
-    h = int(m.group(1)) if m else 0
-    res = "4K" if h >= 2000 else "1080p" if h >= 1000 else "720p" if h >= 700 else "SD" if h else ""
+    h = int(m.group(1)) if m else 0   # 4K dès 1200 lignes : une image 4K large, sans ses bandes noires, fait 1608 à 1920 lignes (une 1080p n'en a jamais plus de 1088)
+    res = "4K" if h >= 1200 else "1080p" if h >= 1000 else "720p" if h >= 700 else "SD" if h else ""
     if "Dolby Vision" in s:
         res += " · Dolby Vision"
     elif "HDR" in s:
@@ -229,8 +230,41 @@ def suivant(S, vus):
     return {"s": t[0], "e": t[1], "entame": False, "pret": t[2] in "HB", "a_venir": t[2] == "A"}
 
 
+# ---------------------------------------------------------------- un épisode [pur]
+def _maj(t):
+    return t[:1].upper() + t[1:]
+
+
+def fiche_episode(e):
+    """Ligne du relevé -> {ft, langues_connues} pour le détail d'un épisode présent ; None sinon (absent, à venir, ligne illisible)."""
+    if not isinstance(e, dict) or e.get("etat") not in ("au_niveau", "dessous"):
+        return None
+    codes = lambda k: [x for x in e[k] if isinstance(x, str) and x] if isinstance(e.get(k), list) else []
+    img, src = image_txt(e.get("image"))
+    ft = [["Image", img or "Qualité inconnue", " · ".join(x for x in (_maj(src), "En dessous du reste de la saison" if e["etat"] == "dessous" else "",
+                                                                 "D'après le nom du fichier" if img and e.get("image_mesuree") is False else "") if x)]]
+    son = son_txt(e.get("son"))
+    if son:
+        ft.append(["Son", _maj(son), ""])
+    lg, ent = codes("langues"), codes("langues_entendues")
+    vo = list(dict.fromkeys(LANGUES.get(x, x) for x in lg or ent if x not in ("fre", "fra")))
+    ft.append(["Langues", _maj(langues_txt(lg or ent)), " · ".join(x for x in (
+        "Aussi : " + ", ".join(vo[2:]) if len(vo) > 2 else "",
+        "Vérifié à l'écoute : " + ", ".join(dict.fromkeys(LANGUES.get(x, x) for x in ent)) if ent else "") if x)])
+    fr, ext = e.get("st_fr"), e.get("st_fr_externe")
+    if isinstance(fr, bool) or ext is True:
+        ft.append(["Sous-titres", "Français" if fr or ext else "Pas de sous-titres français", "Dans un fichier à part" if ext is True else "Dans le fichier" if fr else ""])
+    t = e.get("taille_go")
+    if isinstance(t, (int, float)) and not isinstance(t, bool) and t > 0:
+        ft.append(["Taille", go_txt(t), ""])
+    return {"ft": ft, "langues_connues": bool(lg or ent)}
+
+
 # ---------------------------------------------------------------- lecture
 def _serie_du_releve(tmdb):
+    L = sys.modules.get("series_tele")
+    if L and L.est(tmdb):   # lot Télé (26/12) : série sans TMDb, relevé de la télé
+        return L.pour_serie(tmdb)
     r = releve()
     if not r:
         return None, None
@@ -282,8 +316,17 @@ def vue(tmdb, profil="parent"):
             "releve": str(r.get("genere") or "")[:16].replace("T", " ")}
 
 
+def vue_episodes(tmdb, n):
+    s, r = _serie_du_releve(tmdb)
+    sa = next((x for x in (s or {}).get("saisons") or [] if isinstance(x, dict) and x.get("saison") == n), None)
+    if not sa:
+        return {"ok": False, "message": "Qualité par épisode pas encore relevée pour cette saison." if r else "Relevé par épisode indisponible."}
+    f = {str(e["e"]): fiche_episode(e) for e in sa.get("episodes") or [] if isinstance(e, dict) and isinstance(e.get("e"), int)}
+    return {"ok": True, "tmdb": tmdb, "saison": n, "episodes": {k: v for k, v in f.items() if v}, "releve": str(r.get("genere") or "")[:16].replace("T", " ")}
+
+
 def route(h, meth, chemin):
-    if chemin != "/w/serie/saisons" or meth != "GET":
+    if chemin not in ("/w/serie/saisons", "/w/serie/episodes") or meth != "GET":
         return False
     if not h.exiger_web():
         return True
@@ -291,6 +334,15 @@ def route(h, meth, chemin):
     q = dict(u.parse_qsl(u.urlsplit(h.path).query))
     if not str(q.get("tmdb", "")).isdigit():
         h.envoyer(400, {"ok": False, "message": "tmdb=<identifiant>"})
+        return True
+    if chemin == "/w/serie/episodes":
+        if not re.fullmatch(r"\d{1,4}", str(q.get("saison", ""))):
+            h.envoyer(400, {"ok": False, "message": "saison=<numéro>"})
+            return True
+        try:
+            h.envoyer(200, vue_episodes(int(q["tmdb"]), int(q["saison"])))
+        except Exception as e:
+            h.envoyer(200, {"ok": False, "message": "Épisodes illisibles pour l'instant (%s)." % type(e).__name__})
         return True
     f_ = sys.modules.get("foyer")
     profil = (f_.qui() if f_ else None) or "parent"

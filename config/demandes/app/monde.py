@@ -184,6 +184,11 @@ def vue_nouveautes():
     return {"ok": True, "elements": l}
 
 
+def _enfants(h):
+    fe = sys.modules.get("filtre_enfants")      # pwa-verif-20261226 : cookie, identifiant, en-tête X-Profil ou ?profil=
+    return fe.actif(h) if fe else h.profil_impose() == "enfants"
+
+
 def route(h, meth, chemin):
     if chemin != "/w/vient-de-sortir":
         return False
@@ -192,7 +197,7 @@ def route(h, meth, chemin):
     if meth != "GET":
         h.envoyer(405, {"erreur": "méthode"})
         return True
-    if h.profil_impose() == "enfants":
+    if _enfants(h):
         h.envoyer(200, {"ok": True, "elements": []})
         return True
     h.envoyer(200, vue_nouveautes())

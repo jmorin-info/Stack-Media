@@ -86,9 +86,7 @@ html[data-theme="clair"] .md-mono{background:hsl(var(--h,30) 25% 86%)}
 .md-mos{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;border-radius:var(--r,12px);overflow:hidden;background:var(--s2)}
 .md-mos .md-aff{border-radius:0}
 /* Demandes */
-#vue-demandes .dm-vide{color:var(--t2);padding:16px 0}
-#vue-demandes #s-encours.masque{display:block!important}#vue-demandes #s-encours.masque #l-encours{display:none}
-#vue-demandes #s-encours:not(.masque)~.dm-vide{display:none}
+/* groupes, cartes et état vide de la vue Demandes : demandes.js */
 #s-dm-rappel{margin:32px 0 0}
 #s-dm-rappel button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 16px;border:0;border-radius:var(--r,12px);background:var(--s1);color:var(--t1);font:inherit;text-align:left;cursor:pointer}
 #s-dm-rappel button .ic{width:22px;height:22px;color:var(--t2);flex:none}
@@ -149,10 +147,10 @@ vM.innerHTML=`<section id="md-coll" hidden><div class="rayon-t"><h2>Collections<
 <ul id="md-grille"></ul><div id="md-fin" aria-hidden="true"></div>
 <button type="button" class="bt petit" id="md-plus" hidden>Afficher plus</button></section>`;
 const vD=document.createElement("div");vD.className="vue";vD.id="vue-demandes";vD.hidden=true;
-vD.innerHTML=`<section class="dm-tete"><h2>Demandes</h2><p class="sous">Ce que tu as demandé et qui n'est pas encore arrivé. Pour demander un titre : touche la loupe en haut.</p></section><p class="dm-vide">Rien en route pour l'instant.</p>`;
+vD.innerHTML=`<h2 class="md-sr">Demandes</h2>`;
 if(main){main.appendChild(vM);main.appendChild(vD)}
 /* « En cours » (les demandes en route) quitte l'accueil pour la vue Demandes ; rappel en bas de l'accueil */
-{const se=$("#s-encours");if(se)vD.insertBefore(se,vD.querySelector(".dm-vide"))}
+{const se=$("#s-encours");if(se)vD.insertBefore(se,null)}
 const vA=$("#vue-accueil");
 if(vA){const r=document.createElement("section");r.id="s-dm-rappel";r.setAttribute("aria-label","Demandes");
   r.innerHTML=`<button type="button" id="dm-rappel">${I("inbox")}<span><span id="dm-rappel-t">Tes demandes</span><small id="dm-rappel-s">Ce qui arrive bientôt chez toi</small></span>${I("chevron-right")}</button>`;
@@ -160,10 +158,12 @@ if(vA){const r=document.createElement("section");r.id="s-dm-rappel";r.setAttribu
 function rappel(){
   const p=$("#p-encours"),n=p&&!p.classList.contains("masque")?parseInt(p.textContent,10)||0:0;
   const t=$("#dm-rappel-t"),s=$("#dm-rappel-s");if(!t)return;
+  if(window.dmResume){const r=window.dmResume();t.textContent=r.t;s.textContent=r.s;return}   // demandes.js : « en route » ne compte que ce qui l'est
   t.textContent=n?(n===1?"1 demande en route":n+" demandes en route"):"Tes demandes";
   s.textContent=n?(n===1?"Touche pour voir où elle en est":"Touche pour voir où elles en sont"):"Rien en route pour l'instant";
 }
 {const p=$("#p-encours");if(p)new MutationObserver(rappel).observe(p,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["class"]});rappel()}
+window.dmRappel=rappel;
 
 const orig=window.montrerVue;
 window.montrerVue=function(v,depuisHash){
@@ -179,7 +179,7 @@ function aller(v){
   history.replaceState(null,"","#"+v);window.montrerVue(v);scrollTo({top:0});
 }
 med.addEventListener("click",e=>{e.preventDefault();aller("mediatheque")});
-$("#md-coll-tout").addEventListener("click",e=>{e.preventDefault();history.replaceState(null,"","#collections");window.montrerVue("collections");scrollTo({top:0})});
+$("#md-coll-tout").addEventListener("click",e=>{e.preventDefault();window.collecAller()});
 
 /* entrée « Demandes » en tête de « Plus » (après le rangement de design.js) */
 function entreePlus(){

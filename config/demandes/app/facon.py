@@ -52,12 +52,17 @@ def ecrire(profil, garder):
     return True
 
 
+def _enfants(h):
+    fe = sys.modules.get("filtre_enfants")      # pwa-verif-20261226 : cookie, identifiant, en-tête X-Profil ou ?profil=
+    return fe.actif(h) if fe else h.profil_impose() == "enfants"
+
+
 def route(h, meth, chemin):
     if chemin != "/w/facon":
         return False
     if not h.exiger_web():
         return True
-    if h.profil_impose() == "enfants":
+    if _enfants(h):
         h.envoyer(200, {"ok": False})
         return True
     f_ = mod("foyer")

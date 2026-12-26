@@ -12,7 +12,8 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const IC=(n,t)=>`<svg class="ic" width="${t||20}" height="${t||20}" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
 const enf=()=>{try{return typeof enfants==="function"?enfants():document.body.classList.contains("enfants")}catch(e){return false}};
 const ST=(k,v)=>{try{if(v===undefined)return localStorage.getItem("so-"+k);localStorage.setItem("so-"+k,v)}catch(e){return null}};
-let D=null,QUI=ST("qui")||"toi",VUE=ST("vue")||"agenda",GEN=new Set((ST("gen")||"film,serie").split(",").filter(Boolean)),MOIS=null,JOUR=null,charge=0,EVT=null;
+let D=null,QUI=ST("qui")||"toi",VUE=ST("vue")||"agenda",GEN=new Set((ST("gen")||"film,serie").split(",").filter(Boolean)),MOIS=null,JOUR=null,charge=0,EVT=null,IDS=[];
+const OUV=new Set();   /* séries dépliées dans l'agenda */
 if(!GEN.size)GEN=new Set(["film","serie"]);
 document.head.insertAdjacentHTML("beforeend",`<style id="so-style">
 #vue-calendrier.so-pret>section:not(#so-vue){display:none!important}
@@ -43,6 +44,11 @@ document.head.insertAdjacentHTML("beforeend",`<style id="so-style">
 .so-p.ok{color:var(--ok)}html[data-theme="clair"] .so-p.ok{color:#145C33}
 .so-e .pt{font-size:12px;color:var(--t2)}
 .so-l>.ic{color:var(--t3)}
+.so-s.so-num{white-space:normal}
+.so-plus{display:flex;align-items:center;justify-content:flex-start;gap:6px;width:100%;min-height:44px;padding:0 10px 4px 120px;border:0;border-radius:0;background:var(--s1);color:var(--t2);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+.so-plus .ic{flex:none;transition:transform .2s ease}.so-plus[aria-expanded="true"] .ic{transform:rotate(180deg)}
+.so-plus:focus-visible{outline:2px solid var(--laiton);outline-offset:-2px}
+.so-liste .so-suite{border-radius:0;margin-top:1px}.so-liste .so-suite[hidden]{display:none}
 .so-mois-t{display:flex;align-items:center;gap:4px;margin-top:16px}.so-mois-t h3{flex:1;margin:0;font-size:20px;font-weight:600;text-transform:capitalize;text-align:center}
 .so-ib{min-width:44px;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--t1);display:inline-grid;place-items:center}
 .so-grille{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:8px}
@@ -85,7 +91,7 @@ dialog#so-f .so-act .ic{color:var(--t2)}
 dialog#so-f .so-detail{margin:0 0 8px;font-size:14px;color:var(--t2)}
 @media(min-width:900px){#so-vue{padding:0 0 32px}.so-outils{margin:0;padding:8px 0}.so-outils .sep{display:none}
   .so-mise{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:0 48px;align-items:start}.so-mise .so-cal{position:sticky;top:72px}.so-agenda{max-width:720px}}
-@media(prefers-reduced-motion:reduce){.so-l{transition:none}}
+@media(prefers-reduced-motion:reduce){.so-l,.so-plus .ic{transition:none}}
 </style>`);
 const jourD=s=>{const [a,m,j]=String(s).split("-").map(Number);return new Date(a,m-1,j)};
 const auj=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
@@ -102,28 +108,58 @@ function nouveauH(){
     ${M.length?`<details class="so-mt"><summary>${IC("circle-arrow-up",18)}${M.length===1?"1 titre amélioré cette semaine":M.length+" titres améliorés cette semaine"}</summary><ul>${M.map((x,i)=>`<li><button type="button" data-so-nv="m:${i}">${esc(x.phrase||x.titre)}</button></li>`).join("")}</ul></details>`:""}</section>`;
 }
 const genreOk=t=>GEN.has(t.genre==="tv"?"serie":"film");
+/* épisodes : l'état et les numéros sont ceux de l'ÉPISODE (sorties_cal.episode), jamais ceux de la série entière */
+const epi=i=>{const e=D.evenements[i];return e&&+e.e?e:null};
+function numeros(ids){
+  const S=new Map();ids.map(epi).filter(Boolean).forEach(e=>{const x=S.get(e.s)||{n:new Set(),fin:false};x.n.add(+e.e);x.fin=x.fin||e.fin===true;S.set(e.s,x)});
+  return [...S].map(([s,x])=>{const n=[...x.n].sort((a,b)=>a-b),d=n[n.length-1],suivis=n.length>2&&d-n[0]===n.length-1;
+    return `Saison ${s} · `+(n.length===1?"Épisode "+n[0]:"Épisodes "+(suivis?n[0]+" à "+d:n.slice(0,-1).join(", ")+" et "+d))+(x.fin?", fin de saison":"")}).join(" · ");
+}
+const nbEp=ids=>new Set(ids.map(epi).filter(Boolean).map(e=>e.s+":"+e.e)).size;
+function etatDe(ids){
+  const E=ids.map(epi).filter(Boolean);if(!E.length)return D.titres[D.evenements[ids[0]].cle];
+  const ici=new Set(E.filter(e=>e.etat&&e.etat.code==="chez_toi").map(e=>e.s+":"+e.e)).size,n=nbEp(ids);
+  return ici&&ici<n?{etat:{code:"",libelle:`${ici} sur ${n} chez toi`}}:E[0];
+}
 /* état en mots : celui de la station ; une sortie « chez toi » porte la coche */
 function etat(t){const e=t.etat||{};if(!e.libelle)return "";return `<span class="so-p${e.code==="chez_toi"?" ok":""}">${e.code==="chez_toi"?IC("check",14):""}${esc(e.libelle||"")}</span>`}
 /* dates (ia-autour-20261225) : « Repoussé au … » en pastille, date estimée dite clairement ; champs absents ou d'un autre type : rien */
 const repTxt=t=>t&&t.repousse&&typeof t.repousse.libelle==="string"&&t.repousse.libelle?t.repousse.libelle:"";
 function repousse(t){const l=repTxt(t);return l?`<span class="so-p">${IC("calendar-days",14)}${esc(l)}</span>`:""}
-function ligne(id){
-  const e=D.evenements[id],t=D.titres[e.cle];if(!t)return "";const d=jourD(e.date),a=memeJ(d,auj());
+function ligne(id,ids){   /* ids : les épisodes d'une même série sortis le même jour (agenda) ; la vue Mois donne un événement à la fois */
+  const g=Array.isArray(ids)&&epi(id)?ids:null,e=D.evenements[id],t=D.titres[e.cle];if(!t)return "";const d=jourD(e.date),a=memeJ(d,auj());
   const sous=(t.genre==="tv"?"Série":"Film")+(e.libelle?" · "+e.libelle:"")+(e.estime===true?" · date estimée":"")+((d-auj())/864e5>40?" · "+d.toLocaleDateString("fr-FR",{month:"long",year:"numeric"}):"");
-  return `<li><button type="button" class="so-l" data-so-ev="${esc(id)}" aria-haspopup="dialog">
+  return `<li><button type="button" class="so-l" data-so-ev="${esc(id)}"${g?` data-so-ids="${esc(g.join(","))}"`:""} aria-haspopup="dialog">
     <span class="so-j${a?" auj":""}">${a?"auj.":d.toLocaleDateString("fr-FR",{weekday:"short"})}<b>${d.getDate()}</b></span>
     ${t.affiche?`<img class="so-aff" src="${esc(t.affiche)}" alt="" loading="lazy" decoding="async" width="40" height="60">`:`<span class="so-aff so-deg" style="--h:${teinte(t.titre)}" aria-hidden="true">${esc(iniT(t.titre))}</span>`}
-    <span class="so-c"><span class="so-t">${esc(t.titre)}</span><span class="so-s">${esc(sous)}</span>
-      <span class="so-e">${etat(t)}${repousse(t)}${t.raison?`<span class="pt">${esc(t.raison)}</span>`:""}</span></span>${IC("chevron-right")}</button></li>`;
+    <span class="so-c"><span class="so-t">${esc(t.titre)}</span><span class="so-s${g?" so-num":""}">${esc(g?numeros(g):sous)}</span>
+      <span class="so-e">${etat(etatDe(g||[id]))}${repousse(t)}${t.raison?`<span class="pt">${esc(t.raison)}</span>`:""}</span></span>${IC("chevron-right")}</button>`;
+}
+const seule=id=>ligne(id)+"</li>";
+/* agenda : une ligne par série, au premier jour où elle sort ; le reste derrière « et 7 autres jusqu'au… » */
+function grouper(S){
+  const vues=new Map();
+  return S.map(s=>{const l=[];s.jours.forEach(j=>{const jour=new Map();j.ev.forEach(i=>{
+    const e=epi(i);if(!e){l.push({ids:[i],suite:[]});return}
+    if(jour.has(e.cle)){jour.get(e.cle).push(i);return}
+    const ids=[i];jour.set(e.cle,ids);const v=vues.get(e.cle);
+    if(v)v.suite.push(ids);else{const x={ids,suite:[]};vues.set(e.cle,x);l.push(x)}})});
+    return {id:s.id,libelle:s.libelle,lignes:l}}).filter(s=>s.lignes.length);
+}
+function serie(x,passe){
+  const h=ligne(x.ids[0],x.ids);if(!x.suite.length)return h+"</li>";
+  const n=nbEp(x.suite.flat()),e=D.evenements[x.suite[x.suite.length-1][0]],d=jourD(e.date),cle=(passe?"p-":"")+e.cle,ouv=OUV.has(cle);
+  const le=(d.getDate()===1?"1er":d.getDate())+" "+d.toLocaleDateString("fr-FR",{month:"long"})+(d.getFullYear()!==auj().getFullYear()&&Math.abs(d-auj())>2e10?" "+d.getFullYear():"");
+  return h+`<button type="button" class="so-plus" data-so-suite="${esc(cle)}" aria-expanded="${ouv}" aria-controls="so-s-${esc(cle)}"><span>et ${n} autre${n>1?"s":""} ${x.suite.length===1?"le":passe?"depuis le":"jusqu'au"} ${le}</span>${IC("chevron-down",18)}</button><ul class="so-liste so-suite" id="so-s-${esc(cle)}"${ouv?"":" hidden"}>${x.suite.map(ids=>ligne(ids[0],ids)+"</li>").join("")}</ul></li>`;
 }
 function sections(){
   const v=D.vues[QUI==="tout"?"tout":"pour_toi"]||{sections:[]};
   return v.sections.map(s=>({id:s.id,libelle:s.libelle,jours:s.jours.map(j=>({date:j.date,libelle:j.libelle,ev:j.evenements.filter(i=>{const e=D.evenements[i];return e&&D.titres[e.cle]&&genreOk(D.titres[e.cle])})})).filter(j=>j.ev.length)})).filter(s=>s.jours.length);
 }
 function agenda(S){
-  const fut=S.filter(s=>s.id!=="passe"),pas=S.find(s=>s.id==="passe");
-  let h=fut.map(s=>`<section class="so-sem" aria-label="${esc(s.libelle)}"><h3>${esc(s.libelle)} <small>${s.jours.reduce((n,j)=>n+j.ev.length,0)}</small></h3><ul class="so-liste">${s.jours.map(j=>j.ev.map(ligne).join("")).join("")}</ul></section>`).join("");
-  if(pas)h+=`<details class="so-sem"><summary style="min-height:44px;display:flex;align-items:center;font-size:16px;font-weight:600;cursor:pointer">${esc(pas.libelle)} · ${pas.jours.reduce((n,j)=>n+j.ev.length,0)}</summary><ul class="so-liste" style="margin-top:8px">${pas.jours.slice().reverse().map(j=>j.ev.map(ligne).join("")).join("")}</ul></details>`;
+  const fut=grouper(S.filter(s=>s.id!=="passe")),pas=grouper(S.filter(s=>s.id==="passe").map(s=>({...s,jours:s.jours.slice().reverse()})))[0];
+  let h=fut.map(s=>`<section class="so-sem" aria-label="${esc(s.libelle)}"><h3>${esc(s.libelle)} <small>${s.lignes.length}</small></h3><ul class="so-liste">${s.lignes.map(x=>serie(x)).join("")}</ul></section>`).join("");
+  if(pas)h+=`<details class="so-sem"><summary style="min-height:44px;display:flex;align-items:center;font-size:16px;font-weight:600;cursor:pointer">${esc(pas.libelle)} · ${pas.lignes.length}</summary><ul class="so-liste" style="margin-top:8px">${pas.lignes.map(x=>serie(x,true)).join("")}</ul></details>`;
   return `<div class="so-agenda">${h}</div>`;
 }
 function mois(S){
@@ -140,14 +176,16 @@ function mois(S){
     <div class="so-grille">${["lun","mar","mer","jeu","ven","sam","dim"].map(j=>`<span class="js" aria-hidden="true">${j}</span>`).join("")}${c}</div>
     <p class="so-leg" aria-hidden="true"><span><i></i>te concerne</span><span><i class="a"></i>autre sortie</span></p></section>
     <section class="so-sem" aria-live="polite"><h3>${JOUR?longue(JOUR).replace(/^./,x=>x.toUpperCase()):"Tout le mois"} <small>${liste.length} sortie${liste.length>1?"s":""}</small></h3>
-      ${liste.length?`<ul class="so-liste">${liste.map(ligne).join("")}</ul>`:`<p class="so-sous">Rien ce jour-là.</p>`}</section></div>`;
+      ${liste.length?`<ul class="so-liste">${liste.map(seule).join("")}</ul>`:`<p class="so-sous">Rien ce jour-là.</p>`}</section></div>`;
 }
 function rendre(){
   const v=$("#vue-calendrier");if(!v||!D)return;
   let z=$("#so-vue");
   if(!z){z=document.createElement("section");z.id="so-vue";z.setAttribute("aria-labelledby","so-titre");v.prepend(z)}
   v.classList.add("so-pret");
-  const S=sections(),n=S.filter(s=>s.id!=="passe").reduce((x,s)=>x+s.jours.reduce((y,j)=>y+j.ev.length,0),0);
+  const S=sections(),avenir=S.filter(s=>s.id!=="passe"),AG=VUE==="mois"?null:grouper(avenir);   /* agenda : une série = une sortie, comme à l'écran */
+  const n=AG?AG.reduce((x,s)=>x+s.lignes.length,0):avenir.reduce((x,s)=>x+s.jours.reduce((y,j)=>y+j.ev.length,0),0);
+  const sem=AG?(AG.find(s=>s.id==="cette_semaine")||{lignes:[]}).lignes.length:(D.vues[QUI==="tout"?"tout":"pour_toi"]||{}).nb_cette_semaine;
   const corps=!n&&VUE==="agenda"?`<div class="so-vide">${IC("calendar-days",40)}<b>${QUI==="tout"?"Rien à venir":"Rien ne t'attend pour l'instant"}</b><p>${QUI==="tout"?"Aucune sortie dans les semaines qui viennent pour ce choix.":"Aucune sortie ne concerne tes séries, ta liste ou tes sagas dans les semaines qui viennent."}</p>${QUI==="tout"?"":`<button type="button" class="so-puce" data-so-tout>Voir toutes les sorties</button>`}</div>`+(S.length?agenda(S):""):VUE==="mois"?mois(S):agenda(S);
   const peu=D.enfant&&n>0&&n<=10?`<p class="so-peu">Peu de sorties pour les enfants en ce moment : ${n===1?"une seule à venir":n+" à venir"}.</p>`:"";
   z.innerHTML=`<h2 id="so-titre">Sorties</h2><p class="so-sous">Films et séries qui arrivent, en salle, en vidéo et à la télévision. Dates de Paris.</p>
@@ -157,7 +195,7 @@ function rendre(){
       <button type="button" class="so-puce" role="radio" aria-checked="${VUE==="agenda"}" data-so-vue="agenda">Agenda</button><button type="button" class="so-puce" role="radio" aria-checked="${VUE==="mois"}" data-so-vue="mois">Mois</button></div>
       <span class="sep"></span>
       <div class="so-grp" role="group" aria-label="Genre"><button type="button" class="so-puce" aria-pressed="${GEN.has("film")}" data-so-gen="film">Films</button><button type="button" class="so-puce" aria-pressed="${GEN.has("serie")}" data-so-gen="serie">Séries</button></div>
-      <p id="so-compte" role="status" aria-live="polite">${(D.vues[QUI==="tout"?"tout":"pour_toi"]||{}).nb_cette_semaine!=null&&GEN.size===2?D.vues[QUI==="tout"?"tout":"pour_toi"].nb_cette_semaine+" cette semaine · ":""}${n} à venir</p></div>
+      <p id="so-compte" role="status" aria-live="polite">${sem!=null&&(AG||GEN.size===2)?sem+" cette semaine · ":""}${n} à venir</p></div>
     ${peu}${nouveauH()}${corps}
     <a class="so-seance" href="/w/seance">${IC("clapperboard")}<span class="l">Séance de la semaine<small>Les bandes-annonces des sorties</small></span>${IC("chevron-right",18)}</a>
     ${enf()||D.enfant?"":`<p class="so-abo"><a href="${esc(lienPage(false,"/w/sorties/agenda.ics").replace(/^http:/,"webcal:"))}">${IC("calendar-days",18)}M'abonner à mes sorties dans l'agenda du téléphone</a><a href="/w/sorties/agenda.ics" download="sorties.ics">${IC("download",18)}Télécharger le fichier d'agenda</a></p>`}`;
@@ -170,16 +208,17 @@ function feuilleSo(){let d=$("#so-f");if(d)return d;
 function dateTxt(s){if(!s)return "pas encore annoncée";const d=jourD(s),n=Math.round((d-auj())/864e5);
   const t=d.toLocaleDateString("fr-FR",{weekday:Math.abs(n)<8?"long":undefined,day:"numeric",month:"short",year:d.getFullYear()!==auj().getFullYear()?"numeric":undefined});
   return n===0?"aujourd'hui":n===1?"demain":n===-1?"hier":t}
-function ouvrir(id,origine){
-  const e=D.evenements[id],t=D.titres[e.cle];if(!t)return;EVT=id;
+function ouvrir(id,origine,ids){
+  const e=D.evenements[id],t=D.titres[e.cle];if(!t)return;EVT=id;IDS=ids||[id];const ep=epi(id)?numeros(IDS):"";
+  const suite=ep&&/^(Dans ta liste, )?épisode \d+ le /i.test(t.pour_toi||"")?"":t.pour_toi;   /* « Épisode 1 le 6 janvier » n'a rien à dire sur un autre épisode */
   const dl=feuilleSo(),c=dl.querySelector(".d-feuille-c")||dl;
   const h=window.designFeuille?(window.designFeuille("so-f",t.titre),dl.querySelector("h3")):null;
   const A=t.actions||{},enfant=enf();
   const prim=t.etat&&t.etat.code==="chez_toi"?["film","Voir la fiche","fiche"]:A.demander&&!A.deja_demande?["plus","Demander","demander"]:null;
   c.innerHTML=`${h?"":`<h2 style="margin:0 0 4px;font-size:20px">${esc(t.titre)}</h2>`}<p class="so-detail">${t.genre==="tv"?"Série":"Film"}${t.annee?" · "+t.annee:""}${t.duree_min?" · "+Math.floor(t.duree_min/60)+" h "+String(t.duree_min%60).padStart(2,"0"):""}</p>
-    <p class="so-e">${etat(t)}${repousse(t)}${t.raison?`<span class="pt">${esc(t.raison)}</span>`:""}</p>${repTxt(t)&&typeof t.repousse.detail==="string"&&t.repousse.detail?`<p class="so-detail" style="margin-top:8px">${esc(t.repousse.detail)}</p>`:""}${t.video&&t.video.estimee===true?`<p class="so-detail" style="margin-top:8px"><b>Date estimée.</b> ${esc([t.video.phrase,t.video.explication].filter(x=>typeof x==="string"&&x).join(" "))}</p>`:""}${t.pour_toi?`<p class="so-detail" style="margin-top:8px">${esc(t.pour_toi)}</p>`:""}
+    <p class="so-e">${etat(etatDe(IDS))}${repousse(t)}${t.raison?`<span class="pt">${esc(t.raison)}</span>`:""}</p>${repTxt(t)&&typeof t.repousse.detail==="string"&&t.repousse.detail?`<p class="so-detail" style="margin-top:8px">${esc(t.repousse.detail)}</p>`:""}${t.video&&t.video.estimee===true?`<p class="so-detail" style="margin-top:8px"><b>Date estimée.</b> ${esc([t.video.phrase,t.video.explication].filter(x=>typeof x==="string"&&x).join(" "))}</p>`:""}${suite?`<p class="so-detail" style="margin-top:8px">${esc(suite)}</p>`:""}
     ${t.etat&&t.etat.detail?`<p class="so-detail" style="margin-top:8px">${esc(t.etat.detail)}</p>`:""}
-    <dl class="so-dates">${(t.dates||[]).map(x=>`<div><dt>${esc(x.libelle)}</dt><dd>${esc(dateTxt(x.date))}</dd>${x.sens?`<small>${esc(x.sens)}</small>`:""}</div>`).join("")}${t.prenable&&t.prenable.phrase?`<div><dt>En bonne qualité</dt><dd>${esc(dateTxt(t.prenable.date))}</dd><small>${esc(t.prenable.phrase)}</small></div>`:""}</dl>
+    <dl class="so-dates">${ep?`<div><dt>${esc(ep)}</dt><dd>${esc(dateTxt(e.date))}</dd>${jourD(e.date)>=auj()&&(epi(id).etat||{}).code!=="chez_toi"&&e.phrase?`<small>${esc(e.phrase)}</small>`:""}</div>`:""}${(t.dates||[]).map(x=>`<div><dt>${esc(x.libelle)}</dt><dd>${esc(dateTxt(x.date))}</dd>${x.sens?`<small>${esc(x.sens)}</small>`:""}</div>`).join("")}${t.prenable&&t.prenable.phrase?`<div><dt>En bonne qualité</dt><dd>${esc(dateTxt(t.prenable.date))}</dd><small>${esc(t.prenable.phrase)}</small></div>`:""}</dl>
     ${A.deja_demande&&!t.pour_toi&&!(t.etat&&t.etat.code==="chez_toi")?`<p class="so-detail">Déjà demandé : il arrivera tout seul et tu seras prévenu.</p>`:""}
     ${prim&&!(enfant&&prim[2]==="demander")?`<button type="button" class="so-prim" data-so-prim="${prim[2]}">${IC(prim[0],18)}${prim[1]}</button>`:""}
     <div class="so-act">
@@ -193,7 +232,7 @@ function icsUn(id){   /* un fichier d'agenda pour cette sortie, fabriqué dans l
   const e=D.evenements[id],t=D.titres[e.cle],d=jourD(e.date),f=x=>`${x.getFullYear()}${String(x.getMonth()+1).padStart(2,"0")}${String(x.getDate()).padStart(2,"0")}`,fin=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1);
   const nett=s=>String(s).replace(/[\\;,]/g,m=>"\\"+m).replace(/\n/g," ");
   const txt=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Mediatheque//Sorties//FR","BEGIN:VEVENT","UID:"+e.cle+"-"+e.id+"@mediatheque","DTSTAMP:"+new Date().toISOString().replace(/[-:]/g,"").slice(0,15)+"Z",
-    "DTSTART;VALUE=DATE:"+f(d),"DTEND;VALUE=DATE:"+f(fin),"SUMMARY:"+nett(t.titre+" ("+e.libelle+")"),"END:VEVENT","END:VCALENDAR"].join("\r\n");
+    "DTSTART;VALUE=DATE:"+f(d),"DTEND;VALUE=DATE:"+f(fin),"SUMMARY:"+nett(t.titre+" ("+(epi(id)?numeros(IDS):e.libelle)+")"),"END:VEVENT","END:VCALENDAR"].join("\r\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/calendar"}));a.download="sortie.ics";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
 }
 async function act(corps){
@@ -209,7 +248,8 @@ document.addEventListener("click",async ev=>{
   if(b=ev.target.closest("[data-so-tout]")){QUI="tout";ST("qui",QUI);rendre();const x=$('[data-so-qui="tout"]');if(x)x.focus();return}
   if(b=ev.target.closest("[data-so-mois]")){MOIS=new Date(MOIS.getFullYear(),MOIS.getMonth()+ +b.dataset.soMois,1);JOUR=null;rendre();const x=$(`[data-so-mois="${b.dataset.soMois}"]`);if(x)x.focus();return}
   if(b=ev.target.closest("[data-so-jour]")){const [a,m,j]=b.dataset.soJour.split("-").map(Number),d=new Date(a,m-1,j);JOUR=JOUR&&memeJ(JOUR,d)?null:d;rendre();const x=$(`[data-so-jour="${b.dataset.soJour}"]`);if(x)x.focus({preventScroll:true});return}
-  if(b=ev.target.closest("[data-so-ev]")){ouvrir(b.dataset.soEv,b);return}
+  if(b=ev.target.closest("[data-so-suite]")){const o=b.getAttribute("aria-expanded")!=="true",u=b.nextElementSibling;b.setAttribute("aria-expanded",String(o));if(u)u.hidden=!o;OUV[o?"add":"delete"](b.dataset.soSuite);return}
+  if(b=ev.target.closest("[data-so-ev]")){ouvrir(b.dataset.soEv,b,b.dataset.soIds?b.dataset.soIds.split(","):null);return}
   if(b=ev.target.closest("[data-so-nv]")){const [k,i]=b.dataset.soNv.split(":"),N=D.nouveau||{},L=(k==="a"?N.arrives:N.montees||[]).filter(genreOk),x=L&&L[+i];
     if(x&&typeof ouvrirFiche==="function")ouvrirFiche({type:x.genre==="tv"?"tv":"movie",tmdb:+x.tmdb,titre:x.titre,poster:x.affiche||""});return}
   if(!EVT||!D)return;
@@ -226,7 +266,7 @@ document.addEventListener("click",async ev=>{
     if(k==="fiche"){const d=$("#so-f");if(d&&d.open)d.close();if(typeof ouvrirFiche==="function")ouvrirFiche({type:typ,tmdb:+t.tmdb,titre:t.titre,annee:t.annee,poster:t.affiche||""});return}
     if(k==="demander"){const ok=window.confirmerFeuille?await window.confirmerFeuille("Demander",`« ${t.titre} » sera ajouté à la médiathèque de la maison.`,"Demander"):true;if(!ok)return;
       b.disabled=true;const r=await act({action:"demander",type:typ,tmdb:+t.tmdb});
-      if(r.ok){t.actions.deja_demande=true;dire(r.message||"C'est demandé.");ouvrir(EVT)}else{b.disabled=false;dire(r.message||"Demande impossible pour l'instant.")}}
+      if(r.ok){t.actions.deja_demande=true;dire(r.message||"C'est demandé.");ouvrir(EVT,null,IDS)}else{b.disabled=false;dire(r.message||"Demande impossible pour l'instant.")}}
   }
 });
 async function charger(force){

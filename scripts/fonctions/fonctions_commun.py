@@ -391,11 +391,15 @@ class Vus:
         self._arrivees = self._premieres_arrivees(ids)
         self._tele()
         self._notes()
+        self.entames = {}                        # {(profil, clé): {pct, t, pos, duree, reste_min}} : positions gardées, avant la règle (regle_reprise)
+        self._du_debut = {}                      # {(profil, clé): epoch} : « Reprendre du début » efface la position d'avant
         self._non_vus = {}                       # {(profil, clé): epoch} : une reprise d'avant un « non vu » ne revient pas
         encours = self._journal()
+        self._entames_tele()
         self._marques()
         self._profils()
         entiers = self._lots()
+        self.entames = {pk: en for pk, en in self.entames.items() if en["t"] > max(self._non_vus.get(pk, 0), self._du_debut.get(pk, 0))}
         for pid, P in self.preuves.items():
             par = self.par.setdefault(pid, {})
             for k, L in P.items():
@@ -485,12 +489,37 @@ class Vus:
                 elif x.get("termine") and n >= VU_MIN_S and n >= VU_MIN_PART * duree:
                     self._preuve(pid, k, "journal", t)
             x = max(L, key=lambda x: x.get("fin") or x["debut"])
+            self._entame(pid, k, x.get("fin") or x["debut"], x.get("pos_fin"), x.get("duree"), bool(x.get("termine")))
             if not x.get("termine") and x.get("duree"):
                 pct = max(1, min(99, int(100 * (x.get("pos_fin") or 0) / x["duree"])))
                 t = x.get("fin") or x["debut"]
                 encours.setdefault(pid, {})[k] = (("encours", pct, datetime.date.fromtimestamp(t).isoformat(),
                                                    round(max(0, (x["duree"] - (x.get("pos_fin") or 0)) / 60.0))), t)
         return encours
+
+    def _entame(self, pid, k, t, pos, duree, termine=False):
+        """La position la plus récente d'un titre gagne, télé ou journal ; une séance terminée efface les positions d'avant elle."""
+        a = self.entames.get((pid, k))
+        if a and a["t"] > t:
+            return
+        pos, duree = pos or 0, duree or 0
+        self.entames[(pid, k)] = {"pct": 100 if termine or not duree else int(100 * pos / duree), "t": int(t), "pos": int(pos), "duree": int(duree),
+                                  "reste_min": max(1, round((duree - pos) / 60))}
+
+    def _entames_tele(self):
+        """Positions gardées par la télé (sauvegarde locale de la box) : au profil de la dernière séance du titre, sinon à son propriétaire."""
+        qui = {}
+        for x in self.J:
+            t = x.get("tmdb") if x.get("type") == "movie" else x.get("tmdb_serie") if x.get("type") == "episode" else None
+            if t:
+                qui[(x["type"], int(t))] = x["qui"]
+        for pr in ((lire_json(os.path.join(ETAT, "vus-anciens.json"), {}) or {}).get("profils") or {}).values():
+            for x in pr.get("entames") or []:
+                film = "tmdb_serie" not in x
+                t = x["tmdb"] if film else x["tmdb_serie"]
+                pid = qui.get(("movie" if film else "episode", t)) or proprietaire("movie" if film else "tv", t, self.R)
+                if pid in self.par:
+                    self._entame(pid, "movie:%d" % t if film else "tv:%d:%d:%d" % (t, x["s"], x["e"]), x["t"], x["pos"], x["duree"])
 
     def _marques(self):
         """Gestes de la page appliqués sur la télé (vus.db, profil Parent), toutes portées."""
@@ -520,6 +549,8 @@ class Vus:
                     P[k] = [x for x in L if not du_geste(x)]
                     if not annulee:
                         self._preuve("parent", k, "marque", q1)
+                elif a["action"] == "debut" and not annulee:
+                    self._du_debut[("parent", k)] = q1
                 elif a["action"] == "nonvu" and not annulee:
                     self._non_vus[("parent", k)] = q1
                     P[k] = [x for x in L if (x["src"] == "tele" and x["t"] is None and self.releve_maj > q1) or (x["t"] or 0) > q1]
@@ -619,7 +650,7 @@ LIB_IMAGE, LIB_SON = dict(PALIERS_IMAGE), dict(PALIERS_SON)
 def palier_image(hauteur, dv=False, hdr=False):
     if not hauteur:
         return 0
-    if hauteur >= 2000:
+    if hauteur >= 1200:   # une image 4K large, sans ses bandes noires, fait 1608 à 1920 lignes ; une 1080p jamais plus de 1088
         return 6 if dv else 5 if hdr else 4
     return 3 if hauteur >= 1000 else 2 if hauteur >= 700 else 1
 

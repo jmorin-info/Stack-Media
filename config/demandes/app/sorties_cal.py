@@ -8,7 +8,7 @@ Routes :
   GET /w/sorties            -> {ok, titres{cle: …}, evenements{id: …}, vues{pour_toi, tout}, legende, genere} pour le profil de la page
                                (Enfants : vues tout_enfants et pour_toi_enfants, titres `enfants: true` seulement ; « raisons » du seul profil) ;
   GET /w/sorties/agenda.ics -> agenda du profil (text/calendar), à ajouter au calendrier du téléphone."""
-import json, os, re, sys, threading
+import json, os, re, sys, threading, time
 
 DOSSIER = os.environ.get("FONCTIONS_DOSSIER", "/data/fonctions")
 
@@ -69,12 +69,50 @@ def _date(x):
     return x if isinstance(x, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", x) else ""
 
 
-def pour_profil(d, profil, enfant):
+MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
+NUM = re.compile(r"\s*S0*(\d{1,4})E0*(\d{1,4})\b")
+SAISON = re.compile(r"\s*Saison (\d{1,4}), début")
+
+
+def _le(date, auj):
+    a, m, j = (int(x) for x in date.split("-"))
+    return "le %s %s%s" % ("1er" if j == 1 else j, MOIS[m - 1], "" if date[:4] == auj[:4] else " %d" % a)
+
+
+def episode(ev, t, auj):
+    """[pur] Épisode d'un événement de série -> {"s", "e", "fin", "etat"} ou {}. L'état est celui de CET épisode (saisons.episodes[].chez_toi du
+    calendrier) : la station ne donne que l'état de la série entière, qui disait « Chez toi » pour un épisode pas encore diffusé."""
+    if t.get("genre") != "tv":
+        return {}
+    li, date = _t(ev.get("libelle")), _date(ev.get("date"))
+    m, d = NUM.match(li), SAISON.match(li)
+    if not m and not d:
+        return {}
+    s, e = int((m or d).group(1)), int(m.group(2)) if m else 0
+    S = _d(_d(t.get("saisons")).get(str(s)))
+    L = [x for x in _l(S.get("episodes")) if isinstance(x, dict) and isinstance(x.get("e"), int) and not isinstance(x.get("e"), bool)]
+    if not e:                                  # « Saison 1, début » : le premier épisode de ce jour-là, sinon le premier
+        e = min((x["e"] for x in L if x.get("date") == date), default=1)
+    x = next((x for x in L if x["e"] == e), None)
+    code = _t(_d(t.get("etat")).get("code"))
+    if x is not None and x.get("chez_toi") is True or x is None and date <= auj and code == "chez_toi":
+        et = {"code": "chez_toi", "libelle": "Chez toi"}
+    elif date > auj:
+        et = {"code": "a_venir", "libelle": "À venir " + _le(date, auj)}
+    elif date == auj:
+        et = {"code": "a_venir", "libelle": "Aujourd'hui"}
+    else:
+        et = {"code": "diffuse", "libelle": "Diffusé"}
+    return {"s": s, "e": e, "fin": ev.get("type") == "fin_saison", "etat": dict(et, detail="")}
+
+
+def pour_profil(d, profil, enfant, auj=None):
     """[pure] calendrier complet -> ce que la page de ce profil reçoit. Lecture TOLÉRANTE (lot 2, 25/12) : un titre, un événement, une
     section ou un jour d'un autre type est sauté ; un champ absent ou d'un autre type devient une valeur neutre ; jamais d'exception."""
     if not isinstance(d, dict) or not isinstance(d.get("titres"), dict) or not isinstance(d.get("vues"), dict):
         return {"ok": False, "message": "Calendrier pas encore prêt."}
     V = d["vues"]
+    auj = auj or time.strftime("%Y-%m-%d")
     toi = _d(V.get("pour_toi_enfants" if enfant else "pour_toi_%s" % profil))
     tout = _d(V.get("tout_enfants" if enfant else "tout"))
     titres = {}
@@ -115,7 +153,7 @@ def pour_profil(d, profil, enfant):
     for e in _l(d.get("evenements")):
         if isinstance(e, dict) and e.get("cle") in titres and _date(e.get("date")) and isinstance(e.get("id"), (int, str)):
             ev[str(e["id"])] = {"id": e["id"], "cle": e["cle"], "date": e["date"], "libelle": _t(e.get("libelle")), "phrase": _t(e.get("phrase")),
-                                "estime": e.get("estime") is True}
+                                "estime": e.get("estime") is True, **episode(e, d["titres"][e["cle"]], auj)}
 
     def filtre(v):
         S = []

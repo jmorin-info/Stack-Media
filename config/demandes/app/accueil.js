@@ -178,7 +178,7 @@ document.addEventListener("click",e=>{
   const t=e.target.closest("[data-ac-tout]");if(!t)return;
   const q=t.dataset.acTout;
   if(q==="sorties")aller("calendrier");
-  else if(q==="collections")aller("collections");
+  else if(q==="collections"){if(window.collecAller)window.collecAller();else aller("collections")}
   else if(q.startsWith("md:")){const [,g,ge]=q.split(":");if(window.mdOuvrir)window.mdOuvrir(g,ge||"");else aller("mediatheque")}
 });
 

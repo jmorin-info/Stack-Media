@@ -37,7 +37,7 @@ async function charger(){
   const a=$("#ms-bloc");if(a)a.remove();
   const b=document.createElement("section");b.id="ms-bloc";b.setAttribute("aria-labelledby","ms-t");
   b.innerHTML=`<h3 id="ms-t">Dans la même saga</h3><p>${F(T(d.x.nom)||"Saga")} · ${L.length} films</p><ul class="ms-l">${L.map(x=>{const c=garder({type:"movie",tmdb:+x.tmdb,titre:T(x.titre),annee:x.annee,poster:T(x.poster),_m:"saga"});
-    return `<li><button type="button" class="ms-c" ${x.ici?'aria-current="true"':`data-a="fiche" data-k="${E(c)}"`}><span class="ms-i">${/^https:\/\//.test(T(x.poster))?`<img src="${E(x.poster)}" alt="" loading="lazy">`:F(T(x.titre))}</span><b>${F(T(x.titre))}</b><small>${x.annee&&x.etat!=="avenir"?+x.annee+" · ":""}${x.ici?"Ce film · ":""}${F(T(x.etat_txt))}</small></button></li>`}).join("")}</ul>`;
+    return `<li><button type="button" class="ms-c" ${x.ici?'aria-current="true"':`data-a="fiche" data-k="${E(c)}"`}><span class="ms-i">${urlOk(T(x.poster))?`<img src="${E(x.poster)}" alt="" loading="lazy">`:F(T(x.titre))}</span><b>${F(T(x.titre))}</b><small>${x.annee&&x.etat!=="avenir"?+x.annee+" · ":""}${x.ici?"Ce film · ":""}${F(T(x.etat_txt))}</small></button></li>`}).join("")}</ul>`;
   const g=$(".gerer",z);if(g)g.before(b);else z.append(b);
   const ici=$('[aria-current]',b),l=$(".ms-l",b);if(ici&&l)l.scrollLeft=Math.max(0,ici.parentElement.offsetLeft-l.offsetLeft-60);
 }

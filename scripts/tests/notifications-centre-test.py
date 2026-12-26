@@ -120,6 +120,72 @@ c.commit(); c.close()
 pn = N.lire_pannes(M)
 verifier("cache ntfy : la vraie panne seulement (ni essai, ni sujet d'essai, ni nouveautés), grave", [(x["titre"], x["grave"]) for x in pn] == [("Échec : stack", True)], pn)
 
+# « À voir ensemble » (lot ensemble2 du 26/12) : proposition sans réponse = élément discret pour le profil qui doit répondre, jamais une sonnerie
+def prop(t, nom, genre, par, attend, quand, etat="propose", titre_=None):
+    return {"cle": "%s-%d" % ("film" if genre == "movie" else "serie", t), "genre": genre, "tmdb": t, "titre": titre_ if titre_ is not None else nom, "affiche": None,
+            "etat": etat, "attend": attend, "propose_t": quand, "propose_par": {"id": par, "nom": par.capitalize()}}
+
+
+ENS = {"groupe": "parent+camille", "titres": [
+    prop(70, "Le Film", "movie", "camille", "parent", M - 2 * H),
+    prop(71, "La Série", "tv", "parent", "camille", M - 3 * H),
+    prop(72, "Accepté", "movie", "parent", None, M - 4 * H, "accepte"),
+    prop(73, "Pour Enfants ?", "movie", "parent", "enfants", M - 2 * H),            # forgé : jamais pour le profil Enfants
+    prop(74, "Trop vieux", "movie", "parent", "camille", M - 40 * 86400),
+    prop(75, "", "movie", "parent", "camille", M - 5 * H, titre_=""),
+    "pas un titre", {"etat": "propose", "attend": "parent", "genre": "film", "tmdb": 76, "propose_t": M}, {"etat": "propose", "attend": "parent", "genre": "movie", "tmdb": "77", "propose_t": M},
+    {"etat": "propose", "attend": "parent", "genre": "movie", "tmdb": 78, "propose_t": "hier"}, {"etat": "propose", "attend": "parent", "genre": "movie", "tmdb": True, "propose_t": M}]}
+JE, EE = N.calculer(PROFILS, NOUVEAU, CAL, FICHES, PANNES, [], {}, M, {}, DATES, DEMANDES, None, ENS)
+ens = lambda J_, p: [x for x in J_[p]["elements"] if x["type"] == "ensemble"]
+ej, eh = ens(JE, "parent"), ens(JE, "camille")
+verifier("proposition de Camille : un élément pour Parent, avec le lien de la fiche", [(x["titre"], x["phrase"], x["lien"]) for x in ej] ==
+         [("Le Film", "Camille te propose « Le Film » à voir ensemble.", "#fiche/movie/70")], ej)
+verifier("… et l'inverse pour Camille (série, titre manquant dit simplement)", [(x["phrase"], x["lien"]) for x in eh] ==
+         [("Parent te propose la série « La Série » à voir ensemble.", "#fiche/tv/71"), ("Parent te propose un titre à voir ensemble.", "#fiche/movie/75")], eh)
+verifier("accepté, trop vieux (plus de 30 jours), mal formé : aucun élément", not any(x["tmdb"] in (72, 74, 76, 77, 78) for x in ej + eh))
+verifier("profil Enfants : jamais, même si le fichier le désigne", ens(JE, "enfants") == [])
+verifier("discret : ne sonnerait pas, envoi « aucun », pas dans la simulation d'envoi", all(not x["sonnerait"] and x["envoi"] == "aucun" for x in ej + eh)
+         and not any(x["type"] == "ensemble" for p in EE for x in EE[p]["elements"]))
+verifier("visible dans le centre et compté dans les non lus", JE["parent"]["non_lus"] == J["parent"]["non_lus"] + 1)
+JE2, _ = N.calculer(PROFILS, NOUVEAU, CAL, FICHES, PANNES, [], {}, M + 3600, {}, DATES, DEMANDES, None, ENS)
+verifier("un seul élément par proposition : même identifiant au calcul suivant", [x["id"] for x in ens(JE2, "parent")] == [x["id"] for x in ej])
+E3 = {"titres": [prop(70, "Le Film", "movie", "camille", "parent", M - H)]}
+verifier("nouvelle proposition du même titre (après un « pas ce soir ») : nouvel élément", ens(N.calculer(PROFILS, NOUVEAU, CAL, FICHES, PANNES, [], {}, M, {}, DATES, DEMANDES, None, E3)[0], "parent")[0]["id"] != ej[0]["id"])
+for quoi, E4 in (("accord", {"titres": [prop(70, "Le Film", "movie", "camille", None, M - 2 * H, "accepte")]}), ("pas ce soir ou retrait", {"titres": []}),
+                 ("ensemble.json absent", {}), ("ensemble.json abîmé", ["x"]), ("titres abîmés", {"titres": "x"})):
+    verifier("réponse ou fichier manquant (%s) : l'élément disparaît" % quoi, ens(N.calculer(PROFILS, NOUVEAU, CAL, FICHES, PANNES, [], {}, M, {}, DATES, DEMANDES, None, E4)[0], "parent") == [])
+JL, _ = N.calculer(PROFILS, NOUVEAU, CAL, FICHES, PANNES, [{"profil": "parent", "action": "lu", "ids": [ej[0]["id"]], "quand": M + 10}], {}, M + 20, {}, DATES, DEMANDES, None, ENS)
+verifier("lu dans le centre : reste jusqu'à la réponse, marqué lu", [x["lu"] for x in ens(JL, "parent")] == [True])
+TOUT = {"parent": {"types": {t: True for t in N.TYPES}, "sonner": {t: True for t in N.TYPES}, "calme": {"debut": "00:00", "fin": "00:00"}, "resume": {"actif": True, "heure": "00:00"}}}
+JT, ET = N.calculer(PROFILS, NOUVEAU, CAL, FICHES, PANNES, [], TOUT, M, {}, DATES, DEMANDES, None, ENS)
+verifier("même avec tout réglé pour sonner (infos comprises, sans heures calmes) : ne sonne pas", [(x["sonnerait"], x["envoi"]) for x in ens(JT, "parent")] == [(False, "aucun")]
+         and not any(x["type"] == "ensemble" for x in ET["parent"]["elements"]))
+sys.path.insert(0, os.path.join(PILE, "scripts/push"))
+import push_lib as PL
+pp = PL.preferences("parent", T)
+pp["types"].update({t: True for t in PL.TYPES}); pp["sonner"].update({t: True for t in PL.TYPES}); pp["calme"] = {"debut": "00:00", "fin": "00:00"}
+verifier("envoi vers le téléphone (push_lib.decider) : « rien », même réglé pour tout pousser, de jour comme de nuit",
+         all(PL.decider(x, pp, t) == "rien" for x in ens(JT, "parent") for t in (M, M + 9 * H)), [PL.decider(x, pp, M) for x in ens(JT, "parent")])
+ep = {"depuis": 0}
+tri = PL.trier("parent", {"elements": ens(JT, "parent")}, pp, ep, M + 60)
+verifier("… ni file d'attente ni résumé du jour", [d for _, d in tri] == ["rien"] and not ep.get("attente") and not ep.get("resume"), (tri, ep))
+pf = open(os.path.join(PILE, "scripts/intelligence/media-intelligence-notifications.path"), encoding="utf-8").read()
+verifier("recalcul dès que « À voir ensemble » change (unité .path)", "PathChanged=/srv/media-stack/config/demandes/data/fonctions/ensemble.json" in pf
+         and "Unit=media-intelligence-notifications.service" in pf)
+# lecture du vrai fichier par main(), racine temporaire
+R = os.path.join(T, "racine")
+for rel, d in (("config/demandes/data/profils/profils.json", {"profils": [{"id": "parent", "nom": "Parent"}, {"id": "camille", "nom": "Camille"}, {"id": "enfants", "nom": "Enfants", "enfant": True}]}),
+               ("config/demandes/data/fonctions/ensemble.json", ENS)):
+    os.makedirs(os.path.dirname(os.path.join(R, rel)), exist_ok=True)
+    json.dump(d, open(os.path.join(R, rel), "w", encoding="utf-8"))
+envr = dict(os.environ, INTEL_RACINE=R, INTEL_SORTIE=os.path.join(T, "sortie-r"), INTEL_ETAT=os.path.join(T, "etat-r"), INTEL_MAINTENANT=str(int(M)), PYTHONDONTWRITEBYTECODE="1")
+r = subprocess.run([sys.executable, "-I", os.path.join(PILE, "scripts/intelligence/notifications.py"), "--appliquer"], env=envr, capture_output=True, text=True)
+jr = {p: json.load(open(os.path.join(T, "sortie-r/notifications/%s.json" % p))) for p in ("parent", "camille", "enfants")} if r.returncode == 0 else {}
+ar = json.load(open(os.path.join(T, "sortie-r/notifications/a-envoyer-parent.json"))) if r.returncode == 0 else {}
+verifier("--appliquer lit fonctions/ensemble.json : Parent et Camille ont leur élément, Enfants rien, rien à envoyer",
+         r.returncode == 0 and [x["tmdb"] for x in ens(jr, "parent")] == [70] and [x["tmdb"] for x in ens(jr, "camille")] == [71, 75] and ens(jr, "enfants") == []
+         and not any(x["type"] == "ensemble" for x in ar.get("elements") or []), r.stderr[-300:])
+
 # --appliquer dans des dossiers temporaires (aucun envoi), puis --retour
 env = dict(os.environ, INTEL_MAINTENANT=str(int(M)), PYTHONDONTWRITEBYTECODE="1")
 r = subprocess.run([sys.executable, "-I", os.path.join(PILE, "scripts/intelligence/notifications.py"), "--appliquer"], env=env, capture_output=True, text=True)

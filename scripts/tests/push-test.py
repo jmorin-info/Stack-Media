@@ -228,6 +228,12 @@ cr, r = B.passe(t(14, 2))
 verifier("un nouvel épisode après l'activation : un message, au bon appareil", len(r) == 1 and r[0]["n"]["title"] == "Titre 3" and r[0]["n"]["data"] == {"id": "cle-3", "k": "episode"})
 verifier("le service reçoit la taille fixe et le Topic", r[0]["octets"] == 16 + 5 + 65 + P.TAILLE_FIXE + 17 and len(r[0]["entetes"]["Topic"]) == 32)
 verifier("la pastille porte le nombre de non lus du centre", r[0]["n"]["app_badge"] == "3")
+with tempfile.TemporaryDirectory() as _d:
+    _o = os.path.join(_d, "notifs-ouvert-x.json")
+    _j = {"non_lus": 4, "elements": [{"id": "a"}, {"id": "b", "lu": True}, {"id": "c"}, {"id": "p", "grave": True, "lu": True}, {"id": "q", "grave": True, "clos": True, "lu": True}]}
+    verifier("pastille : centre jamais ouvert, total des non lus", P.pastille_de(_j, _o) == 4)
+    P.ecrire_json(_o, {"ids": ["a", "b", "p", "q"]})
+    verifier("pastille : comme la cloche, le nouveau depuis l'ouverture et la panne grave non close", P.pastille_de(_j, _o) == 2)
 cr, r = B.passe(t(14, 3))
 verifier("le même élément n'est jamais envoyé deux fois", r == [])
 B.poser("parent", el(4, "sortie", t(14, 3)))

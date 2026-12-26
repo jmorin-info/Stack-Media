@@ -184,7 +184,7 @@ def candidats(profil, pid, maintenant=None):
                 continue
             s, e = x["s"], x["e"]
             if x["type"] == "tv" and s is not None:
-                r = "Il te reste %d min" % x["reste"] if x["pct"] and x["reste"] else "Épisode %d de la saison %d" % (e, s) if x["pct"] else "La suite est prête"
+                r = "Il te reste %d min" % x["reste"] if x["pct"] and x["reste"] else "Épisode %d de la saison %d" % (e, s) if x["pct"] else x["phrase"].rstrip(".") if x.get("non_vus") else "La suite est prête"
                 bt = {"libelle": ("Reprendre S%d É%d" if x["pct"] else "Lire S%d É%d") % (s, e), "action": "tv", "s": s, "e": e}
             else:
                 r = "Il te reste %d min" % x["reste"] if x["reste"] else "Tu l'as commencé"

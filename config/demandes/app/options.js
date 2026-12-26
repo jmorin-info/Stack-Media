@@ -139,7 +139,7 @@ function blocSerie(o,d){
     if(e.diffuse)bt+=`<button data-o="regarder-ep" data-e="${e.e}" title="Regarder maintenant (streaming)" aria-label="Regarder l'épisode ${e.e} maintenant">${ic("play")}</button>`;
     if(e.telecharger&&e.telecharger.possible&&!e.telecharger.en_attente)bt+=`<button data-o="telecharger-ep" data-e="${e.e}" title="Demander cet épisode (ajouté à la médiathèque)" aria-label="Demander l'épisode ${e.e}">${ic("plus")}</button>`;
     else if(!e.diffuse&&!e.surveille&&!d.trident)bt+=`<button data-o="telecharger-ep" data-e="${e.e}" title="Surveiller : téléchargement à la diffusion" aria-label="Surveiller l'épisode ${e.e}">${ic("bell")}</button>`;
-    const det=[e.date_fr?(e.diffuse?"Diffusé le ":"Diffusion le ")+esc(e.date_fr):"",f&&f.langues?audioTxt(f.langues,true):"",f&&f.st_alerte?`<b class="st-alerte">${esc(f.st_alerte)}</b>`:"",e.resume?esc(e.resume):""].filter(Boolean).join("<br>");
+    const det=[e.date_fr?(e.diffuse?"Diffusé le ":"Diffusion le ")+esc(e.date_fr):"",f&&f.langues?`<span class="ep-aud">${audioTxt(f.langues,true)}</span>`:"",f&&f.st_alerte?`<b class="st-alerte">${esc(f.st_alerte)}</b>`:"",e.resume?esc(e.resume):""].filter(Boolean).join("<br>");
     return `<div class="ep" data-ep="${e.e}"${f&&e.eid?` data-eid="${+e.eid}"`:""}><span class="no">E${String(e.e).padStart(2,"0")}</span><button type="button" class="tt" data-detail="${e.e}" aria-expanded="false"><b>${esc(e.titre||"Épisode "+e.e)}</b>${etat}</button><span class="bt">${bt}</span></div><div class="ep-det" id="det-${e.e}" hidden>${det||"Pas de détail."}</div><div class="lecture" id="lec-${e.e}"></div>`}).join("");
   const ts=d.telecharger_saison||{};
   const ref=(d.reference_qualite||[])[0];

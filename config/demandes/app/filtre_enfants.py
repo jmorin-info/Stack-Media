@@ -13,9 +13,14 @@ import accueil
 MESSAGE = "Ce titre n'est pas dans le profil Enfants."
 GENRES = {"movie": "movie", "film": "movie", "films": "movie", "tv": "tv", "serie": "tv", "series": "tv", "show": "tv", "episode": "tv", "saison": "tv", "season": "tv"}
 CLE = re.compile(r"(movie|film|tv|serie)[-:|]([1-9]\d{0,8})(?![\d])")
-VIDES = {"/w/foyer/semaine": {"ok": True, "semaine": "", "profils": {}}, "/w/foyer/suivis": {"ok": True, "profils": {}}, "/w/intel/journal": {"ok": True, "lignes": []}}
+VIDES = {"/w/foyer/semaine": {"ok": True, "semaine": "", "profils": {}}, "/w/foyer/suivis": {"ok": True, "profils": {}}, "/w/intel/journal": {"ok": True, "lignes": []},
+         "/w/sante": {"ok": True, "pret": False, "lignes": []},
+         "/w/mobile/diagnostic": {"ok": True, "derniers": [], "dernier_echec": None, "bilan_24h": {}},      # pwa-verif-20261226 : titres sans numéro, non filtrables
+         "/w/mes-disques": {"ok": False, "refuse": True, "message": "Cet écran est réservé aux adultes."},      # lot « Mes disques » : la route refuse aussi elle-même
+         "/w/retour": {"ok": False, "disponible": False}, "/w/a-choisir": {"ok": False, "films": [], "message": "Réservé aux profils adultes."},
+         "/w/ensemble": {"ok": False, "message": "Réservé aux profils adultes."}}
 # type absent : ces routes ne parlent que d'une série, ou que d'un film
-SEUL = {"/w/serie/saisons": "tv", "/w/mobile/saison": "tv", "/w/meme-saga": "movie"}
+SEUL = {"/w/serie/saisons": "tv", "/w/serie/episodes": "tv", "/w/mobile/saison": "tv", "/w/meme-saga": "movie"}
 _MEMO, _V, _IDX = {}, threading.Lock(), {"src": None, "v": {}}
 
 

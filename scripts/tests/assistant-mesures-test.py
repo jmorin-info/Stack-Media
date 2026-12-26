@@ -55,6 +55,9 @@ try:
     verifier("relais : compteur du jour (2 ok, 1 refus, 1 délai, 1 à froid, 1 préchauffage)",
              (j["appels"], j["ok"], j["refus"], j["delais"], j["froids"], j["chauffes"]) == (4, 2, {"GPU occupé": 1}, 1, 1, 1), j)
     verifier("relais : clé du jour = epoch de minuit (nombre)", all(k.isdigit() for k in c["jours"]) and isinstance(c["maj"], int))
+    # le relais date son compteur du jour réel ; le reste de l'essai joue le 25/12/2026 : même jour pour les deux (rouge dès le 26/12 sinon)
+    c["jours"] = {str(int(time.mktime((2026, 12, 25, 0, 0, 0, 0, 0, -1)))): j}
+    json.dump(c, open(T + "/relais/compteurs.json", "w"))
     R.JOURNAL_MAX = 300
     import contextlib, io
     with contextlib.redirect_stdout(io.StringIO()):
@@ -69,7 +72,8 @@ try:
     os.environ["INTEL_MAINTENANT"] = str(time.mktime((2026, 12, 25, 18, 0, 0, 0, 0, -1)))
     verifier("collecteur : passage réel", M.main(["--appliquer"]) == 0)
     s = json.load(open(T + "/sortie/assistant/mesures.json"))
-    d = s["jours"][0]
+    jour25 = lambda x: next(j for j in x["jours"] if j["date"] == "2026-12-25")
+    d = jour25(s)
     verifier("6 demandes de la page (le journal d'un autre conteneur est ignoré)", d["demandes"] == 6, d)
     verifier("par source : règles 2, critères 1, local 1, modèle 2", d["par_source"] == {"regles": 2, "criteres": 1, "local": 1, "modele": 2}, d["par_source"])
     verifier("parts en % : 33 / 17 / 17 / 33", d["part_pct"] == {"regles": 33, "criteres": 17, "local": 17, "modele": 33}, d["part_pct"])
@@ -83,10 +87,10 @@ try:
     verifier("dates en nombre dans la sortie", isinstance(d["jour"], int) and isinstance(s["genere"], int))
     M.main(["--appliquer"])
     s2 = json.load(open(T + "/sortie/assistant/mesures.json"))
-    verifier("second passage : rien n'est compté deux fois (curseur)", s2["jours"][0]["demandes"] == 6, s2["jours"][0]["demandes"])
+    verifier("second passage : rien n'est compté deux fois (curseur)", jour25(s2)["demandes"] == 6, jour25(s2)["demandes"])
     open(T + "/docker/abc/abc-json.log", "a").write(J("2026-12-25 11:00:00 assistant : intention=recherche source=regles redaction=- n=2 0.2 s"))
     M.main(["--appliquer"])
-    verifier("ligne nouvelle : comptée une fois", json.load(open(T + "/sortie/assistant/mesures.json"))["jours"][0]["demandes"] == 7)
+    verifier("ligne nouvelle : comptée une fois", jour25(json.load(open(T + "/sortie/assistant/mesures.json")))["demandes"] == 7)
     verifier("simulation : n'écrit rien", M.main(["--simuler"]) == 0)
 finally:
     shutil.rmtree(T, ignore_errors=True)

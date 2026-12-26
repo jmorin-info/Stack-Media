@@ -110,8 +110,10 @@ def _confiance(D, pid):
 
 def calculer(D, sagas_res=None, reprises_res=None, ensemble_res=None):
     auj = D.auj
-    # « À voir ensemble » : titres que ni l'un ni l'autre n'a vus, proposés d'abord au groupe du couple
-    ens = {(x["genre"], x["tmdb"]): x for x in (ensemble_res or {}).get("titres") or [] if x.get("ni_l_un_ni_l_autre") and x.get("possede")}
+    # « À voir ensemble » : titres ACCEPTÉS par les deux, que ni l'un ni l'autre n'a vus, proposés d'abord au groupe du couple ; une proposition
+    # sans réponse (etat « propose ») ne passe pas devant (lot ensemble2 du 26/12, même règle que la page)
+    ens = {(x["genre"], x["tmdb"]): x for x in (ensemble_res or {}).get("titres") or []
+           if x.get("etat") == "accepte" and x.get("ni_l_un_ni_l_autre") and x.get("possede")}
     groupe_ens = (ensemble_res or {}).get("groupe")
     rep = (reprises_res or {}).get("profils") or {}
     prochains = {}
@@ -131,13 +133,13 @@ def calculer(D, sagas_res=None, reprises_res=None, ensemble_res=None):
         forts = [p for p in adultes if conf[p][0] >= 10]
         note_conf = None
         if len(adultes) == 1 and mince and not g["enfants"]:
-            note_conf = "Encore peu de signaux (%d) : ces propositions s'affineront à mesure que tu regardes et notes." % conf[adultes[0]][0]
+            note_conf = "Je connais encore mal tes goûts : ces idées s'affineront à mesure que tu regardes et notes."
         if g["enfants"]:
             note_conf = "Seulement des titres adaptés aux enfants : classification connue, au plus « 12 ans », jamais vus par le profil Enfants."
         elif len(adultes) > 1 and mince and forts:
             noms = {p["id"]: p["nom"] for p in D.profils}
-            note_conf = "Surtout d'après les goûts de %s : %s n'a encore que %d signaux." % (
-                " et ".join(noms[p] for p in forts), " et ".join(noms[p] for p in mince), sum(conf[p][0] for p in mince))
+            note_conf = "Surtout d'après les goûts de %s : ceux de %s sont encore mal connus." % (
+                " et ".join(noms[p] for p in forts), " et ".join(noms[p] for p in mince))
         res = {}
         for cid, clib, dmin, dmax in CRENEAUX:
             cands = []
@@ -255,7 +257,7 @@ def calculer(D, sagas_res=None, reprises_res=None, ensemble_res=None):
             res[cid] = liste
             if g["id"] == groupe_ens and ensemble_res:
                 for c in liste:
-                    x = next((y for y in ensemble_res["titres"] if (y["genre"], y["tmdb"]) == (c["genre"], c["tmdb"])), None)
+                    x = next((y for y in ensemble_res["titres"] if (y["genre"], y["tmdb"]) == (c["genre"], c["tmdb"]) and y.get("etat") == "accepte"), None)
                     if x and (not x["ce_soir"] or c["rang"] < x["ce_soir"]["rang"]):
                         x["ce_soir"] = {"groupe": g["id"], "creneau": cid, "rang": c["rang"]}
         out[g["id"]] = {"libelle": g["libelle"], "profils": g["profils"], "enfants": g["enfants"], "confiance": note_conf, "creneaux": res}

@@ -364,6 +364,11 @@ services:
         target: /srv-trident/series
         read_only: true
         bind: { create_host_path: false }
+      - type: bind                         # arrivée des disques (26/12, accord jmorin) : SEUL dossier en écriture ; rangé par scripts/arrivee-disques.py
+        source: "/srv/media/library/arrivee-disques"
+        target: /srv-arrivee
+        read_only: false
+        bind: { create_host_path: false }
     mem_limit: 3g                          # V3-09 (19/12/2026, B3-30) : 1g -> 3g (cache de pages a sa limite)
     secrets: [ samba_kodi_password ]
     ports: [ "${LAN_IP}:445:445" ]

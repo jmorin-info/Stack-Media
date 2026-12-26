@@ -301,10 +301,19 @@ def _etat():
 
 
 # ---------------------------------------------------------------- recherche dans la bibliothèque Kodi
+def films_kodi():
+    return memo("films", 600, lambda: (rpc("VideoLibrary.GetMovies", {"properties": ["uniqueid", "title", "file"]}, delai=15) or {}).get("movies") or [])
+
+
+def smb_connu(liste):
+    """Un chemin du partage de la station déjà connu de Kodi (pour l'hôte), None s'il n'y en a pas."""
+    return next((x["file"] for x in liste if re.match(r"smb://[^/]+/(?:media|trident)/", str(x.get("file") or ""))), None)
+
+
 def film_kodi(tmdb, version=None):
     """version : entrée de versions-gardees.json (lot E) ; None = la version principale. Une version gardée vit dans un dossier voisin
     « <film> - Version <…> » : Kodi peut en faire une seconde fiche du même TMDb ; elle n'est jamais prise pour la principale."""
-    films = memo("films", 600, lambda: (rpc("VideoLibrary.GetMovies", {"properties": ["uniqueid", "title", "file"]}, delai=15) or {}).get("movies") or [])
+    films = films_kodi()
     c = [m for m in films if str((m.get("uniqueid") or {}).get("tmdb")) == str(tmdb)]
     g = sys.modules.get("gardees")
     gardes = {os.path.basename(x["fichier"]) for x in (g.pour(tmdb) if g else [])}
@@ -317,20 +326,48 @@ def film_kodi(tmdb, version=None):
 def fichier_version_kodi(tmdb, version):
     """Version gardée pas encore dans la bibliothèque de Kodi : son chemin sur le partage, déduit de celui de la fiche principale
     (même racine movies/ ; dossier voisin « <film> - Version <…> »)."""
-    f = str((film_kodi(tmdb) or {}).get("file") or "")
-    if not f.startswith("smb://") or f.count("/") < 4:
-        return None
-    return f.rsplit("/", 2)[0] + "/" + version["fichier"][len("/data/library/movies/"):]
+    return partage(version["fichier"], (film_kodi(tmdb) or {}).get("file")) or partage(version["fichier"], smb_connu(films_kodi()))
 
 
-def episode_kodi(tmdb, s, e):
-    series = memo("series", 600, lambda: (rpc("VideoLibrary.GetTVShows", {"properties": ["uniqueid", "title"]}, delai=15) or {}).get("tvshows") or [])
-    for sh in [x for x in series if str((x.get("uniqueid") or {}).get("tmdb")) == str(tmdb)]:
+# lot Versions (26/12) : dossier vu par Radarr / Sonarr -> partage de la station vu par Kodi (mêmes couples que scripts/kodi-biblio-file.py). Avant, la
+# version gardée d'un film dont la principale est sur le Trident était cherchée dans le mauvais partage (trident/films au lieu de media/movies).
+PARTAGES = (("/data/library/movies/", "media/movies/"), ("/data/library/tv/", "media/tv/"), ("/data/trident/films/", "trident/films/"), ("/data/trident/series/", "trident/series/"))
+
+
+def partage(fichier, connu):
+    """Chemin d'un fichier de la station pour Kodi. connu : un chemin smb:// déjà dans la bibliothèque de Kodi (il donne l'hôte) ; sinon None."""
+    m = re.match(r"smb://([^/]+)/(?:media|trident)/", str(connu or ""))
+    p = next((b + fichier[len(a):] for a, b in PARTAGES if fichier.startswith(a)), None)
+    return "smb://%s/%s" % (m.group(1), p) if m and p and ".." not in p.split("/") else None
+
+
+def series_kodi():
+    return memo("series", 600, lambda: (rpc("VideoLibrary.GetTVShows", {"properties": ["uniqueid", "title", "file"]}, delai=15) or {}).get("tvshows") or [])
+
+
+def episode_kodi(tmdb, s, e, fichier=None):
+    """fichier (lot Versions) : LE fichier voulu (nom comparé), sinon rien. Sans fichier : l'épisode de la bibliothèque ; un dossier voisin
+    « <série> - Version <…> » n'est pris que s'il n'y a rien d'autre."""
+    secours, L = (None, None), sys.modules.get("series_tele")
+    L = L if L and L.est(tmdb) else None   # lot Télé (26/12) : série sans TMDb, reconnue par son identifiant propre
+    for sh in [x for x in series_kodi() if (L.numero(x) == int(tmdb) if L else str((x.get("uniqueid") or {}).get("tmdb")) == str(tmdb))]:
         eps = (rpc("VideoLibrary.GetEpisodes", {"tvshowid": sh["tvshowid"], "season": int(s), "properties": ["episode", "title", "file"]}, delai=8) or {}).get("episodes") or []
         for x in eps:
             if int(x.get("episode") or -1) == int(e):
-                return x, sh
-    return None, None
+                f = str(x.get("file") or "").replace("\\", "/")
+                if fichier:
+                    if f.rsplit("/", 1)[-1] == os.path.basename(fichier):
+                        return x, sh
+                elif not re.search(r" - Version [^/]{1,24}/", f):
+                    return x, sh
+                elif not secours[0]:
+                    secours = (x, sh)
+    return (None, None) if fichier else secours
+
+
+def est_locale(tmdb):
+    L = sys.modules.get("series_tele")
+    return bool(L and L.est(tmdb))
 
 
 def titre_ok_enfants(genre, tmdb, titre=""):
@@ -362,7 +399,20 @@ def lire(genre, tmdb, s=None, e=None, profil="parent", confirmer=False, titre=""
             en = (etat().get("lecture") or {}).get("titre") or "un autre titre"
             return {"ok": False, "confirmer": True, "message": "La télé lit déjà « %s ». Arrêter cette lecture et lancer le nouveau titre ?" % en}
         try:
-            vg = None
+            vg = ve = None
+            vi = sys.modules.get("versions_ici")   # lot Versions (26/12) : version voulue par la page, sinon celle retenue pour ce profil (fichiers présents seulement)
+            if vi:
+                try:
+                    ch = vi.a_lire(genre, int(tmdb), None if s is None else int(s), None if e is None else int(e), profil == "enfants", version)
+                except ValueError:
+                    return {"ok": False, "message": "Cette version n'est plus sur le disque."}
+                except Exception as x:
+                    log("versions_ici : %s" % type(x).__name__)
+                    if version:      # version demandée : jamais une autre à sa place
+                        return {"ok": False, "message": "La médiathèque ne répond pas pour l'instant : réessaie dans un moment."}
+                    ch = None
+                version = ch["id"] if ch and ch["n"] is not None else ""
+                ve = ch
             if genre == "movie" and version:   # lot E : version gardée à côté (id de versions-gardees.json, relu ici ; aucun chemin du client)
                 g = sys.modules.get("gardees")
                 vg = g.par_id(version) if g else None
@@ -380,9 +430,25 @@ def lire(genre, tmdb, s=None, e=None, profil="parent", confirmer=False, titre=""
             elif genre == "movie":
                 m = film_kodi(tmdb)
                 item, nom, src = ({"movieid": m["movieid"]}, m.get("title"), "bibliotheque") if m else (None, None, None)
+                f = partage(ve["chemin"], smb_connu(films_kodi())) if ve and not m else None
+                if f:
+                    item, nom, src = {"file": f}, titre or "film", "fichier"
+                elif ve and not m:
+                    return {"ok": False, "message": "La box ne trouve pas ce fichier : réessaie après la prochaine mise à jour de sa bibliothèque."}
+            elif ve:
+                x, sh = episode_kodi(tmdb, s, e, ve["chemin"])
+                if x:
+                    item, nom, src = {"episodeid": x["episodeid"]}, "%s S%02dE%02d (%s)" % (sh.get("title"), int(s), int(e), ve["libelle"]), "bibliotheque"
+                else:      # pas de fiche dans Kodi : le fichier est lu par son chemin sur le partage ; la bibliothèque de Kodi n'est pas touchée
+                    f = partage(ve["chemin"], smb_connu(series_kodi()))
+                    if not f:
+                        return {"ok": False, "message": "La box ne trouve pas cette version : réessaie après la prochaine mise à jour de sa bibliothèque."}
+                    item, nom, src = {"file": f}, "%s S%02dE%02d (%s)" % (titre or "série", int(s), int(e), ve["libelle"]), "fichier"
             else:
                 x, sh = episode_kodi(tmdb, s, e)
                 item, nom, src = ({"episodeid": x["episodeid"]}, "%s S%02dE%02d" % (sh.get("title"), int(s), int(e)), "bibliotheque") if x else (None, None, None)
+            if item is None and est_locale(tmdb):   # lot Télé (26/12) : jamais de recherche en streaming pour une série sans TMDb
+                return {"ok": False, "message": "La télé ne trouve pas cet épisode dans sa bibliothèque : réessaie après sa prochaine mise à jour."}
             if item is None:
                 q = {"action": "play", "type": "movie" if genre == "movie" else "episode", "tmdb": int(tmdb)}
                 if genre == "tv":

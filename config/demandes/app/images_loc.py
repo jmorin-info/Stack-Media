@@ -103,7 +103,7 @@ def localiser(corps, _p=0):
             g, tm = corps.get("type") or corps.get("genre"), corps.get("tmdb")
             if g in ("movie", "tv", "film", "serie") and isinstance(tm, (int, str)) and not isinstance(tm, bool) and str(tm).isdigit():
                 t = None
-                for k, champ in (("poster", "affiche_g"), ("affiche", "affiche_g"), ("fond", "paysage"), ("backdrop", "paysage")):
+                for k, champ in (("poster", "affiche_g"), ("affiche", "affiche_g"), ("fond", "paysage"), ("fanart", "paysage"), ("backdrop", "paysage")):
                     v = corps.get(k)
                     if isinstance(v, str) and v.startswith(_TIERS):
                         t = t or titre("tv" if g in ("tv", "serie") else "movie", tm)

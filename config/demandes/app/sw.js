@@ -1,4 +1,4 @@
-// pwa-suite-20261224 : cache demandes-v31 (affichage moderne : accueil, fiche ; course réseau/copie ; TheTVDB en cache)
+// pwa-suite-20261224 : cache demandes-v78 (affichage moderne : accueil, fiche ; course réseau/copie ; TheTVDB en cache)
 // pwa-suite-20261224 : cache demandes-v30 (revues design et fluidité : contrastes, fiche en échec, vidéo de la une bornée ; le serveur suffixe désormais le nom de l'empreinte de la page)
 // pwa-suite-20261224 (lot A) : cache demandes-v56 (serie.js : fiche d'une série, qualité par saison)
 // pwa-suite-20261224 : cache demandes-v29 (récap « Ton année » : recap.js ; affiche.js : À la une vivante, logos ; feuilles de confirmation partout ; écran « Accueil »)
@@ -21,7 +21,12 @@
 // Service worker (pwa-20261222) : réseau d'abord pour la page ; scripts et icônes servis depuis le cache puis rafraîchis ;
 // affiches TMDb gardées (200 au plus) pour une ouverture instantanée et hors ligne. Aucune donnée (API /w/*, /api/*, /a/*) n'est jamais mise en cache ici
 // (la page garde elle-même le dernier état lisible dans localStorage, pour le mode « hors ligne »).
-const CACHE = "demandes-v72", IMG = "demandes-img-v1", MAX_IMG = 400;
+const CACHE = "demandes-v78", IMG = "demandes-img-v1", MAX_IMG = 400;
+// pwa-suite-20261224 lot À voir ensemble : ensemble.js (proposer un titre à l'autre adulte, réponse, liste commune, « Ce soir » à deux)
+// pwa-suite-20261224 lot Ce soir : ce_soir.js (« Ce soir », équipe et même réalisateur sur la fiche), collec.js (rayons montés au défilement, retour)
+// pwa-suite-20261224 lot Demandes : demandes.js (groupes, frise d'étapes, état vide)
+// pwa-suite-20261224 lot Épisode et santé : sante.js (« Santé de la médiathèque »), fiche d'un épisode (serie.js)
+// pwa-suite-20261224 lot Santé 2 (demandes-v78) : sante.js v2 (cartes touchables, détail films, séries, langues)
 // pwa-suite-20261224 lot Recherche : memesaga.js (« Dans la même saga »), fiche ouverte sur la bonne saison
 // pwa-suite-20261224 lot Déjà vu : dejavu.js (cases à cocher sur une saga)
 // pwa-suite-20261224 lot Goûts : gestes.js (« Pas pour moi », « Tes goûts »)
@@ -29,6 +34,8 @@ const CACHE = "demandes-v72", IMG = "demandes-img-v1", MAX_IMG = 400;
 // pwa-suite-20261224 lot Accueil : accueil.js (la une 5:6, Reprendre, Nouveau chez toi, Pour toi avec raison, Collections, profil Enfants)
 // pwa-suite-20261224 lot 2 : Sorties (sorties.js : agenda, mois, nouveau chez toi, abonnement à l'agenda)
 // pwa-suite-20261224 lot 1 : barre du bas à cinq entrées, Médiathèque, Demandes sous Plus (navigation.js)
+// pwa-suite-20261224 lot Versions : versions_ici.js (« Tes versions » : choisir entre les fichiers déjà présents)
+// pwa-suite-20261224 lot « Mes disques » : mes_disques.js (copies de ses propres disques déposées sur la station)
 // pwa-suite-20261224 lot V : écarts de « Versions et qualité » (ECARTS.md), aucun nom d'outil à l'écran
 const COQUE = ["/", "/manifest.webmanifest", "/icon-192.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(COQUE)).catch(() => {})); self.skipWaiting(); });

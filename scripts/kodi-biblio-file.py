@@ -8,16 +8,23 @@ Traitement, par dossier :
   1. relève l'état des fiches à remplacer (compteur de lecture, reprise, date d'ajout, dernière lecture) ;
   2. retire ces fiches de façon CIBLÉE (VideoLibrary.RemoveMovie / RemoveEpisode, jamais Clean) ;
   3. scanne le SEUL dossier (VideoLibrary.Scan directory=...) ;
-  4. reporte l'état sur la nouvelle fiche (SetMovieDetails / SetEpisodeDetails).
+  4. série : un NOUVEAU fichier resté sans fiche (numérotation TVDB de Sonarr inconnue de TMDb : Kodi l'ignore sans message) reçoit son NFO
+     d'épisode (données Sonarr, lecture seule), puis UNE seule nouvelle analyse du dossier (kodi-nfo-20261225) ;
+  5. reporte l'état sur la nouvelle fiche (SetMovieDetails / SetEpisodeDetails).
 Garde-fous : regroupement 60 s (la file n'est prise que si sa dernière écriture date d'au moins 60 s) ; rien pendant une lecture ni si
 KODI-VERROU est pris par un autre (la file attend la minute suivante) ; KODI-VERROU posé pendant l'écriture ; essais sur 10.0.0.20 puis le
 secours ; état d'avant journalisé dans sauvegardes/kodi-biblio-file/AAAAMMJJ.jsonl (retour arrière manuel possible).
+Titre du NFO en français si Ombi (TMDb fr, service local) le donne et si le rang de l'épisode ET sa date concordent avec Sonarr ; sinon titre de
+Sonarr (anglais). Résumé : celui de Sonarr. Ombi muet, lent ou refusé : un seul essai par passage, jamais bloquant.
+NFO : jamais d'écrasement, NFO_MAX au plus par passage (le reste revient dans la file seulement si le passage en a écrit), racines NFO_RACINES
+seulement ; un échec d'écriture est journalisé et ne remet rien en file. NFO créés : sauvegardes/kodi-biblio-file/nfo-crees.journal (retour : les supprimer).
 Une fiche n'est retirée que si son fichier a disparu de la station ou figure dans « anciens » (fichiers supprimés ou renommés par l'Arr).
 
 usage : kodi-biblio-file.py --simuler | --appliquer | --etat
 Code 0 : traité, reporté, ou erreur (file conservée, nouvel essai à la minute suivante) ; 1 : 3e échec consécutif (une alerte). Secrets lus dans secrets/*.env, jamais affichés.
 """
-import base64, json, os, sys, time, urllib.request
+import base64, datetime, json, os, re, sys, time, urllib.request
+from xml.sax.saxutils import escape
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib_commun as lc
 import verrous; verrous.sigterm()   # REVUE-CODE I-5 : SIGTERM -> finally exécuté, verrou rendu
@@ -32,6 +39,12 @@ ARR_KODI = [("/data/library/movies/", f"smb://{STATION}/media/movies/"), ("/data
             ("/data/trident/films/", f"smb://{STATION}/trident/films/"), ("/data/trident/series/", f"smb://{STATION}/trident/series/")]
 KODI_LOCAL = [(f"smb://{STATION}/media/", "/srv/media/library/"), (f"smb://{STATION}/trident/films/", "/srv/media/trident/Films/"),
               (f"smb://{STATION}/trident/series/", "/srv/media/trident/Séries/")]
+SONARR = "http://127.0.0.1:8989/api/v3"
+OMBI = "http://127.0.0.1:3579"
+OMBI_DELAI = 8         # secondes par appel, 2 appels au plus par série
+NFO_RACINES = [(f"smb://{STATION}/media/tv/", "/srv/media/library/tv/"), (f"smb://{STATION}/trident/series/", "/srv/media/trident/Séries/")]
+NFO_MAX = 100          # NFO écrits au plus par passage
+NFO_ECRITS = 0         # compteur du passage
 REGROUPEMENT = 60
 ECHECS = PILE + "/sauvegardes/kodi-biblio-file/echecs-consecutifs"
 
@@ -188,6 +201,148 @@ def attendre_scan(limite=180):
     return False
 
 
+def sonarr(chemin):
+    r = urllib.request.Request(SONARR + chemin, headers={"X-Api-Key": S.get("SONARR_API_KEY", "")})
+    return json.load(urllib.request.urlopen(r, timeout=60))
+
+
+_OMBI = {"jeton": None, "muet": False}
+
+
+def episodes_fr(tmdb):
+    """-> épisodes TMDb en français par Ombi, hors saison 0, dans l'ordre [{titre, date}] ; [] au moindre défaut (et plus d'essai dans ce passage)."""
+    if not tmdb or _OMBI["muet"]:
+        return []
+
+    def appel(chemin, corps=None):
+        h = {"Content-Type": "application/json"}
+        if _OMBI["jeton"]:
+            h["Authorization"] = "Bearer " + _OMBI["jeton"]
+        r = urllib.request.Request(OMBI + chemin, data=None if corps is None else json.dumps(corps).encode(), headers=h)
+        return json.load(urllib.request.urlopen(r, timeout=OMBI_DELAI))
+    try:
+        if not _OMBI["jeton"]:
+            _OMBI["jeton"] = appel("/api/v1/token", {"username": S.get("MEDIA_WEB_USER", ""), "password": S.get("MEDIA_WEB_PASSWORD", ""), "rememberMe": False})["access_token"]
+        saisons = sorted((x for x in appel("/api/v2/Search/tv/moviedb/%d" % int(tmdb))["seasonRequests"] if x["seasonNumber"] > 0), key=lambda x: x["seasonNumber"])
+        return [{"titre": e.get("title") or "", "date": (e.get("airDate") or "")[:10]} for x in saisons for e in sorted(x["episodes"], key=lambda e: e["episodeNumber"])]
+    except Exception as ex:
+        _OMBI["muet"] = True
+        log("    titres français indisponibles (%s) : titres de Sonarr" % type(ex).__name__)
+        return []
+
+
+def titre_fr(liste, ep):
+    """Titre français de l'épisode : rang TMDb = numéro absolu TVDB, confirmé par la date de diffusion (1 jour près). Sinon None."""
+    try:
+        x = liste[int(ep["absoluteEpisodeNumber"]) - 1] if int(ep["absoluteEpisodeNumber"]) > 0 and ep["seasonNumber"] > 0 else None
+        ecart = abs((datetime.date.fromisoformat(x["date"]) - datetime.date.fromisoformat(ep["airDate"])).days)
+    except (KeyError, IndexError, TypeError, ValueError):
+        return None
+    t = x["titre"].strip()
+    return t if ecart <= 1 and re.search(r"[A-Za-zÀ-ÿ]", t) and not re.match(r"[ÉEé]pisode \d+$", t, re.I) else None
+
+
+def nfo_texte(serie, episodes, fr=()):
+    """Un bloc « episodedetails » par épisode du fichier (même contenu que trident/nfo-episodes-manquants.py)."""
+    x = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>']
+    for ep in episodes:
+        x += ["<episodedetails>", "  <title>%s</title>" % escape(titre_fr(fr, ep) or ep.get("title") or "Épisode %d" % ep["episodeNumber"]),
+              "  <showtitle>%s</showtitle>" % escape(serie.get("title") or ""),
+              "  <season>%d</season>" % ep["seasonNumber"], "  <episode>%d</episode>" % ep["episodeNumber"]]
+        if ep.get("airDate"):
+            x.append("  <aired>%s</aired>" % escape(ep["airDate"]))
+        if ep.get("overview"):
+            x.append("  <plot>%s</plot>" % escape(ep["overview"]))
+        if ep.get("tvdbId"):
+            x.append('  <uniqueid type="tvdb" default="true">%d</uniqueid>' % ep["tvdbId"])
+        x.append("</episodedetails>")
+    return "\n".join(x) + "\n"
+
+
+def nfo_chemin(video_kodi):
+    """-> (vidéo, NFO) sur la station, ou None : hors des racines, vidéo partie, NFO déjà là. La vidéo peut être un lien vers /mnt/debrid (lexists)."""
+    for k, l in NFO_RACINES:
+        if video_kodi.startswith(k):
+            v = l + video_kodi[len(k):]
+            n = os.path.splitext(v)[0] + ".nfo"
+            if not os.path.realpath(os.path.dirname(v)).startswith(os.path.realpath(l) + "/"):
+                return None
+            return (v, n) if os.path.lexists(v) and not os.path.lexists(n) else None
+    return None
+
+
+def ecrire_nfo(video, nfo, texte):
+    """Création exclusive (« x ») ; un NFO incomplet n'est jamais laissé. Propriétaire de la vidéo (lstat : le lien, pas sa cible)."""
+    f = open(nfo, "x", encoding="utf-8")
+    try:
+        with f:
+            f.write(texte)
+        st = os.lstat(video)
+        os.chown(nfo, st.st_uid, st.st_gid)
+        os.chmod(nfo, 0o664)
+    except BaseException:
+        os.unlink(nfo)
+        raise
+
+
+def nfo_manquants(sans_fiche):
+    """Écrit le NFO des fichiers de série donnés (chemins Kodi). -> (NFO écrits, fichiers laissés par le plafond NFO_MAX). Jamais d'exception."""
+    global NFO_ECRITS
+    faire = [(k,) + c for k, c in ((k, nfo_chemin(k)) for k in sorted(sans_fiche)) if c]
+    ecrits, reste, cache = 0, [], {}
+    try:
+        series = sonarr("/series") if faire else []
+        for k, video, nfo in faire:
+            if NFO_ECRITS >= NFO_MAX:
+                reste.append(k)
+                continue
+            serie = next((s for s in series if k.startswith(arr_vers_kodi(s["path"].rstrip("/") + "/") or "\0")), None)
+            if serie is None:
+                log("    NFO impossible, série inconnue de Sonarr : %s" % os.path.basename(video))
+                continue
+            if serie["id"] not in cache:
+                fichiers = {arr_vers_kodi(f["path"]): f["id"] for f in sonarr("/episodefile?seriesId=%d" % serie["id"])}
+                cache[serie["id"]] = (fichiers, sonarr("/episode?seriesId=%d" % serie["id"]), episodes_fr(serie.get("tmdbId")))
+            fichiers, episodes, fr = cache[serie["id"]]
+            eps = sorted((x for x in episodes if k in fichiers and x.get("episodeFileId") == fichiers[k]), key=lambda x: (x["seasonNumber"], x["episodeNumber"]))
+            if not eps:
+                log("    NFO impossible, fichier sans épisode dans Sonarr : %s" % os.path.basename(video))
+                continue
+            try:
+                ecrire_nfo(video, nfo, nfo_texte(serie, eps, fr))
+            except OSError as ex:
+                print("NFO non écrit (%s) : %s" % (ex.strerror or type(ex).__name__, nfo), file=sys.stderr, flush=True)
+                continue
+            ecrits += 1
+            NFO_ECRITS += 1
+            with open(JOURNAL + "/nfo-crees.journal", "a", encoding="utf-8") as j:
+                j.write(json.dumps({"t": int(time.time()), "type": "nfo-cree", "chemin": nfo}, ensure_ascii=False) + "\n")
+    except Exception as ex:             # Sonarr muet, réponse inattendue : la file reste traitée, le rattrapage signalera l'absent
+        print("NFO d'épisode : %s : %s" % (type(ex).__name__, ex), file=sys.stderr, flush=True)
+    return ecrits, reste
+
+
+def completer_nfo(dossier, e, connus):
+    """Nouveaux fichiers de série sans fiche après l'analyse : NFO, puis UNE nouvelle analyse. Aucune boucle : un NFO présent n'est jamais refait,
+    et le surplus ne revient dans la file que si ce passage a écrit au moins un NFO (chaque retour en a donc moins à faire)."""
+    sans = {p for p in e["nouveaux"] if p not in connus}
+    if not sans:
+        return
+    lecture = bool(rpc("Player.GetActivePlayers"))      # lecture démarrée pendant l'analyse : tout revient dans la file, gardée jusqu'à la fin de la lecture
+    ecrits, reste = (0, sorted(sans)) if lecture else nfo_manquants(sans)
+    log("    %d nouveau(x) fichier(s) sans fiche : %d NFO écrit(s), %d laissé(s) pour la suite (plafond ou lecture)" % (len(sans), ecrits, len(reste)))
+    if reste and (lecture or NFO_ECRITS):
+        racine = next(a for a, k in ARR_KODI if dossier.startswith(k))
+        base = arr_vers_kodi(racine)
+        arr = [racine + p[len(base):] for p in reste]
+        with open(FILES[0], "a", encoding="utf-8") as f:
+            f.write(json.dumps({"t": int(time.time()), "genre": "tv", "ev": "NfoSuite", "dossier": racine + dossier[len(base):].rstrip("/"),
+                                "nouveaux": arr, "anciens": [], "upgrade": False}, ensure_ascii=False) + "\n")
+    if ecrits:
+        rpc("VideoLibrary.Scan", {"directory": dossier, "showdialogs": False})
+        attendre_scan()
+
+
 def traiter(dossier, e, appliquer, journal):
     genre = e["genre"]
     avant = fiches(genre, dossier)
@@ -209,6 +364,11 @@ def traiter(dossier, e, appliquer, journal):
     rpc("VideoLibrary.Scan", {"directory": dossier, "showdialogs": False})
     if not attendre_scan():
         log("    scan toujours en cours après 180 s : report de l'état au prochain passage impossible, voir le journal")
+    elif genre == "tv" and e["nouveaux"]:
+        try:
+            completer_nfo(dossier, e, {f["file"] for f in fiches(genre, dossier)})
+        except Exception as ex:         # les anciennes fiches sont déjà retirées : ne pas rejouer la file, reporter l'état quand même
+            print("NFO d'épisode, %s : %s" % (dossier, ex), file=sys.stderr, flush=True)
     apres = {cle(genre, f): f for f in fiches(genre, dossier)}
     for f in retirer:
         n = apres.get(cle(genre, f))

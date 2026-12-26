@@ -8,7 +8,11 @@ Sources (lecture seule) :
   - fonctions/calendrier.json   : vue « pour toi » de chaque profil, section « passé » (sorties en vidéo, en salle, nouvelles saisons, épisodes
                                   diffusés des séries suivies ; « Me prévenir » et Ma liste y sont déjà) ;
   - fonctions/fiches/index.json : « entame » par profil (séries que le profil regarde) ;
-  - le journal des envois (cache du serveur ntfy, SQLite en lecture seule) : pannes qui empêchent de regarder (classe A de lib_commun.POLITIQUE).
+  - le journal des envois (cache du serveur ntfy, SQLite en lecture seule) : pannes qui empêchent de regarder (classe A de lib_commun.POLITIQUE) ;
+  - fonctions/ensemble.json     : « À voir ensemble » (lot ensemble2 du 26/12) : une proposition sans réponse donne au profil qui doit répondre
+                                  (« attend ») un élément discret de type « ensemble » (« Camille te propose … », lien vers la fiche), un seul par
+                                  proposition ; il disparaît dès la réponse (oui, pas ce soir) ou le retrait. Jamais pour le profil Enfants ;
+                                  ne sonne jamais (envoi « aucun » : ni immédiat ni résumé, quelles que soient les préférences et l'heure).
 État « lu » : décisions écrites par la page, un fichier par geste, dans notifications/decisions/ (la plus récente gagne).
 Préférences par profil (types affichés, types qui sonneraient, heures calmes) : notifications/preferences/<profil>.json, écrites par la page.
 Simulation de l'envoi : a-envoyer-<profil>.json = éléments non lus qui sonneraient et qui sont nouveaux depuis le passage précédent.
@@ -27,13 +31,17 @@ NTFY_CACHE = os.environ.get("NOTIFS_NTFY_CACHE", os.path.join(ic.RACINE, "config
 DISQUES_ETAT = os.environ.get("NOTIFS_DISQUES_ETAT", "/var/lib/media-disques")
 JOURS, MAX_ELEMENTS, GARDE_DECISIONS_J = 30, 200, 40
 FENETRE_ENVOI_S = 86400
-TYPES = ("sortie", "episode", "arrivee", "montee", "probleme", "info", "date", "annonce", "nuit")
-PREF_DEFAUT = {"types": {"sortie": True, "episode": True, "arrivee": True, "montee": True, "probleme": True, "info": False, "date": True, "annonce": True, "nuit": True},
+TYPES = ("sortie", "episode", "arrivee", "montee", "probleme", "info", "date", "annonce", "nuit", "ensemble")
+PREF_DEFAUT = {"types": {"sortie": True, "episode": True, "arrivee": True, "montee": True, "probleme": True, "info": False, "date": True, "annonce": True, "nuit": True,
+                         "ensemble": True},
                "calme": {"debut": "23:00", "fin": "07:30"},
-               "sonner": {"sortie": True, "episode": True, "arrivee": False, "montee": False, "probleme": True, "info": False, "date": False, "annonce": False, "nuit": False},
+               "sonner": {"sortie": True, "episode": True, "arrivee": False, "montee": False, "probleme": True, "info": False, "date": False, "annonce": False, "nuit": False,
+                          "ensemble": False},
                "resume": {"actif": True, "heure": "07:30"}}
 DEMANDES_PAR = os.path.join(ic.DATA, "profils/demandes-par.jsonl")
 DATES = os.path.join(ic.DATA, "sorties/dates.json")
+ENSEMBLE = os.path.join(ic.DATA, "fonctions/ensemble.json")
+SILENCIEUX = ("ensemble",)        # types qui ne sonnent jamais, même au résumé (envoi « aucun ») : seulement dans le centre
 CAL_SORTIES = {"numerique_fr", "numerique_monde", "physique_fr", "physique_monde", "salle_fr", "salle_monde", "nouvelle_saison", "fin_saison"}
 
 
@@ -152,9 +160,33 @@ def calme(pref, quand):
     return (m >= d or m < f) if d > f else (d <= m < f)
 
 
-def elements_profil(pid, enfant, nouveau, cal, fiches, pannes, maintenant, dates=None, demandes=None, nuits=None):
+def propositions(pid, ensemble, limite):
+    """Fonction pure : éléments « ensemble » du profil pid d'après fonctions/ensemble.json : une proposition sans réponse qui l'attend.
+    Lecture tolérante (fichier absent, abîmé, titre mal formé : rien). Clé propre à la proposition (titre + epoch de la proposition) : un seul
+    élément par proposition, le même d'un calcul à l'autre ; une nouvelle proposition après un « pas ce soir » en donne un nouveau."""
+    out = []
+    E = ensemble if isinstance(ensemble, dict) else {}
+    for t in E.get("titres") if isinstance(E.get("titres"), list) else []:
+        if not isinstance(t, dict) or t.get("etat") != "propose" or t.get("attend") != pid:
+            continue
+        g, tm, q = t.get("genre"), t.get("tmdb"), t.get("propose_t")
+        if g not in ("movie", "tv") or not isinstance(tm, int) or isinstance(tm, bool) or not 0 < tm < 10 ** 9 \
+                or not isinstance(q, (int, float)) or isinstance(q, bool) or q != q or q < limite or q > 1e12:
+            continue
+        par = t.get("propose_par") if isinstance(t.get("propose_par"), dict) else {}
+        nom = par.get("nom") if isinstance(par.get("nom"), str) and par.get("nom").strip() else "L'autre adulte"
+        ti = t.get("titre") if isinstance(t.get("titre"), str) and t.get("titre").strip() else ""
+        quoi = ("« %s »" % ti if ti else "un titre") if g == "movie" else ("la série « %s »" % ti if ti else "une série")
+        out.append({"type": "ensemble", "titre": ti or "À voir ensemble", "cle": "ensemble-%s-%d-%d" % ("film" if g == "movie" else "serie", tm, int(q)),
+                    "genre": g, "tmdb": tm, "affiche": t.get("affiche") if isinstance(t.get("affiche"), str) else None, "quand": int(q),
+                    "phrase": "%s te propose %s à voir ensemble." % (nom.strip(), quoi), "lien": "#fiche/%s/%d" % (g, tm)})
+    return out
+
+
+def elements_profil(pid, enfant, nouveau, cal, fiches, pannes, maintenant, dates=None, demandes=None, nuits=None, ensemble=None):
     """Fonction pure : éléments (avant « lu ») d'un profil, regroupés, plus récent d'abord.
-    dates : sorties/dates.json (changements de date, annonces) ; demandes : {profil: {cle: "demander"|"prevenir"}} (profils/demandes-par.jsonl)."""
+    dates : sorties/dates.json (changements de date, annonces) ; demandes : {profil: {cle: "demander"|"prevenir"}} (profils/demandes-par.jsonl) ;
+    ensemble : fonctions/ensemble.json (propositions « À voir ensemble » qui attendent la réponse du profil ; jamais pour Enfants)."""
     limite = maintenant - JOURS * 86400
     entame = {x["cle"] for x in (fiches or {}).get("titres") or [] if ((x.get("entame") or {}).get(pid) or (x.get("vu") or {}).get(pid))}
     out, montees, lus = [], {}, set()
@@ -224,6 +256,7 @@ def elements_profil(pid, enfant, nouveau, cal, fiches, pannes, maintenant, dates
         out.append({"type": "annonce", "titre": a.get("titre") or "", "cle": a.get("cle"), "genre": a.get("genre"), "tmdb": a.get("tmdb"), "quand": int(a["t_constat"]),
                     "phrase": a.get("libelle") or "", "lien": "#fiche/%s/%s" % (a.get("genre"), a.get("tmdb")) if a.get("tmdb") else ""})
     if not enfant:
+        out.extend(propositions(pid, ensemble, limite))
         out.extend(dict(x) for x in nuits or [] if x.get("quand", 0) >= limite)      # « Cette nuit » : résumé de la nuit, au résumé du matin (jamais une sonnerie)
         for p in pannes or []:
             if p["quand"] < limite:
@@ -268,13 +301,13 @@ def appliquer_decisions(elements, decisions, pid):
     return elements
 
 
-def calculer(profils, nouveau, cal, fiches, pannes, decisions, prefs, maintenant, deja_annonces=None, dates=None, demandes=None, nuits=None):
+def calculer(profils, nouveau, cal, fiches, pannes, decisions, prefs, maintenant, deja_annonces=None, dates=None, demandes=None, nuits=None, ensemble=None):
     """Fonction pure -> {pid: journal}, {pid: a_envoyer}."""
     journaux, envois = {}, {}
     for p in profils:
         pid, enfant = p["id"], bool(p.get("enfant"))
         pref = preferences(pid, (prefs or {}).get(pid, {}))
-        els = appliquer_decisions(elements_profil(pid, enfant, nouveau, cal, fiches, pannes, maintenant, dates, demandes, nuits), decisions, pid)
+        els = appliquer_decisions(elements_profil(pid, enfant, nouveau, cal, fiches, pannes, maintenant, dates, demandes, nuits, ensemble), decisions, pid)
         for x in els:
             # envoi : « immediat » (sonnerait), « resume » (résumé du jour) ou « aucun » (type coupé) ; décision du 25/12 : une arrivée
             # demandée par le profil ou « Me prévenir » part tout de suite, les autres arrivées, les montées, dates et annonces au résumé.
@@ -282,6 +315,8 @@ def calculer(profils, nouveau, cal, fiches, pannes, decisions, prefs, maintenant
             imm = x["type"] != "montee" and not x.get("clos") and not x.get("retabli") and (bool(pref["sonner"].get(x["type"])) or bool(x.get("pour_toi")) or bool(x.get("grave")))
             x["sonnerait"] = bool(montre and imm and not x["lu"] and (x["type"] == "probleme" or not calme(pref, x["quand"])))
             x["envoi"] = "aucun" if not montre else "immediat" if x["sonnerait"] else "resume"
+            if x["type"] in SILENCIEUX:          # dans le centre seulement : ni sonnerie ni résumé, quelles que soient les préférences
+                x["sonnerait"], x["envoi"] = False, "aucun"
         visibles = [x for x in els if pref["types"].get(x["type"], x["type"] not in TYPES) or x.get("grave")]
         journaux[pid] = {"profil": pid, "genere": int(maintenant), "non_lus": sum(1 for x in visibles if not x["lu"]), "elements": els,
                          "types_masques": sorted(t for t, v in pref["types"].items() if not v)}
@@ -383,7 +418,8 @@ def main(a):
     decisions = lire_decisions()
     prefs = {p["id"]: ic.lire_json(os.path.join(PREFERENCES, "%s.json" % p["id"]), {}) or {} for p in profils}
     deja = ic.lire_json(ETAT_VUS, {}) or {}
-    journaux, envois = calculer(profils, nouveau, cal, fiches, lire_pannes(t), decisions, prefs, t, deja, ic.lire_json(DATES, {}) or {}, lire_demandes(), lire_nuits(t))
+    journaux, envois = calculer(profils, nouveau, cal, fiches, lire_pannes(t), decisions, prefs, t, deja, ic.lire_json(DATES, {}) or {}, lire_demandes(), lire_nuits(t),
+                                ic.lire_json(ENSEMBLE, {}) or {})
     for pid, j in journaux.items():
         par = {}
         for x in j["elements"]:

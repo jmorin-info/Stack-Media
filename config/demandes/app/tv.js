@@ -46,7 +46,7 @@ async function lireTV(o,s,e,b){
   if(b)b.disabled=true;
   const corps={action:"lire",type:o.type,tmdb:o.tmdb,profil,titre:o.titre||o.title||"",annee:o.annee||o.year||""};
   if(o.type==="tv"){corps.s=s;corps.e=e}
-  if(o.type==="movie"&&o.version)corps.version=o.version;   /* pwa-suite-20261224 (lot E) : version gardée à côté */
+  if(o.version)corps.version=o.version;   /* pwa-suite-20261224 (lot E) : version gardée à côté */
   let d=await tvPost(corps);
   if(d.confirmer){if(await confirmerPage(d.message)){corps.confirmer=1;d=await tvPost(corps)}else{if(b)b.disabled=false;return}}
   msg(d.message||(d.ok?"Lancé sur la télé.":"Pas lancé."));

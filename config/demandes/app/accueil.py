@@ -117,7 +117,12 @@ def _masques(pid):
 def reprises(pid, enfants=False):
     """Séances à reprendre et suites prêtes du profil (jamais « à jour » : il n'y a rien à lancer), la plus récente d'abord."""
     out, caches = [], _masques(pid)
-    for c in l_(d_(lire("reprises.json").get("profils")).get(pid)):
+    L, V = l_(d_(lire("reprises.json").get("profils")).get(pid)), sys.modules.get("vues")
+    try:
+        L = V.cartes(pid, L) if V else L      # pwa-verif-20261226 : gestes et séances depuis le calcul ; même règle que la fiche et la télécommande
+    except Exception as ex:
+        print("accueil (reprises) : %s" % type(ex).__name__, flush=True)
+    for c in L:
         c = d_(c)
         if c.get("type") not in ("reprendre", "suite") or (enfants and c.get("enfants") is not True):
             continue
@@ -131,12 +136,15 @@ def reprises(pid, enfants=False):
         bouts = ["S%d · É%d" % (s, e)] if s is not None else []
         if c["type"] == "reprendre" and reste:
             bouts.append("reste %d min" % reste if reste < 60 else "reste %d h %02d" % (reste // 60, reste % 60))
+        elif n_(c.get("non_vus")):
+            bouts.append("%d non vu%s" % (c["non_vus"], "s" * (c["non_vus"] > 1)))
         elif c.get("pret") is True:
             bouts.append("prêt")
         elif l_(c.get("manques")):
             bouts.append(t_(c["manques"][0]))
         x.update(s=s, e=e, pct=max(0, min(100, int(pct))) if c["type"] == "reprendre" else 0, reste=int(reste) if reste else None,
-                 pret=c.get("pret") is True, suite=c["type"] == "suite", ligne=" · ".join(b for b in bouts if b), phrase=t_(c.get("phrase")))
+                 pret=c.get("pret") is True, suite=c["type"] == "suite", ligne=" · ".join(b for b in bouts if b), phrase=t_(c.get("phrase")),
+                 non_vus=int(n_(c.get("non_vus")) or 0), quand=t_(c.get("quand"))[:10])
         out.append(paysage(x))
     return out
 

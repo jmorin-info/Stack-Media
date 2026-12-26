@@ -463,18 +463,29 @@ def _carte(genre, tmdb, titre, annee, t=None):
 
 
 def a_noter(profil, limite=12, jours=21):
-    """Films et séries vus récemment (relevé Kodi de la nuit) et pas encore notés."""
+    """Films et séries vus récemment par CE profil et pas encore notés : donnée commune « vu » (vues.de, data/fonctions/vus/<profil>.json, pwa-verif-20261226).
+    Fichier absent : relevé Kodi de la nuit, pour le titulaire seulement (la télé ne sait pas qui regardait)."""
     cle = ("anoter", profil, limite, jours)
     c_ = _MEMO.get(cle)
     if c_ and time.time() - c_[0] < 60:
         return c_[1]
     notes = toutes(profil)
+    V = r = None
     try:
-        r = mod("biblio")._lire(mod("biblio").RELEVE, {})
+        V = mod("vues").de(profil) if mod("vues") else None
+        r = mod("biblio")._lire(mod("biblio").RELEVE, {}) if V is None and profil == "parent" else None
     except Exception:
-        r = {}
+        pass
+    r = r or {}
     auj = datetime.date.today()
     out = []
+    for g, L in (("movie", V["films"]), ("tv", V["series"])) if V else ():
+        for t, x in L.items():
+            q = x.get("quand")
+            if isinstance(t, int) and isinstance(q, (int, float)) and q and (g, t) not in notes:
+                d = datetime.date.fromtimestamp(q)
+                if (auj - d).days <= jours:
+                    out.append((d, g, t, x.get("titre") or _titre_connu(g, t), x.get("annee")))
     for x in r.get("films") or []:
         if not (str(x.get("tmdb")).isdigit() and x.get("vu") and x.get("der")):
             continue

@@ -28,6 +28,7 @@ if [ "$MODE" = --simuler ]; then
   echo "  2. aucun émoji dans les fichiers servis ; sw.js : CACHE changé si un fichier servi a changé depuis le dernier commit"
   echo "  3. scripts/tests : pwa-routes, pwa-qualite, ntfy-regroupe, vus, notes, pwa-vlc, pwa-flux, versions"
   echo "  4. $PY scripts/pwa-qualite.py garde $OUT/garde ${RAPIDE:+--moteur chromium}"
+  echo "  5. $PY scripts/pwa-regressions.py --verifier"
   exit 0
 fi
 mkdir -p "$OUT"
@@ -76,7 +77,14 @@ etape "4. Navigateur : tout est touchable, retour"
 if timeout 3600 "$PY" "$PILE/scripts/pwa-qualite.py" garde "$OUT/garde" ${RAPIDE:+--moteur chromium} >"$OUT/garde.log" 2>&1; then
   tail -1 "$OUT/garde.log"
 else
-  tail -1 "$OUT/garde.log"; grep "DÉFAUT \[grave\]" "$OUT/garde.log" | sort -u | head -15; ko "pwa-qualite.py garde (voir $OUT/garde.log)"
+  tail -1 "$OUT/garde.log"; { grep "DÉFAUT \[grave\]" "$OUT/garde.log" || python3 -c "import json,sys;[print('  DÉFAUT [grave]',x.get('vue'),':',x.get('quoi'),x.get('detail')) for x in json.load(open(sys.argv[1])).get('defauts',[]) if x.get('gravite')=='grave']" "$OUT/garde/garde-rapport.json" || true; } | sort -u | head -15; ko "pwa-qualite.py garde (voir $OUT/garde.log)"
+fi
+
+echo; echo "== 5. Aucune régression : fiches ouvertes depuis l'accueil, écrans au repos, boutons attendus présents"
+if PWA_RAPIDE="${RAPIDE:+1}" timeout 1200 "$PY" "$PILE/scripts/pwa-regressions.py" --verifier >"$OUT/regressions.log" 2>&1; then
+  tail -1 "$OUT/regressions.log"
+else
+  grep RÉGRESSION "$OUT/regressions.log" | head -20 | cut -c1-300; ko "pwa-regressions.py (voir $OUT/regressions.log ; changement voulu : --reference)"
 fi
 
 echo

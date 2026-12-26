@@ -93,16 +93,21 @@ function marquerEpisodes(s){
 }
 
 async function rafraichir(){
-  if(!CTX||!document.getElementById("f-options")||!$("#fiche").open)return;
-  let s;try{s=await j(url(CTX))}catch(e){return}
+  const c=CTX;                                                   // lot Fiable (26/12) : la fiche peut se fermer (CTX=null) ou changer pendant l'attente
+  if(!c||!document.getElementById("f-options")||!$("#fiche").open)return;
+  let s;try{s=await j(url(c))}catch(e){return}
+  if(c!==CTX||!s||!$("#fiche").open)return;                     // fermée ou autre fiche : la réponse ne s'écrit nulle part
   const old=document.getElementById("o-garder");
-  const h=carte(s,CTX);
-  if(old)old.remove();
-  if(h){
-    if(CTX.type==="movie"){const g=document.querySelector("#f-options .choix");if(g)g.insertAdjacentHTML("beforeend",h)}
-    else{const z=document.querySelector("#f-options .saisons");if(z)z.insertAdjacentHTML("afterend",h)}
+  const h=carte(s,c);
+  if(!(old&&old.__h===h)){                                       // leçon du 25/12 : rien n'est réécrit si le bloc n'a pas changé
+    if(old)old.remove();
+    if(h){
+      if(c.type==="movie"){const g=document.querySelector("#f-options .choix");if(g)g.insertAdjacentHTML("beforeend",h)}
+      else{const z=document.querySelector("#f-options .saisons");if(z)z.insertAdjacentHTML("afterend",h)}
+      const n=document.getElementById("o-garder");if(n)n.__h=h;
+    }
   }
-  if(CTX.type==="tv")marquerEpisodes(s);
+  if(c.type==="tv")marquerEpisodes(s);
   clearTimeout(timer);
   if(ACTIFS.includes(s.etat)||Object.values(s.par_episode||{}).some(x=>ACTIFS.includes(x.etat)))timer=setTimeout(rafraichir,5000);
 }
@@ -132,22 +137,22 @@ window.carteGarder=function(el,o,d){
 document.addEventListener("click",async ev=>{
   const b=ev.target.closest("[data-g]");if(!b||!CTX)return;
   ev.preventDefault();
-  const a=b.dataset.g,nom=CTX.titre||"ce titre";
+  const C0=CTX,a=b.dataset.g,nom=C0.titre||"ce titre";           // lot Fiable : le titre touché et confirmé, même si la fiche est refaite ou fermée pendant la confirmation
   if(a==="retour"){
     if(!await confirmerPage("La copie locale part dans la corbeille (14 jours) et le titre redevient un lien de lecture.\n\nRevenir au streaming pour « "+nom+" » ?"))return;
-    await poster(CTX,"retour",b);
+    await poster(C0,"retour",b);
   }else if(a==="garder-ep"){
-    const c=Object.assign({},CTX,{episode:+b.dataset.e});
-    const ep=(CTX.eps||[]).find(x=>x.e===c.episode),f=ep&&ep.fichier;
+    const c=Object.assign({},C0,{episode:+b.dataset.e});
+    const ep=(C0.eps||[]).find(x=>x.e===c.episode),f=ep&&ep.fichier;
     if(!await confirmerPage(`Garder « ${nom} » S${String(c.saison).padStart(2,"0")}E${String(c.episode).padStart(2,"0")} sur le disque ?\n${f&&f.taille_txt?f.taille_txt+". ":""}Copie à l'identique, vérifiée ; elle se met en pause pendant les lectures sur la télé.`))return;
     await poster(c,"garder",b);
   }else{
-    const s=await j(url(CTX)).catch(()=>({}));
+    const s=await j(url(C0)).catch(()=>({}));
     const t=s.taille_txt?`${s.taille_txt}, ${s.duree_txt||""}`:"";
-    if(!await confirmerPage(`Garder « ${nom} »${CTX.type==="tv"?" (saison "+CTX.saison+")":""} sur le disque ?\n${t?t+"\n":""}Copie à l'identique, vérifiée ; elle se met en pause pendant les lectures sur la télé.`))return;
-    await poster(CTX,"garder",b);
+    if(!await confirmerPage(`Garder « ${nom} »${C0.type==="tv"?" (saison "+C0.saison+")":""} sur le disque ?\n${t?t+"\n":""}Copie à l'identique, vérifiée ; elle se met en pause pendant les lectures sur la télé.`))return;
+    await poster(C0,"garder",b);
   }
-  clearTimeout(timer);timer=setTimeout(rafraichir,800);
+  clearTimeout(timer);timer=setTimeout(rafraichir,800);   // rafraichir ne fait rien si la fiche est fermée entre-temps
 });
 $("#fiche").addEventListener("close",()=>{clearTimeout(timer);CTX=null});
 })();

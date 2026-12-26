@@ -95,7 +95,7 @@ verifier("calendrier illisible : réponse neutre", h.rep[0] == 200 and h.rep[1][
 shutil.rmtree(D, ignore_errors=True)
 
 js, pg, sv = lire("sorties.js"), lire("page.html"), lire("serveur.py")
-verifier("page : sorties.js chargé, routes et statique branchés", '<script src="/sorties.js?v=1"></script>' in pg and 'STATIQUES["/sorties.js"]' in sv and "sorties_cal.route(self" in sv)
+verifier("page : sorties.js chargé, routes et statique branchés", '<script src="/sorties.js?v=' in pg and 'STATIQUES["/sorties.js"]' in sv and "sorties_cal.route(self" in sv)
 verifier("Pour toi / Tout, Films / Séries, Agenda / Mois", all(x in js for x in ('data-so-qui="toi"', 'data-so-qui="tout"', 'data-so-gen="film"', 'data-so-gen="serie"', 'data-so-vue="agenda"', 'data-so-vue="mois"')))
 verifier("état en mots ; pastille absente sans libellé ; raison du profil", 'if(!e.libelle)return "";' in js and "t.raison?`<span class=\"pt\">" in js)
 verifier("Enfants presque vide : une phrase simple", "Peu de sorties pour les enfants en ce moment" in js and "n<=10" in js)

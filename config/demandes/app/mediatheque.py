@@ -197,12 +197,14 @@ def liste(enfants=False, pid="parent"):
         if _C["v"] is None or _C["cle"] != cle or time.time() - _C["t"] > TTL:
             _C["v"], _C["cle"], _C["t"] = construire(), cle, time.time()
         v = _C["v"]
+    L = sys.modules.get("series_tele")
+    v = v + L.pour_mediatheque() if L else v   # lot Télé (26/12) : séries de la télé sans TMDb (relevé local, lisible box éteinte)
     if enfants:
         v = [x for x in v if x["e"]]
     films = [x for x in v if x["t"] == "movie" and not x["an"]]
     V_ = sys.modules.get("vues")
     vu = V_.de(pid) if V_ else None                    # lot Cohérence : même donnée « vu » que la fiche et le Bilan, gestes récents compris
-    a_vu = (lambda x: pid in x["vu"]) if vu is None else (lambda x: x["id"] in vu["films"] if x["t"] == "movie" else (vu["series"].get(x["id"]) or {}).get("finie") is True)
+    a_vu = (lambda x: pid in x["vu"]) if vu is None else (lambda x: x["id"] in vu["films"] if x["t"] == "movie" else (vu["series"].get(x["id"]) or {}).get("finie") is True or bool(L) and L.est(x["id"]) and pid in x["vu"])
     series = [x for x in v if x["t"] == "tv" and not x["an"]]
     sortie = [dict({k: x[k] for k in ("t", "id", "ti", "a", "p", "an", "f", "aj")}, **({"d": x["d"], "g": x["g"], "v": a_vu(x), "en": x["en"].get(pid, 0)}
               if "vu" in x else {})) for x in v]       # ce que la page lit (clé, enfants, autres profils : non)

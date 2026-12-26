@@ -340,7 +340,8 @@ def constats(M, runs):
         dern = ts(m["dernier_declenchement"])
         if m["calendrier"]:
             lundi = semaine_type()
-            o = sorted(t for s in m["calendrier"] for t in occurrences(s, lundi - datetime.timedelta(days=7)))
+            # automatismes-20261226 : deux semaines, sinon une tâche du mercredi et du jeudi paraît attendue tous les jours
+            o = sorted({t for s in m["calendrier"] for n in (14, 7) for t in occurrences(s, lundi - datetime.timedelta(days=n))})
             ecart = max([b - a for a, b in zip(o, o[1:])] + [7 * 86400 if len(o) <= 1 else 0])
         else:
             ecart = m["intervalle_s"] or 0
@@ -441,7 +442,8 @@ def main(a):
         nouvelles = [r for r in C if r["cle"] not in connues] if ref else []
         if "--json" in a:
             print(json.dumps({"nouvelles": ["%s + %s (%s, %s, %s)" % (r["a"], r["b"], r["debut"], r["jours"], ", ".join(r["ressources"]))
-                                            for r in nouvelles], "total": len(C), "reference": (ref or {}).get("date") or None}, ensure_ascii=False))
+                                            for r in nouvelles], "total": len(C), "reference": (ref or {}).get("date") or None,
+                              "retards": constats(M, runs)["vieux"]}, ensure_ascii=False))   # automatismes-20261226 : minuterie qui ne se déclenche plus
         else:
             for r in nouvelles:
                 print("NOUVELLE : %s + %s à %s (%s) : %s" % (r["a"], r["b"], r["debut"], r["jours"], r["nature"]))

@@ -1,0 +1,11 @@
+# NON INSTALLÉE : voir media-arrivee-disques.service
+[Unit]
+Description=Dossier d'arrivée des disques de jmorin : un passage toutes les 10 minutes
+
+[Timer]
+OnBootSec=15min
+OnCalendar=*:3/10
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

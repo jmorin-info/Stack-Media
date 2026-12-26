@@ -177,7 +177,7 @@ verifier("Mes notes (recherche et aide) : ouverture sans entrée d'historique", 
 verifier("Mes notes : l'ancre est remise après le retour de la pile (plus de réouverture au retour)", "history.state&&history.state.dCouche" in V)
 verifier("fond figé sous une feuille ouverte (écrans tactiles)", "html:has(dialog[open]:modal){overflow:hidden}" in D and "overscroll-behavior:contain" in D)
 verifier("Gardés › « Détail par saison » : 44 px", ".nt-saisons>summary{min-height:44px" in D)
-verifier("images : petite version proposée (TMDb w342, TheTVDB _t) avec repli", "w342" in D and "_t${m[2]} 340w" in D and 'addEventListener("error"' in D)
+verifier("images : petite version proposée (TMDb w342, TheTVDB _t) avec repli", "w342" in D and "_t${m[2]} 360w" in D and 'addEventListener("error"' in D)
 verifier("images : affiches « original » des Sagas aussi proposées en w342 / w500 / w780", "(w500|original)" in D and "780w" in D)
 verifier("Plus › Mes notes : Mes notes s'ouvre après le retrait de l'entrée de « Plus »", 'addEventListener("popstate",apres)' in V)
 # outil des essais : un lien de fichier n'est jamais suivi, les téléchargements sont refusés, seules les lectures Kodi passent la preuve

@@ -1,6 +1,7 @@
 /* notifs.js (pwa-suite-20261224, lot Notifications) : cloche de l'en-tête, centre « Notifications » (#notifications) et « Cette nuit » (#nuit/<date>).
    Données : GET /w/notifications (regroupées par jour, 20 lignes à la fois), POST /w/notifications/lu, GET /w/nuit. Rien n'est envoyé d'ici.
-   Pas de cloche pour le profil Enfants. La pastille de l'icône de l'application suit le nombre de non lus (window.pushPastille, push.js). */
+   Pas de cloche pour le profil Enfants. La pastille (cloche et icône de l'application, window.pushPastille de push.js) compte ce qui est arrivé depuis la dernière ouverture du centre,
+   plus les pannes graves en cours ; les points « non lu » de la liste vivent à part. */
 (function(){
 const $=(s,r=document)=>r.querySelector(s);
 const E=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -8,7 +9,7 @@ const F=s=>E(s).replace(/ ([:;!?»])/g,"\u00a0$1").replace(/« /g,"«\u00a0");
 const I=n=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const enf=()=>typeof profil!=="undefined"&&profil==="enfants";
 const main=$("main");if(!main)return;
-const ICO={sortie:"clapperboard",episode:"tv",arrivee:"download",montee:"circle-arrow-up",probleme:"triangle-alert",info:"info",date:"calendar-days",annonce:"info",nuit:"moon"};
+const ICO={sortie:"clapperboard",episode:"tv",arrivee:"download",montee:"circle-arrow-up",probleme:"triangle-alert",info:"info",date:"calendar-days",annonce:"info",nuit:"moon",ensemble:"users"};
 const L_=x=>Array.isArray(x)?x.filter(y=>y&&typeof y==="object"):[],T=x=>typeof x==="string"?x:"";
 const st=document.createElement("style");st.textContent=`
 #nc-cloche{position:relative}
@@ -46,15 +47,24 @@ body.enfants #nc-cloche{display:none!important}
 `;document.head.appendChild(st);
 
 /* ---------- cloche ---------- */
-let NON=0,SU=false;   /* SU : nombre connu (sinon l'icône garde la pastille posée par la dernière notification) */
+let NON=0,LUS=0,SU=false;   /* NON : pastille ; LUS : éléments non lus de la liste */   /* SU : nombre connu (sinon l'icône garde la pastille posée par la dernière notification) */
 const act=$("#d-actions");
 if(act){const b=document.createElement("button");b.type="button";b.id="nc-cloche";b.title="Notifications";b.innerHTML=I("bell");act.insertBefore(b,act.firstChild);b.addEventListener("click",()=>aller("notifications"))}
 function pastille(n){
   NON=Math.max(0,+n||0);const b=$("#nc-cloche");
-  if(b){b.setAttribute("aria-label",NON?`Notifications : ${NON} non lue${NON>1?"s":""}`:"Notifications");let s=b.querySelector(".nc-n");
+  if(b){b.setAttribute("aria-label",NON?`Notifications : ${NON} nouvelle${NON>1?"s":""}`:"Notifications");let s=b.querySelector(".nc-n");
     if(!NON){if(s)s.remove()}else{if(!s){s=document.createElement("span");s.className="nc-n";s.setAttribute("aria-hidden","true");b.appendChild(s)}s.textContent=NON>99?"99+":NON}}
   window.ncPastille&&window.ncPastille();
 }
+const compteurs=d=>{SU=true;LUS=Math.max(0,+d.non_lus||0);pastille(typeof d.nouveaux==="number"?d.nouveaux:d.non_lus)};
+const dire=()=>{$("#nc-tout").hidden=!LUS;$("#nc-c").textContent=LUS?`${LUS} non lue${LUS>1?"s":""}`:G.length?"Tout est lu":""};
+/* centre affiché : la pastille repart de zéro (une panne grave non close y reste) ; retenu par la station, pour tous les appareils du profil */
+let OUVRE=false;
+async function ouvert(){
+  if(OUVRE||!NON||document.hidden)return;OUVRE=true;
+  try{const r=await fetch("/w/notifications/lu",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Requested-With":"demandes"},body:'{"ouvert":true}'});const d=await r.json();
+    if(d&&d.ok&&typeof d.nouveaux==="number")pastille(d.nouveaux)}catch(e){}
+  OUVRE=false}
 window.ncPastille=()=>{if(window.pushPastille&&!enf()&&SU)window.pushPastille(NON)};
 pastille(0);
 
@@ -94,8 +104,7 @@ function ligne(x,dans){
 const tous=()=>G.flatMap(j=>L_(j.items));
 const trouver=id=>{for(const x of tous()){if(x.id===id)return x;const y=L_(x.items).find(z=>z.id===id);if(y)return y}return null};
 function rendre(){
-  const z=$("#nc-liste");$("#nc-tout").hidden=!NON;
-  $("#nc-c").textContent=NON?`${NON} non lue${NON>1?"s":""}`:G.length?"Tout est lu":"";
+  const z=$("#nc-liste");dire();
   if(!G.length){z.innerHTML=`<div class="nc-vide">${I("bell")}<b>Rien de nouveau</b><span>Les arrivées, les sorties et les problèmes s'affichent ici.</span></div>`;return}
   z.innerHTML=G.map(j=>`<section><h2 class="nc-jour">${E(j.jour)}</h2><ul class="nc-l">${L_(j.items).map(x=>ligne(x)).join("")}</ul></section>`).join("")
     +(SUITE!=null?`<button type="button" class="nc-lien nc-plus" id="nc-suite">Afficher plus</button>`:"")}
@@ -103,22 +112,22 @@ async function charger(dep){
   const c=++CHARGE;if(!dep&&!G.length)$("#nc-c").textContent="Chargement…";
   const d=await demander("/w/notifications?depuis="+(dep||0));if(c!==CHARGE)return;
   if(!d){if(!G.length){$("#nc-c").textContent="";$("#nc-liste").innerHTML=`<div class="nc-vide">${I("bell")}<b>Pas lisible pour l'instant</b><button type="button" class="nc-lien" id="nc-re">Réessayer</button></div>`}return}
-  SU=true;pastille(d.non_lus);SUITE=typeof d.suite==="number"?d.suite:null;
+  compteurs(d);SUITE=typeof d.suite==="number"?d.suite:null;
   if(dep){for(const j of L_(d.groupes)){const f=G[G.length-1];if(f&&f.jour===j.jour)f.items=L_(f.items).concat(L_(j.items));else G.push(j)}}else G=L_(d.groupes);
-  if(document.body.dataset.vue==="notifications")rendre()}
+  if(document.body.dataset.vue==="notifications"){rendre();ouvert()}}
 function marquer(x,el){
   const L=L_(x.items).length?L_(x.items):[x],ids=L.filter(y=>!y.lu).map(y=>y.id);if(!ids.length)return;
   L.forEach(y=>y.lu=true);x.lu=true;
   tous().forEach(g=>{if(L_(g.items).length&&L_(g.items).every(y=>y.lu))g.lu=true});
   if(el){el.classList.add("lu");const s=el.querySelector(".nc-sr");if(s)s.remove()}
-  pastille(NON-ids.length);$("#nc-c").textContent=NON?`${NON} non lue${NON>1?"s":""}`:"Tout est lu";$("#nc-tout").hidden=!NON;
-  lu({ids}).then(ok=>{if(!ok){L.forEach(y=>{if(ids.includes(y.id))y.lu=false});x.lu=false;pastille(NON+ids.length);if(document.body.dataset.vue==="notifications")rendre()}})}
+  LUS=Math.max(0,LUS-ids.length);dire();
+  lu({ids}).then(ok=>{if(!ok){L.forEach(y=>{if(ids.includes(y.id))y.lu=false});x.lu=false;LUS+=ids.length;if(document.body.dataset.vue==="notifications")rendre()}})}
 vN.addEventListener("click",async e=>{
   if(e.target.closest("#nc-re"))return charger(0);
   if(e.target.closest("#nc-suite"))return charger(SUITE);
   if(e.target.closest("#nc-reg")){if(window.pushReglages)window.pushReglages();return}
   if(e.target.closest("#nc-tout")){const b=$("#nc-tout");b.disabled=true;const ok=await lu({tout:true});b.disabled=false;
-    if(ok){tous().forEach(x=>{x.lu=true;L_(x.items).forEach(y=>y.lu=true)});pastille(0);rendre()}return}
+    if(ok){tous().forEach(x=>{x.lu=true;L_(x.items).forEach(y=>y.lu=true)});LUS=0;rendre()}return}
   const b=e.target.closest("[data-nc]");if(!b)return;
   const x=trouver(b.dataset.nc);if(!x)return;
   if(L_(x.items).length){const u=b.nextElementSibling,ouv=b.getAttribute("aria-expanded")!=="true";b.setAttribute("aria-expanded",String(ouv));
@@ -159,8 +168,8 @@ const css=document.createElement("style");css.textContent='body.enfants #menu-pl
 
 /* ---------- nombre de non lus : à l'ouverture (après la page), au retour ---------- */
 let t0=0;
-async function compter(){if(enf()||document.hidden||Date.now()-t0<30000)return;t0=Date.now();const d=await demander("/w/notifications");if(!d)return;SU=true;pastille(d.non_lus);
-  if(document.body.dataset.vue==="notifications"&&!SUITE){G=L_(d.groupes);SUITE=typeof d.suite==="number"?d.suite:null;rendre()}}
+async function compter(){if(enf()||document.hidden||Date.now()-t0<30000)return;t0=Date.now();const d=await demander("/w/notifications");if(!d)return;compteurs(d);
+  if(document.body.dataset.vue==="notifications"){if(!SUITE){G=L_(d.groupes);SUITE=typeof d.suite==="number"?d.suite:null;rendre()}ouvert()}}
 setTimeout(compter,2500);document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(compter,1200)});
 {const h=(location.hash||"").slice(1);if(VUES.test(h))window.montrerVue(h,true)}
 })();

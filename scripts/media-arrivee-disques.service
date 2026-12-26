@@ -1,0 +1,53 @@
+# NON INSTALLÉE (chantier arrivee-disques-20261225). Pour l'activer : copier ce fichier et la minuterie dans scripts/ ET dans /etc/systemd/system
+# (scripts/controle-nuit.py compare les deux), puis daemon-reload et enable --now de la minuterie.
+[Unit]
+Description=Range dans la médiathèque les vidéos déposées par jmorin dans le dossier d'arrivée (ses propres disques ; aucun téléchargement)
+After=media-stack.service local-fs.target srv-media-library.mount srv-media-trident.mount
+OnFailure=media-notifier-echec@%n.service
+ConditionPathIsMountPoint=/srv/media/library
+ConditionPathIsMountPoint=/srv/media/trident
+PartOf=srv-media-trident.mount srv-media-library.mount
+
+[Service]
+Type=oneshot
+ExecCondition=+/usr/bin/python3 -I /srv/media-stack/scripts/disques-veille.py --garde trident
+ExecCondition=+/usr/bin/python3 -I /srv/media-stack/scripts/disques-veille.py --garde pool
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/arrivee-disques.py --appliquer
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=20
+MemoryHigh=1G
+MemoryMax=2G
+# une saison de remux (plusieurs centaines de Go, copiés puis relus) peut durer des heures ; une interruption se reprend au passage suivant
+TimeoutStartSec=12h
+TimeoutStopSec=90
+KillMode=mixed
+# journal : erreurs seulement (détail dans config/arrivee/journal.log)
+StandardOutput=null
+StandardError=journal
+SyslogLevel=notice
+# bac à sable
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/media/library /srv/media/trident /srv/media-stack/config/arrivee /srv/media-stack/config/demandes/data
+ProtectHome=yes
+# InaccessiblePaths= : dossiers propres à la station d'origine, retirés de la copie publique (à adapter chez soi si besoin)
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+# AF_UNIX : démarre ffprobe dans le conteneur de sonde sans réseau ; localhost : Radarr et Sonarr en lecture
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressAllow=localhost
+IPAddressDeny=any
+CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE

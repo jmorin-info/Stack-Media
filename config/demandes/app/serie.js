@@ -7,7 +7,9 @@
      en dessous, contour = pas chez toi, pointillé = pas encore diffusé). Dépliée : la phrase de l'exception, la fiche technique, la légende,
      « Voir les épisodes », et « Demander la saison N » (absente) ou « Chercher les N épisodes manquants » (incomplète), par la route
      habituelle /w/action (mêmes plafonds, feuille de confirmation avant).
-   Données : GET /w/serie/saisons (serie.py, lecture seule). Profil Enfants : saisons sans bouton de demande. */
+   - Détail d'un épisode présent (options.js, zone #det-<e>) : petite fiche Image, Son, Langues, Sous-titres, Taille ; la ligne « Audio » du
+     détail lui laisse la place, l'alerte de sous-titres déjà écrite n'est pas redite.
+   Données : GET /w/serie/saisons et /w/serie/episodes (serie.py, lecture seule). Profil Enfants : saisons sans bouton de demande. */
 (function(){
 const $=(s,r)=>(r||document).querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -50,6 +52,7 @@ html[data-theme="clair"] .se-pst.ok{color:#145C33}html[data-theme="clair"] .se-p
 .se-rem .ic{color:var(--warn);margin-top:2px}html[data-theme="clair"] .se-rem .ic{color:#6B4500}
 .se-ft{display:grid;grid-template-columns:84px 1fr;gap:10px;margin:0;font-size:14px}
 .se-ft dt{color:var(--t3)}.se-ft dd{margin:0;overflow-wrap:anywhere}.se-ft dd small{display:block;font-size:12px;color:var(--t2)}
+.se-ep{margin:10px 0 12px;color:var(--t1)}
 .se-leg{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0;font-size:12px;color:var(--t2)}
 .se-leg span{display:inline-flex;align-items:center;gap:6px}.se-leg i{width:14px;height:6px;border-radius:2px;background:var(--t1)}
 .se-leg i.b{background:var(--t3);opacity:.6}.se-leg i.m{background:transparent;box-shadow:inset 0 0 0 1px var(--t3)}.se-leg i.a{background:transparent;outline:1px dashed var(--t3);outline-offset:-1px}
@@ -157,6 +160,23 @@ async function demander(n,b){
   catch(e){if(typeof msg==="function")msg("Service injoignable pour l'instant.")}
   b.disabled=false;b.removeAttribute("aria-busy");rendre(D);
 }
+/* ---------- fiche d'un épisode : à l'ouverture de son détail ---------- */
+const EPS={};
+async function ficheEpisode(e){
+  const O=window.optFiche&&window.optFiche();if(!O||!O.o||O.o.type!=="tv"||!O.d||O.d.refuse)return;
+  const p=document.getElementById("det-"+e),ep=(O.d.episodes||[]).find(x=>x.e===e);
+  if(!p||p.hidden||p.querySelector(".se-ep")||!ep||!ep.fichier)return;
+  const k=+O.o.tmdb+":"+(+O.d.saison);let r=EPS[k];
+  if(!r||Date.now()-r.t>120000)r=EPS[k]={t:Date.now(),p:fetch(`/w/serie/episodes?tmdb=${+O.o.tmdb}&saison=${+O.d.saison}`,{credentials:"same-origin"}).then(x=>x.json()).catch(()=>null)};
+  const d=await r.p;if(!d||!d.ok){if(EPS[k]===r)delete EPS[k];return}
+  const f=d.episodes&&d.episodes[e];if(!f||!Array.isArray(f.ft)||!p.isConnected||p.querySelector(".se-ep"))return;
+  const au=p.querySelector(".ep-aud"),al=p.querySelector(".st-alerte");
+  const l=f.ft.filter(([t])=>!(t==="Sous-titres"&&al)&&!(t==="Langues"&&au&&!f.langues_connues));
+  if(au&&f.langues_connues){const b=[au.nextSibling,au.previousSibling].find(x=>x&&x.nodeName==="BR");if(b)b.remove();au.remove()}
+  const h=`<dl class="se-ft se-ep">${l.map(([t,a,b])=>`<dt>${esc(t)}</dt><dd>${esc(t==="Taille"&&ep.fichier.taille_txt||a)}${b?`<small>${esc(b)}</small>`:""}</dd>`).join("")}</dl>`;
+  const av=[...p.children].find(x=>x.matches(".vx-entree,.tel"));if(av)av.insertAdjacentHTML("beforebegin",h);else p.insertAdjacentHTML("beforeend",h);
+}
+document.addEventListener("click",e=>{const d=e.target.closest("[data-detail]");if(d)setTimeout(()=>ficheEpisode(+d.dataset.detail).catch(()=>{}),0)});
 document.addEventListener("click",e=>{
   const t=e.target.closest("[data-se-s]");
   if(t){const n=+t.dataset.seS;OUV.has(n)?OUV.delete(n):OUV.add(n);const c=document.getElementById("se-c-"+n),o=OUV.has(n);t.setAttribute("aria-expanded",o);

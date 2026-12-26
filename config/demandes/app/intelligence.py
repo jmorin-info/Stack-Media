@@ -216,7 +216,25 @@ def raisons(profil):
     return out
 
 
+def _suite_commune(profil, poster):
+    """pwa-verif-20261226 : les épisodes suivants prêts de la donnée commune (accueil.reprises), gestes récents compris ; None sans calcul de la station."""
+    A, V = mod("accueil"), mod("vues")
+    if not A or not V or not isinstance(A.d_(A.lire("reprises.json").get("profils")).get(profil), list) or V.de(profil) is None:
+        return None
+    f_ = mod("foyer")
+    return {"ok": True, "maj": A.n_(A.lire("reprises.json").get("maj")), "items": [
+        {"type": "tv", "tmdb": x["tmdb"], "titre": x["titre"], "episode": "S%02dE%02d" % (x["s"], x["e"]), "s": x["s"], "e": x["e"],
+         "texte": x["phrase"].rstrip(".") if x["non_vus"] else "Épisode %d prêt, saison %d" % (x["e"], x["s"]), "poster": (poster(x["tmdb"]) if poster else "") or x["poster"]}
+        for x in A.reprises(profil, profil == "enfants" or bool(f_ and f_.enfant(profil))) if x["suite"] and x["pret"] and x["s"] is not None]}
+
+
 def suite(profil, poster=None):
+    try:
+        r = _suite_commune(profil, poster)
+        if r is not None:
+            return r
+    except Exception:
+        pass
     d = lire("anticiper/suite.json")
     if not isinstance(d, dict):
         return {"ok": True, "items": []}
@@ -298,6 +316,11 @@ def recherche(texte, profil, force=False):
 
 
 # ---------------------------------------------------------------- route
+def _enfants(h):
+    fe = sys.modules.get("filtre_enfants")      # pwa-verif-20261226 : cookie, identifiant, en-tête X-Profil ou ?profil=
+    return fe.actif(h) if fe else h.profil_impose() == "enfants"
+
+
 def route(h, meth, chemin):
     if not chemin.startswith("/w/intel/"):
         return False
@@ -307,10 +330,12 @@ def route(h, meth, chemin):
         return True
     import urllib.parse as u
     q = dict(u.parse_qsl(u.urlsplit(h.path).query))
-    enfants = h.profil_impose() == "enfants"
+    enfants = _enfants(h)
     f_ = mod("foyer")
     try:
-        qui = "enfants" if enfants else ((f_.qui() if f_ else None) or "parent")
+        qui = (f_.qui() if f_ else None) or "parent"
+        if enfants and not (f_ and f_.enfant(qui)):
+            qui = "enfants"
     except Exception:
         qui = "parent"
     try:

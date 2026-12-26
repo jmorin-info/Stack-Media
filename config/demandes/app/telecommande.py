@@ -16,7 +16,7 @@ Garanties (demande de jmorin du 22/12/2026) :
     que par Player.Open avec resume=true, comme une lecture normale) ;
   - profil Enfants : navigation et lecture des seuls titres autorisés (tv.titre_ok_enfants), pas d'accès aux listes complètes de la box ;
   - journal local : /data/ia-tv.log (phrase tronquée, actions validées, résultat), sans secret."""
-import difflib, json, os, re, threading, time, unicodedata
+import difflib, json, os, re, sys, threading, time, unicodedata
 
 E = os.environ
 CTX = {}
@@ -645,8 +645,17 @@ def resoudre(ref, type_pref, profil):
 RESOLVEUR = None
 
 
-def prochain_episode(tmdb):
-    """(saison, episode) à lancer pour une série : la reprise en cours, sinon l'épisode suivant le dernier vu, sinon le premier. Lectures seules."""
+def prochain_episode(tmdb, profil="parent"):
+    """(saison, episode) à lancer pour une série : celui de la donnée commune (vues.suivant, même règle que la fiche et l'accueil, pwa-verif-20261226) ;
+    série jamais commencée par ce profil, ou calcul de la station absent : la reprise en cours sur la télé, sinon l'épisode suivant le dernier vu,
+    sinon le premier. Lectures seules."""
+    V, f = mod("vues"), mod("foyer")
+    try:
+        sv = V.suivant(int(tmdb), f.donnees(profil) if f else profil) if V else False
+    except Exception:
+        sv = False
+    if sv:
+        return (sv["s"], sv["e"]) if sv["pret"] else None
     tv = mod("tv")
     series = tv.memo("series", 600, lambda: (kodi("VideoLibrary.GetTVShows", {"properties": ["uniqueid", "title"]}, 15) or {}).get("tvshows") or [])
     sh = [x for x in series if str((x.get("uniqueid") or {}).get("tmdb")) == str(tmdb)]
@@ -734,7 +743,7 @@ def lancer(c, a, profil, confirme=False):
         if a.get("prochain") or (a.get("saison") is None and a.get("episode") is None):
             pe = None
             try:
-                pe = prochain_episode(c["tmdb"])
+                pe = prochain_episode(c["tmdb"], profil)
             except (Refus, tv.Injoignable, ValueError):
                 pe = None
             if not pe:
@@ -980,7 +989,8 @@ def route(h, meth, chemin):
             h.envoyer(403 if meth == "POST" else 405, {"ok": False, "message": "requête refusée"})
             return True
         c = h.corps_json() or {}
-        profil = "enfants" if (c.get("profil") == "enfants" or h.profil_impose() == "enfants") else "parent"
+        fe = sys.modules.get("filtre_enfants")      # pwa-verif-20261226 : en-tête X-Profil compris
+        profil = "enfants" if (c.get("profil") == "enfants" or (fe.actif(h) if fe else h.profil_impose() == "enfants")) else "parent"
         if chemin == "/w/tv/rc":
             h.envoyer(200, commande_rc(c, profil))
         else:

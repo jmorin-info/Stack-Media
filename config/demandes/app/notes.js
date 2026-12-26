@@ -172,7 +172,7 @@ function creerRangee(){
 }
 function tuileNote(o){
   const k=garder(Object.assign({},o,{_m:"anoter"}));
-  const img=/^https?:\/\//.test(o.poster||"")?`<img src="${esc(o.poster)}" alt="" loading="lazy" decoding="async">`:`<span class="sansimg">${esc(o.titre)}</span>`;
+  const img=urlOk(o.poster)?`<img src="${esc(o.poster)}" alt="" loading="lazy" decoding="async">`:`<span class="sansimg">${esc(o.titre)}</span>`;
   return `<article class="nt-tuile"><button type="button" class="vis" data-a="fiche" data-k="${k}" aria-label="${esc(o.titre)} : ouvrir la fiche">${img}</button>
     <div class="txt"><h3 class="t">${esc(o.titre)}${o.annee?` <span class="m">(${+o.annee})</span>`:""}</h3><div class="m">${o.type==="tv"?"Série":"Film"} · vu le ${esc(o.vu_le||"")}</div></div>
     ${rangee("",k)}</article>`;
@@ -204,7 +204,7 @@ document.addEventListener("click",async e=>{
 /* ---------- page « Gardés / supprimés récemment » ---------- */
 function ligne(o,mode){
   const k=garder(Object.assign({},o,{_m:"gardes"}));
-  const img=/^https?:\/\//.test(o.poster||"")?`<img class="aff" data-a="fiche" data-k="${k}" src="${esc(o.poster)}" alt="" loading="lazy">`:`<button type="button" class="aff" data-a="fiche" data-k="${k}"><span class="sansimg">${esc(o.titre)}</span></button>`;
+  const img=urlOk(o.poster)?`<img class="aff" data-a="fiche" data-k="${k}" src="${esc(o.poster)}" alt="" loading="lazy">`:`<button type="button" class="aff" data-a="fiche" data-k="${k}"><span class="sansimg">${esc(o.titre)}</span></button>`;
   let pil="",bt=`<button type="button" data-a="fiche" data-k="${k}">Fiche</button>`;
   if(mode==="supprime"){pil=`<span class="nt-stat supprime">${ic("archive-x")} Supprimé le ${esc(o.jour)}</span>`;if(o.remettre)bt=`<button type="button" class="prim" data-nt="remettre" data-t="${esc(o.type)}" data-m="${+o.tmdb}" data-titre="${esc(o.titre)}">${ic("rotate-ccw")} Le remettre</button>`+bt}
   else if(mode==="garde")pil=`<span class="nt-stat garde">${ic("hard-drive")} Gardé le ${esc(o.jour)}</span>`;

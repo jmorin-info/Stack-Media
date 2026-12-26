@@ -15,7 +15,7 @@ def refuse(*a, **k):
 
 socket.socket.connect = refuse
 sys.dont_write_bytecode = True
-sys.path[:0] = [os.path.join(ICI, "..", "fonctions")]
+sys.path[:0] = [os.environ.get("ESSAI_FONCTIONS") or os.path.join(ICI, "..", "fonctions")]
 D = "config/demandes/data/"
 
 
@@ -130,7 +130,7 @@ class Essai(unittest.TestCase):
 
     def test_camille(self):
         x = self.serie("camille", "serie-14")
-        self.assertEqual((x["vus"], x["prochain"]["etat"], x["prochain"]["libelle"]), (1, "a_venir", "Prochain épisode : S2 É7 le 7 janvier 2027"))
+        self.assertEqual((x["vus"], x["prochain"]["etat"], x["prochain"]["libelle"]), (1, "chez_toi", "5 épisodes non vus : commence par S2 É1"))
         self.assertFalse([y for y in lire("vus/parent.json")["series"] if y["cle"] == "serie-14"])
 
     def test_films_et_notes(self):

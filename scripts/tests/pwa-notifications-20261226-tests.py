@@ -87,10 +87,11 @@ def gestes():
 
 T = time.localtime()
 MIDI = time.mktime((T.tm_year, T.tm_mon, T.tm_mday, 12, 0, 0, 0, 0, -1))
+PASSE = min(MIDI, time.time() - 5)   # avant midi, « midi » serait dans le futur et « tout lu » ne le couvrirait pas
 
 
 def e(i, ty="arrivee", quand=None, **k):
-    return dict({"id": "id-%03d" % i, "type": ty, "titre": "Titre %d" % i, "phrase": "« Titre %d » : S01E02 arrivé." % i, "genre": "tv", "tmdb": i, "quand": quand or MIDI, "lu": False, "lien": "#fiche/tv/%d" % i}, **k)
+    return dict({"id": "id-%03d" % i, "type": ty, "titre": "Titre %d" % i, "phrase": "« Titre %d » : S01E02 arrivé." % i, "genre": "tv", "tmdb": i, "quand": quand or PASSE, "lu": False, "lien": "#fiche/tv/%d" % i}, **k)
 
 
 try:
@@ -127,6 +128,17 @@ try:
     ty = {x["type"] for k in r["groupes"] for x in k["items"]}
     verifier("type coupé retiré, panne grave gardée", "sortie" not in ty and "probleme" in ty, ty)
     os.rename(NO + "/preferences/parent.json", NO + "/preferences/parent.json.vu")
+    # ---- lot ensemble2 : proposition « À voir ensemble », visible même quand le profil a coupé les informations
+    ecrire(NO + "/parent.json", {"profil": "parent", "genere": time.time() - 60, "elements": L + [e(200, "ensemble", titre="Le Film", phrase="Camille te propose « Le Film » à voir ensemble.", genre="movie", tmdb=70, lien="#fiche/movie/70")]})
+    ecrire(NO + "/preferences/parent.json", {"types": {"info": False}})
+    r = appel("/w/notifications")[1]
+    pr = [y for k in r["groupes"] for z in k["items"] for y in (z.get("items") or [z]) if y["id"] == "id-200"]
+    verifier("proposition à voir ensemble : affichée avec son type, son lien et sa phrase, même infos coupées", [(x["type"], x["lien"], x["phrase"]) for x in pr] == [("ensemble", "#fiche/movie/70", "Camille te propose « Le Film » à voir ensemble.")], pr)
+    ty = {y["type"] for k in r["groupes"] for z in k["items"] for y in (z.get("items") or [z])}
+    verifier("… les types inconnus restent rangés en info, donc coupés avec elles", "info" not in ty, ty)
+    verifier("type inconnu de la page (icône) : repli sur celle des informations, aucun fichier servi changé", 'ICO[x.type]||"info"' in open(os.path.join(APP, "notifs.js"), encoding="utf-8").read())
+    os.rename(NO + "/preferences/parent.json", NO + "/preferences/parent.json.vu2")
+    ecrire(NO + "/parent.json", {"profil": "parent", "genere": time.time() - 60, "elements": L})
     # ---- gestes
     n0 = appel("/w/notifications")[1]["non_lus"]
     r = appel("/w/notifications/lu", {"ids": ["id-010", "../x", 4]})

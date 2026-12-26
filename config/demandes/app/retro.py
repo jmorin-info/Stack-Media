@@ -221,6 +221,14 @@ def poster(t):
         return ""
 
 
+def separer(ev):
+    """-> (tele, marque), deux tests sur un événement COMPTÉ. Regardé à la télé : séance terminée suivie par la station, ou lecture relevée par la
+    télé. Marqué vu : geste ou note, sans séance. Les deux ne sont jamais mélangés à l'écran (Bilan, « Ton visionnage »)."""
+    cle = lambda e: (e.get("qui") or "parent", e["type"], e.get("tmdb") or e.get("titre")) if e["type"] == "movie" else (e.get("qui") or "parent", e["type"], e.get("serie_tmdb") or e.get("serie"), tuple(e.get("se") or ()))
+    S = {cle(e) for e in ev if e["type"] != "autre" and not e.get("marque") and (e.get("compte", True) or e.get("termine"))}
+    return (lambda e: bool(e.get("compte", True)) and cle(e) in S), (lambda e: bool(e.get("compte", True)) and cle(e) not in S)
+
+
 def calcul(cle, qui=None):
     """qui : profil de données (Bilan du profil) ; None : vue « Foyer » (tout le monde). Le relevé Kodi (reconstitué) est à Parent."""
     ev, debut_mesure, rad, son, r = evenements()
@@ -229,10 +237,13 @@ def calcul(cle, qui=None):
     mes = sum(e["min"] for e in P if e["src"] == "mesure")
     films, series, real, act, genres, sag = {}, {}, {}, {}, {}, {}
     cr = _lire(CREDITS, {})
+    tele, marque = separer(ev)
     for e in P:
         if e["type"] == "movie" and e.get("tmdb"):
-            f = films.setdefault(e["tmdb"], {"tmdb": e["tmdb"], "titre": e.get("titre"), "fois": 0, "min": 0, "mf": 0})
+            f = films.setdefault(e["tmdb"], {"type": "movie", "tmdb": e["tmdb"], "titre": e.get("titre"), "fois": 0, "min": 0, "mf": 0, "tele": 0, "marques": 0})
             f["fois"] += 1 if e.get("compte", True) and (e["termine"] or e["src"] == "reconstitue") else 0
+            f["tele"] += tele(e)
+            f["marques"] += marque(e)
             f["mf"] += 1 if (e["termine"] and e["src"] == "mesure") else 0      # pwa-suite-20261224 : lectures complètes MESURÉES (film revu)
             f["min"] += e["min"]
             t = rad.get(e["tmdb"]) or {}
@@ -249,8 +260,10 @@ def calcul(cle, qui=None):
                 if t.get("title") not in s["titres"]:
                     s["titres"].append(t.get("title"))
         elif e["type"] == "episode" and e.get("serie"):
-            s = series.setdefault(e.get("serie_tmdb") or e["serie"], {"titre": e["serie"], "tmdb": e.get("serie_tmdb"), "episodes": 0, "min": 0})
+            s = series.setdefault(e.get("serie_tmdb") or e["serie"], {"type": "tv", "titre": e["serie"], "tmdb": e.get("serie_tmdb"), "episodes": 0, "min": 0, "tele": 0, "marques": 0})
             s["episodes"] += 1 if e.get("compte", True) else 0
+            s["tele"] += tele(e)
+            s["marques"] += marque(e)
             s["min"] += e["min"]
             for g in (son.get(e.get("serie_tmdb")) or {}).get("genres") or []:
                 genres[g] = genres.get(g, 0) + e["min"]
@@ -306,9 +319,9 @@ def calcul(cle, qui=None):
         t = son.get(tm) or {}
         nom = s.get("titre") or t.get("title")
         if s.get("total") and s.get("vus", 0) >= s["total"]:
-            term.append({"titre": nom, "tmdb": tm, "poster": poster(t), "episodes": s["total"], "statut": "série terminée" if t.get("status") == "ended" else "à jour"})
+            term.append({"type": "tv", "titre": nom, "tmdb": tm, "poster": poster(t), "episodes": s["total"], "statut": "série terminée" if t.get("status") == "ended" else "à jour"})
         elif 0 < s.get("vus", 0) < (s.get("total") or 0) and (aujourd - d).days >= 60:
-            aband.append({"titre": nom, "tmdb": tm, "poster": poster(t), "vus": s["vus"], "total": s["total"], "der": d.strftime("%d/%m/%Y")})
+            aband.append({"type": "tv", "titre": nom, "tmdb": tm, "poster": poster(t), "vus": s["vus"], "total": s["total"], "der": d.strftime("%d/%m/%Y")})
     V_ = _communs(f_).get(qui or "parent")
     if V_:                                     # même donnée que la fiche : « 29 sur 89 », et la suite dite telle quelle
         term, aband = [], []
@@ -319,28 +332,33 @@ def calcul(cle, qui=None):
                 continue
             nom = s.get("titre") or t.get("title")
             if s.get("finie"):
-                term.append({"titre": nom, "tmdb": tm, "poster": poster(t), "episodes": s.get("vus_presents") or len(s["vus_ep"]),
+                term.append({"type": "tv", "titre": nom, "tmdb": tm, "poster": poster(t), "episodes": s.get("vus_presents") or len(s["vus_ep"]),
                              "statut": "suite pas encore chez toi" if p.get("etat") == "pas_chez_toi" else "série terminée" if t.get("status") == "ended" else "à jour"})
             elif (aujourd - d).days >= 60:
-                aband.append({"titre": nom, "tmdb": tm, "poster": poster(t), "vus": s.get("vus_presents") or 0, "total": s.get("presents") or 0, "der": d.strftime("%d/%m/%Y")})
+                aband.append({"type": "tv", "titre": nom, "tmdb": tm, "poster": poster(t), "vus": s.get("vus_presents") or 0, "total": s.get("presents") or 0, "der": d.strftime("%d/%m/%Y")})
     top = lambda dct, n: [{"nom": k, "heures": round(v / 60, 1)} for k, v in sorted(dct.items(), key=lambda kv: -kv[1])[:n] if v > 0]
-    ftop = sorted(films.values(), key=lambda f: (-f["fois"], -f["min"]))[:8]
-    for f in ftop:
-        f["poster"] = poster(rad.get(f["tmdb"]))
-        f["heures"] = round(f.pop("min") / 60, 1)
-    stop = sorted((s for s in series.values() if s["episodes"] or s["min"] >= 1), key=lambda s: (-s["min"], -s["episodes"]))[:8]
-    for s in stop:
-        s["poster"] = poster(son.get(s["tmdb"]))
-        s["heures"] = round(s.pop("min") / 60, 1)
+    # un essai de moins de 10 minutes sans épisode ni film terminé n'est pas « regardé » (« 0 épisode ») ; son temps reste dans le total
+    vrai = lambda x: x["tele"] or x["marques"] or x["min"] >= 10
+    ftop = sorted((f for f in films.values() if vrai(f)), key=lambda f: (-(f["tele"] or f["min"] >= 10), -f["fois"], -f["min"]))
+    stop = sorted((s for s in series.values() if vrai(s)), key=lambda s: (-s["min"], -s["tele"], -s["episodes"]))
+    for x, L in [(f, rad) for f in ftop] + [(s, son) for s in stop]:
+        x["poster"] = poster(L.get(x["tmdb"]))
+        x["duree"] = h_txt(x["min"]) if x["min"] >= 1 else ""
+        x["heures"] = round(x.pop("min") / 60, 1)
+    a_part = [dict(x) for x in ftop + stop if x["marques"]][:12]
+    ftop, stop = ftop[:8], stop[:8]
     jours_actifs = len({e["date"] for e in P if not e.get("marque")})
+    nb = lambda t, f: sum(1 for e in P if e["type"] == t and f(e))
     lib = ("%s %s" % (MOIS[int(cle[5:7])], cle[:4])) if len(cle) == 7 else "l'année " + cle
     return {"periode": cle, "libelle": lib, "type": "mois" if len(cle) == 7 else "annee", "heures": round(total / 60, 1), "duree": h_txt(total),
             "heures_mesurees": round(mes / 60, 1), "heures_reconstituees": round((total - mes) / 60, 1),
             "n_films": sum(1 for e in P if e["type"] == "movie" and e.get("compte", True)), "n_episodes": sum(1 for e in P if e["type"] == "episode" and e.get("compte", True)), "jours_actifs": jours_actifs,
+            "tele": {"films": nb("movie", tele), "episodes": nb("episode", tele)}, "marques": {"films": nb("movie", marque), "episodes": nb("episode", marque), "titres": a_part},
             "films": ftop, "series": stop, "realisateurs": top(real, 5), "acteurs": top(act, 6),
-            "genres": [{"nom": g, "pct": round(100 * m / tg)} for g, m in sorted(gfr.items(), key=lambda kv: -kv[1])[:6]],
+            "genres": [{"nom": g, "pct": round(100 * m / tg)} for g, m in sorted(gfr.items(), key=lambda kv: -kv[1])[:6] if m > 0],
             "parts": {"k4": part("k4"), "dv": part("dv"), "atmos": part("atmos")},
             "sagas": sorted(sag.values(), key=lambda s: -len(s["titres"]))[:6], "series_terminees": term[:10], "series_abandonnees": aband[:10],
+            # sans « type » : le récap montre cette affiche en grand, l'image locale de 342 points y serait floue
             "revus": [{"tmdb": f["tmdb"], "titre": f["titre"], "fois": f["mf"], "poster": poster(rad.get(f["tmdb"]))}
                       for f in sorted(films.values(), key=lambda f: -f["mf"]) if f["mf"] >= 2][:3],
             "soiree": soiree, "mesure_depuis": time.strftime("%d/%m/%Y à %H:%M", time.localtime(debut_mesure)) if debut_mesure else None,
@@ -392,9 +410,9 @@ def retro(profil, cle=None, qui="?"):
         d["qui"] = qui
         d["qui_nom"] = ((f_.trouver(qui) or {}).get("nom") if (f_ and qui) else None) or ("Foyer" if qui is None else qui)
         d["perso"] = perso(qui, c)
-        d["methode"] = ("Mesuré : séances notées par la station chaque minute pendant la lecture (heure, temps réellement vu, reprises, "
-                        "revisionnages). Reconstitué : dernière lecture de chaque titre d'après la box (date sans heure, une reprise ou un "
-                        "revisionnage ne compte qu'une fois, durée = durée du titre).")
+        d["methode"] = "Le temps est celui vraiment passé devant la télé. Un titre marqué « vu » ou noté compte comme vu, sans temps."
+        if d["heures_reconstituees"]:
+            d["methode"] += " Avant ce suivi, la durée du titre est comptée une fois, à sa dernière lecture."
         return d
     k = "retro:%s:%s" % (cle or "", qui or "*foyer")
     with _V:

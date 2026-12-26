@@ -367,6 +367,17 @@ def charge_utile(msg, origine, pastille=None):
     return json.dumps({"web_push": 8030, "notification": n}, ensure_ascii=False, separators=(",", ":")).encode()
 
 
+def pastille_de(journal, ouvert):
+    """Nombre sur l'icône : comme la cloche de la page (notifs.nouveaux), ce qui est apparu depuis la dernière ouverture du centre, plus les pannes
+    graves non closes. Centre jamais ouvert, ou journal sans liste : le total des non lus."""
+    n = journal.get("non_lus") if isinstance(journal.get("non_lus"), int) else None
+    ids, liste = lire_json(ouvert, {}), journal.get("elements")
+    ids = ids.get("ids") if isinstance(ids, dict) else None
+    if not isinstance(ids, list) or not isinstance(liste, list):
+        return n
+    return sum(1 for e in liste if isinstance(e, dict) and ((e.get("grave") is True and e.get("clos") is not True) or (e.get("lu") is not True and e.get("id") not in ids)))
+
+
 def requete(ab, msg, secret, maintenant, pastille=None):
     """-> (adresse, en-têtes, corps chiffré) pour un abonnement. Le « Topic » remplace, chez le service de notification, un message du
     même titre pas encore remis (résumé plutôt que rafale) ; c'est une empreinte, pas un texte."""
@@ -518,7 +529,7 @@ def passe(maintenant=None, envoyer=False, transport=None, secret=None, dossiers=
         journal = lire_json(os.path.join(D["notifs"], pid + ".json"), {})
         tri = trier(pid, journal, prefs, ep, maintenant)
         msgs = composer(pid, prefs, ep, maintenant)
-        pastille = journal.get("non_lus") if isinstance(journal.get("non_lus"), int) else None
+        pastille = pastille_de(journal, os.path.join(os.path.dirname(D["profils"]), "notifs-ouvert-%s.json" % pid))
         cr["profils"][pid] = {"appareils": len(abos[pid]), "nouveaux": [(e.get("id"), e.get("type"), d) for e, d in tri], "messages": msgs,
                               "en_attente": len(ep.get("attente") or []), "au_resume": len(ep.get("resume") or [])}
         for e, d in tri:

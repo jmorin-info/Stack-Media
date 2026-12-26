@@ -276,7 +276,7 @@ def options(genre, tmdb, profil="parent", saison=None, episode=None, verifier=Fa
     if genre == "movie":   # pwa-suite-20261224 (lot E) : deux versions gardées (station 2d23f96) ; fichier absent : rien
         g = sys.modules.get("gardees")
         vg = g.pour_fiche(tmdb, profil, sortie.get("langue_prevue")) if g else None
-        if vg:
+        if vg and "versions_ici" not in sys.modules:   # lot Versions (26/12) : un seul endroit, le bloc « Tes versions » (versions_ici.js)
             sortie["versions_gardees"] = vg
     return sortie
 

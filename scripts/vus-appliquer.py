@@ -18,8 +18,8 @@ usage : vus-appliquer.py --simuler    dit ce qui serait écrit (lecture de Kodi 
         vus-appliquer.py --appliquer  un passage (unités media-vus.path et media-vus.timer)
         vus-appliquer.py --etat       actions en file et dernières actions (lecture de la base seulement)
         vus-appliquer.py --retour     arrête et désactive media-vus.path et media-vus.timer (la file reste dans la base)
-Variables d'essai : VUS_DB (autre base), VUS_HOTE (« ip:port » d'un FAUX Kodi : jamais la vraie box), VUS_VERROU (autre fichier verrou), VUS_IDLE_S (30)."""
-import json, os, sqlite3, sys, time
+Variables d'essai : VUS_DB (autre base), VUS_NUMEROS (autre table des numéros des séries sans TMDb), VUS_HOTE (« ip:port » d'un FAUX Kodi : jamais la vraie box), VUS_VERROU (autre fichier verrou), VUS_IDLE_S (30)."""
+import json, os, re, sqlite3, sys, time, unicodedata, zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault("KODI_RPC_PAUSE_S", "0.2")
 import lib_commun as lc
@@ -32,6 +32,7 @@ IDLE_S = int(os.environ.get("VUS_IDLE_S", "30"))
 MARQUE = "pwa-vus"
 MAX_ECRITURES = 600
 JOURNAL = os.path.dirname(DB) + "/vus-appliquer.log"
+NUMEROS = os.environ.get("VUS_NUMEROS", PILE + "/config/demandes/data/series-tele-numeros.json")   # écrite par l'application (series_tele.py), lue ici
 
 
 def log(m):
@@ -86,6 +87,42 @@ def lacher_verrou():
 PROPS = ["playcount", "lastplayed", "resume"]
 
 
+def attribution_tele(show, table):
+    """Numéro d'une série sans identifiant TMDb (lot Télé du 26/12) : MÊME calcul que attribution() de series_tele.py (application).
+    Lot Fiable : numéro déjà attribué retrouvé par le dossier de la série, puis par son nom actuel ; sinon le calcul d'origine. -> (numéro, clé)."""
+    slug = lambda t: re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", str(t or "")).encode("ascii", "ignore").decode().lower()).strip("-")
+    u = show.get("uniqueid") or {}
+    s = "" if str(u.get("tmdb") or "").isdigit() else slug(u.get("station")) or slug(show.get("title") or show.get("label"))
+    if not s:
+        return 0, ""
+    c, ch = "station:" + s, str(show.get("file") or "").rstrip("/")
+    x = next((x for x in table if ch and x.get("chemin") == ch), None) or next((x for x in table if x.get("nom") == c), None)
+    try:
+        if x and 900000000 <= int(x.get("n")) < 999000000 and str(x.get("cle") or "").startswith("station:"):
+            return int(x["n"]), x["cle"]
+    except (TypeError, ValueError):
+        pass
+    pris, k, n = {x.get("n") for x in table}, 1, 900000000 + zlib.crc32(c.encode()) % 99000000
+    while n in pris:
+        k += 1
+        n = 900000000 + zlib.crc32(("%s#%d" % (c, k)).encode()) % 99000000
+    return n, c
+
+
+def table_tele():
+    """Numéros gardés par l'application ; absente ou illisible : [] (le calcul d'origine s'applique)."""
+    try:
+        with open(NUMEROS, encoding="utf-8") as f:
+            d = json.load(f).get("series")
+        return [x for x in d if isinstance(x, dict)] if isinstance(d, list) else []
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def numero_tele(show, table=None):
+    return attribution_tele(show, table_tele() if table is None else table)[0]
+
+
 def cibles(a):
     """-> [(genre_kodi 'movie'|'episode', id, {playcount, lastplayed, resume}, libellé)] ; [] si le titre n'est pas dans Kodi."""
     t = int(a["tmdb"])
@@ -94,9 +131,9 @@ def cibles(a):
             if str((x.get("uniqueid") or {}).get("tmdb")) == str(t):
                 return [("movie", x["movieid"], x, x.get("title") or "")]
         return []
-    sid = None
-    for x in (rpc("VideoLibrary.GetTVShows", {"properties": ["uniqueid"]}) or {}).get("tvshows") or []:
-        if str((x.get("uniqueid") or {}).get("tmdb")) == str(t):
+    sid, table = None, table_tele() if t >= 900000000 else []
+    for x in (rpc("VideoLibrary.GetTVShows", {"properties": ["uniqueid", "title", "file"]}) or {}).get("tvshows") or []:
+        if (numero_tele(x, table) if t >= 900000000 else str((x.get("uniqueid") or {}).get("tmdb"))) == (t if t >= 900000000 else str(t)):
             sid = x["tvshowid"]
             break
     if sid is None:

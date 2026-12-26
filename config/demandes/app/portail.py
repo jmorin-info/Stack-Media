@@ -206,6 +206,9 @@ def exclusions():
 
 def exclu(genre, tmdb, *titres):
     """Vrai si le titre est dans la liste d'exclusion manuelle du profil Enfants (identifiant TMDb ou morceau de titre)."""
+    L = sys.modules.get("series_tele")
+    if L and L.est(tmdb):   # lot Télé (26/12) : série sans TMDb, aucune classification sûre : jamais pour Enfants
+        return True
     x = exclusions()
     try:
         if int(tmdb) in x.get(genre, set()):
@@ -343,6 +346,18 @@ def pas_sorti(genre, t):
 
 
 # ---------------------------------------------------------------- vue « Mes demandes » enrichie
+def titre_latin(titre, annee, *autres):
+    """Titre sans aucune lettre latine (« アクアマン ») : le premier nom latin DÉJÀ connu ici (« Aquaman (2026) » -> « Aquaman ») ; sinon inchangé."""
+    titre = titre if isinstance(titre, str) else ""
+    latin = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿŒœ]")
+    if latin.search(titre) or not any(c.isalpha() for c in titre):
+        return titre
+    for a in autres:
+        if isinstance(a, str) and latin.search(a) and not re.search(r"[\u0370-\u1cff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]", a):
+            return re.sub(r"\s*\(%s\)$" % re.escape(str(annee)), "", a).strip() or titre
+    return titre
+
+
 def vue(profil):
     dispo = CTX["dispo"]
     idx = {"movie": index_arr("movie"), "tv": index_arr("tv")}
@@ -359,6 +374,13 @@ def vue(profil):
         if profil == "enfants" and (not d["enfants"] or exclu(d["type"], d.get("tmdb"), d.get("titre"), t.get("originalTitle"))
                                     or (d.get("tmdb") and not ok_enfants(d["type"], d["tmdb"], d.get("titre")))):   # registre-20261219 : animé ja / adulte
             continue
+        try:      # lot Demandes (26/12) : après le filtre Enfants ; le nom d'origine reste dans titre_orig (relu par filtre_enfants)
+            m = (dispo.lire("meta", "%s:%d" % (d["type"], int(d.get("tmdb") or 0)), 0) or {}) if titre_latin(d["titre"], "", "a") == "a" else {}
+            tl = titre_latin(d["titre"], d.get("annee"), m.get("titre"), m.get("titre_orig"), t.get("title"))
+            if tl != d["titre"]:
+                d["titre_orig"], d["titre"] = d["titre"], tl
+        except Exception:
+            pass
         d["langue_prevue"] = langue_prevue(genres, langue, profil)
         d["demande_le"] = court(datetime.date.fromtimestamp(d["ajoute"])) if d.get("ajoute") else ""
         d["badges"] = []
@@ -379,6 +401,7 @@ def vue(profil):
                 d["statut"] = s.get("code")
                 dt = jour(s.get("date"))
                 d["sortie_fr"] = court(dt) if dt else ""
+                d["sortie"] = dt.isoformat() if dt else ""   # lot Demandes : tri par date
                 d["raison"] = (s.get("detail") or "").rstrip(".") + ". Surveillé : téléchargement automatique dès la sortie (aucune recherche avant), notification à l'arrivée."
             elif d["code"] == "introuvable":
                 h, iv = rss.get(d["type"]) or ("", 0)
@@ -652,6 +675,11 @@ def chercher_titre(q, profil):
 
 
 def chercher(q, profil):
+    r, L = _chercher(q, profil), sys.modules.get("series_tele")
+    return L.completer(r, q, profil) if L else r   # lot Télé (26/12) : séries sans TMDb
+
+
+def _chercher(q, profil):
     try:
         rt = chercher_titre(" ".join((q or "").split())[:200], profil)
     except Exception as e:
@@ -1355,7 +1383,31 @@ def _poster_tmdb(genre, tmdb, defaut=""):
     return _affiche_arr(t) if t else defaut
 
 
+def _reprendre_commun(profil):
+    """pwa-verif-20261226 : « Reprendre » de la donnée commune (accueil.reprises : même règle que l'accueil, la fiche et la télécommande), box éteinte ou non.
+    None : calcul de la station absent, l'ancienne lecture de Kodi sert de repli."""
+    A, V, pid = sys.modules.get("accueil"), sys.modules.get("vues"), _dp(profil)
+    if not A or not V or not isinstance(A.d_(A.lire("reprises.json").get("profils")).get(pid), list) or V.de(pid) is None:
+        return None
+    f_ = sys.modules.get("foyer")
+    enf, items = profil == "enfants" or bool(f_ and f_.enfant(pid)), []
+    for x in A.reprises(pid, enf)[:16]:
+        if enf and (exclu(x["type"], x["tmdb"], x["titre"]) or not ok_enfants(x["type"], x["tmdb"], x["titre"])):
+            continue
+        ep, reste = "S%02dE%02d" % (x["s"], x["e"]) if x["s"] is not None else "", "reste %s" % duree_txt(x["reste"] * 60) if x["reste"] else ""
+        items.append({"type": x["type"], "tmdb": x["tmdb"], "titre": x["titre"], "annee": x["annee"], "pct": x["pct"], "poster": x["poster"] or _poster_tmdb(x["type"], x["tmdb"]),
+                      "sous": "Prochain : " + ep + (" · %d non vus" % x["non_vus"] if x["non_vus"] > 1 else "") if x["suite"] else " · ".join(b for b in (ep, reste) if b),
+                      "quand": x["quand"], "s": x["s"], "e": x["e"]})
+    return {"items": items, "kodi": True}
+
+
 def reprendre(profil):
+    try:
+        r = _reprendre_commun(profil)
+        if r is not None:
+            return r
+    except Exception as e:
+        log("reprendre (donnée commune) : %s" % type(e).__name__)
     try:
         r = memo("reprendre:" + profil, 60, lambda: _reprendre(profil))
     except Exception:
@@ -1374,9 +1426,11 @@ def _reprendre(profil):
     enf = profil == "enfants"
     items = []
     films = _kodi("VideoLibrary.GetMovies", {"filter": {"field": "inprogress", "operator": "true", "value": ""}, "limits": {"end": 12},
-                                             "properties": ["title", "year", "resume", "uniqueid", "lastplayed", "genre"], "sort": {"method": "lastplayed", "order": "descending"}})
+                                             "properties": ["title", "year", "resume", "uniqueid", "lastplayed", "genre", "playcount"], "sort": {"method": "lastplayed", "order": "descending"}})
     for f in films.get("movies") or []:
         r = f.get("resume") or {}
+        if f.get("playcount"):      # pwa-verif-20261226 : déjà vu, revisionnage non prouvé
+            continue
         tmdb = int((f.get("uniqueid") or {}).get("tmdb") or 0)
         if enf and (not pour_enfants(f.get("genre")) or exclu("movie", tmdb, f.get("title")) or not ok_enfants("movie", tmdb, f.get("title"))):   # registre-20261219 : + règles TMDb (animé ja, adulte)
             continue
@@ -1386,12 +1440,14 @@ def _reprendre(profil):
         items.append({"type": "movie", "tmdb": tmdb, "titre": _titre_fr("movie", tmdb, f.get("title")), "annee": f.get("year"), "pct": pct,
                       "sous": "reste %s" % duree_txt(r["total"] - r["position"]), "quand": f.get("lastplayed") or "", "poster": _poster_tmdb("movie", tmdb)})
     eps = _kodi("VideoLibrary.GetEpisodes", {"filter": {"field": "inprogress", "operator": "true", "value": ""}, "limits": {"end": 12},
-                                             "properties": ["showtitle", "season", "episode", "resume", "tvshowid", "lastplayed", "title"],
+                                             "properties": ["showtitle", "season", "episode", "resume", "tvshowid", "lastplayed", "title", "playcount"],
                                              "sort": {"method": "lastplayed", "order": "descending"}})
     series = {s["tvshowid"]: s for s in (_kodi("VideoLibrary.GetInProgressTVShows", {"properties": ["title", "uniqueid", "lastplayed", "genre"]}).get("tvshows") or [])}
     vus = set()
     for e in eps.get("episodes") or []:
         r = e.get("resume") or {}
+        if e.get("playcount"):
+            continue
         se = series.get(e.get("tvshowid")) or {}
         tmdb = int((se.get("uniqueid") or {}).get("tmdb") or 0)
         if enf and (not pour_enfants(se.get("genre")) or exclu("tv", tmdb, e.get("showtitle")) or not ok_enfants("tv", tmdb, e.get("showtitle"))):   # registre-20261219

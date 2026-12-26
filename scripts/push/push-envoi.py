@@ -23,10 +23,15 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 ARRET = os.path.join(P.ETAT, "push.off")
 
 
+def midi():
+    """L'exemple se joue toujours à midi : le soir, les heures calmes retiendraient ses messages et l'essai dépendrait de l'heure."""
+    return int(time.mktime(time.localtime()[:3] + (12, 0, 0, 0, 0, -1)))
+
+
 def exemple():
     """Bac temporaire : journal et préférences d'exemple, un abonnement fabriqué (clés tirées ici, adresse jamais contactée)."""
     bac = tempfile.mkdtemp(prefix="push-exemple-")
-    maintenant = int(time.time())
+    maintenant = midi()
     os.makedirs(bac + "/notifs/preferences")
     os.makedirs(bac + "/donnees/abonnements/parent")
     P.ecrire_json(bac + "/profils.json", {"profils": [{"id": "parent", "enfant": False}, {"id": "enfants", "enfant": True}]})
@@ -74,7 +79,7 @@ def main(args):
             bac, dossiers = si_abonne()
             print("SIMULATION SUR LE VRAI JOURNAL, comme si chaque adulte avait activé il y a 24 h (abonnements fabriqués, aucun réseau)")
         try:
-            cr = P.passe(envoyer=False, dossiers=dossiers, sortie=print if "--detail" in args or "--exemple" in args else None)
+            cr = P.passe(midi() if "--exemple" in args else None, envoyer=False, dossiers=dossiers, sortie=print if "--detail" in args or "--exemple" in args else None)
             for pid, c in sorted(cr["profils"].items()):
                 n = {}
                 for _, typ, d in c["nouveaux"]:

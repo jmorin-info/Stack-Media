@@ -60,6 +60,11 @@ def manifeste():
     return m
 
 
+def _enfants(h):
+    fe = sys.modules.get("filtre_enfants")      # pwa-verif-20261226 : cookie, identifiant, en-tête X-Profil ou ?profil=
+    return fe.actif(h) if fe else h.profil_impose() == "enfants"
+
+
 def get(h, chemin):
     """-> True si la route est traitée."""
     if chemin == "/api/seance":
@@ -73,11 +78,11 @@ def get(h, chemin):
             return True
         if chemin == "/w/seance.json":
             m = manifeste()
-            if "profil=enfants" in h.path:   # REVUE-CODE M-9 (registre-20261219) : profil Enfants = titres familiaux seulement
+            if _enfants(h):   # REVUE-CODE M-9 (registre-20261219) : profil Enfants = titres familiaux seulement
                 t = sys.modules.get("tv")
                 m["items"] = [x for x in m.get("items") or [] if t and str(x.get("tmdb_id") or "").isdigit()
                               and t.titre_ok_enfants("movie" if x.get("type") == "movie" else "tv", int(x["tmdb_id"]))]
-                m["nb"] = len(m["items"])
+                m["nb"], m["ecartes"] = len(m["items"]), []
             h.envoyer(200, m)
         else:
             h.envoyer(200, PAGE, "text/html")
@@ -86,7 +91,7 @@ def get(h, chemin):
     if m:
         if not h.exiger_web():
             return True
-        if h.profil_impose() == "enfants":      # revue-pm M-1 : le profil Enfants ne reçoit qu'un fichier dont le titre est familial (le manifeste était seul filtré)
+        if _enfants(h):      # revue-pm M-1 : le profil Enfants ne reçoit qu'un fichier dont le titre est familial (le manifeste était seul filtré)
             man = manifeste()
             it = next((x for x in man.get("items") or [] if man.get("semaine") == m.group(1) and x.get("fichier") == m.group(2)), None)
             t = sys.modules.get("tv")

@@ -184,8 +184,8 @@ document.addEventListener("pointerdown",e=>{
   apX=e.clientX;apY=e.clientY;apK=b.dataset.k;clearTimeout(apT);
   apT=setTimeout(()=>{const o=typeof CARTES!=="undefined"&&CARTES.get?CARTES.get(apK):null;if(!o)return;apOuvert=true;
     const d=document.createElement("div");d.id="af-apercu";d.setAttribute("role","dialog");d.setAttribute("aria-label","Aperçu de "+(o.titre||""));
-    const img=/^https?:\/\//.test(o.fanart||"")?o.fanart:(o.poster||"");
-    d.innerHTML=`<div class="af-ap-c">${img?`<img src="${esc(img)}" alt="">`:""}<div class="af-ap-t"><b>${esc(o.titre||"")}</b><span>${o.type==="tv"?"Série":"Film"}${o.annee?" · "+(+o.annee):""}</span>${o.resume||o.overview?`<p>${esc(String(o.resume||o.overview).slice(0,220))}</p>`:""}<button type="button" class="af-ap-bt" data-a="fiche" data-k="${esc(apK)}">Voir la fiche</button>${typeof profil!=="undefined"&&profil==="enfants"?"":`<button type="button" class="af-ap-non" data-ge-ouvrir="${esc(apK)}">Pas pour moi</button>`}</div></div>`;
+    const img=urlOk(o.fanart)||urlOk(o.poster);
+    d.innerHTML=`<div class="af-ap-c">${img?`<img src="${esc(img)}" alt="">`:""}<div class="af-ap-t"><b>${esc(o.titre||"")}</b><span>${o.type==="tv"?"Série":"Film"}${o.annee?" · "+(+o.annee):""}</span>${o.resume||o.overview?`<p>${esc(String(o.resume||o.overview).slice(0,220))}</p>`:""}<button type="button" class="af-ap-bt" data-a="fiche" data-k="${esc(apK)}">Voir la fiche</button>${typeof profil!=="undefined"&&profil==="enfants"||window.sansTmdb&&window.sansTmdb(o)?"":`<button type="button" class="af-ap-non" data-ge-ouvrir="${esc(apK)}">Pas pour moi</button>`}</div></div>`;
     d.addEventListener("click",ev=>{if(!ev.target.closest(".af-ap-bt"))apFermer();else setTimeout(apFermer,0)});
     document.body.appendChild(d);if(navigator.vibrate)try{navigator.vibrate(8)}catch(x){}
   },450);

@@ -349,7 +349,8 @@ function retirer(couche){
   if(couche.parRetour||!couche.poussee)return;
   if(location.href!==couche.url)return;   /* la couche a mené ailleurs (Plus › Gardés…) : pas de retour, sinon on revient à l'ancienne vue */
   if(A_POUSSER>0){A_POUSSER--;return}     /* son entrée n'était pas encore posée */
-  A_RECULER++;setTimeout(reculer,0);
+  /* fermée puis partie ailleurs dans le même geste (recherche › « Aller à », onglet) : pas de retour non plus, il ramènerait à l'écran de départ */
+  A_RECULER++;setTimeout(()=>{if(A_RECULER&&location.href!==couche.url){A_RECULER--;if(!A_RECULER&&!RETOURS)pousserEnAttente();return}reculer()},0);
 }
 window.addEventListener("popstate",()=>{
   if(RETOURS){RETOURS=0;clearTimeout(T_VOL);if(A_RECULER)reculer();if(!RETOURS)pousserEnAttente();return}
@@ -541,17 +542,25 @@ if(q)q.addEventListener("focus",()=>{if(!document.body.classList.contains("d-che
 /* fonctions trouvables par la recherche */
 const enfants=()=>document.body.classList.contains("enfants");
 const allerVue=v=>()=>{fermerRecherche();const a=document.querySelector(`nav.vues a[data-v="${v}"]`);if(a)a.click()};
+const allerPlus=v=>()=>{const a=document.querySelector(`#menu-plus [data-mv="${v}"]`);fermerRecherche();if(a)a.click()};   /* même geste que l'entrée de « Plus » */
+/* j : absent du profil Enfants (cet écran n'existe pas chez lui) ; te : nom de l'onglet chez les enfants */
 const FONCTIONS=[
-  {m:"ma liste envie plus tard favoris a voir",t:"Ma liste",s:"Titres gardés pour plus tard",i:"bookmark",f:allerVue("ma-liste")},
+  {m:"mediatheque bibliotheque films series animes chez toi catalogue",t:"Médiathèque",s:"Tout ce qui est chez toi",i:"library",f:allerVue("mediatheque"),j:1},
+  {m:"calendrier sorties agenda episodes date bientot",t:"Sorties",te:"Bientôt",s:"Films et séries qui arrivent",i:"calendar-days",f:allerVue("calendrier")},
+  {m:"ma liste envie plus tard favoris a voir",t:"Ma liste",s:"Titres gardés pour plus tard",i:"bookmark",f:allerVue("ma-liste"),j:1},
+  {m:"demandes demande en route en cours telechargement attente",t:"Demandes",s:"Ce qui est en route",i:"inbox",f:allerPlus("demandes"),j:1},
+  {m:"notifications alertes cloche arrivees problemes nouveau",t:"Notifications",s:"Arrivées, sorties, problèmes",i:"bell",f:allerPlus("notifications"),j:1},
+  {m:"sante mediatheque liens place disque qualite langues",t:"Santé de la médiathèque",s:"Liens, place, qualité, langues",i:"list-checks",f:allerPlus("sante"),j:1},
+  {m:"nuit cette resume matin",t:"Cette nuit",s:"Ce que la station a fait pendant que tu dormais",i:"moon",f:allerPlus("nuit"),j:1},
+  {m:"gouts ecarte pas pour moi",t:"Tes goûts",s:"Ce que tu as écarté ou demandé en plus",i:"thumbs-up",f:allerPlus("gouts"),j:1},
   {m:"notes noter note aime adore etoiles mes notes corriger",t:"Mes notes",s:"Changer ou retirer une note",i:"star",f:()=>{fermerRecherche();if(window.ouvrirMesNotes)window.ouvrirMesNotes();else location.hash="#mes-notes"}}   /* pwa-qualite-20261223 : sans entrée d'historique */,
-  {m:"calendrier sorties agenda episodes date",t:"Calendrier",s:"Prochaines sorties de tes séries et films",i:"calendar-days",f:allerVue("calendrier")},
   {m:"telecommande tv tele pause volume langue audio sous titres lecture salon",t:"Télécommande",s:"Pause, volume, langue, sous-titres",i:"tv",f:()=>{fermerRecherche();const b=$("#tv-pastille");if(b)b.click()}},
   {m:"collections sagas realisateurs vitrines",t:"Collections",s:"Sagas, réalisateurs, vitrines",i:"layout-grid",f:allerVue("collections")},
-  {m:"telecharger telephone hors ligne train avion vlc infuse",t:"Télécharger sur ce téléphone",s:"Ouvre la fiche du titre puis « Télécharger »",i:"download",f:()=>{q.value="";q.focus();msg("Tape le titre à télécharger, puis touche « Télécharger » dans sa fiche.")}},
-  {m:"demander ajouter film serie nouveau",t:"Demander un titre",s:"Tape son nom ici, puis « Demander » dans la fiche",i:"plus",f:()=>{q.value="";q.focus()}},
+  {m:"telecharger telephone hors ligne train avion vlc infuse",t:"Télécharger sur ce téléphone",s:"Ouvre la fiche du titre puis « Télécharger »",i:"download",f:()=>{q.value="";q.focus();msg("Tape le titre à télécharger, puis touche « Télécharger » dans sa fiche.")},j:1},
+  {m:"demander ajouter film serie nouveau",t:"Demander un titre",s:"Tape son nom ici, puis « Demander » dans la fiche",i:"plus",f:()=>{q.value="";q.focus()},j:1},
   {m:"gardes supprimes supprimer remettre disque",t:"Gardés",s:"Gardés sur le disque et supprimés récemment",i:"hard-drive",f:allerVue("gardes"),j:1},
-  {m:"bilan visionnage menage place statistiques retrospective sante",t:"Bilan",s:"Visionnage, ménage, rétrospective",i:"chart-no-axes-column",f:allerVue("bilan"),j:1},
-  {m:"enfants profil parent changer",t:"Changer de profil",s:"Parent ou Enfants",i:"user-round",f:()=>{fermerRecherche();$("#d-avatar").click()}},
+  {m:"bilan visionnage menage place statistiques retrospective",t:"Bilan",s:"Ce que tu as vu, ménage, rétrospective",i:"chart-no-axes-column",f:allerVue("bilan"),j:1},
+  {m:"enfants profil parent changer",t:"Changer de profil",s:"Qui regarde ?",i:"user-round",f:()=>{fermerRecherche();$("#d-avatar").click()}},
   {m:"seance bandes annonces cinema semaine",t:"Séance de la semaine",s:"Bandes-annonces des sorties",i:"clapperboard",f:()=>{fermerRecherche();location.href="/w/seance"}},
   {m:"aide comment faire nouveautes quoi de neuf",t:"Aide",s:"Comment faire… et quoi de neuf",i:"circle-help",f:()=>{fermerRecherche();if(window.ouvrirAide)window.ouvrirAide("pas")}},
   {m:"assistant envie idee conseil ce soir",t:"Demander à l'assistant",s:"« un thriller court en 4K »",i:"mic",f:()=>{const i=$("#as-barre input");if(i)i.focus()}},
@@ -564,7 +573,7 @@ function raccourcis(){
   if(v)L=L.filter(x=>mots.length&&mots.some(w=>x.m.split(" ").some(k=>k.startsWith(w))));
   else L=L.slice(0,6);
   z.classList.toggle("d-vide",!L.length);
-  z.innerHTML=L.length?`<div class="d-groupe-t">${v?"Fonctions":"Aller à"}</div><div class="d-liste">${L.map(x=>`<button type="button" class="d-ligne d-chev" data-fn="${FONCTIONS.indexOf(x)}">${ico(x.i)}<span class="d-lib">${x.t}<small>${x.s}</small></span></button>`).join("")}</div>`:"";
+  z.innerHTML=L.length?`<div class="d-groupe-t">${v?"Fonctions":"Aller à"}</div><div class="d-liste">${L.map(x=>`<button type="button" class="d-ligne d-chev" data-fn="${FONCTIONS.indexOf(x)}">${ico(x.i)}<span class="d-lib">${enfants()&&x.te||x.t}<small>${x.s}</small></span></button>`).join("")}</div>`:"";
 }
 panneau.addEventListener("click",e=>{const b=e.target.closest("[data-fn]");if(b){const x=FONCTIONS[+b.dataset.fn];if(x)x.f()}});
 if(q)q.addEventListener("input",raccourcis);
@@ -618,7 +627,8 @@ une.addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft")
  une.addEventListener("pointerup",e=>{if(x0==null)return;const dx=e.clientX-x0,dy=e.clientY-y0;x0=null;if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5){uneI+=dx<0?1:-1;rendreUne(true)}},{passive:true});
  une.addEventListener("pointercancel",()=>{x0=null},{passive:true})}
 function uneArretee(){
-  return document.hidden||une.hidden||!uneAuto()||matchMedia("(prefers-reduced-motion: reduce)").matches||Date.now()-unePause<20000||une.dataset.survol||
+  return document.hidden||une.hidden||!va||va.hidden||document.body.classList.contains("d-cherche")||   /* une autre vue ou la recherche est affichée : la une ne tourne pas */
+    !uneAuto()||matchMedia("(prefers-reduced-motion: reduce)").matches||Date.now()-unePause<20000||une.dataset.survol||
     document.querySelector("dialog[open], #recap:not([hidden])")||une.querySelector(".af-video")||une.contains(document.activeElement)||
     (document.activeElement&&document.activeElement.matches&&document.activeElement.matches("input,textarea,select"));
 }
@@ -630,7 +640,7 @@ function uneSuivante(){
 }
 function uneListe(){
   if(UNE_SRV&&UNE_SRV.length)return UNE_SRV;
-  let L=[];try{L=(VUE&&VUE.demandes||[]).filter(d=>d.section==="recents"&&/^https?:\/\//.test(d.fanart||""))}catch(e){}
+  let L=[];try{L=(VUE&&VUE.demandes||[]).filter(d=>d.section==="recents"&&urlOk(d.fanart))}catch(e){}
   return [...L.filter(d=>(d.badges||[]).includes("4K")),...L.filter(d=>!(d.badges||[]).includes("4K"))].slice(0,5)
     .map(d=>Object.assign({},d,{raison:"Arrivé "+(d.demande_le?"le "+d.demande_le:"récemment"),bouton:d.type==="movie"?{libelle:"Lire sur la TV",action:"tv"}:{libelle:"Détails",action:"fiche"}}));
 }
@@ -1553,7 +1563,7 @@ function entreePlus(){
   g.insertBefore(a,g.firstChild);
 }
 setTimeout(entreePlus,50);addEventListener("load",()=>setTimeout(entreePlus,50));
-FONCTIONS.push({m:"pour toi suggestions recommandations idees gouts parce que aime interesse",t:"Pour toi",s:"Suggestions d'après tes goûts, et pourquoi",i:"heart-d",f:()=>{fermerRecherche();setTimeout(allerPT,0)}});
+FONCTIONS.push({j:1,m:"pour toi suggestions recommandations idees gouts parce que aime interesse",t:"Pour toi",s:"Suggestions d'après tes goûts, et pourquoi",i:"heart-d",f:()=>{fermerRecherche();allerPT()}});
 /* profil changé : on recharge la vue si elle est affichée */
 {let enf=enfants();new MutationObserver(()=>{const n=enfants();if(n===enf)return;enf=n;PT=null;if(vueCour==="pour-toi")chargerPT(true)}).observe(document.body,{attributes:true,attributeFilter:["class"]})}
 if((location.hash||"")==="#pour-toi")window.montrerVue("pour-toi");
@@ -1770,7 +1780,7 @@ function ficheEssentiel(){
   const el=$("#f-options"),O=window.optFiche&&window.optFiche();
   if(!el||!O||!O.d||!$("#f-titre")||O.d.refuse)return;
   const {o,d}=O,z=zonePrincipale();if(!z)return;
-  const c=$("#f-corps"),fa=c.querySelector(".fiche-act");if(fa&&z.nextElementSibling!==fa)z.after(fa);
+  const c=$("#f-corps"),fa=c.querySelector(".fiche-act"),su=z.nextElementSibling,ap=su&&su.id==="se-suite"?su:z;if(fa&&ap.nextElementSibling!==fa)ap.after(fa);   /* lot Télé (26/12) : « Épisode suivant » (serie.js) reste juste sous le bouton ; les deux scripts se renvoyaient la place sans fin */
   const FI=window.vusFiche&&window.vusFiche(),p=FI&&FI.o&&+FI.o.tmdb===+o.tmdb&&FI.d&&FI.d.serie?FI.d.serie.prochain:null;
   const T=d.telecharger||{},enf=enfants();
   /* vocabulaire, au premier niveau de la fiche */
@@ -2124,7 +2134,7 @@ dialog{overscroll-behavior:contain}
 
 /* ---------- pwa-qualite-20261223 : images à la bonne taille, même rendu ----------
    Affiches TMDb (w500, ou « original » de 2000 px dans « Sagas ») et TheTVDB (680 px) : on donne aussi les versions plus petites (TMDb w342 / w500 /
-   w780, TheTVDB « _t » 340 px) ; le navigateur prend
+   w780, TheTVDB « _t » 340 px, annoncée 360w comme TMDb : un iPhone x3 (342 points pour 114) garde la petite) ; le navigateur prend
    la plus petite qui reste au moins aussi nette que l'écran (iPhone : toujours la grande ; PC et iPad : la petite, 2 à 5 fois plus légère). */
 (()=>{
   const TMDB=/^(https:\/\/image\.tmdb\.org\/t\/p\/)(w500|original)(\/[^?#]+)$/,TVDB=/^(https:\/\/artworks\.thetvdb\.com\/banners\/.+\/posters\/[^/?#]+?)(\.jpe?g)$/i;
@@ -2133,7 +2143,7 @@ dialog{overscroll-behavior:contain}
     if(im.dataset.pqT){im.removeAttribute("srcset");im.removeAttribute("sizes");delete im.dataset.pqT}   /* image changée : on repart de la nouvelle */
     let set="",m=TMDB.exec(s);
     if(m)set=m[2]==="w500"?`${m[1]}w342${m[3]} 360w, ${s} 500w`:`${m[1]}w342${m[3]} 360w, ${m[1]}w500${m[3]} 500w, ${m[1]}w780${m[3]} 780w, ${s} 2000w`;   /* revue fluidité (4) : 360w, agrandissement de 3 % invisible ; iPhone x3 garde la petite */   /* « original » (sagas : 2000 px pour 117 affichés) */
-    else if((m=TVDB.exec(s))&&!/_t$/.test(m[1]))set=`${m[1]}_t${m[2]} 340w, ${s} 680w`;
+    else if((m=TVDB.exec(s))&&!/_t$/.test(m[1]))set=`${m[1]}_t${m[2]} 360w, ${s} 680w`;
     if(!set)return;
     im.dataset.pqT=s;
     const w=im.offsetWidth||(im.parentElement?im.parentElement.offsetWidth:0);   /* (16) sans getBoundingClientRect par image */

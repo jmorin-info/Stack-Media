@@ -299,6 +299,8 @@ function actions(o,def,g,L,sansGarder){
 function brancher(c,o,def,g,L){
   c.querySelectorAll("[data-rg]").forEach(b=>b.addEventListener("click",async()=>{
     const a=b.dataset.rg,dl=c.closest("dialog");
+    /* lot Versions (26/12) : ces deux boutons parlent de la version principale : elle devient la version lue si une autre était retenue */
+    if((a==="regarder"||a==="telecharger")&&window.versionsIci)await window.versionsIci.principale(o);
     if(a==="regarder"){dl.close();if(!vise(".tv-bt.tv-lire"))vise('#tel-film [data-t="ici-orig"],#tel-film [data-t="vlc"]');return}
     if(a==="telecharger"){dl.close();vise('#tel-film [data-t="vlc"],#tel-film [data-t="dl-orig"],#tel-film [data-t="infuse"]');return}
     if(a==="ne-plus"){dl.close();vise('[data-g="retour"]');return}

@@ -22,4 +22,4 @@ SyslogLevel=notice
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectHome=yes
-InaccessiblePaths=/etc/autre-service /srv/autre-service-secrets /srv/autre-service-kb /srv/autre-service-app /root
+# InaccessiblePaths= : dossiers propres à la station d'origine, retirés de la copie publique (à adapter chez soi si besoin)

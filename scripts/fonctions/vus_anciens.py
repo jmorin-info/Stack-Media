@@ -4,7 +4,7 @@
 
 Lit la sauvegarde locale la plus récente de la box (/srv/media/library/.sauvegardes-box/box-*.tar.zst, déjà sur la station : aucune
 requête vers la box), en extrait seulement les bases vidéo de Kodi (MyVideos*.db, profils « Master » et « home ») dans un dossier
-temporaire privé, et relève les films et épisodes marqués lus (playCount > 0) avec leur tmdb et la date de dernière lecture (quand, et t en
+temporaire privé, et relève les films et épisodes commencés (« entames », pwa-verif-20261226) et marqués lus (playCount > 0) avec leur tmdb et la date de dernière lecture (quand, et t en
 epoch), plus « ids_series » {tvdb: tmdb}, qui complète les séries que Sonarr connaît sans identifiant TMDb.
 Le profil « Enfants » de Kodi n'est pas lu. Sortie : /var/lib/media-fonctions/vus-anciens.json, relu par fonctions_commun.Vus
 (attribution au propriétaire du titre, comme le relevé de la TV). L'archive n'est jamais modifiée.
@@ -63,6 +63,37 @@ def ids_series(db):
     return r
 
 
+def entames(db):
+    """pwa-verif-20261226 : films et épisodes commencés (point de reprise de la télé, table bookmark, type 1), avec leur date, leur position et leur durée.
+    Base sans cette table : aucun."""
+    c = sqlite3.connect("file:%s?mode=ro" % db, uri=True)
+    marque = ("from bookmark b join files f on f.idFile = b.idFile ", " where b.type = 1 and b.timeInSeconds > 0 and b.totalTimeInSeconds > 0")
+    out = []
+    try:
+        for n, t, p, d, q in c.execute("select m.c00, u.value, b.timeInSeconds, b.totalTimeInSeconds, f.lastPlayed " + marque[0] + "join movie m on m.idFile = b.idFile "
+                                       "join uniqueid u on u.media_id = m.idMovie and u.media_type = 'movie' and u.type = 'tmdb'" + marque[1]):
+            if str(t).isdigit() and epoch(q):
+                out.append({"tmdb": int(t), "titre": n, "pos": int(p), "duree": int(d), "t": epoch(q)})
+        for n, t, s, e, p, d, q in c.execute("select t.c00, u.value, e.c12, e.c13, b.timeInSeconds, b.totalTimeInSeconds, f.lastPlayed " + marque[0] +
+                                             "join episode e on e.idFile = b.idFile join tvshow t on t.idShow = e.idShow "
+                                             "join uniqueid u on u.media_id = t.idShow and u.media_type = 'tvshow' and u.type = 'tmdb'" + marque[1]):
+            if str(t).isdigit() and str(s).isdigit() and str(e).isdigit() and epoch(q):
+                out.append({"tmdb_serie": int(t), "titre": n, "s": int(s), "e": int(e), "pos": int(p), "duree": int(d), "t": epoch(q)})
+    except sqlite3.OperationalError:
+        pass
+    c.close()
+    return out
+
+
+def sans_date(films, eps, ents):
+    """Un titre lu puis recommencé : la télé n'a qu'une date, celle de l'interruption. Elle ne date pas le « vu », qui reste donc sans date
+    (le journal, lui, garde la vraie) ; sinon un revisionnage ne serait jamais prouvé."""
+    dates = {(x.get("tmdb_serie") or x.get("tmdb"), x.get("s"), x.get("e")): x["t"] for x in ents}
+    for x in films + eps:
+        if dates.get((x.get("tmdb_serie") or x.get("tmdb"), x.get("s"), x.get("e"))) == x["t"] and x["t"]:
+            x.update(quand="", t=None)
+
+
 def relever(db):
     c = sqlite3.connect("file:%s?mode=ro" % db, uri=True)
     films = [{"tmdb": int(t), "titre": n, "quand": (q or "")[:10], "t": epoch(q)} for n, t, q in c.execute(
@@ -99,7 +130,9 @@ def main(a):
         for nom in PROFILS.values():             # « home » en dernier : ses identifiants l'emportent
             if nom in dbs:
                 f, e = relever(dbs[nom])
-                out["profils"][nom] = {"films": f, "episodes": e}
+                en = entames(dbs[nom])
+                sans_date(f, e, en)
+                out["profils"][nom] = {"films": f, "episodes": e, "entames": en}
                 out["ids_series"].update(ids_series(dbs[nom]))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

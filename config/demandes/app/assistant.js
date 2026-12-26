@@ -91,7 +91,7 @@ function texte(rep,t,petit){const d=document.createElement("div");d.className="a
 
 function carteHtml(o,rep){
   const k=garder(Object.assign({},o,{_m:"assistant"}));
-  const img=o.poster&&/^https?:\/\//.test(o.poster)?`<img class="aff" data-a="fiche" data-k="${k}" src="${esc(o.poster)}" alt="" loading="lazy">`:`<button class="aff" data-a="fiche" data-k="${k}" aria-label="Fiche de ${esc(o.titre)}"><span class="sansimg">${esc(o.titre)}</span></button>`;
+  const img=urlOk(o.poster)?`<img class="aff" data-a="fiche" data-k="${k}" src="${esc(o.poster)}" alt="" loading="lazy">`:`<button class="aff" data-a="fiche" data-k="${k}" aria-label="Fiche de ${esc(o.titre)}"><span class="sansimg">${esc(o.titre)}</span></button>`;
   const tech=(o.tech||[]).map(b=>`<span class="bd ${b==="DV FEL"?"fel":"tech"}">${esc(b)}</span>`).join(" ");
   let bt=`<button type="button" data-a="fiche" data-k="${k}">${+o.ouvre_saison?"Ouvrir la saison "+(+o.ouvre_saison):"Fiche"}</button>`;
   if(o.tv)bt+=o.type==="movie"?`<button type="button" data-as="tv" data-k="${k}">${ic("tv")} Lire sur la TV</button>`:`<button type="button" data-a="fiche" data-k="${k}">${ic("tv")} Épisodes</button>`;

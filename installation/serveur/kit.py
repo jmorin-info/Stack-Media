@@ -1208,6 +1208,7 @@ PROPRES_STATION = {
     "media-journal-archive-arret.service": "journal système en mémoire de la station d'origine",
     "media-kodi-biblio.timer": "bibliothèque Kodi par événement : chemins des disques d'archives de la station",
     "media-kodi-rattrapage.timer": "rattrapage Kodi : chemins des disques d'archives de la station",
+    "media-arrivee-disques.timer": "dossier d'arrivée des copies personnelles : chemins des disques de la station",
     "media-pistes-observation.timer": "pistes audio observées : table de la station (disques d'archives), pas encore essayée ailleurs",
     "media-pistes-table.timer": "pistes audio : table de la station (disques d'archives), pas encore essayée ailleurs",
     "media-pwa-garde.timer": "garde de livraison de la page (outil du mainteneur)",

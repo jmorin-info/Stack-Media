@@ -12,7 +12,7 @@ Routes (identifiants web ; POST : mêmes contrôles anti-CSRF que /w/tv) :
                                    | reglage {veille_auto, veille_minutes} (profil Parent seulement)
 Garde : « éteindre » pendant une lecture (pause comprise) demande une confirmation (réponse {confirmer: true}) ; la station revérifie.
 Profil Enfants : allumer, éteindre, programmer oui (c'est une télécommande) ; réglage du filet de sécurité non."""
-import json, os, re, secrets, threading, time
+import json, os, re, secrets, sys, threading, time
 
 E = os.environ
 APP = os.path.dirname(os.path.abspath(__file__))
@@ -213,7 +213,8 @@ def route(h, meth, chemin):
             h.envoyer(403 if meth == "POST" else 405, {"ok": False, "message": "requête refusée"})
             return True
         c = h.corps_json() or {}
-        profil = "enfants" if (c.get("profil") == "enfants" or h.profil_impose() == "enfants") else "parent"
+        fe = sys.modules.get("filtre_enfants")      # pwa-verif-20261226 : en-tête X-Profil compris
+        profil = "enfants" if (c.get("profil") == "enfants" or (fe.actif(h) if fe else h.profil_impose() == "enfants")) else "parent"
         h.envoyer(200, commande(c, profil))
     except Exception as e:  # noqa: BLE001
         CTX_LOG("tvlg %s : %s" % (chemin, type(e).__name__))
