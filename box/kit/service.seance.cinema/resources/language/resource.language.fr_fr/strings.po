@@ -168,3 +168,11 @@ msgstr "Avant un film : heure de fin et compte à rebours. OK commence tout de s
 msgctxt "#32074"
 msgid "Time before the screening starts by itself."
 msgstr "Temps avant que la séance commence toute seule."
+
+msgctxt "#32075"
+msgid "Trailers matched to the movie"
+msgstr "Bandes-annonces assorties au film"
+
+msgctxt "#32076"
+msgid "Picks, among the week's trailers already on the station, those closest to the movie (genre, saga) and skips recent ones. Off: the first ones of the week."
+msgstr "Choisit, parmi les bandes-annonces de la semaine déjà sur la station, celles qui vont avec le film (genre, saga) et évite les récentes. Désactivé : les premières de la semaine."

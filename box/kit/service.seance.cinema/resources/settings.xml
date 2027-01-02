@@ -21,6 +21,9 @@
           </constraints>
           <control type="spinner" format="string"/>
         </setting>
+        <setting id="assorties" type="boolean" label="32075" help="32076">
+          <level>0</level><default>true</default><control type="toggle"/>
+        </setting>
         <setting id="ouverture" type="boolean" label="32013" help="32053">
           <level>0</level><default>true</default><control type="toggle"/>
         </setting>

@@ -8,7 +8,7 @@
 #   2. keymap userdata/keymaps/zz-qui-regarde.xml (F7 = la fenêtre ; fichier à part, aucun keymap existant modifié) ;
 #   3. entrée « Qui regarde ? » en tête du menu d'alimentation de l'accueil (nœud SkinVariables skinvariables-shortcut-powermenu.json
 #      des profils home et enfants), puis buildtemplate et ReloadSkin seulement si l'écran est au repos.
-# NON posé : le prénom dans l'en-tête de l'accueil (patch kit/qui-regarde/patch-entete-qui-regarde.py, à décider).
+#   4. 02/01/2027 : prénom et photo de profil dans l'en-tête de l'accueil (kit/qui-regarde/patch-entete-qui-regarde.py).
 #
 # Modes :
 #   --verifier   LECTURE SEULE : état des 3 points.
@@ -23,6 +23,7 @@ SB=/var/lib/autre-service/sauvegardes/profils-box-20261224
 ADD=/storage/.kodi/addons; AID=service.qui.regarde
 KM=/storage/.kodi/userdata/keymaps/zz-qui-regarde.xml
 NOEUD=addon_data/script.skinvariables/nodes/skin.arctic.fuse.3/skinvariables-shortcut-powermenu.json
+ENT=/storage/.kodi/addons/skin.arctic.fuse.3/1080i/Includes_Furniture.xml; PE=$KIT/qui-regarde/patch-entete-qui-regarde.py
 MENU_H=/storage/.kodi/userdata/profiles/home/$NOEUD; MENU_E=/storage/.kodi/userdata/profiles/enfants/$NOEUD
 VERSION=$(python3 -I -c 'import sys,xml.etree.ElementTree as E; print(E.parse(sys.argv[1]).getroot().get("version"))' "$KIT/$AID/addon.xml")
 MODE=${1:-}; ARG=${2:-}
@@ -78,6 +79,7 @@ verifier() {
     [[ -s $TMP/m.json ]] || { dit "menu absent : $f (profil sans nœud)"; continue; }
     v=$(menu lire "$TMP/m.json"); [[ $v == present ]] && dit "OK menu d'alimentation : $f" || { dit "ÉCART menu ($v) : $f"; e=1; }
   done
+  rssh "cat $ENT" </dev/null > "$TMP/e.xml"; v=$(python3 -I "$PE" verifier "$TMP/e.xml"); [[ $v == present ]] && dit "OK en-tête (prénom et photo)" || { dit "ÉCART en-tête ($v)"; e=1; }
   rssh "grep -a '\[$AID\]' /storage/.kodi/temp/kodi.log | tail -4" </dev/null | sed 's/^/  journal : /' || true
   return $e
 }
@@ -93,7 +95,7 @@ garde() {
 
 sauvegarder() {
   local B=/storage/backup-claude-$TS-qui-regarde
-  rssh "mkdir -p $B && cd / && tar cf $B/avant.tar --exclude=__pycache__ \$(ls -d ${ADD#/}/$AID ${KM#/} ${MENU_H#/} ${MENU_E#/} 2>/dev/null) && ls -l $B" </dev/null | sed 's/^/  box : /'
+  rssh "mkdir -p $B && cd / && tar cf $B/avant.tar --exclude=__pycache__ \$(ls -d ${ADD#/}/$AID ${KM#/} ${MENU_H#/} ${MENU_E#/} ${ENT#/} 2>/dev/null) && ls -l $B" </dev/null | sed 's/^/  box : /'
   mkdir -p "$SB/$TS"; rssh "cat $B/avant.tar" </dev/null > "$SB/$TS/avant.tar"
   rssh "[ -d $ADD/$AID ] && echo present || echo absent" </dev/null > "$SB/$TS/addon-avant.txt"
   dit "station : $SB/$TS/avant.tar ($(stat -c %s "$SB/$TS/avant.tar") o) ; add-on avant : $(cat "$SB/$TS/addon-avant.txt")"
@@ -135,6 +137,13 @@ appliquer() {   # $1 = 1 écrire, 0 simuler
     if [[ $w == 1 ]]; then rssh "cat > $f.claude-new && mv -f $f.claude-new $f" < "$TMP/m.json"; dit "posé : $f"; change=1
     else dit "serait posé : $f"; diff "$TMP/m.avant" "$TMP/m.json" | sed -n '1,8s/^/    /p' || true; fi
   done
+  echo "== 4. en-tête de l'accueil (prénom et photo)"
+  rssh "cat $ENT" </dev/null > "$TMP/e.xml"; cp "$TMP/e.xml" "$TMP/e.avant"
+  if python3 -I "$PE" appliquer "$TMP/e.xml" >/dev/null 2>"$TMP/e.err"; then
+    if cmp -s "$TMP/e.xml" "$TMP/e.avant"; then dit "déjà présent"
+    elif [[ $w == 1 ]]; then rssh "cat > $ENT.claude-new && chmod 644 $ENT.claude-new && mv -f $ENT.claude-new $ENT" < "$TMP/e.xml"; dit "posé : $ENT"; change=1
+    else dit "serait posé : $ENT"; fi
+  else dit "en-tête laissé tel quel : $(head -c 200 "$TMP/e.err")"; fi
   [[ $w == 1 && $change == 1 ]] && recharger_skin || true
 }
 
@@ -156,6 +165,7 @@ retour() {
   rssh "kodi-send --action='Action(reloadkeymaps)' >/dev/null" </dev/null; dit "keymap d'avant (ou aucune)"
   echo "== menus d'alimentation"
   for f in "$MENU_H" "$MENU_E"; do [[ -s $R/${f#/} ]] && rssh "cat > $f" < "$R/${f#/}" && dit "remis : $f"; done
+  [[ -s $R/${ENT#/} ]] && rssh "cat > $ENT" < "$R/${ENT#/}" && dit "remis : $ENT"
   recharger_skin
 }
 

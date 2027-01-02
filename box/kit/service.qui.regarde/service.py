@@ -3,7 +3,7 @@
 
 Ce que fait le service (aucun travail pendant une lecture hors d'une requête de 2 s toutes les 5 min) :
 - tient à jour sur la fenêtre d'accueil (Window(Home), id 10000) les propriétés QuiRegarde.Id / Nom / Initiale / Teinte /
-  TexteInitiale / Enfant / Etat, que l'habillage peut afficher (« qui regarde » discret dans l'en-tête) ; relu toutes les 60 s
+  TexteInitiale / Enfant / Etat / Photo, que l'habillage peut afficher (« qui regarde » discret dans l'en-tête) ; relu toutes les 60 s
   hors lecture, toutes les 5 min pendant une lecture ou l'économiseur, et tout de suite au réveil, au début et à la fin d'une
   lecture (la page « Mes demandes » peut avoir changé de profil : « Lire sur la TV » depuis le téléphone, par exemple) ;
 - ouvre la petite fenêtre de lui-même au démarrage de Kodi et à la sortie de veille / de l'économiseur SEULEMENT si la station
@@ -91,6 +91,8 @@ def tour(mon, ev, derniere_auto):
     from fenetre import poser_proprietes   # import tardif : fenetre importe xbmcgui (présent dans Kodi)
     if etat is not None:
         Q.garder(etat)
+        if not lecture():
+            Q.copier_photos(base, etat)
         poser_proprietes(etat)
     else:
         d = Q.dernier()

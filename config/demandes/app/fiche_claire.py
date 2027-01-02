@@ -3,7 +3,8 @@
 
 GET /w/fiche-claire?type=movie&tmdb=N            (auth web, lecture seule)
 GET /w/fiche-claire?type=tv&tmdb=N&s=S&e=E
-  -> {ok, present, lignes[{cle image|son|langues|st_fr|taille, terme, valeur, note, verifie}], source}
+  -> {ok, present, lignes[{cle image|son|langues|st_fr|taille|fel, terme, valeur, note, verifie}], source}
+     fel (lot E, 30/12) : film au catalogue public des disques FEL, adultes seulement ; information, jamais une version proposée.
      present=false : pas de fichier chez toi (la page n'affiche rien).
 
 Règle : seulement ce que la station a MESURÉ sur le fichier présent ; jamais le nom du fichier. Une donnée non mesurée vaut « Non vérifié ».
@@ -495,7 +496,29 @@ def fichier_episode(tmdb, s, e):
     return "sonarr", f, f.get("path") or os.path.join(t.get("path") or "", f.get("relativePath") or "")
 
 
-def vue(genre, tmdb, s=None, e=None, technique=True):
+def ligne_fel(day):
+    """[pur] Lot E (30/12/2026) : ligne d'INFORMATION « Vrai FEL » (le film existe sur un disque Dolby Vision FEL, catalogue public relu la
+    nuit par la station). Ni lien, ni bouton, ni recherche ; ne dit rien du fichier présent. None si le film n'est pas au catalogue."""
+    if not isinstance(day, str):
+        return None
+    S_ = sys.modules.get("sorties")
+    txt = S_.fel_ligne(day) if S_ and hasattr(S_, "fel_ligne") else "Existe en vrai FEL"
+    return {"cle": "fel", "terme": "Vrai FEL", "valeur": txt.replace("Vrai FEL : ", "") if day else "Existe sur disque",
+            "note": "Information seulement : ce film existe sur un disque Dolby Vision complet (FEL).", "verifie": True}
+
+
+def fel_de(tmdb, adulte):
+    """Date du disque FEL (« » si inconnue) ou None ; toujours None pour Enfants."""
+    S_ = sys.modules.get("sorties")
+    if not adulte or not S_ or not hasattr(S_, "fel_table"):
+        return None
+    try:
+        return S_.fel_table().get(str(int(tmdb)))
+    except Exception:
+        return None
+
+
+def vue(genre, tmdb, s=None, e=None, technique=True, fel=None):
     r = fichier_film(tmdb) if genre == "movie" else fichier_episode(tmdb, s, e)
     if not r:
         return {"ok": True, "present": False, "lignes": []}
@@ -504,6 +527,9 @@ def vue(genre, tmdb, s=None, e=None, technique=True):
     nom = os.path.basename(chemin or "") or os.path.basename(str(f.get("relativePath") or ""))
     fid = f.get("id") if isinstance(f.get("id"), int) else -1
     out = calcul(f, fiche_image(service, fid, taille), qualite_fiche(nom, taille), pistes(nom), srt_voisins(chemin), chaine())
+    lf = ligne_fel(fel) if genre == "movie" else None
+    if lf and isinstance(out.get("lignes"), list):
+        out["lignes"].append(lf)
     out.update(ok=True, present=True)
     if genre == "movie" and technique:      # v102-qualite : « Note du fichier » et « Arrivée » (profil Enfants : rien de technique)
         try:
@@ -539,7 +565,7 @@ def route(h, meth, chemin):
             enf = h.profil_impose() == "enfants" or bool(fe and fe.actif(h))
         except Exception:
             enf = True
-        h.envoyer(200, vue(g, tmdb, s, e, not enf))
+        h.envoyer(200, vue(g, tmdb, s, e, not enf, fel=fel_de(tmdb, not enf) if g == "movie" else None))
     except Exception as x:
         try:
             O().log("fiche-claire : %s" % x)

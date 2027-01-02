@@ -45,7 +45,10 @@ window.fetch=(u,o)=>{
 
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clair=hex=>{const m=/^#?([0-9a-f]{6})$/i.exec(hex||"");if(!m)return false;const n=parseInt(m[1],16),r=n>>16,g=n>>8&255,b=n&255;return (0.299*r+0.587*g+0.114*b)>150};
-const pastille=(p,cl)=>`<span class="pf-av${cl?" "+cl:""}" style="background:${esc(p.teinte||"#4A5A6E")};color:${clair(p.teinte)?"#15100A":"#FFFFFF"}" aria-hidden="true">${esc((p.nom||"?").trim().charAt(0).toUpperCase())}</span>`;
+/* 02/01/2027 : photo du profil (photos_profil.py) posée PAR-DESSUS l'initiale : absente ou illisible, l'initiale reste */
+const photoDe=p=>p&&/^[0-9a-f]{10}$/.test(p.photo||"")?`<img class="pf-ph" src="/w/profils/photo?id=${encodeURIComponent(p.id)}&amp;v=${p.photo}" alt="" decoding="async">`:"";
+document.addEventListener("error",e=>{const t=e.target;if(t&&t.classList&&t.classList.contains("pf-ph"))t.remove()},true);
+const pastille=(p,cl)=>`<span class="pf-av${cl?" "+cl:""}" style="background:${esc(p.teinte||"#4A5A6E")};color:${clair(p.teinte)?"#15100A":"#FFFFFF"}" aria-hidden="true">${esc((p.nom||"?").trim().charAt(0).toUpperCase())}${photoDe(p)}</span>`;
 const ic=(n)=>window.ic?window.ic(n):"";
 const ENT={"Content-Type":"application/json","X-Requested-With":"demandes"};
 async function lireRegistre(){try{const r=await fetch("/w/profils",{credentials:"same-origin",cache:"no-store"});if(!r.ok)throw 0;REG=await r.json();LS.set("profils-reg",JSON.stringify({profils:REG.profils,couleurs:REG.couleurs}));return REG}catch(e){return REG}}
@@ -75,6 +78,8 @@ async function choisir(id,code){
 const CSS=`
 html body.pf-second #menu-plus :is([data-mv="sante"],[data-mv="nuit"],[data-mv="disques"]){display:none!important}
 .pf-av{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-weight:700;flex:none;width:32px;height:32px;font-size:16px;line-height:1}
+.pf-av,#d-avatar .d-ini.pf-ini{position:relative;overflow:hidden}.pf-ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.pf-photo{display:flex;align-items:center;gap:16px;margin:0 0 4px}.pf-photo button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--s3);background:var(--s2);color:var(--t1);font:inherit;font-size:16px;cursor:pointer}
 .pf-av.pf-l{width:84px;height:84px;font-size:40px;border-radius:50%}   /* revue design (24) : rond partout */
 .pf-av.pf-m{width:40px;height:40px;font-size:20px}
 #qui-regarde{position:fixed;inset:0;z-index:2147483000;background:radial-gradient(120% 80% at 50% 0%,#1a1712 0%,#000 60%);color:#F2EEE6;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;overflow:auto}
@@ -146,8 +151,8 @@ window.quiRegarde=ouvrirQui;
 function majAvatar(){
   {const q=trouve(window.QUI||"parent");document.body.classList.toggle("pf-second",!!(q&&!q.enfant&&q.id!=="parent"))}   /* vague 3, lot 13 (constat 4) : adulte non titulaire */
   const b=document.getElementById("d-avatar");if(!b)return;const p=window.profilActif();
-  const i=b.querySelector(".d-ini");if(i){i.textContent=(p.nom||"?").charAt(0).toUpperCase();i.classList.add("pf-ini");i.style.background=p.teinte||"";i.style.color=clair(p.teinte)?"#15100A":"#FFFFFF"}
-  b.setAttribute("aria-label","Profil : "+p.nom+". Changer de profil");b.title="Profil : "+p.nom;
+  const i=b.querySelector(".d-ini");if(i){i.innerHTML=esc((p.nom||"?").charAt(0).toUpperCase())+photoDe(p);i.classList.add("pf-ini");i.style.background=p.teinte||"";i.style.color=clair(p.teinte)?"#15100A":"#FFFFFF"}
+  b.setAttribute("aria-label","Profil : "+p.nom+". Changer de profil"+(p.enfant?"":", réglages"));b.title="Profil : "+p.nom;
 }
 window.profilsMaj=majAvatar;
 /* decisions-20261226 (jmorin) : le profil Enfants n'a pas « Plus » (3 entrées) ; « Qui regarde ? » lui donne Apparence (clair, sombre,
@@ -165,12 +170,14 @@ function feuilleProfil(){
   const vieux=document.querySelector(".profils");if(vieux&&c.contains(vieux)){vieux.style.display="none";document.body.appendChild(vieux)}   /* anciens boutons Parent / Enfants : gardés (scripts existants), cachés */
   c.innerHTML=`<div class="d-liste" id="pf-liste">${liste().map(p=>`<button type="button" class="pf-ligne" data-pf="${esc(p.id)}" aria-current="${p.id===P.id}">${pastille(p,"pf-m")}<span class="pf-lib">${esc(p.nom)}<small>${p.enfant?"Profil enfant : dessins animés et films familiaux":"Tout le catalogue"}</small></span><span class="pf-ok" style="visibility:${p.id===P.id?"visible":"hidden"}">${ic("check")}</span></button>`).join("")}</div>
     ${enf?pfEnfantsReglages():""}${enf?"":`<div class="d-liste"><button type="button" class="pf-ligne" data-pf-tv>${ic("tv")}<span class="pf-lib">La TV est utilisée par<small id="pf-tv-nom">…</small></span><span class="pf-chev">${ic("chevron-right")}</span></button>
-    <button type="button" class="pf-ligne" data-pf-gerer>${ic("sliders-horizontal")}<span class="pf-lib">Gérer les profils<small>Créer, renommer, couleur, profil enfant</small></span><span class="pf-chev">${ic("chevron-right")}</span></button>${window.heuresEnfantsLigne?window.heuresEnfantsLigne():""}</div>`}
+    <button type="button" class="pf-ligne" data-pf-gerer>${ic("sliders-horizontal")}<span class="pf-lib">Gérer les profils<small>Photo, nom, couleur, profil enfant</small></span><span class="pf-chev">${ic("chevron-right")}</span></button>${window.heuresEnfantsLigne?window.heuresEnfantsLigne():""}</div>
+    <div class="d-liste"><button type="button" class="pf-ligne" data-pf-reglages>${ic("settings")}<span class="pf-lib">Réglages<small>Apparence, style, taille du texte, À la une</small></span><span class="pf-chev">${ic("chevron-right")}</span></button></div>`}
     <p class="sous">Chaque profil a ses notes, sa liste, ses suggestions, ses vus et son Bilan. La médiathèque est commune. Aucun code : on change d'un toucher.</p>`;
   c.onclick=e=>{const b=e.target.closest("[data-pf]");if(b){if(b.dataset.pf===window.profilActif().id&&window.QUI){f.close();return}f.close();choisir(b.dataset.pf);return}
     const th=e.target.closest("[data-pf-theme]");if(th){if(window.designTheme)window.designTheme.choisir(th.dataset.pfTheme);c.querySelectorAll("[data-pf-theme]").forEach(x=>x.setAttribute("aria-checked",String(x===th)));return}   /* decisions-20261226 */
     if(e.target.closest("[data-pf-aide]")){f.close();setTimeout(()=>{const a=document.getElementById("b-aide");if(a)a.click()},60);return}
     if(e.target.closest("[data-pf-gerer]")){f.close();setTimeout(gerer,60);return}
+    if(e.target.closest("[data-pf-reglages]")){f.close();setTimeout(()=>{if(window.designReglages)window.designReglages()},60);return}   /* idées d'ergonomie (29/12), I3 : Réglages depuis l'avatar (avant : Plus, défiler, Réglages) ; pas pour le profil Enfants, qui a déjà Apparence et Aide ici */
     if(e.target.closest("[data-pf-he]")&&window.heuresEnfantsOuvrir){f.close();setTimeout(window.heuresEnfantsOuvrir,60);return}   /* idée C (26/12) : heures des enfants (heures_enfants.js) */
     if(e.target.closest("[data-pf-tv]")){f.close();setTimeout(choisirTv,60)}};
   if(!enf)fetch("/w/tv/profil",{credentials:"same-origin",cache:"no-store"}).then(r=>r.json()).then(d=>{const n=document.getElementById("pf-tv-nom");if(n)n.textContent=(d.nom||"Parent")+(d.par_defaut||d.retour_auto?" (par défaut)":"")}).catch(()=>{const n=document.getElementById("pf-tv-nom");if(n)n.textContent="indisponible pour l'instant"});
@@ -182,7 +189,7 @@ async function choisirTv(){
   if(!window.designFeuille)return;const f=window.designFeuille("pf-tv","La TV est utilisée par");const c=f.querySelector(".d-feuille-c");
   c.innerHTML=`<p class="vide">Chargement…</p>`;if(!f.open)f.showModal();
   let d;try{d=await (await fetch("/w/tv/profil",{credentials:"same-origin",cache:"no-store"})).json()}catch(e){c.innerHTML=`<p class="vide">Indisponible pour l'instant.</p>`;return}
-  const L=(d.profils&&d.profils.length?d.profils:liste());
+  const L=(d.profils&&d.profils.length?d.profils:liste()).map(p=>Object.assign({photo:(trouve(p.id)||{}).photo},p));
   c.innerHTML=`<div class="d-liste">${L.map(p=>`<button type="button" class="pf-ligne" data-tv="${esc(p.id)}" aria-current="${p.id===d.profil}">${pastille(p,"pf-m")}<span class="pf-lib">${esc(p.nom)}</span><span class="pf-ok" style="visibility:${p.id===d.profil?"visible":"hidden"}">${ic("check")}</span></button>`).join("")}</div>
     <p class="pf-note2">Ce qui est regardé sur la TV compte pour ce profil (vus, reprises, Bilan). Sans activité pendant ${String(d.retour_h||6).replace(".",",")} h, la TV revient à Parent. « Reprendre sur la TV » depuis ce téléphone passe la TV sur ton profil.</p>`;
   c.onclick=async e=>{const b=e.target.closest("[data-tv]");if(!b)return;const r=await poster("/w/tv/profil",{profil:b.dataset.tv,par:"pwa"});
@@ -284,15 +291,22 @@ function editer(id){
   const f=window.designFeuille("pf-edit",p?"Modifier « "+p.nom+" »":"Nouveau profil");const c=f.querySelector(".d-feuille-c");
   let coul=p?p.couleur:"ardoise";
   const fixe=p&&(p.id==="parent"||p.id==="enfants");
-  c.innerHTML=`<form class="pf-form" novalidate><label for="pf-nom">Nom</label><input id="pf-nom" type="text" maxlength="20" autocomplete="off" value="${esc(p?p.nom:"")}" required>
+  c.innerHTML=`<form class="pf-form" novalidate><div class="pf-photo"><span id="pf-apercu"></span><button type="button" id="pf-photo-bt">Changer la photo</button></div><label for="pf-nom">Nom</label><input id="pf-nom" type="text" maxlength="20" autocomplete="off" value="${esc(p?p.nom:"")}" required>
     <label id="pf-c-l">Couleur</label><div class="pf-coul" role="radiogroup" aria-labelledby="pf-c-l">${Object.entries(C).map(([k,v])=>`<button type="button" role="radio" data-c="${k}" aria-checked="${k===coul}" aria-label="${NOMS_C[k]||k}" style="background:${v}"></button>`).join("")}</div>
     <label class="pf-case pf-int"><span>Profil enfant<small>Dessins animés et films familiaux, rien à supprimer ni à régler</small></span><input type="checkbox" role="switch" id="pf-enf" ${p&&p.enfant?"checked":""} ${fixe?"disabled":""}></label>
     <div class="pf-bts"><button type="submit" class="pf-ok-bt">${p?"Enregistrer":"Créer le profil"}</button>${p&&p.supprimable!==false&&p.id!=="parent"?`<button type="button" class="pf-suppr">Supprimer le profil</button>`:""}</div></form>`;
-  c.querySelector(".pf-coul").onclick=e=>{const b=e.target.closest("[data-c]");if(!b)return;coul=b.dataset.c;c.querySelectorAll("[data-c]").forEach(x=>x.setAttribute("aria-checked",String(x===b)))};
+  /* photo : rien n'est envoyé avant « Enregistrer » ; undefined = inchangée, "" = retirée, sinon le carré JPEG préparé par avatars.js */
+  let photo;const apercu=()=>{const a=c.querySelector("#pf-apercu");a.innerHTML=pastille({id:p?p.id:"",nom:c.querySelector("#pf-nom").value||(p&&p.nom)||"?",teinte:C[coul],photo:photo===undefined&&p?p.photo:""},"pf-l");
+    if(photo){const i=document.createElement("img");i.className="pf-ph";i.alt="";i.src=photo;a.firstElementChild.appendChild(i)}};apercu();
+  c.querySelector("#pf-photo-bt").onclick=()=>{if(!window.avatarChoisir){msg("La page finit de se charger : réessaie dans un instant.");return}window.avatarChoisir(p?p.nom:"",v=>{photo=v;apercu()})};
+  c.querySelector("#pf-nom").onchange=apercu;
+  c.querySelector(".pf-coul").onclick=e=>{const b=e.target.closest("[data-c]");if(!b)return;coul=b.dataset.c;c.querySelectorAll("[data-c]").forEach(x=>x.setAttribute("aria-checked",String(x===b)));apercu()};
   c.querySelector("form").onsubmit=async e=>{e.preventDefault();const nom=c.querySelector("#pf-nom").value.trim();if(!nom){msg("Donne un nom au profil.");return}
     const corps=p?{action:"modifier",id:p.id,nom,couleur:coul}:{action:"creer",nom,couleur:coul,enfant:c.querySelector("#pf-enf").checked};
     if(p&&!fixe)corps.enfant=c.querySelector("#pf-enf").checked;
-    const r=await poster("/w/profils",corps);msg(r.message||(r.ok?"Fait.":"Échec"));
+    let r=await poster("/w/profils",corps);
+    if(r.ok&&photo!==undefined){const q=await poster("/w/profils/photo",{id:p?p.id:r.profil&&r.profil.id,photo});if(!q.ok)r=Object.assign({},r,{message:"Profil enregistré, mais pas la photo : "+(q.message||"réessaie dans un moment.")})}
+    msg(r.message||(r.ok?"Fait.":"Échec"));
     if(r.ok){await lireRegistre();f.close();majAvatar();if(p&&p.id===window.QUI&&corps.enfant!==undefined&&corps.enfant!==p.enfant){choisir(p.id);return}setTimeout(gerer,60)}};
   const s=c.querySelector(".pf-suppr");
   if(s)s.onclick=async()=>{const ok=window.confirmerFeuille?await window.confirmerFeuille("Supprimer « "+p.nom+" » ?","Ses notes, sa liste, ses vus et son Bilan sont rangés à part : rien n'est effacé. Le profil disparaît de « Qui regarde ? ».","Supprimer",true):false;

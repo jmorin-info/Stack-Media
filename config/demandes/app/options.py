@@ -129,10 +129,9 @@ def provenance(chemin):
         try:
             if os.path.islink(q):
                 return "A" if "debrid" in os.readlink(q) else "H"
-            if os.path.exists(q):
-                return "H"
+            return "H" if os.path.exists(q) else None      # 02/01/2027 : disque démonté ou illisible = inconnu (avant : « H », donc plus de « Garder »)
         except OSError:
-            pass
+            return None
     return "H"          # disques locaux
 
 

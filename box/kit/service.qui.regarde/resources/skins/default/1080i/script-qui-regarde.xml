@@ -43,6 +43,12 @@
                     <align>center</align><aligny>center</aligny>
                     <label>$INFO[ListItem.Property(initiale)]</label>
                 </control>
+                <control type="image">
+                    <left>12</left><top>16</top><width>64</width><height>64</height>
+                    <aspectratio>scale</aspectratio>
+                    <texture background="true" diffuse="qr-rond.png">$INFO[ListItem.Property(photo)]</texture>
+                    <visible>!String.IsEmpty(ListItem.Property(photo))</visible>
+                </control>
                 <control type="label">
                     <left>100</left><top>0</top><width>440</width><height>96</height>
                     <font>font_midi</font><textcolor>FFF2EEE6</textcolor><aligny>center</aligny>
@@ -87,6 +93,12 @@
                     <font>font_midi_bold</font><textcolor>$INFO[ListItem.Property(texte_initiale)]</textcolor>
                     <align>center</align><aligny>center</aligny>
                     <label>$INFO[ListItem.Property(initiale)]</label>
+                </control>
+                <control type="image">
+                    <left>12</left><top>16</top><width>64</width><height>64</height>
+                    <aspectratio>scale</aspectratio>
+                    <texture background="true" diffuse="qr-rond.png">$INFO[ListItem.Property(photo)]</texture>
+                    <visible>!String.IsEmpty(ListItem.Property(photo))</visible>
                 </control>
                 <control type="label">
                     <left>100</left><top>0</top><width>440</width><height>96</height>

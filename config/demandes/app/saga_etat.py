@@ -9,6 +9,8 @@ Sources, déjà sur la station :
   - ce qui est chez toi : ce fichier, plus la liste des films du gestionnaire déjà gardée 20 s (dispo.titres_arr) ;
   - « En route vers chez toi » : file d'arrivée déjà gardée 5 s (dispo.file_arr), étapes de progression.py (« route » et « import ») ;
   - « Vu » : vues.de(pid), la même donnée que tous les écrans (repli : le fichier de la saga).
+Univers étendus (lot F, 30/12/2026) : quand la station a reçu des séries d'un paquet (champs series et ordre_mixte), films et séries sont
+mêlés dans l'ordre de sortie ou de l'histoire ; une série porte sa partie (« Saisons 1 à 3 ») et la même règle Enfants que les films.
 Mots (cinq, toujours les mêmes) : « Vu », « Chez toi », « En route vers chez toi », « Pas encore sorti », « Pas chez toi ».
 En tête : « 3 sur 7 chez toi · 2 vus » et « Prochain à voir » (premier titre chez toi et pas vu, dans l'ordre affiché).
 Profil Enfants : seuls les volets marqués « enfants » par la station et hors liste d'exclusion ; le filtre commun repasse à la sortie.
@@ -23,6 +25,7 @@ import accueil
 d_, l_, t_, n_ = accueil.d_, accueil.l_, accueil.t_, accueil.n_
 MOTS = {"vu": "Vu", "chez": "Chez toi", "route": "En route vers chez toi", "avenir": "Pas encore sorti", "absent": "Pas chez toi"}
 ID = re.compile(r"(?:saga|univers)-[a-z0-9-]{1,60}")
+CLE = re.compile(r"(?:movie|tv):\d{1,9}(?::s\d{1,4}(?:-\d{1,4})?)?(?::e\d{1,5}-\d{1,5})?")      # lot F : clé d'un titre d'univers étendu
 
 
 def _int(x):
@@ -171,9 +174,10 @@ def _nb(n, un, plusieurs):
     return "%d %s" % (n, un if n == 1 else plusieurs)
 
 
-def composer(S, pid, enfants=False, vus=(), chez=(), route=(), auj=None, exclu=None, ici=0, fr=None):
+def composer(S, pid, enfants=False, vus=(), chez=(), route=(), auj=None, exclu=None, ici=0, fr=None, fel=None):
     """Saga de la station -> {nom, univers, total, chez, vus, a_venir, resume, a_histoire, films[...], histoire[tmdb]|None, prochain{sortie, histoire}}.
-    films : ordre de sortie, chacun {type, tmdb, titre, annee, poster, mot_cle, mot, rang, ici}. Rien d'inventé : un volet sans numéro ou sans titre est sauté."""
+    films : ordre de sortie, chacun {type, tmdb, titre, annee, poster, mot_cle, mot, rang, ici, fel (lot E : « Vrai FEL : disque du … », adultes,
+    film au catalogue seulement)}. Rien d'inventé : un volet sans numéro ou sans titre est sauté."""
     auj = auj or time.strftime("%Y-%m-%d")
     V = d_(S.get("volets"))
     vus, chez, route = set(vus), set(chez), set(route)
@@ -194,7 +198,44 @@ def composer(S, pid, enfants=False, vus=(), chez=(), route=(), auj=None, exclu=N
         av = f.get("a_venir") is True or ("a_venir" not in f and (so[:10] > auj if re.fullmatch(r"\d{4}-\d\d-\d\d.*", so) else bool(a and a > int(auj[:4]))))
         e = mot(vu, la, i in route, av)
         films[i] = {"type": "movie", "tmdb": i, "titre": titre, "annee": a, "poster": accueil.affiche_de(f), "mot_cle": e, "mot": MOTS[e], "ici": i == ici, "_la": la, "_vu": vu}
+        fd = None if enfants else (fel or {}).get(str(i))
+        if isinstance(fd, str):                  # lot E (30/12) : « Vrai FEL », information seulement ; jamais pour Enfants
+            films[i]["fel"] = _fel_ligne(fd)
+    M, SE = d_(S.get("ordre_mixte")), d_(S.get("series"))
+    if SE and l_(M.get("sortie")):               # lot F (30/12) : univers étendu, films et séries mêlés (paquets de la station)
+        par = {"movie:%d" % i: f for i, f in films.items()}
+        for c, x in SE.items():
+            x = d_(x)
+            i, titre = _int(x.get("tmdb")), t_(x.get("titre"))
+            if not CLE.fullmatch(str(c)) or not str(c).startswith("tv:") or not i or not titre or c in par:
+                continue
+            if enfants and (x.get("enfants") is not True or (exclu and exclu(i, titre))):
+                continue
+            a = n_(x.get("annee"))
+            la, vu = x.get("possede") is True, d_(x.get("vu")).get(pid) is True
+            e = mot(vu, la, False, bool(a and a > int(auj[:4])))
+            par[c] = {"type": "tv", "cle": c, "tmdb": i, "titre": titre, "annee": int(a) if a and 1870 < a < 2200 else None, "partie": t_(x.get("partie")),
+                      "poster": accueil.affiche_de(x), "mot_cle": e, "mot": MOTS[e], "ici": False, "_la": la, "_vu": vu}
+        ordre = [c for c in dict.fromkeys(t_(k) for k in l_(M.get("sortie"))) if c in par]
+        ordre += [c for c in par if c not in ordre]
+        for c in ordre:
+            par[c].setdefault("cle", c)
+        hist = [t_(k) for k in l_(M.get("histoire"))] if M.get("histoire") else l_(S.get("ordre_histoire"))
+        return entete([par[c] for c in ordre], hist, t_(S.get("nom")), S.get("univers") is True)
     return entete([films[i] for i in films], l_(S.get("ordre_histoire")), t_(S.get("nom")), S.get("univers") is True)
+
+
+def _fel_ligne(day):
+    S_ = sys.modules.get("sorties")
+    return S_.fel_ligne(day) if S_ and hasattr(S_, "fel_ligne") else "Existe en vrai FEL"
+
+
+def _fel_table(enfants):
+    S_ = sys.modules.get("sorties")
+    try:
+        return None if enfants or not S_ or not hasattr(S_, "fel_table") else S_.fel_table()
+    except Exception:
+        return None
 
 
 def mot(vu, la, route, avenir):
@@ -202,19 +243,31 @@ def mot(vu, la, route, avenir):
     return "vu" if vu else "chez" if la else "route" if route else "avenir" if avenir else "absent"
 
 
+def _cle(f):
+    return f.get("cle") or "movie:%d" % f["tmdb"]
+
+
+def _cle_h(x):
+    """Entrée d'un ordre de l'histoire : numéro de film (forme d'avant) ou clé « movie:N » / « tv:N… » (lot F)."""
+    i = _int(x) if not isinstance(x, str) else (_int(int(x)) if x.isdigit() and len(x) < 10 else 0)
+    return "movie:%d" % i if i else (x if isinstance(x, str) and CLE.fullmatch(x) else "")
+
+
 def entete(L, ordre_histoire=None, nom="", univers=False):
     """Titres dans l'ordre de sortie (chacun avec _la et _vu) -> réponse complète : rang, résumé « 3 sur 7 chez toi · 2 vus », prochain à voir
-    dans chaque ordre, ordre de l'histoire (numéros) seulement s'il existe et diffère. Les clés _la et _vu sont retirées."""
-    films = {f["tmdb"]: f for f in L}
+    dans chaque ordre, ordre de l'histoire (numéros) seulement s'il existe et diffère. Les clés _la et _vu sont retirées.
+    Lot F : un titre peut être une série (type tv, clé « tv:N… ») ; l'ordre de l'histoire est alors donné en clés, sinon en numéros comme avant."""
+    films = {_cle(f): f for f in L}
     sortie = list(films)
-    hist = list(dict.fromkeys(i for i in (_int(x) for x in l_(ordre_histoire)) if i in films))
-    hist = hist + [i for i in sortie if i not in hist] if len(hist) >= 2 else None
+    mixte = any(f.get("type") == "tv" for f in L)
+    hist = list(dict.fromkeys(k for k in (_cle_h(x) for x in l_(ordre_histoire)) if k in films))
+    hist = hist + [k for k in sortie if k not in hist] if len(hist) >= 2 else None
     if hist == sortie:
         hist = None
 
     def prochain(ordre):
-        p = next((films[i] for i in ordre if films[i]["_la"] and not films[i]["_vu"]), None)
-        return {"type": "movie", "tmdb": p["tmdb"], "titre": p["titre"]} if p else None
+        p = next((films[k] for k in ordre if films[k]["_la"] and not films[k]["_vu"]), None)
+        return {"type": p.get("type") or "movie", "tmdb": p["tmdb"], "titre": p["titre"]} if p else None
     n_la = sum(1 for f in L if f["_la"])
     n_vu = sum(1 for f in L if f["_vu"])
     n_av = sum(1 for f in L if f.get("mot_cle") == "avenir")
@@ -223,7 +276,8 @@ def entete(L, ordre_histoire=None, nom="", univers=False):
     if n_av:
         res += " · %d à venir" % n_av
     r = {"nom": nom, "univers": univers, "total": total, "chez": n_la, "vus": n_vu, "a_venir": n_av, "resume": res, "a_histoire": bool(hist),
-         "histoire": hist, "prochain": {"sortie": prochain(sortie), "histoire": prochain(hist) if hist else None}}
+         "histoire": (hist if mixte else [int(k[6:]) for k in hist]) if hist else None, "mixte": mixte,
+         "prochain": {"sortie": prochain(sortie), "histoire": prochain(hist) if hist else None}}
     for k, f in enumerate(L):
         f["rang"] = k + 1
         f.pop("_la", None)
@@ -240,7 +294,7 @@ def vue(sid, pid, enfants=False, ici=0):
             return None
         vus, chez, route = maintenant(pid, S)
         fr = titres_fr(list(d_(S.get("volets")).keys()) + l_(S.get("ordre_sortie")))
-        r = composer(S, pid, enfants, vus, chez, route, exclu=_exclu(), ici=ici, fr=fr)
+        r = composer(S, pid, enfants, vus, chez, route, exclu=_exclu(), ici=ici, fr=fr, fel=_fel_table(enfants))
         if len(r["films"]) < 2 or (ici and not any(f["ici"] for f in r["films"])):
             return None
         r["id"] = sid

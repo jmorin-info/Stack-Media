@@ -117,13 +117,23 @@ def episodes_cible(arr, t):
     return [e for e in eps if e['seasonNumber'] == t['s'] and (not t.get('e') or e['episodeNumber'] == t['e'])]
 
 
+def rien_a_garder(t, k, etat):
+    """Aucun fichier : le suivi reste comme il est. Un état déjà noté (ancienne coupure) est gardé pour « libérer »."""
+    if k not in etat and not SIMULER:
+        choix_json(t, False)
+    return 'aucun fichier à garder : suivi inchangé'
+
+
 def surveiller(t, garder):
-    """garder=True : plus de mise à niveau (monitored=False), état d'avant noté ; False : état d'avant remis."""
+    """garder=True : plus de mise à niveau (monitored=False), état d'avant noté ; False : état d'avant remis.
+    02/01/2027 : un film ou un épisode SANS fichier reste suivi (sinon il n'arriverait jamais) ; rien à garder du tout : le choix est retiré."""
     arr = api(t['genre'])
     etat = lire_json(ETAT, {})
     k = cle_surv(t)
     if t['genre'] == 'movie':
         f = arr('GET', '/movie/%d' % t['arr_id'])
+        if garder and not f.get('hasFile'):
+            return rien_a_garder(t, k, etat)
         if garder:
             etat.setdefault(k, {'monitored': f['monitored']})
             if f['monitored'] and not SIMULER:
@@ -138,9 +148,11 @@ def surveiller(t, garder):
             msg = 'surveillance d\'avant remise (%s)' % ('surveillé' if avant else 'non surveillé')
     else:
         eps = episodes_cible(arr, t)
+        if garder and not any(e.get('hasFile') for e in eps):
+            return rien_a_garder(t, k, etat)
         if garder:
-            etat.setdefault(k, {'surveilles': [e['id'] for e in eps if e['monitored']]})
-            ids = [e['id'] for e in eps if e['monitored']]
+            ids = [e['id'] for e in eps if e['monitored'] and e.get('hasFile')]
+            etat.setdefault(k, {'surveilles': ids})
             if ids and not SIMULER:
                 arr('PUT', '/episode/monitor', {'episodeIds': ids, 'monitored': False})
             msg = '%d épisode(s) non surveillé(s)' % len(ids)

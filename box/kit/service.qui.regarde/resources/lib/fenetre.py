@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Petite fenêtre « Qui regarde ? » (WindowXMLDialog, script-qui-regarde.xml) et déroulé complet d'une ouverture.
 
-- Liste des profils reçus de la station : pastille (initiale sur la teinte), nom, « Profil enfant » s'il y a lieu, coche sur le profil
+- Liste des profils reçus de la station : pastille (photo du profil, sinon initiale sur la teinte), nom, « Profil enfant » s'il y a lieu, coche sur le profil
   actif ; focus sur le profil actif à l'arrivée. Haut / bas pour aller d'un profil à l'autre, OK = choisi (une seule pression),
   Retour = fermer.
 - Ouverture automatique (mode « auto ») : compte à rebours en bas ; sans réponse, ou Retour, la fenêtre se ferme sur le profil
@@ -76,6 +76,7 @@ class Fenetre(xbmcgui.WindowXMLDialog):
             li.setProperty("initiale", Q.initiale(p["nom"]))
             li.setProperty("teinte", Q.couleur_kodi(p["teinte"]))
             li.setProperty("texte_initiale", Q.couleur_initiale(p["teinte"]))
+            li.setProperty("photo", Q.photo_locale(p))
             li.setProperty("enfant", "1" if p["enfant"] else "")
             li.setProperty("actif", "1" if p["id"] == e["profil"] else "")
             if p["id"] == e["profil"]:
@@ -204,6 +205,7 @@ def _ouvrir(chemin_addon, auto):
             notifier("Station injoignable : %s reste choisi" % d["nom"] if d else "Station injoignable : profil inchangé", 3500)
         return
     Q.garder(etat)
+    Q.copier_photos(base, etat)
     poser_proprietes(etat)
     if auto:   # la situation a pu changer pendant la requête : on revérifie lecture et règle
         ok, raison = Q.faut_ouvrir(etat, time.time(), 0, xbmc.Player().isPlaying())

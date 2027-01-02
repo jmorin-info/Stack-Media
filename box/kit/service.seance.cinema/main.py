@@ -51,7 +51,7 @@ def manifeste():
 
 def liste():
     m = manifeste()
-    bandes = C.bandes(m)
+    bandes = C.bandes_choisies(m)                           # séance libre : liste hebdomadaire (la même que « jouer » et le menu contextuel)
     xbmcplugin.setContent(HANDLE, "videos")
     if not bandes:
         li = xbmcgui.ListItem(label="Pas encore de séance cette semaine")
@@ -113,7 +113,7 @@ def demos():
 
 def jouer(depuis=0):
     m = manifeste()
-    bandes = C.bandes(m)[depuis:]
+    bandes = C.bandes_choisies(m)[depuis:]
     if not bandes or not C.station_joignable(m, 1.5):
         return C.notifier("Séance indisponible (station injoignable ou pas encore composée)")
     pl, n, _ = S.composer(m, bandes, C.reglage_bool("ouverture", True) and depuis == 0, False, None)
@@ -207,8 +207,8 @@ def seance_demandee(mid):
     m = C.manifeste_cache() or {}
     station = C.station_joignable(m, 1.5)
     tmdb = str((det.get("uniqueid") or {}).get("tmdb") or "")
-    bandes = [x for x in C.bandes(m) if not (x.get("type") == "movie" and str(x.get("tmdb_id")) == tmdb)] if station else []
-    bandes = [x for x in bandes[:max(1, min(6, C.reglage_int("nombre", 4)))] if xbmcvfs.exists(x["chemin_smb"])]
+    bandes = C.bandes_choisies(m, {"movieid": mid, "tmdb": tmdb}, C.reglage_int("nombre", 4), exclure=True) if station else []      # assorties au film (1.4.0)
+    bandes = [x for x in bandes if xbmcvfs.exists(x["chemin_smb"])]
     f = {"movieid": mid, "file": det.get("file", ""), "titre": det.get("title", ""), "reprise": position}
     pl, n, desc = S.composer(m, bandes, C.reglage_bool("ouverture", True), C.reglage_bool("intro", True), f, station)
     if not carton(pl, n, desc, m, f, duree, (det.get("art") or {}).get("fanart", "")):
@@ -256,7 +256,8 @@ def film(mid, eid=0):
     if not due or not C.station_joignable(m, 1.5):
         C.log("film direct (séance non due ou station injoignable, %.2f s)" % (time.time() - t0))
         return direct()
-    bandes = [x for x in C.bandes(m, max(1, min(6, C.reglage_int("nombre", 4)))) if time.time() - t0 < 2.0 and xbmcvfs.exists(x["chemin_smb"])]
+    choisies = C.bandes_choisies(m, None if eid else {"movieid": mid}, max(1, min(6, C.reglage_int("nombre", 4))))      # films : assorties au film lancé ; épisodes : hebdomadaire
+    bandes = [x for x in choisies if time.time() - t0 < 2.0 and xbmcvfs.exists(x["chemin_smb"])]
     if not bandes:
         return direct()
     f = {"movieid": mid, "file": det.get("file", ""), "titre": det.get("title", "")}
@@ -279,7 +280,7 @@ def film(mid, eid=0):
 def action_titre(fn):
     m = C.manifeste_cache()
     try:
-        x = C.bandes(m)[int(Q.get("i", "-1"))]
+        x = C.bandes_choisies(m)[int(Q.get("i", "-1"))]
     except (ValueError, IndexError, TypeError):
         return C.notifier("Titre introuvable")
     ok, msg = fn(x)

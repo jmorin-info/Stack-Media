@@ -91,7 +91,7 @@ import fenetre as F   # noqa: E402  (avec les bouchons)
 attendus = {str(x) for x in (F.LISTE, F.FOND, F.PANNEAU, F.TITRE, F.SOUS_TITRE, F.PIED)}
 verif(attendus <= ids, "identifiants attendus par fenetre.py présents (%s)" % ", ".join(sorted(attendus)))
 verif(w.findtext("defaultcontrol") == str(F.LISTE), "focus initial sur la liste")
-textures = {t.text for t in w.iter("texture") if t.text}
+textures = {t.text for t in w.iter("texture") if t.text and not t.text.startswith("$INFO[")} | {t.get("diffuse") for t in w.iter("texture") if t.get("diffuse")}
 manquantes = [t for t in textures if not os.path.isfile(os.path.join(MEDIA, t))]
 verif(not manquantes, "textures présentes dans media/ (%d) %s" % (len(textures), manquantes or ""))
 polices = {f.text for f in w.iter("font")}

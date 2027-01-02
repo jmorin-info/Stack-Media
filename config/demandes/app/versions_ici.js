@@ -115,6 +115,7 @@ async function charger(force){
   const s=SAISON!=null?SAISON:F.d.saison;let d=null;
   try{const r=await fetch(`/w/versions-ici?type=${O.type}&tmdb=${+O.tmdb}${O.type==="tv"&&s!=null?"&saison="+(+s):""}`,{credentials:"same-origin"});d=r.ok?await r.json():null}catch(e){}
   if(CLE!==cle||n!==SEQ)return;
+  if(!d)charger.k="";      /* 02/01/2027 : lecture ratée : le prochain passage (repli, redessin) relit ; avant, le bloc manquait jusqu'à la fermeture */
   if(d&&d.ok&&Array.isArray(d.versions)){D=d;rendre()}else if(force)msg("Cette saison n'a pas pu se charger : réessaie dans un instant.","err")   /* 29/12 : plus d'appui muet sur « Saison N » */
 }
 async function envoyer(corps){

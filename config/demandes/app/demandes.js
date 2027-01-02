@@ -86,7 +86,10 @@ function ranger(L){
 const tfEtat=tr=>{const f=tr&&tr.fusion;return f&&typeof f==="object"?T(f.libelle):""};   /* trident-bouton-20261229 : « Fusion demandée », « Fusionné », « Échec »… */
 /* Trident arrivé, fusion possible : bonne nouvelle qui attend une décision : doré, pas rouge ; rouge si la fusion a échoué */
 const tfAtt=d=>T(d.code)==="bloque"&&!!d.trident&&!!T(d.trident.court)&&!(d.trident.fusion&&typeof d.trident.fusion==="object"&&d.trident.fusion.etat==="erreur");
+/* bouton-ranger-20270102 : fichier déjà sur AllDebrid, mis de côté (pas sorti, copie de salle) : la décision se prend dans le suivi ; profil Parent */
+const rfDe=d=>{const r=d.ranger_force;return r&&typeof r==="object"&&(window.QUI||"parent")==="parent"?r:null};
 function phrase(d,g){
+  const rf=rfDe(d);if(rf)return {t:T(rf.libelle)||"Fichier trouvé : à toi de décider",s:rf.bouton?"touche les trois points":""};
   const c=T(d.code),mieux=d.amelioration===true,v=vifDe(d,g);
   if(v){
     if(v.etape==="route")return {t:`En route vers chez toi · ${pctV(v)} %`,s:[T(v.reste),mieux?"meilleure version, déjà regardable":""].filter(Boolean).join(" · ")};
@@ -136,7 +139,7 @@ function carte(d,g){
   const img=src?`<img src="${E(src)}" alt="" width="56" height="84" loading="lazy" decoding="async">`:"";
   const meta=[d.type==="movie"?"Film":"Série",N(d.annee)||"",g==="avenir"&&T(d.statut)==="cinema"?"au cinéma":""].filter(Boolean).join(" · ");
   const qui=T(d.demande_le)?`Demandé le ${T(d.demande_le)}${T(d.par)?" par "+T(d.par):""}`:"";
-  const etape=F.find(x=>x.e==="ici"||x.e==="souci"),suivi=["souci","route","cherche"].includes(g);
+  const etape=F.find(x=>x.e==="ici"||x.e==="souci"),suivi=["souci","route","cherche"].includes(g)||!!rfDe(d);
   /* en route : le nom accessible ne porte pas les chiffres (qui bougent) ; ils sont lus dans la description (zone vivante) */
   const K=g==="route"?cleT(d)||"x"+N(d.id):"",v=vifDe(d,g);
   const lu=[t,meta,K?"":P.t,K?"":P.s,etape?"étape : "+etape.n:"",qui].filter(Boolean).join(", ");

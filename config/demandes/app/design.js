@@ -451,7 +451,7 @@ document.body.insertAdjacentHTML("afterbegin",`<svg xmlns="http://www.w3.org/200
 
 /* ---------- en-tête : titre de l'écran, loupe, profil ---------- */
 const haut=$("header .haut"),h1=$("header h1");
-const NOMS={accueil:"Médiathèque",calendrier:"Sorties",mediatheque:"Médiathèque",demandes:"Demandes",notifications:"Notifications",nuit:"Cette nuit",gouts:"Tes goûts","ma-liste":"Ma liste",collections:"Collections",gardes:"Gardés",bilan:"Bilan",disques:"Mes disques"};   /* L3-navigation (27/12) : Mes disques avait le titre « Médiathèque » (« Pour toi » : plus bas, NOMS["pour-toi"]) */
+const NOMS={accueil:"Accueil",calendrier:"Sorties",mediatheque:"Médiathèque",demandes:"Demandes",notifications:"Notifications",nuit:"Cette nuit",gouts:"Tes goûts","ma-liste":"Ma liste",collections:"Collections",gardes:"Gardés",bilan:"Bilan",disques:"Mes disques"};   /* L3-navigation (27/12) : Mes disques avait le titre « Médiathèque » (« Pour toi » : plus bas, NOMS["pour-toi"]) */   /* idées d'ergonomie (29/12), I7 : l'onglet Accueil est titré « Accueil » (« Médiathèque » se confondait avec l'onglet du même nom) */
 if(h1&&!h1.querySelector(".d-ecran"))h1.insertAdjacentHTML("afterbegin",`<span class="d-ecran">Médiathèque</span>`);
 /* L3-navigation (27/12) : chez les Enfants, l'onglet « Bientôt » ouvre un écran titré « Bientôt » ; le texte n'est réécrit que s'il change */
 function titreEcran(){const e=h1&&h1.querySelector(".d-ecran");if(!e)return;
@@ -756,7 +756,7 @@ function detailDemande(k,sans){
     ${d.repli?`<p><span class="d-badge-repli">Version de repli : une meilleure est recherchée</span></p>`:""}
     ${d.raison?`<p class="sous">${esc(d.raison)}</p>`:""}
     <p class="detail">${typeTxt(d.type)}${d.demande_le?" · demandé le "+esc(d.demande_le):""}${d.langue_prevue?" · "+esc(d.langue_prevue):""}</p>
-    ${tfHtml(d)}<div class="actions">${act}</div></div>`;
+    ${tfHtml(d)}${window.rangerHtml?window.rangerHtml(d):""}<div class="actions">${act}</div></div>`;
   if(!f.open)f.showModal();
 }
 /* trident-bouton-20261229 : « Fusionner » (profil Parent seulement, jamais Enfants ; le serveur refuse aussi) : dépose une demande, la station fusionne et dit l'état */
@@ -1701,7 +1701,7 @@ async function demanderSerie(o,d,b){
 /* pwa-suite-20261224 : « Plus d'options » est rangé DANS #f-options (en dernier) : quand un module redessine le bloc, le repli part avec lui et
    ses éléments sont recréés (plus de bloc périmé ni de doublon) ; tv.js et mobile.js retrouvent leurs boutons (descendants de #f-options).
    Le résumé dit ce qu'il contient (« Streaming, TV, version… »). */
-const RES_PO=[["#o-reg","streaming"],[".tv-bt.tv-lire","TV"],["#tel-film:not(.d-masque)","téléphone"],["#o-garder","garder"],["#tel-saison","saison sur le téléphone"],[".vx-entree","version"],[".d-ref","qualité"],[".d-prov","provenance"]];
+const RES_PO=[["#o-reg","streaming"],[".tv-bt.tv-lire","TV"],["#tel-film:not(.d-masque)","téléphone"],["#o-garder:not([data-e=\"sur_place\"])","garder"],["#o-garder[data-e=\"sur_place\"]","déjà sur le disque"],["#tel-saison","saison sur le téléphone"],[".vx-entree","version"],[".d-ref","qualité"],[".d-prov","provenance"]];
 /* 30/12 (session-page) : un redessin de #f-options (série : passage à la saison en cours ~1,5 s après l'ouverture) recréait le repli FERMÉ
    sous le doigt : « Garder la saison » ou « Choisir la version » partaient, le toucher tombait sur « Ta note ». L'état ouvert est gardé pour la
    même fiche (window.ficheN + titre TMDb : #f-titre peut porter l'ancien titre ; la fiche entière peut être reconstruite) et rendu au repli recréé. */
@@ -1715,7 +1715,9 @@ function plusOptions(el,items,prov){
   const txt=$("#f-corps .fiche-txt");if(!txt)return;
   let p=$("#d-plus-opt");
   const vrais=items.filter(Boolean);
-  if(!vrais.length&&!prov){if(p)p.remove();return}
+  /* 02/01/2027 : titre présent chez toi : le repli reste, même sans autre option, pour « Langue et sous-titres » (pistes_titre.js y pose sa ligne) */
+  const PT=window.pistesTitre,OP=window.optFiche&&window.optFiche();
+  if(!vrais.length&&!prov&&!(!enfants()&&PT&&PT.pistesDe(OP))){if(p)p.remove();return}
   if(!p){p=document.createElement("details");p.className="d-repli";p.id="d-plus-opt";
     p.innerHTML=`<summary><span>Plus d'options</span><span class="d-res"></span></summary><div class="d-corps"></div>`;
     if(PO_OUV.ouvert&&PO_OUV.cle===cleFichePO())p.open=true;

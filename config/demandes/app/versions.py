@@ -822,6 +822,8 @@ def garder_choix(cle, garder, source="pwa"):
     k = cle_choix(c)
     if not k:
         return {"ok": False, "message": "Ce titre n'est pas dans la médiathèque."}
+    if garder and not c["actuelles"]:      # 02/01/2027 : sans fichier il n'y a aucun choix à garder, et couper le suivi empêcherait le titre d'arriver
+        return {"ok": False, "message": "Il n'y a encore aucun fichier à garder : la maison continue de le chercher."}
     with _VERROU:
         d = _lire_json(CHOIX, {})
         if garder:

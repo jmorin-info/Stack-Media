@@ -263,7 +263,7 @@ class Moteur(xbmc.Player):
         if not station:
             seance_due = False                        # bandes-annonces : sur la station seulement
             C.log("station injoignable : pas de bandes-annonces (intro locale seulement si présente sur la box)")
-        bandes = C.bandes(m, max(1, min(6, C.reglage_int("nombre", 4)))) if seance_due else []
+        bandes = C.bandes_choisies(m, {"movieid": int(it["id"])}, max(1, min(6, C.reglage_int("nombre", 4)))) if seance_due else []   # assorties au film (1.4.0)
         if bandes:
             bandes = [x for x in bandes if time.time() - t0 < BUDGET and xbmcvfs.exists(x["chemin_smb"])]
         if not bandes and not intro_chaque:
@@ -384,7 +384,7 @@ def rafraichir_en_fond():
 def main():
     mon = xbmc.Monitor()
     moteur = Moteur()
-    C.log("service démarré")
+    C.log("service démarré (1.4.0)")                 # lu par scripts/seance-140-box.py --verifier
     prochain = time.time() + 20                      # premier rafraîchissement 20 s après le démarrage (réseau prêt)
     prochaine_due = time.time() + 25                 # propriété Window(Home).Property(seance.due) : lue par la fiche et les rangées maison
     while not mon.abortRequested():

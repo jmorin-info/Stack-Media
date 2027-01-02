@@ -14,6 +14,7 @@ const {post,enfants,annulable,feuille,saisonCourante,rafraichirReprendre}=VI;
    (l'état « vu » ne leur est pas ouvert : vus.py, 403). Aucune écriture dans la page au repos : seulement des écoutes. */
 {const CLE="ou-en-es",MIN_MS=5*60e3,MAX_MS=24*3600e3;let FO=null,montre=0;
  const prevFO=window.apresFiche;window.apresFiche=o=>{if(prevFO)prevFO(o);FO=o&&o.tmdb?{type:o.type,tmdb:+o.tmdb,titre:o.titre||o.title||""}:null};
+ {const d=document.getElementById("fiche"),o=window.derniereFiche;if(d&&d.open&&o&&o.tmdb)FO={type:o.type,tmdb:+o.tmdb,titre:o.titre||o.title||""}}   /* 02/01/2027 : fiche ouverte avant ce script */
  const qui=()=>{try{return (window.profilActif&&window.profilActif().id)||profil}catch(e){return profil}};
  const lire=()=>{try{return JSON.parse(localStorage.getItem(CLE)||"null")}catch(e){return null}};
  const garder=m=>{try{m?localStorage.setItem(CLE,JSON.stringify(m)):localStorage.removeItem(CLE)}catch(e){}};

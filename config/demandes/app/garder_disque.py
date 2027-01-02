@@ -512,7 +512,8 @@ def etat_complet(genre, tmdb, tvdb, saison, episode, affichage=False):
         if tr:
             r.update(place_txt="", place_suffisante=True)
         r["eligible"], r["raison"] = (False, "Pas encore dans la médiathèque.") if not items else \
-            (False, "Déjà sur le disque.") if not a_garder and r["etat"] == "aucun" else (True, "")
+            (False, "Déjà sur le disque." if all(i["prov"] == "H" for i in items) else "Emplacement du fichier inconnu pour l'instant.") \
+            if not a_garder and r["etat"] == "aucun" else (True, "")     # 02/01/2027 : « déjà sur le disque » seulement si c'est vérifié
         if t and genre == "movie" and a_garder and str(t.get("path") or "").startswith("/data/trident/"):
             r["trident_film"] = True
         r["station"] = "absent" if err == "absent" else ("illisible" if err else "ok")

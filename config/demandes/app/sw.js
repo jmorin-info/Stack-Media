@@ -50,7 +50,8 @@
 // 29/12 (session-page) : cache demandes-v100 aussi pour le correctif de l'appui simple (message de résultat au-dessus des feuilles ; Garder, versions et bouchons ne sortent plus en silence)
 // 30/12 (session-page, v101) : cache demandes-v101 (revue serveur : CSP à empreintes, arte.js v3 ; revue client ; rien au repos : affiche 11, ensemble 5, heures_enfants 2, mes_disques 4, remote 8, salon 2, tv 12, tvlg 3 ; parcours du 27/12 ; design.js v44)
 // 31/12 (fiches, choix du propriétaire) : cache demandes-v102 (page.html : fiches film et série en Verre ; fiche_claire.js v4)
-const CACHE = "demandes-v103", IMG = "demandes-img-v1", MAX_IMG = 400, IMG_T = "demandes-img-tiers-v1", MAX_TIERS = 200;   // audits-20261227 : images locales et tierces, chacune son cache et son plafond
+// 02/01/2027 (session-page) : cache demandes-v104 (idées d'ergonomie I2 en Verre, I3, I5, I6, I7, grand écran : design.js v45, navigation.js v8, profils.js v2, page.html ; univers étendus et vrai FEL : collec.js v8)
+const CACHE = "demandes-v104", IMG = "demandes-img-v1", MAX_IMG = 400, IMG_T = "demandes-img-tiers-v1", MAX_TIERS = 200;   // audits-20261227 : images locales et tierces, chacune son cache et son plafond
 // pwa-suite-20261224 lot À voir ensemble : ensemble.js (proposer un titre à l'autre adulte, réponse, liste commune, « Ce soir » à deux)
 // pwa-suite-20261224 lot Ce soir : ce_soir.js (« Ce soir », équipe et même réalisateur sur la fiche), collec.js (rayons montés au défilement, retour)
 // pwa-suite-20261224 lot Demandes : demandes.js (groupes, frise d'étapes, état vide)

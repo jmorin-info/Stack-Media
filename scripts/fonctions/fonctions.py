@@ -15,6 +15,7 @@
   pour-toi.json                    « Pour toi » : rayons nommés par profil, une raison par titre
   recap-semaine.json               « Ta semaine » : 7 derniers jours par profil
   demandes.json                    « Demandes » : qui a demandé et quand, étapes en mots, blocages et gestes réels
+  fel.json                         films qui existent en vrai FEL (lot E, 30/12 : information seulement), depuis le cache du relevé de nuit fel.py
   etat.json                        durée et poids de chaque fichier, erreurs
 Préalable : /var/lib/media-fonctions/releve.json (releve.py, Radarr et Sonarr relus en local) ; sans lui, calendrier et sagas sont partiels.
 
@@ -26,7 +27,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fonctions_commun as F  # noqa: E402
 
-TOUTES = ["sagas", "calendrier", "reprises", "ensemble", "ce-soir", "sante", "fiches", "nouveau", "pour-toi", "recap", "demandes"]
+TOUTES = ["sagas", "calendrier", "reprises", "ensemble", "ce-soir", "sante", "fiches", "nouveau", "pour-toi", "recap", "demandes", "fel"]
 SAUVEGARDES = os.environ.get("FONCTIONS_SAUVEGARDES", "/var/lib/autre-service/sauvegardes/fonctions-20261225")
 ARRIVEES = os.path.join(F.ETAT, "arrivees.json")   # {cle: epoch} dernière arrivée réelle, gardée au-delà des 35 jours d'historique local
 
@@ -65,7 +66,7 @@ def main(a):
     seul = TOUTES
     if "--seulement" in a:
         seul = [x for x in a[a.index("--seulement") + 1].split(",") if x in TOUTES]
-    import donnees, sagas, calendrier, reprises, ensemble, ce_soir, sante, fiches, nouveau, pour_toi, recap, demandes, vus_profils, completude
+    import donnees, sagas, calendrier, reprises, ensemble, ce_soir, sante, fiches, nouveau, pour_toi, recap, demandes, vus_profils, completude, fel
     global AFFICHES
     AFFICHES = F.affiches_locales()
     ecrire = mode == "--appliquer"
@@ -212,6 +213,10 @@ def main(a):
         r = faire("recap", lambda: recap.calculer(D, N))
         if r:
             sorties["recap-semaine.json"] = _json(r, True)
+    if "fel" in seul:                 # lot E (30/12) : vrai FEL, information seulement ; cache du relevé de nuit, aucun réseau ici
+        r = faire("fel", fel.calculer)
+        if r:
+            sorties["fel.json"] = _json(r)
     # ---------------------------------------------------------------- bilan
     tailles = {}
     for k, v in sorted(sorties.items()):

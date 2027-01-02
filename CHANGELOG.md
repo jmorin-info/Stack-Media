@@ -2,6 +2,24 @@
 
 Chaque publication porte une étiquette signée `kit-vAAAA.MM.JJ` : c'est elle que suit `installation/serveur/mettre-a-jour.sh`. Les numéros comme 1.0.0 désignent les étapes du projet : chacun a son étiquette `vX.Y.Z` et sa page dans « Releases », sur le même contenu.
 
+## 1.0.3 (02/01/2027)
+
+### Nouveau
+- Fiche d'un titre : langue et sous-titres retenus pour ce titre, puis appliqués au lancement sur la télévision.
+- Profils : photo à choisir ou à importer, recadrée sur l'appareil, sans ses informations de lieu ; douze dessins fournis.
+- Fiche, calendrier et sagas : un film qui existe sur un disque en vrai Dolby Vision FEL est signalé, à titre d'information seulement.
+- Univers étendus : films et séries dans un même ordre de visionnage (ordre de sortie ou de l'histoire).
+- AllDebrid : écrans pour choisir une version et pour ranger un ajout. Ils restent inactifs sans la partie station, qui n'est pas fournie.
+
+### Amélioré
+- Séance : bandes-annonces assorties au film lancé, parmi celles déjà présentes sur la station.
+- Essais : une suite complète et un navigateur peuvent tourner en même temps.
+- Page : recherche dans la barre du bas (style Verre), réglages en touchant l'avatar, Ma liste et Recherche sur deux colonnes au téléphone, affichage sur grand écran et tablette.
+
+### Corrigé
+- Fiche : « Plus d'options » et « Garder » reviennent après une lecture ratée ou un nouvel affichage.
+- Fiche ouverte par un lien direct ou une notification : toutes les options sont présentes.
+
 ## 1.0.2 (02/01/2027)
 
 Ce que la page sait dire de tes fichiers, et une maison à plusieurs.

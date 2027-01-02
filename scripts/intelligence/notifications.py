@@ -21,6 +21,8 @@ Sources (lecture seule) :
                                   sonne le soir même, une fois (décision de jmorin du 28/12, qui remplace « au résumé seulement » du 26/12 :
                                   le résumé de 07:30 tombait le lendemain, où « ce soir » est faux) ; à partir de 22:00, pendant les heures
                                   calmes ou un autre jour : cloche seulement (envoi « aucun »). Ensuite réglable comme les autres types.
+  - fonctions/fel.json (lot E, 30/12/2026) : « X existe maintenant en vrai FEL » pour un film suivi qui vient d'entrer au catalogue public
+                                  des disques FEL ; type « annonce », profil Parent seulement, lien vers la fiche ; information, jamais une version.
 État « lu » : décisions écrites par la page, un fichier par geste, dans notifications/decisions/ (la plus récente gagne).
 Préférences par profil (types affichés, types qui sonneraient, heures calmes) : notifications/preferences/<profil>.json, écrites par la page.
 Simulation de l'envoi : a-envoyer-<profil>.json = éléments non lus qui sonneraient et qui sont nouveaux depuis le passage précédent.
@@ -49,6 +51,8 @@ PREF_DEFAUT = {"types": {"sortie": True, "episode": True, "arrivee": True, "mont
 DEMANDES_PAR = os.path.join(ic.DATA, "profils/demandes-par.jsonl")
 DATES = os.path.join(ic.DATA, "sorties/dates.json")
 ENSEMBLE = os.path.join(ic.DATA, "fonctions/ensemble.json")
+FEL = os.path.join(ic.DATA, "fonctions/fel.json")          # lot E (30/12/2026) : vrai FEL, information seulement (scripts/fonctions/fel.py)
+FEL_PROFILS = ("parent",)                                  # décision du 30/12 : l'alerte FEL est pour Parent seul ; jamais pour Enfants
 SILENCIEUX = ("ensemble",)        # types qui ne sonnent jamais, même au résumé (envoi « aucun ») : seulement dans le centre
 ETAT_PAS_PRET = os.path.join(ic.ETAT, "notifications-pas-pret.json")
 PAS_PRET_HEURE = (18, 30)          # premier calcul à partir de 18:30 (minuterie : :07, :22, :37, :52 -> 18:37)
@@ -302,7 +306,41 @@ def pas_pret_a_temps(quand, maintenant):
         and (m.tm_hour, m.tm_min) < PAS_PRET_FIN_SOIR and quand <= maintenant + 60
 
 
-def elements_profil(pid, enfant, nouveau, cal, fiches, pannes, maintenant, dates=None, demandes=None, nuits=None, ensemble=None, pas_pret=None):
+def elements_fel(pid, enfant, fel, suivis, titres_cal, fiches, limite):
+    """[pur] Lot E (30/12/2026) : « X existe maintenant en vrai FEL » pour un film SUIVI par le profil (Ma liste, Me prévenir, demandé, entamé
+    ou vu) qui vient d'apparaître dans le catalogue public des disques FEL (fel.json « entrees » : jamais à la première lecture du catalogue).
+    Information seulement : type « annonce » (ne sonne pas par défaut), lien vers la FICHE du film et rien d'autre ; ni version, ni recherche,
+    ni bouton. Profil Parent seulement ; jamais pour Enfants. Un film sans titre connu de la station est sauté (rien d'inventé)."""
+    if enfant or pid not in FEL_PROFILS or not isinstance(fel, dict):
+        return []
+    films = fel.get("films") if isinstance(fel.get("films"), dict) else {}
+    ent = fel.get("entrees") if isinstance(fel.get("entrees"), dict) else {}
+    noms = {x.get("cle"): x for x in (fiches or {}).get("titres") or [] if isinstance(x, dict)}
+    out = []
+    for k, q in ent.items():
+        if not str(k).isdigit() or not isinstance(q, (int, float)) or isinstance(q, bool) or q < limite:
+            continue
+        cle = "film-%d" % int(k)
+        if cle not in suivis:
+            continue
+        t = titres_cal.get(cle) or noms.get(cle) or {}
+        titre = t.get("titre") if isinstance(t.get("titre"), str) else ""
+        if not titre.strip():
+            continue
+        d = films.get(k) if isinstance(films.get(k), str) else ""
+        quand = ""
+        m = re.fullmatch(r"(\d{4})-(\d\d)-(\d\d)", d or "")
+        if m:
+            mois = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
+            quand = " (disque du %s %s %s)" % ("1er" if int(m.group(3)) == 1 else int(m.group(3)), mois[int(m.group(2)) - 1], m.group(1))
+        out.append({"type": "annonce", "titre": titre.strip(), "cle": cle + "-fel", "genre": "movie", "tmdb": int(k), "affiche": t.get("affiche"),
+                    "quand": int(q), "fel": True,
+                    "phrase": "« %s » existe maintenant en vrai FEL%s. Information seulement." % (titre.strip(), quand),
+                    "lien": "#fiche/movie/%d" % int(k)})
+    return out
+
+
+def elements_profil(pid, enfant, nouveau, cal, fiches, pannes, maintenant, dates=None, demandes=None, nuits=None, ensemble=None, pas_pret=None, fel=None):
     """Fonction pure : éléments (avant « lu ») d'un profil, regroupés, plus récent d'abord.
     dates : sorties/dates.json (changements de date, annonces) ; demandes : {profil: {cle: "demander"|"prevenir"}} (profils/demandes-par.jsonl) ;
     ensemble : fonctions/ensemble.json (propositions « À voir ensemble » qui attendent la réponse du profil ; jamais pour Enfants)."""
@@ -374,6 +412,7 @@ def elements_profil(pid, enfant, nouveau, cal, fiches, pannes, maintenant, dates
             continue
         out.append({"type": "annonce", "titre": a.get("titre") or "", "cle": a.get("cle"), "genre": a.get("genre"), "tmdb": a.get("tmdb"), "quand": int(a["t_constat"]),
                     "phrase": a.get("libelle") or "", "lien": "#fiche/%s/%s" % (a.get("genre"), a.get("tmdb")) if a.get("tmdb") else ""})
+    out.extend(elements_fel(pid, enfant, fel, suivis, titres_cal, fiches, limite))      # lot E (30/12) : vrai FEL, Parent seulement
     if not enfant:
         out.extend(propositions(pid, ensemble, limite))
         out.extend(dict(x) for x in (pas_pret or {}).get(pid) or [] if x.get("quand", 0) >= limite)      # vague 3, lot 15 : « Pas prêt pour ce soir »
@@ -422,13 +461,13 @@ def appliquer_decisions(elements, decisions, pid):
 
 
 def calculer(profils, nouveau, cal, fiches, pannes, decisions, prefs, maintenant, deja_annonces=None, dates=None, demandes=None, nuits=None, ensemble=None,
-             pas_pret=None):
+             pas_pret=None, fel=None):
     """Fonction pure -> {pid: journal}, {pid: a_envoyer}."""
     journaux, envois = {}, {}
     for p in profils:
         pid, enfant = p["id"], bool(p.get("enfant"))
         pref = preferences(pid, (prefs or {}).get(pid, {}))
-        els = appliquer_decisions(elements_profil(pid, enfant, nouveau, cal, fiches, pannes, maintenant, dates, demandes, nuits, ensemble, pas_pret), decisions, pid)
+        els = appliquer_decisions(elements_profil(pid, enfant, nouveau, cal, fiches, pannes, maintenant, dates, demandes, nuits, ensemble, pas_pret, fel), decisions, pid)
         for x in els:
             # envoi : « immediat » (sonnerait), « resume » (résumé du jour) ou « aucun » (type coupé) ; décision du 25/12 : une arrivée
             # demandée par le profil ou « Me prévenir » part tout de suite, les autres arrivées, les montées, dates et annonces au résumé.
@@ -545,7 +584,7 @@ def main(a):
     etat_pp, pas_pret = soirs_pas_pret(ic.lire_json(ETAT_PAS_PRET, {}) or {}, profils, ic.lire_json(os.path.join(data, "fonctions/reprises.json"), {}) or {},
                                        ic.lire_json(os.path.join(data, "fonctions/ce-soir.json"), {}) or {}, ic.lire_json(os.path.join(data, "fonctions/pret.json"), {}) or {}, t)
     journaux, envois = calculer(profils, nouveau, cal, fiches, lire_pannes(t), decisions, prefs, t, deja, ic.lire_json(DATES, {}) or {}, lire_demandes(), lire_nuits(t),
-                                ic.lire_json(ENSEMBLE, {}) or {}, pas_pret)
+                                ic.lire_json(ENSEMBLE, {}) or {}, pas_pret, ic.lire_json(FEL, {}) or {})
     for pid, j in journaux.items():
         par = {}
         for x in j["elements"]:

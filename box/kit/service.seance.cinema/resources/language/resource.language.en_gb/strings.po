@@ -168,3 +168,11 @@ msgstr ""
 msgctxt "#32074"
 msgid "Time before the screening starts by itself."
 msgstr ""
+
+msgctxt "#32075"
+msgid "Trailers matched to the movie"
+msgstr "Trailers matched to the movie"
+
+msgctxt "#32076"
+msgid "Picks, among the week's trailers already on the station, those closest to the movie (genre, saga) and skips recent ones. Off: the first ones of the week."
+msgstr "Picks, among the week's trailers already on the station, those closest to the movie (genre, saga) and skips recent ones. Off: the first ones of the week."

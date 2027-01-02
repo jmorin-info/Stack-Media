@@ -213,6 +213,8 @@ def nettoyer(x, defaut=None, n=0):
         for k, y in x.items():
             if isinstance(k, str) and CLE.match(k) and _mauvais(CLE.match(k).group(0)):
                 continue
+            if k == "ranger_force":  # bouton-ranger-20270102 : décision du propriétaire seulement
+                continue
             if k == "trident":      # trident-textes-20261229 : jamais pour le profil Enfants (fusion avec la copie du Trident : affaire d'adultes)
                 continue
             r[k] = None if isinstance(y, dict) and _mauvais(y, defaut) else nettoyer(y, defaut, n + 1)

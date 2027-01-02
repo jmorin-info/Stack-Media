@@ -44,6 +44,8 @@ case "$MODE" in
     python3 -I "$S/images.py" --retour || true
     python3 -I "$S/episodes_fr.py" --retour || true
     python3 -I "$S/vus_anciens.py" --retour || true
+    python3 -I "$S/fel.py" --retour || true        # lot E (30/12/2026)
+    python3 -I "$S/paquets.py" --retour || true    # lot F (30/12/2026)
     echo "minuterie retirée ; sorties mises de côté sous $B/retour/" ;;
   *) echo "usage : $0 [--simuler|--appliquer|--retour]"; exit 2 ;;
 esac

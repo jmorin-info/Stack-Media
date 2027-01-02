@@ -89,7 +89,7 @@ Les add-ons fournis avec CoreELEC (scrapers TMDb, `inputstream.adaptive`, `scrip
 | service.reperes.saut | 1.4.0 | lit le service de « Mes demandes » ; « Ton avis ? » à la fin d'un film (réglage `note_fin`, oui par défaut) |
 | service.seance.cinema | 1.2.1 | réglages de la référence (4 bandes-annonces, mardi) |
 | resource.uisounds.maison.discret / .present | 1.0.0 | sons d'interface (« discret » actif) |
-| service.qui.regarde | 1.0.0 | « Qui regarde ? » : choix du profil du foyer (route `/api/tv/profil` du serveur, adresse de « Mes demandes », aucun jeton). Touche F7 (`userdata/keymaps/zz-qui-regarde.xml`) et entrée en tête du menu d'alimentation (home et Enfants). Ne change jamais de profil Kodi. Option `QUI_REGARDE` de `box.env` (défaut `oui`) : à `non`, ni l'add-on, ni la touche, ni l'entrée de menu, ni le patch d'en-tête ne sont posés |
+| service.qui.regarde | 1.1.0 | « Qui regarde ? » : choix du profil du foyer, avec sa photo (route `/api/tv/profil` du serveur, adresse de « Mes demandes », aucun jeton). Touche F7 (`userdata/keymaps/zz-qui-regarde.xml`) et entrée en tête du menu d'alimentation (home et Enfants). Ne change jamais de profil Kodi. Option `QUI_REGARDE` de `box.env` (défaut `oui`) : à `non`, ni l'add-on, ni la touche, ni l'entrée de menu, ni le patch d'en-tête ne sont posés |
 
 ### 2.4 Exclus
 

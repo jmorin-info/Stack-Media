@@ -42,6 +42,7 @@ class Station:
         self.retour_auto = False
         self.requetes = []          # (méthode, chemin, en-têtes, corps)
         self.lent = 0.0
+        self.photos, self.image = {}, b"\xff\xd8essai\xff\xd9"      # 1.1.0 : {id: empreinte}
         self.mode = "normal"        # normal | 401 | 415 | texte | vide
         s = self
         class H(http.server.BaseHTTPRequestHandler):
@@ -57,6 +58,8 @@ class Station:
             def do_GET(self):
                 s.requetes.append(("GET", self.path, dict(self.headers), b""))
                 if s.lent: time.sleep(s.lent)
+                if self.path.startswith("/w/profils/photo?"):
+                    return self._rep(200, s.image, "image/jpeg") if s.image else self._rep(404, {"ok": False})
                 if self.path != "/api/tv/profil": return self._rep(404, {"erreur": "inconnu"})
                 if s.mode == "401": return self._rep(401, b"Authentification requise", "text/plain; charset=utf-8")
                 if s.mode == "texte": return self._rep(200, b"<html>portail</html>", "text/html")
@@ -84,7 +87,7 @@ class Station:
         nom = next(p["nom"] for p in PROFILS if p["id"] == actif)
         return {"ok": True, "profil": actif, "nom": nom, "enfant": actif == "petits", "choisi": self.tv["profil"],
                 "depuis": self.tv["depuis"], "par": self.tv["par"], "retour_auto": self.retour_auto, "retour_h": 6.0,
-                "profils": [{"id": p["id"], "nom": p["nom"], "teinte": p["teinte"], "enfant": p["enfant"]} for p in PROFILS]}
+                "profils": [{"id": p["id"], "nom": p["nom"], "teinte": p["teinte"], "enfant": p["enfant"], "photo": self.photos.get(p["id"], "")} for p in PROFILS]}
 
     def posts(self):
         return [json.loads(c) for m, _, _, c in self.requetes if m == "POST"]
@@ -455,6 +458,57 @@ class Service(unittest.TestCase):
             xbmc.Monitor.waitForAbort = orig
         self.assertIn("RunScript(service.qui.regarde,auto)", xbmc.BUILTINS)
         self.assertTrue(any("service arrêté" in m for _, m in xbmc.JOURNAL))
+
+
+class Photos(unittest.TestCase):
+    """1.1.0 : photo de profil."""
+    def setUp(self):
+        self.st = Station(); self.addCleanup(self.st.fermer); self.d = tempfile.mkdtemp(dir=RACINE); Q.reveiller()
+
+    def etat(self):
+        return Q.lire(self.st.base)[0]
+
+    def demandes(self):
+        return [c for _, c, _, _ in self.st.requetes if "photo" in c]
+
+    def test_copie_une_fois_puis_remplace_puis_retire(self):
+        self.st.photos = {"beta": "0123456789"}; e = self.etat(); b = e["profils"][1]
+        self.assertEqual(Q.photo_locale(b, self.d), "")
+        Q.copier_photos(self.st.base, e, self.d); Q.copier_photos(self.st.base, e, self.d)
+        self.assertEqual(self.demandes(), ["/w/profils/photo?id=beta&v=0123456789"])
+        self.assertEqual(open(Q.photo_locale(b, self.d), "rb").read(), self.st.image)
+        self.assertEqual(Q.photo_locale(e["profils"][0], self.d), "")
+        self.st.photos = {"beta": "abcdef0123"}; Q.copier_photos(self.st.base, self.etat(), self.d)
+        self.assertEqual(os.listdir(self.d), ["beta-abcdef0123.jpg"])
+        self.st.photos = {}; Q.copier_photos(self.st.base, self.etat(), self.d)
+        self.assertEqual(os.listdir(self.d), [])
+
+    def test_rien_de_douteux_et_station_jamais_muette(self):
+        for image in (b"", b"<html>", b"\xff\xd8" + b"x" * Q.PHOTO_MAX + b"\xff\xd9"):
+            self.st.photos, self.st.image = {"beta": "0123456789"}, image
+            Q.copier_photos(self.st.base, self.etat(), self.d)
+            self.assertEqual(os.listdir(self.d), [])
+        self.assertFalse(Q.station_muette())
+        for faux in ("../../etc", "0123456789/", 5, None, "0123456789\n"):
+            self.st.photos = {"beta": faux}; self.assertEqual(self.etat()["profils"][1]["photo"], "", repr(faux))
+
+    def test_station_lente_le_budget_est_tenu(self):
+        self.st.photos = {"alpha": "0" * 10, "beta": "1" * 10, "petits": "2" * 10}; e = self.etat()
+        vrai = Q.urllib.request.urlopen
+        def lent(r, timeout): time.sleep(timeout); raise OSError("lent")
+        Q.urllib.request.urlopen = lent
+        try:
+            t = time.time(); Q.copier_photos(self.st.base, e, self.d, budget=0.6)
+        finally:
+            Q.urllib.request.urlopen = vrai
+        self.assertLess(time.time() - t, 1.0)
+
+    def test_fenetre_et_accueil(self):
+        self.st.photos = {"alpha": "0123456789"}; e = self.etat(); Q.copier_photos(self.st.base, e)
+        self.assertTrue(Q.proprietes(e)["Photo"].endswith("alpha-0123456789.jpg"))
+        self.st.photos = {}; self.assertEqual(Q.proprietes(self.etat())["Photo"], "")
+        x = open(os.path.join(ADDON, "resources/skins/default/1080i/script-qui-regarde.xml"), encoding="utf-8").read()
+        self.assertEqual(x.count("$INFO[ListItem.Property(photo)]"), 2)
 
 
 class ZJournal(unittest.TestCase):

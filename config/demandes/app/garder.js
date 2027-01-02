@@ -47,6 +47,11 @@ let CTX=null,timer=null;
    haut dit « Copie demandée » ; une lecture ratée (Wi-Fi -> 4G) ne coupe plus le suivi. Une seule chaîne de lecture (timer), arrêtée à la
    fermeture ou à l'ouverture d'une autre fiche (window.ficheN). SUIVI = {k, fn, t (fin), ep, garder, avant, vu} ; DELAI = cadence en cours. */
 let SUIVI=null,DELAI=0,DERNIER=null;
+/* 02/01/2027 (retour du propriétaire : « parfois pas présent » sur l'iPhone) : lecture ratée hors suivi -> cinq nouveaux essais espacés, puis arrêt ;
+   RATES est compté par fiche et par saison, remis à zéro par une lecture réussie. Avant, la carte manquait jusqu'à la fermeture de la fiche. */
+const REPRISES=[2000,4000,8000,15000,30000];
+let RATES={k:"",n:0};
+const cleRates=c=>c.fn+":"+cleSuivi(c);
 const SUIVI_MS=60000;
 const cleSuivi=c=>c?`${c.type}:${+c.tmdb}${c.type==="tv"?":"+c.saison:""}`:"";
 const enSuivi=c=>!!(SUIVI&&c&&SUIVI.k===cleSuivi(c)&&SUIVI.fn===window.ficheN&&Date.now()<SUIVI.t);
@@ -127,7 +132,9 @@ function carte(s,c){
   let h="",btn="";
   const msgs=s.message?`<div class="n sub">${esc(s.message)}</div>`:"";
   if(e==="aucun"||e==="refuse"||e==="echec_definitif"){
-    if(!s.eligible&&e==="aucun")return "";                        // fichier « H » : déjà local, rien à proposer
+    /* 02/01/2027 (retour du propriétaire : « parfois pas présent ») : fichier déjà local, rien à copier : on le dit, au lieu de ne rien montrer
+       (« Plus d'options », alors vide, disparaissait aussi). Emplacement inconnu ou hors médiathèque : toujours rien. */
+    if(!s.eligible&&e==="aucun")return s.raison==="Déjà sur le disque."?`<div class="opt garde" id="o-garder" data-e="sur_place"><h4>${ic("hard-drive","l")} Déjà sur le disque</h4><div class="n">${serie?(c.episode!=null?"Cet épisode est":`Les épisodes présents de la saison ${c.saison} sont`):"Ce film est"} chez toi en fichier complet : lecture sans Internet, rien à copier.</div></div>`:"";
     const taille=s.taille_txt?`${esc(s.taille_txt)}, ${esc(s.duree_txt||"")}`:"";
     if(e==="aucun"){
       h=`<div class="n">Copie à l'identique sur le disque de la station${taille?` (${taille})`:""}. Lecture sans Internet ni attente aux sauts. Les mises à niveau restent automatiques.</div>`
@@ -185,6 +192,12 @@ function marquerEpisodes(s){
   });
 }
 
+function poserCarte(c,R){
+  const h=R.h;if(!h)return;
+  if(c.type==="movie"){const g=document.querySelector("#f-options .choix");if(g)g.insertAdjacentHTML("beforeend",h)}
+  else{const z=document.querySelector("#f-options .saisons");if(z)z.insertAdjacentHTML("afterend",h)}
+  const n=document.getElementById("o-garder");if(n){n.__h=h;n.__k=R.k}
+}
 async function rafraichir(){
   const c=CTX;                                                   // lot Fiable (26/12) : la fiche peut se fermer (CTX=null) ou changer pendant l'attente
   if(!c||c.fn!==window.ficheN||!document.getElementById("f-options")||!$("#fiche").open)return;   // correctif-garder-suivi : autre fiche -> la chaîne s'arrête
@@ -193,10 +206,13 @@ async function rafraichir(){
   if(c!==CTX||c.fn!==window.ficheN||!$("#fiche").open)return;   // fermée ou autre fiche : la réponse ne s'écrit nulle part
   if(!s||typeof s!=="object"){                                     // correctif-garder-suivi : lecture ratée -> on réessaie si l'on suivait
     CT(timer);timer=null;
-    if(DELAI||enSuivi(c))timer=AT(rafraichir,Math.max(5000,DELAI));
+    if(DELAI||enSuivi(c)){timer=AT(rafraichir,Math.max(5000,DELAI));return}
+    const k=cleRates(c);if(RATES.k!==k)RATES={k,n:0};
+    if(RATES.n<REPRISES.length)timer=setTimeout(rafraichir,REPRISES[RATES.n++]);
     return;
   }
-  DERNIER={k:cleSuivi(c),s};
+  RATES={k:"",n:0};
+  DERNIER={k:cleSuivi(c),fn:c.fn,s};
   const S=enSuivi(c)?SUIVI:null;
   if(S&&!S.vu&&vuDans(s,S,c))S.vu=true;
   const attente=S&&S.garder&&!S.vu;                                /* demande envoyée, pas encore publiée par la station */
@@ -208,11 +224,7 @@ async function rafraichir(){
     avMaj(old.querySelector(".gd-av"),R.m);old.__h=h;
   }else if(!(old&&old.__h===h)){                                   // leçon du 25/12 : rien n'est réécrit si le bloc n'a pas changé
     if(old)old.remove();
-    if(h){
-      if(c.type==="movie"){const g=document.querySelector("#f-options .choix");if(g)g.insertAdjacentHTML("beforeend",h)}
-      else{const z=document.querySelector("#f-options .saisons");if(z)z.insertAdjacentHTML("afterend",h)}
-      const n=document.getElementById("o-garder");if(n){n.__h=h;n.__k=R.k}
-    }
+    poserCarte(c,R);
   }
   {/* correctif-garder-suivi : demandée ou en file -> le bloc du haut le dit (barre vide), sans disparaître avant le début de la copie */
     const ef=S&&S.ep!=null?etatEp(s,c,S.ep):s.etat,b=document.getElementById("gd-bloc");
@@ -269,6 +281,9 @@ window.carteGarder=function(el,o,d){
       if(r&&!r.querySelector(".gk"))r.insertAdjacentHTML("afterbegin",`<button class="gk" data-g="garder-ep" data-e="${e.e}" title="Garder sur le disque" aria-label="Garder l'épisode ${e.e} sur le disque">${ic("hard-drive")}</button>`);
     });
   }
+  /* 02/01/2027 : fiche redessinée (même ouverture, même titre, même saison) : la carte connue est remise tout de suite, puis relue ; elle
+     disparaissait le temps de la lecture, et pour de bon si celle-ci échouait. Pas pendant un suivi : la relecture dit alors l'état demandé. */
+  if(DERNIER&&DERNIER.fn===CTX.fn&&DERNIER.k===cleSuivi(CTX)&&!enSuivi(CTX)&&!document.getElementById("o-garder"))poserCarte(CTX,carteAv(DERNIER.s,CTX));
   rafraichir();
 };
 

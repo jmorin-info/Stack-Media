@@ -63,6 +63,28 @@ ET = {"spectacle", "enquete"}   # ambiances qui exigent le genre ET un mot-clé 
 
 # Grands univers : ordre CHRONOLOGIQUE DE L'HISTOIRE (quand il diffère de l'ordre de sortie). Chaque film est reconnu par un morceau
 # de son titre original (normalisé) et son année de sortie, dans la bibliothèque seulement (rien n'est inventé ni demandé).
+def univers_paquets(dossier=None):
+    """Lot F : [(id sans « univers- », nom, ordre de sortie [tmdb], ordre de l'histoire [tmdb])] des univers que sagas.py a reçus d'un paquet
+    (champ « paquet ») ; l'appelant saute ceux qu'il a déjà (les 9 de UNIVERS). Lecture seule ; [] si rien n'est lisible."""
+    d = dossier or os.path.join(FC.SORTIE, "sagas")
+    out = []
+    try:
+        noms = sorted(n for n in os.listdir(d) if n.startswith("univers-") and n.endswith(".json"))
+    except OSError:
+        return out
+    for n in noms:
+        try:
+            with open(os.path.join(d, n), encoding="utf-8") as f:
+                s = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(s, dict) or not s.get("paquet") or not isinstance(s.get("ordre_sortie"), list):
+            continue
+        ent = lambda L: [i for i in L if isinstance(i, int) and not isinstance(i, bool)] if isinstance(L, list) else []
+        out.append((n[len("univers-"):-5], str(s.get("nom") or n[8:-5]), ent(s["ordre_sortie"]), ent(s.get("ordre_histoire"))))
+    return out
+
+
 UNIVERS = [
     ("star-wars", "Star Wars", [("phantom menace", 1999), ("attack of the clones", 2002), ("revenge of the sith", 2005), ("solo", 2018),
                                 ("rogue one", 2016), ("star wars", 1977), ("empire strikes back", 1980), ("return of the jedi", 1983),
@@ -343,6 +365,19 @@ def calculer(simuler=False):
                  histoire=trouves if trouves != sortie else None, univers=True)
             for i in trouves:
                 univers_de[i] = uid
+    # lot F (30/12/2026) : univers NOUVEAUX venus des paquets (scripts/fonctions/sagas.py, sagas/univers-*.json) : même rangée, mêmes règles ;
+    # leurs films comptent comme « dans un univers » (pas de saga en double). Les 9 univers ci-dessus ne changent pas ici.
+    deja = {c["id"] for c in C}
+    for uid, nom, sortie_, hist_ in univers_paquets():
+        if "univers-" + uid in deja:
+            continue
+        sortie = [i for i in sortie_ if i in F]
+        if not sortie:
+            continue
+        coll("sagas", "univers-" + uid, nom, "%d films · ordre de sortie ou de l'histoire" % len(sortie), sortie,
+             histoire=[i for i in hist_ if i in F] or None, univers=True)
+        for i in sortie:
+            univers_de[i] = uid
     fr = sagas_fr()
     for sid, s in sorted(sagas.items(), key=lambda kv: (-len(kv[1]["ids"]), kv[1]["nom"] or "")):
         if len(s["ids"]) >= 2 and not all(i in univers_de for i in s["ids"]):

@@ -315,6 +315,8 @@ verif(rp.rep.get("ok") and "movie:1096" in json.load(open(versions.CHOIX)), "gar
 r = appel("GET", "/w/versions?type=movie&tmdb=133701")
 verif(r.rep["garder"] is True, "la vue montre « garder mon choix » actif")
 appel("POST", "/w/versions/garder", {"cle": cle, "garder": False})
+c_, versions.cible = versions.cible, (lambda f: lambda *x: dict(f(*x), actuelles=[]))(versions.cible); rs = appel("POST", "/w/versions/garder", {"cle": cle, "garder": True}); versions.cible = c_
+verif(rs.rep["ok"] is False and "aucun fichier" in rs.rep["message"], "« garder » sans fichier : refusé par la page, rien déposé")
 verif("movie:1096" not in json.load(open(versions.CHOIX)), "libérer le choix")
 # vérifier une release TorrentLeech, me prévenir
 rp = appel("POST", "/w/versions/verifier", {"cle": cle, "vid": vt["id"]})
@@ -445,6 +447,19 @@ verif(RAD.film["monitored"] is False, "ticket « garder » : film non surveillé
 i5 = ticket(action="liberer", cle="movie:133701")
 W.passage()
 verif(RAD.film["monitored"] is True, "ticket « libérer » : surveillance d'avant")
+# 02/01/2027 : « garder » sans fichier coupait le suivi, et le film n'arrivait jamais
+mf_, RAD.film["hasFile"], RAD.film["movieFile"] = RAD.film.get("movieFile"), False, None
+json.dump({"movie:1096": {}}, open(W.CHOIX, "w")); i6 = ticket(action="garder", cle="movie:133701")
+W.passage()
+t6 = json.load(open(os.path.join(W.FILE, i6 + ".json")))
+verif(RAD.film["monitored"] is True and t6["etat"] == "fini" and "aucun fichier" in t6["message"] and json.load(open(W.CHOIX)) == {}, "« garder » sans fichier : film toujours suivi, choix retiré")
+RAD.film["hasFile"], RAD.film["movieFile"] = True, mf_
+EPS = [{"id": i, "seasonNumber": 1, "episodeNumber": i, "monitored": True, "hasFile": i == 1} for i in (1, 2, 3)]; PUTS = []
+api_, W.api = W.api, lambda g: lambda m, c, corps=None, delai=300: PUTS.append(corps) if m == "PUT" else json.loads(json.dumps(EPS))
+W.surveiller({"genre": "tv", "arr_id": 77, "s": 1}, True); verif(PUTS == [{"episodeIds": [1], "monitored": False}], "« garder » une saison incomplète : seuls les épisodes présents quittent le suivi")
+W.surveiller({"genre": "tv", "arr_id": 77, "s": 1}, False); verif(PUTS[-1] == {"episodeIds": [1], "monitored": True}, "« libérer » la saison : état d'avant")
+n_ = len(PUTS); W.surveiller({"genre": "tv", "arr_id": 77, "s": 1, "e": 2}, True); verif(len(PUTS) == n_, "« garder » un épisode absent : toujours suivi")
+W.api = api_
 # garde dans ameliorer / qualite-audit
 import choix_manuel as CMm   # noqa: E402
 CMm.FICHIER = W.CHOIX

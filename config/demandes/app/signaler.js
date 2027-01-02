@@ -15,7 +15,8 @@ const CHOIX=[["sous-titres","Sous-titres décalés","captions"],["son","Pas de s
 const CHOIX_ENF=[["son","Pas de son","circle-x"],["langue","Pas en français","info"]];
 let FI=null;   /* fiche ouverte : {type, tmdb, titre, chez} */
 const prev=window.apresFiche;
-window.apresFiche=o=>{if(prev)prev(o);FI=o&&o.tmdb?{type:o.type,tmdb:+o.tmdb,titre:o.titre||"",chez:["bib","disponible","partiel"].includes(o.code)}:null;poser()};
+const retenir=o=>{FI=o&&o.tmdb?{type:o.type,tmdb:+o.tmdb,titre:o.titre||"",chez:["bib","disponible","partiel"].includes(o.code)}:null;poser()};
+window.apresFiche=o=>{if(prev)prev(o);retenir(o)};
 
 /* ---- feuille ---- */
 function ouvrir(cible){
@@ -76,4 +77,5 @@ st.textContent=`#sg-ligne{margin:16px 0 0}#sg-ligne .d-ligne small{color:var(--t
 .sg-envoyer:disabled{opacity:.5}.sg-note{margin:0 16px 12px;font-size:14px;color:var(--t2)}`;
 document.head.appendChild(st);
 poser();
+if(window.derniereFiche&&$("#fiche")&&$("#fiche").open)retenir(window.derniereFiche);   /* 02/01/2027 : fiche ouverte avant ce script (lien direct, notification) : la ligne manquait */
 })();

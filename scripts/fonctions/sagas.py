@@ -11,6 +11,65 @@ import importlib.util, json, os, re, statistics
 
 import fonctions_commun as F
 
+# Lot F (30/12/2026) : source « paquets » (paquets.py, ordres de visionnage jellyfin-doomsday lus la nuit, une fois par semaine, en cache
+# hors git). Rapprochement par identifiant TMDb. Pas de doublon : un paquet ÉTEND la saga ou l'univers qui existe déjà (les 9 univers
+# gardent leur identifiant, leur nom et leurs volets ; les volets du paquet s'y ajoutent, et l'ordre de l'histoire du paquet complète le
+# leur sans le bouleverser) ; un univers NOUVEAU n'apparaît qu'à partir de 3 titres chez toi. Séries (avec saisons ou plage d'épisodes) :
+# champ « series » et « ordre_mixte » de chaque saga, à part des volets (les autres calculs ne lisent que les films).
+# Retour : FONCTIONS_PAQUETS=0, ou paquets.py --retour.
+ALIAS_PAQUETS = {"mcu": "mcu", "starwars": "star-wars", "harry-potter": "wizarding", "middle-earth": "terre-du-milieu", "alien-predator": "alien",
+                 "indiana-jones": "indiana-jones", "fast-and-furious": "fast-furious", "hunger-games": "hunger-games", "monsterverse": "monsterverse"}
+
+
+def paquets():
+    try:
+        import paquets as P
+        return P.charger(), P.LEAST
+    except Exception:
+        return {}, 3
+
+
+def cle_noeud(n):
+    """« movie:603 », « tv:1399 », « tv:1399:s1-3 », « tv:1399:s3:e2-5 » : une clé par titre ou partie de série."""
+    k = "%s:%d" % (n["type"], n["id"])
+    if n["type"] == "tv" and n.get("seasons"):
+        k += ":s%d" % n["seasons"][0] + ("-%d" % n["seasons"][-1] if len(n["seasons"]) > 1 else "")
+    if n["type"] == "tv" and n.get("range"):
+        k += ":e%d-%d" % (n["range"][0], n["range"][1])
+    return k
+
+
+def partie(n):
+    """« Saison 7 », « Saisons 1 à 6 », « Saison 3 · épisodes 2 à 5 », vide pour une série entière (Moonlight worlds.part, en clair)."""
+    s, r = n.get("seasons") or [], n.get("range")
+    if not s:
+        return ""
+    t = "Saison %d" % s[0] if len(s) == 1 else "Saisons %d à %d" % (s[0], s[-1])
+    if len(s) == 1 and r:
+        t += " · épisode %d et suivants" % r[0] if r[1] >= 9999 else " · épisodes %d à %d" % (r[0], r[1])
+    return t
+
+
+def fusion_ordre(base, route):
+    """[pur] L'ordre existant reste tel quel ; chaque titre du paquet absent de base se place juste après son prédécesseur dans le paquet."""
+    out = list(base)
+    for n, k in enumerate(route):
+        if k in out:
+            continue
+        prec = next((route[j] for j in range(n - 1, -1, -1) if route[j] in out), None)
+        out.insert(out.index(prec) + 1 if prec is not None else 0, k)
+    return out
+
+
+def _routes(p):
+    R = {r["id"]: r["keys"] for r in p.get("routes") or [] if isinstance(r, dict) and isinstance(r.get("keys"), list)}
+    sortie = R.get("release") or next(iter(R.values()), [])
+    return sortie, R.get("chronological")
+
+
+def _possede_serie(D, i):
+    return bool((D.series_tmdb.get(int(i)) or {}).get("episodes_fichiers"))
+
 
 def univers_connus():
     try:
@@ -99,6 +158,39 @@ def titres_fr(ids, dispo_db=None, cache=None):
     return out
 
 
+def _series(D, s, ordre_sortie, ordre_histoire):
+    """Lot F : ({clé: série}, {sortie: [clés], histoire: [clés]|None}) d'une saga qui a reçu des séries d'un paquet ; ({}, None) sinon.
+    Une série est « chez toi » quand Sonarr a des fichiers pour elle (la plage de saisons est dite, pas vérifiée saison par saison)."""
+    P = s.get("paquet")
+    if not P:
+        return {}, None
+    nodes, out = P["nodes"], {}
+    for k in P["sortie"] + [k for k in nodes if k not in P["sortie"]]:
+        n = nodes[k]
+        if n["type"] != "tv":
+            continue
+        c = cle_noeud(n)
+        if c in out:
+            continue
+        sr = D.serie(n["id"])
+        out[c] = {"cle": c, "type": "tv", "tmdb": n["id"], "titre": sr.get("titre") or n["title"], "annee": n["year"], "saisons": n.get("seasons") or [],
+                  "plage": n.get("range"), "partie": partie(n), "possede": _possede_serie(D, n["id"]), "enfants": bool(sr.get("enfants")),
+                  "affiche": sr.get("affiche"), "vu": {p["id"]: D.vus.vu(p["id"], "tv", n["id"]) for p in D.profils}}
+    if not out:
+        return {}, None
+    conv = lambda keys: list(dict.fromkeys(("movie:%d" % nodes[k]["id"]) if nodes[k]["type"] == "movie" else cle_noeud(nodes[k]) for k in keys if k in nodes))
+    films_s = ["movie:%d" % i for i in ordre_sortie]
+    sortie = [x for x in fusion_ordre(films_s, conv(P["sortie"])) if x in out or x in films_s]
+    sortie += [c for c in out if c not in sortie]
+    hist = None
+    if P.get("histoire"):
+        base = ["movie:%d" % i for i in (ordre_histoire or ordre_sortie)]
+        hist = [x for x in fusion_ordre(base, conv(P["histoire"])) if x in out or x in films_s]
+        hist += [c for c in sortie if c not in hist]
+        hist = None if hist == sortie else hist
+    return out, {"sortie": sortie, "histoire": hist}
+
+
 def calculer(D):
     auj = D.auj.isoformat()
     # 1. volets bruts par collection
@@ -127,6 +219,39 @@ def calculer(D):
             for i in trouves:
                 pool.setdefault(i, {"tmdb": i, "titre": (D.col.get(i) or {}).get("t"), "annee": (D.col.get(i) or {}).get("a"), "statut": "released"})
             sagas["univers-" + uid] = {"id": "univers-" + uid, "nom": nom, "univers": True, "ids": list(trouves), "histoire": list(trouves)}
+    # 2 bis. lot F : paquets (films et séries par identifiant TMDb) : étendre l'existant, ou un univers nouveau à partir de LEAST titres
+    pq, least = paquets()
+    for pid in sorted(pq):
+        p = pq[pid]
+        nodes = p["nodes"]
+        films = [n["id"] for n in nodes.values() if n["type"] == "movie"]
+        series = [n for n in nodes.values() if n["type"] == "tv"]
+        chez = [i for i in films if D.possede_film(i)]
+        n_chez = len(chez) + len({n["id"] for n in series if _possede_serie(D, n["id"])})
+        cible = "univers-" + ALIAS_PAQUETS[pid] if pid in ALIAS_PAQUETS and "univers-" + ALIAS_PAQUETS[pid] in sagas else None
+        if not cible and not series and chez:
+            cible = next((k for k, s_ in sagas.items() if not s_["univers"] and set(chez) <= set(s_["ids"])), None)   # tout dans UNE saga : l'étendre
+        if not cible:
+            if n_chez < least or not chez and not series:
+                continue
+            cible = "univers-" + ALIAS_PAQUETS.get(pid, pid)
+            sagas[cible] = {"id": cible, "nom": p["name"], "univers": True, "ids": [], "histoire": []}
+        s_ = sagas[cible]
+        s_.setdefault("paquets", []).append(pid)
+        sortie_k, hist_k = _routes(p)
+        for k in sortie_k + [k for k in nodes if k not in sortie_k]:
+            n = nodes[k]
+            if n["type"] == "movie":
+                if n["id"] not in s_["ids"]:
+                    s_["ids"].append(n["id"])
+                pool.setdefault(n["id"], {"tmdb": n["id"], "titre": n["title"], "annee": n["year"], "statut": "released"})
+        if hist_k:
+            h_films = list(dict.fromkeys(nodes[k]["id"] for k in hist_k if nodes[k]["type"] == "movie"))
+            s_["histoire"] = fusion_ordre(s_["histoire"] or [], h_films)
+        if s_["histoire"]:                       # l'ordre de l'histoire garde TOUS les volets (ceux hors du paquet suivent leur prédécesseur)
+            s_["histoire"] = fusion_ordre(s_["histoire"], s_["ids"])
+        if series:
+            s_["paquet"] = {"id": pid, "nodes": nodes, "sortie": sortie_k, "histoire": hist_k}
     dans_univers = {i for s in sagas.values() if s["univers"] for i in s["ids"]}
     for k in [k for k, s in sagas.items() if not s["univers"] and all(i in dans_univers for i in s["ids"] if D.possede_film(i))]:
         del sagas[k]
@@ -156,7 +281,8 @@ def calculer(D):
         ordre_sortie = [v["tmdb"] for v in sorted(volets, key=cle_tri)]
         ordre_histoire = s["histoire"] if s["histoire"] and s["histoire"] != ordre_sortie else None
         possedes = [v for v in volets if v["possede"]]
-        if not possedes:
+        series_out, mixte = _series(D, s, ordre_sortie, ordre_histoire)          # lot F : séries de l'univers (paquets)
+        if not possedes and not any(x["possede"] for x in series_out.values()):
             continue
         # qualité : volet en dessous des autres
         qs = [v["qualite"] for v in possedes if v.get("qualite") and v["qualite"]["image"]]
@@ -205,6 +331,9 @@ def calculer(D):
             if av[0].get("date"):
                 resume += " (« %s », %s)" % (av[0]["titre"], F.date_fr(av[0]["date"]))
         resume += "."
+        if series_out:
+            ns, nsc = len(series_out), sum(1 for x in series_out.values() if x["possede"])
+            resume += " Avec %s de l'univers, dont %d chez toi." % ("1 série" if ns == 1 else "%d séries" % ns, nsc)
         if any(v.get("en_dessous") for v in possedes):
             resume += " Un volet est en dessous des autres." if sum(1 for v in possedes if v.get("en_dessous")) == 1 else \
                 " %d volets sont en dessous des autres." % sum(1 for v in possedes if v.get("en_dessous"))
@@ -214,6 +343,10 @@ def calculer(D):
                 "affiche_tmdb": next((v["tmdb"] for v in sorted(possedes, key=cle_tri) if v.get("affiche")), None),
                 "ordre_sortie": ordre_sortie, "ordre_histoire": ordre_histoire, "volets": {str(v["tmdb"]): v for v in volets},
                 "profils": profils, "manquants": manquants, "resume": resume}
+        if s.get("paquets"):
+            item["paquet"] = s["paquets"][0]
+        if series_out:
+            item.update(series=series_out, ordre_mixte=mixte)
         out.append(item)
         for n, i in enumerate(ordre):
             par_film.setdefault(str(i), []).append({"saga": s["id"], "rang": n + 1, "sur": len(ordre),
@@ -236,7 +369,7 @@ def calculer(D):
                      "libelle}|absent si non possédé, en_dessous (phrase)|absent, a_venir, date, phrase (si non possédé)}}, profils{profil: {vus, total, "
                      "prochain (tmdb)|null, phrase}}, manquants[{tmdb, titre, annee, date, a_venir, phrase}], resume, "
                      "annonce{cle, tmdb, titre, annee, salle{t, pays_nom}|null, video{t, t_min, t_max, estimee, pays_nom}|null, t (epoch de la prochaine date)|null, "
-                     "estimee, dans_radarr, phrase « Prochain film annoncé : … »}|null, annonces[idem] (toutes, la plus proche d'abord)}] ; par_film{tmdb: [{saga, rang, sur, ordre}]}",
-            "nb_annonces": len(suites), "annonces_sans_saga": [annonces.carte_saga(a) for a in reste] if annonces else [],
+                     "estimee, dans_radarr, phrase « Prochain film annoncé : … »}|null, annonces[idem] (toutes, la plus proche d'abord)}] ; par_film{tmdb: [{saga, rang, sur, ordre}]} ; lot F : series{clé: {cle, type tv, tmdb, titre, annee, saisons[], plage[de, à]|null, partie, possede, enfants, affiche, vu{profil}}} et ordre_mixte{sortie[clés « movie:N » / « tv:N… »], histoire[clés]|null} quand un paquet apporte des séries",
+            "nb_annonces": len(suites), "annonces_sans_saga": [annonces.carte_saga(a) for a in reste] if annonces else [], "paquets": len(pq),
             "paliers_image": dict(F.PALIERS_IMAGE), "paliers_son": dict(F.PALIERS_SON),
             "sagas": out, "par_film": par_film}

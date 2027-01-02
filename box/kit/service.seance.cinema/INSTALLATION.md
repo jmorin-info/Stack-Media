@@ -36,6 +36,20 @@ Réglages (Add-ons > Services > Séance de la semaine) : activé, nombre de band
 d'ouverture, **Rejouer la séance avant le prochain film** (bouton), intro son (oui), intro « avec la séance de la semaine » (défaut) ou
 « avant chaque film », dossier local des intros et démos (`/storage/seance-clips/`), interception des films (niveau avancé).
 
+### Version 1.4.0 (02/01/2027) : bandes-annonces assorties au film
+
+Au lancement d'un film, les bandes-annonces ne sont plus « les premières de la semaine » : `C.bandes_choisies` (seance_commun.py) les choisit avec `bandes_annonces.choisir`
+(copies identiques de `scripts/lot_seance/bandes_annonces.py` et `profil.py`, posées dans `resources/lib/`) **parmi les bandes du manifeste en cache**, donc déjà sur la station :
+aucune recherche, aucun téléchargement, aucun appel HTTP. Le film est lu par JSON-RPC local (genre, TMDb, saga, titre, classification) ; genres anglais ou français des deux côtés
+ramenés au français. Écartées : la bande du film lancé et celles déjà passées lors des dernières séances (24 clés gardées dans `etat.json`). Peu de bandes assorties : 2 au moins
+sont jouées si possible ; aucune ne va : liste hebdomadaire sans le film, jamais zéro bande ni la bande du film lui-même. Le choix est gardé dans `etat.json` (semaine + film) :
+`main.py` (bouton Lecture, « Séance » à la demande) et `service.py` (lecture lancée hors plugin) jouent la MÊME liste. « Due » reste fondé sur le manifeste ; la séance libre (bouton
+de l'accueil, rangée, « à partir d'ici », + Ma liste) et les épisodes gardent la liste hebdomadaire ; profil Enfants : aucune séance.
+Réglage **« Bandes-annonces assorties au film »** (activé par défaut) : désactivé = comportement exact de la 1.3.0. Erreur, module illisible ou choix plus long que 1 s : 1.3.0 aussi.
+Pose : `python3 -I scripts/seance-140-box.py --simuler` puis `--appliquer` (retour : `--retour TS`) ; essais : `seance-bandes-assorties-test.py`, `seance-140-pose-test.py`.
+Tests box à ajouter : **T12** film d'horreur (ou autre genre présent au manifeste) : le journal `kodi.log` dit « bandes assorties à … » et les bandes jouées vont avec le genre ;
+**T13** réglage coupé : les 4 premières de la semaine, comme avant. Non essayé sur la vraie box.
+
 ## 2. Prérequis côté box (à vérifier, lecture seule)
 
 - Kodi 21.3, profil `home` (jmorin). Add-on **plugin.video.mes.demandes** installé et configuré : `service_url`

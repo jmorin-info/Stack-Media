@@ -163,6 +163,8 @@ def elements(profil):
             continue
         if types.get(ty) is False and e.get("grave") is not True:
             continue
+        if e.get("fel") is True and profil != "parent":     # lot E (30/12) : l'alerte « vrai FEL » est pour Parent seul (garde de la page aussi)
+            continue
         e["type"], e["lu"] = ty, e.get("lu") is True
         L.append(e)
     L.sort(key=lambda e: -e["quand"])

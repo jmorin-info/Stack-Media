@@ -146,6 +146,60 @@ def dates_film(tmdb, cache_seul=False):
     return d
 
 
+# ---------------------------------------------------------------- vrai FEL (lot E, 30/12/2026 : information seulement)
+# /data/fonctions/fel.json (scripts/fonctions/fel.py, catalogue public relu la nuit). Règle du 30/12 : rien ne cherche, ne choisit ni ne
+# prend de version ; ni lien ni bouton vers une version. Seulement « ce film existe sur un disque FEL ». Profil Enfants : rien.
+FONCTIONS = E.get("FONCTIONS_DOSSIER", "/data/fonctions")
+_FEL, _FEL_V = {"m": None, "d": {}}, threading.Lock()   # verrou à part : passe() tient _VERROU pendant jalons()
+MOIS_LONGS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
+
+
+def fel_table():
+    """{tmdb (texte): date du disque AAAA-MM-JJ | ""} ; {} si le fichier manque ou n'est pas lisible. Relu quand il change."""
+    p = os.path.join(FONCTIONS, "fel.json")
+    try:
+        m = os.stat(p).st_mtime_ns
+    except OSError:
+        return {}
+    with _FEL_V:
+        if _FEL["m"] == m:
+            return _FEL["d"]
+    try:
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        fm = d.get("films") if isinstance(d, dict) and isinstance(d.get("films"), dict) else {}
+        fm = {k: (v if isinstance(v, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", v) else "") for k, v in fm.items() if isinstance(k, str) and k.isdigit()}
+    except (OSError, ValueError, RecursionError):
+        fm = {}
+    with _FEL_V:
+        _FEL.update(m=m, d=fm)
+    return fm
+
+
+def _adulte(profil):
+    f_ = sys.modules.get("foyer")
+    try:
+        return not (f_.enfant(profil) if f_ else profil == "enfants")
+    except Exception:
+        return profil != "enfants"
+
+
+def fel_date(tmdb, profil="parent", table=None):
+    """Date du disque FEL (« » si inconnue) d'un film, ou None : pas au catalogue, ou profil Enfants."""
+    if not _adulte(profil) or isinstance(tmdb, bool) or not str(tmdb).isdigit():
+        return None
+    return (fel_table() if table is None else table).get(str(int(tmdb)))
+
+
+def fel_ligne(day):
+    """[pur] « Vrai FEL : disque du 22 mai 2018 », ou « Existe en vrai FEL » (même texte que scripts/fonctions/fel.py, repris de Moonlight)."""
+    try:
+        y, m, d = (int(x) for x in str(day or "").split("-"))
+        return "Vrai FEL : disque du %s %s %d" % ("1er" if d == 1 else d, MOIS_LONGS[m - 1], y)
+    except (ValueError, IndexError):
+        return "Existe en vrai FEL"
+
+
 # ---------------------------------------------------------------- jalons + « bonne version attendue »
 def _jalon(quoi, d, pays="", estime=False, cle=""):
     a = datetime.date.today()
@@ -157,6 +211,9 @@ def jalons(genre, tmdb, cache_seul=False, profil="parent"):
     dispo = CTX["dispo"]
     sortie = {"jalons": [], "bonne": None}
     if genre == "movie":
+        fd = jour(fel_date(tmdb, profil))         # lot E (30/12) : jalon d'information « Vrai FEL » (date du disque) ; Enfants : rien
+        if fd:
+            sortie["jalons"].append(_jalon("Existe en vrai FEL (disque Dolby Vision complet)", fd, cle="fel"))
         try:
             d = dates_film(tmdb, cache_seul)
         except Exception as e:
@@ -554,7 +611,7 @@ def api_ma_liste(profil):
             pass
         J = jalons(genre, tmdb, True, profil)
         m = dispo.lire("meta", "%s:%d" % (genre, tmdb), 0) or {}
-        futurs = [j for j in J.get("jalons") or [] if not j["passe"]]
+        futurs = [j for j in J.get("jalons") or [] if not j["passe"] and j.get("cle") != "fel"]     # lot E : le FEL n'est pas une sortie à attendre
         b = J.get("bonne") or {}
         st = None
         try:

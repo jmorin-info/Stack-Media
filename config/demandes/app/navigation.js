@@ -113,6 +113,22 @@ if(bp){bp.setAttribute("aria-label","Plus : Demandes, Pour toi, Mes notes, Gard�
 function rangerTV(){const tv=$("#tv-pastille"),act=$("#d-actions");if(!tv||!act||tv.parentNode===act)return;act.insertBefore(tv,act.firstChild)}
 rangerTV();
 
+/* idées d'ergonomie (29/12), I2 : la loupe dans la barre du bas, à portée du pouce (téléphone et tablette : 360 à 899 px). C'est le MÊME bouton
+   #d-loupe (même action, même nom accessible), déplacé de l'en-tête vers la barre ; rail de gauche (900 px et plus), très petit écran et profil
+   Enfants : il reste dans l'en-tête. Apparence : bloc idees-ergonomie-20261229 de page.html. */
+{const lp=$("#d-loupe"),mq=matchMedia("(min-width:360px) and (max-width:899px)");
+ if(lp){
+  if(!lp.querySelector("span"))lp.insertAdjacentHTML("beforeend","<span>Recherche</span>");
+  /* choix du 30/12 : en Verre seulement (rond détaché) ; en Classique, la loupe reste dans l'en-tête (six onglets trop serrés à 390 px) */
+  const rangerLoupe=()=>{const bas=mq.matches&&!document.body.classList.contains("enfants")&&document.documentElement.getAttribute("data-style")==="verre",act=$("#d-actions");
+    if(bas){if(lp.parentNode!==nav||nav.lastElementChild!==lp)nav.appendChild(lp)}
+    else if(act&&lp.parentNode!==act)act.insertBefore(lp,act.querySelector("#d-avatar"))};
+  rangerLoupe();mq.addEventListener("change",rangerLoupe);
+  new MutationObserver(rangerLoupe).observe(document.body,{attributes:true,attributeFilter:["class"]});
+  new MutationObserver(rangerLoupe).observe(nav,{childList:true});
+  new MutationObserver(rangerLoupe).observe(document.documentElement,{attributes:true,attributeFilter:["data-style"]});
+ }}
+
 /* entrée active : d'après la vue affichée (Collections = Médiathèque ; Demandes, Pour toi, Gardés, Bilan… = Plus) */
 const ENTREE={accueil:"accueil",mediatheque:"mediatheque",collections:"mediatheque",calendrier:"calendrier","ma-liste":"ma-liste"};
 function allumer(){

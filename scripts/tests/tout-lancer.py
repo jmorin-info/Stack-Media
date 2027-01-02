@@ -64,7 +64,7 @@ SERIES = [
     ("pwa-design-b", [PY, "-I", TESTS + "/pwa-design-20261223b-tests.py"], 120, True, "nuit"),   # pwa-design-20261223b : Pour toi, Pas intéressé, recherches récentes, filtres, suivi de la demande, ligne de version (node, hors réseau)
     ("anime-budget", [PY, "-I", TESTS + "/anime-budget-test.py"], 120, True, "nuit"),
     ("optimisation", [PY, "-I", TESTS + "/optimisation-test.py"], 120, True, "nuit"),   # optimisation-20261223 : coût réel des recherches de saison de remplacements-langue, condition de media-vus (faux Sonarr, base temporaire)   # anime-20261223 : coût réel des recherches Sonarr, réservations du budget commun, recherche des animés par Prowlarr (faux Sonarr / Prowlarr, fausse prowlarr.db)
-    ("qualite-classement", [PY, "-I", PILE + "/scripts/qualite/preuve/banc-classement.py", "--hors-ligne"], 120, True, "nuit"),   # qualite-preuve-20261223 : référence de jmorin + classement des scripts de remplacement sur 69 noms figés (aucun réseau)
+    ("qualite-classement", [PY, "-I", PILE + "/scripts/qualite/preuve/banc-classement.py", "--hors-ligne"], 120, True, "nuit"),   # qualite-preuve-20261223 : référence du propriétaire + classement des scripts de remplacement sur 69 noms figés (aucun réseau)
     ("dv-cm", [PY, "-I", TESTS + "/dv-cm-test.py"], 120, True, "nuit"),   # dv-cm-20261224 : version CM 2.9 / 4.0, profils, niveaux sur RPU factices (dovi_tool generate), gardes de lecture / transfert / disques, choix des titres, inventaire temporaire
     ("lumiere-atmos", ["/usr/bin/env", "TMPDIR={travail}", PY, "-I", TESTS + "/lumiere-atmos-test.py"], 300, True, "nuit"),   # dv-atmos-station-20261231 : précalcul « Lumière du film » (L1 sur RPU factices) et « Les sons dans la pièce » (OAMD sur unités TrueHD fabriquées), heures 02:30-04:45 et --jusqua, locaux seulement, seuil AllDebrid, déjà calculé, faux Radarr ; bout en bout sur un MKV fabriqué (vrai conteneur de sonde, réseau coupé ; TMPDIR hors du /tmp privé de l'unité)
     ("planning-nuit", [PY, "-I", TESTS + "/planning-nuit-test.py"], 60, True, "nuit"),   # planning-nuit-20261228 : horaires décalés, verrou commun flock /run/media-nuit-gpu.lock, code 75 = passage sauté
@@ -77,6 +77,8 @@ SERIES = [
     ("garder-trident", [PY, "-I", TESTS + "/garder-trident-test.py"], 120, True, "nuit"),   # « Garder sur le disque » pour les séries du Trident (Sonarr/Radarr factices)
     ("episode-suivant", [PY, "-I", TESTS + "/episode-suivant-test.py"], 60, True, "nuit"),   # logique « épisode suivant » de service.reperes.saut (hors Kodi)
     ("seance-fin", [PY, "-I", TESTS + "/seance-fin-test.py"], 120, True, "nuit"),   # carton de séance (heure de fin, compte à rebours) et « Séance » à la demande (hors Kodi)
+    ("seance-bandes-assorties", [PY, "-I", TESTS + "/seance-bandes-assorties-test.py"], 120, True, "nuit"),   # v1.0.2 (02/01/2027) : add-on séance 1.4.0, bandes-annonces assorties au film (hors Kodi)
+    ("seance-140-pose", [PY, "-I", TESTS + "/seance-140-pose-test.py"], 120, True, "nuit"),   # v1.0.2 (02/01/2027) : pose de la 1.4.0 sur fausse box (coupure, reprise, retour)
     ("note-fin", [PY, "-I", TESTS + "/note-fin-test.py"], 180, True, "nuit"),   # note-fin-20261228 : « Ton avis ? » à la fin d'un film (vrai service, faux Kodi, vrais notes.py et foyer.py sur base temporaire)
     ("note-fin-pose", [PY, "-I", TESTS + "/note-fin-pose-test.py"], 120, True, "nuit"),   # note-fin-20261228 : pose et retour sur une fausse box
     ("mes-demandes-176-pose", [PY, "-I", TESTS + "/mes-demandes-176-pose-test.py"], 120, True, "nuit"),   # moonlight-telecommande-20261231 : pose 1.7.5 -> 1.7.6 sur une fausse box
@@ -284,6 +286,9 @@ SERIES = [
     ("pwa-tele", [PY, "-I", TESTS + "/pwa-tele-20261226-tests.py"], 120, True, "nuit"),   # séries de la télé sans TMDb (hors ligne)
     ("pwa-ensemble", [PY, "-I", TESTS + "/pwa-ensemble-20261226-tests.py"], 90, True, "nuit"),   # « À voir ensemble » (hors ligne)
     ("pwa-rien-au-repos", [PY, "-I", TESTS + "/pwa-rien-au-repos-20261229-tests.py"], 120, True, "nuit"),   # rien-au-repos-20261229 : page masquée ou sans geste = aucune requête, écriture ni réveil (télécommande, Salon, TV, Mes disques, heures Enfants, Choisir ensemble, bande-annonce ; node, fausse page, horloge simulée)
+    ("pwa-idees-ergonomie", [PY, "-I", TESTS + "/pwa-idees-ergonomie-20261229-tests.py"], 60, True, "nuit"),   # page, 02/01/2027 : idées I2 (Verre), I3, I5, I6, I7 et grand écran ; I1, I4, I8 absents
+    ("pwa-garder-present", [PY, "-I", TESTS + "/pwa-garder-present-20270102-tests.py"], 60, True, "nuit"),   # 02/01/2027 : « Garder » revient après une lecture ratée ou un redessin de la fiche
+    ("pwa-options-reprise", [PY, "-I", TESTS + "/pwa-options-reprise-20270102-tests.py"], 60, True, "nuit"),   # 02/01/2027 : les options de la fiche reviennent après une lecture ratée de /w/options
     ("pwa-versions-chez-toi", [PY, "-I", TESTS + "/pwa-versions-chez-toi-20261226-tests.py"], 90, True, "nuit"),   # « Tes versions », fichiers déjà présents (hors ligne)
     ("pwa-verif", [PY, "-I", TESTS + "/pwa-verif-20261226-tests.py"], 90, True, "nuit"),   # règle « Reprendre » commune, filtre Enfants (hors ligne)
     ("pwa-defauts", [PY, "-I", TESTS + "/pwa-defauts-20261226-tests.py"], 90, True, "nuit"),   # défauts de la revue du 25/12 (hors ligne)
@@ -312,6 +317,9 @@ SERIES = [
     ("v102-page-qualite", [PY, "-I", TESTS + "/v102-page-qualite-test.py"], 180, True, "nuit"),   # v1.0.2 (02/01/2027) : branchement de la page, faux services
     ("v102-page-sante-seance", [PY, "-I", TESTS + "/v102-page-sante-seance-test.py"], 180, True, "nuit"),   # v1.0.2 (02/01/2027) : branchement de la page, faux services
     ("v102-page-foyer-assistant", [PY, "-I", TESTS + "/v102-page-foyer-assistant-test.py"], 180, True, "nuit"),   # v1.0.2 (02/01/2027) : branchement de la page, faux services
+    ("pistes-titre", [PY, "-I", TESTS + "/pistes-titre-test.py"], 120, True, "nuit"),   # v1.0.2 (02/01/2027) : langue et sous-titres retenus par titre (serveur, faux lecteur, Enfants, fichier abîmé, écritures simultanées, accroches sur copie)
+    ("pwa-photo-profil", [PY, "-I", TESTS + "/pwa-photo-profil-20270102-tests.py"], 90, True, "nuit"),   # 02/01/2027 : photo de profil (vrai JPEG exigé, métadonnées retirées, droits, cadrage, repli sur l'initiale)
+    ("pistes-titre-js", [PY, "-I", TESTS + "/pistes-titre-js-test.py"], 60, True, "nuit"),   # v1.0.2 (02/01/2027) : la ligne et la feuille « Langue et sous-titres » (node, faux DOM, faux réseau)
     ("v102-page-invites", [PY, "-I", TESTS + "/v102-page-invites-test.py"], 300, True, "nuit"),   # v1.0.2 (02/01/2027) : un invité ne modifie rien (vrai do_POST, faux services)
     ("versions-lib-nan", [PY, "-I", TESTS + "/versions-lib-nan-test.py"], 60, True, "nuit"),   # v1.0.2 : mesure infinie ou illisible = non mesurée
     ("noms-dossiers", [PY, "-I", TESTS + "/noms-dossiers-test.py"], 60, True, "nuit"),   # v1.0.2 (02/01/2027) : aucun dossier de scripts/ au nom d'un module de la page
@@ -328,6 +336,8 @@ SERIES = [
     ("intelligence", [PY, "-I", TESTS + "/intelligence-test.py"], 120, True, "nuit"),   # intelligence-20261224 : superviseur, journal des décisions, anticipation, goûts et habitudes, recherche locale (fausse pile, sans réseau)
     ("fiches-completes", [PY, "-I", TESTS + "/fiches-completes-20261228-test.py"], 120, True, "nuit"),   # fiches-completes-20261228 : champs vides remplis par la station, repli anglais jamais gardé, mesure de complétude, titres d'épisode des .nfo (faux dossiers)
     ("fonctions", [PY, "-I", TESTS + "/fonctions-test.py"], 120, True, "nuit"),   # fonctions-20261225 : sagas, calendrier des sorties, reprises, ce soir, prêt, santé, fiches (fausse pile, sans réseau)
+    ("fel", [PY, "-I", TESTS + "/fel-20261230-test.py"], 60, True, "nuit"),   # moonlight-fel-univers-20261230 (lot E) : vrai FEL en information seulement (catalogue fabriqué, réseau interdit) : digest repris de Moonlight, une lecture par jour la nuit, ancienne liste gardée, fiche, calendrier, saga, alerte Parent seul sans version, rien pour Enfants
+    ("univers-paquets", [PY, "-I", TESTS + "/univers-paquets-20261230-test.py"], 60, True, "nuit"),   # moonlight-fel-univers-20261230 (lot F) : univers étendus films et séries (paquets fabriqués, réseau interdit) : slim repris de Moonlight, une lecture par semaine la nuit, 3 titres pour un univers nouveau, extension sans doublon des 9 univers et des sagas, saisons, deux ordres, Enfants, Collections
     ("donnees-claires", [PY, "-I", TESTS + "/donnees-claires-test.py"], 120, True, "nuit"),   # coherence-20261225 : titres, genres et sagas en français, année non collée, épisodes déjà là, trois parts de définition, marque « enfants » commune (fausse pile)
     ("notifications-claires", [PY, "-I", TESTS + "/notifications-claires-test.py"], 120, True, "nuit"),   # coherence-20261225 : alertes en phrases entières et mots simples, technique pour Parent, alerte close quand c'est rétabli (fausse base, aucun envoi)
     ("vus-unique", [PY, "-I", TESTS + "/vus-unique-test.py"], 120, True, "nuit"),   # coherence-20261225 : une seule fonction « vus » : union sans doublon, marquage de série, durée minimale, notes, séries sans TMDb (fausse pile)
@@ -366,6 +376,11 @@ SERIES = [
     ("trident-fusion-demandes", [PY, "-I", TESTS + "/trident-fusion-demandes-test.py"], 120, True, "nuit"),   # trident-fusion-demandes-20261229 : demandes « Fusionner » de la page exécutées une à une (faux dossier, faux trident-fusion : fait, refus, report 02:30-04:45, box en lecture, retour, mal formée, deux à la fois)
     ("maj-images", [PY, "-I", TESTS + "/maj-images-test.py"], 400, True, "nuit"),   # maj-images-20261229 : mises à jour des images Docker (faux docker, faux registre, fausses API, dépôt temporaire) : succès, retour, base migrée, coupures, reports, accords (≈ 45 s)
     ("debrid-ajout-manuel", [PY, "-I", TESTS + "/debrid-ajout-manuel-test.py"], 60, True, "nuit"),   # debrid-ajout-episodes-20270102 : fichier ajouté à la main sur AllDebrid rattaché au film ou à l'épisode en attente (faux Radarr / Sonarr)
+    ("debrid-ranger", [PY, "-I", TESTS + "/debrid-ranger-test.py"], 60, True, "nuit"),   # bouton-ranger-20270102 : « Ranger quand même », partie station (faux Radarr)
+    ("pwa-ranger-force", [PY, "-I", TESTS + "/pwa-ranger-force-tests.py"], 120, True, "nuit"),   # bouton-ranger-20270102 : « Ranger quand même », partie page (copie du serveur, réseau privé, faux Radarr)
+    ("debrid-ajout-complet", [PY, "-I", TESTS + "/debrid-ajout-complet-test.py"], 60, True, "nuit"),   # debrid-indexation-complete-20270102 : films et séries absents ajoutés sans recherche (faux Radarr / Sonarr)
+    ("debrid-choix-versions", [PY, "-I", TESTS + "/debrid-choix-versions-test.py"], 60, True, "nuit"),   # debrid-choix-versions-20270102 : meilleure version choisie (copie, 4:3, qualité, IMAX / longue, son, taille), choix de la page pris en compte (faux Radarr)
+    ("choix-alldebrid", [PY, "-I", TESTS + "/choix-alldebrid-test.py"], 60, True, "nuit"),   # debrid-choix-versions-20270102 : « Versions sur AllDebrid » : lecture, garde invité / enfant / CSRF / essai, choix écrit et relu par l'outil   # debrid-indexation-complete-20270102 : films et séries absents de Radarr / Sonarr ajoutés sans recherche (lookup sûr), relevé par élément, plafonds 5 / 10, fenêtre de nuit (faux Radarr / Sonarr)
     ("import-noms-debrid", [PY, "-I", TESTS + "/import-noms-debrid-test.py"], 60, True, "nuit"),   # trident-fusion-20261228 : imports bloqués par un nom illisible, fusion seulement PROPOSÉE pour le Trident (faux Radarr / Sonarr, fausse simulation)
     ("chaine-lib", [PY, "-I", TESTS + "/chaine-lib-test.py"], 60, True, "nuit"),   # contre-lecture-20261229 (I6, essai du 28/12 jamais inscrit) : chaine_lib.py, étapes de la file, raisons en français, client en lecture seule, pagination (faux Radarr / Sonarr en mémoire)
     ("delais-chaine", [PY, "-I", TESTS + "/delais-chaine-test.py"], 60, True, "nuit"),   # contre-lecture-20261229 (I6) : délais demande -> prise -> arrivée -> sous-titres -> box, historique Bazarr page par page (faux historiques, faux Bazarr, journal Kodi temporaire)
@@ -548,6 +563,22 @@ def lancer_serie(nom, cmd, delai, prive, env):
     if prive:
         cmd = ["/usr/bin/unshare", "--net", "--", "/bin/sh", "-c", '/usr/sbin/ip link set lo up && exec "$@"', "sh"] + cmd
     t0 = time.time()
+    nav = None
+    if utilise_navigateur(cmd) and not os.environ.get("TESTS_NAVIGATEUR_TENU"):   # verrou-deux-places-20270102 : jamais deux navigateurs
+        nav = prendre_navigateur()
+        if nav is None:
+            texte = "ÉCHEC verrou des navigateurs toujours pris après %d s : série non lancée\n" % NAV_ATTENTE
+            return {"nom": nom, "ok": False, "code": CODE_SAUTE, "depasse": False, "delai": delai, "duree": round(time.time() - t0, 1),
+                    "sortie": texte, "verifications": 1, "zero": False}
+        env = dict(env or os.environ, TESTS_NAVIGATEUR_TENU="1")
+    try:
+        return _lancer_serie_suite(nom, cmd, delai, env, travail, t0)
+    finally:
+        if nav is not None:
+            nav.close()
+
+
+def _lancer_serie_suite(nom, cmd, delai, env, travail, t0):
     sortie = tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace")
     p = subprocess.Popen(cmd, cwd="/", stdout=sortie, stderr=subprocess.STDOUT, env=env, start_new_session=True)
     depasse = False
@@ -648,6 +679,75 @@ SUITE_VERROU = os.environ.get("TESTS_SUITE_VERROU", "/var/lib/media-tests-nuit/.
 SUITE_ATTENTE = float(os.environ.get("TESTS_SUITE_ATTENTE", "1800"))
 SUITE_PAS = float(os.environ.get("TESTS_SUITE_PAS", "15"))
 CODE_SAUTE = 75   # passage sauté (une autre suite tient le verrou) : succès pour systemd, comme le code -E 75 de flock
+# verrou-deux-places-20270102 (demande du propriétaire, 02/01) : une suite et UN navigateur peuvent tourner ensemble, jamais deux navigateurs.
+# Le verrou des navigateurs (.navigateur, à côté de celui des suites) est pris par essai-lourd.sh et, ici, le temps de chaque série qui
+# lance Playwright ; une suite ne démarre à côté d'un essai lourd que sous la charge maximale (moyenne 1 min < SUITE_CHARGE_MAX).
+NAV_VERROU = os.environ.get("TESTS_NAVIGATEUR_VERROU", os.path.join(os.path.dirname(SUITE_VERROU), ".navigateur"))
+NAV_ATTENTE = float(os.environ.get("TESTS_NAVIGATEUR_ATTENTE", "1800"))
+SUITE_CHARGE_MAX = float(os.environ.get("SUITE_CHARGE_MAX", os.environ.get("ESSAI_CHARGE_MAX", "12")))
+_NAVIGATEUR = {}
+
+
+def utilise_navigateur(cmd):
+    """-> vrai si la série lance Playwright (son script .py le cite). Lu une fois par script."""
+    for c in cmd:
+        if c.endswith(".py") and os.path.isfile(c):
+            if c not in _NAVIGATEUR:
+                try:
+                    t = open(c, encoding="utf-8", errors="replace").read()
+                except OSError:
+                    t = ""
+                _NAVIGATEUR[c] = "playwright" in t
+            if _NAVIGATEUR[c]:
+                return True
+    return False
+
+
+def verrou_tenu(chemin):
+    """-> vrai si quelqu'un tient ce verrou flock (sans le prendre durablement)."""
+    try:
+        f = open(chemin, "a+")
+    except OSError:
+        return False
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(f, fcntl.LOCK_UN)
+        return False
+    except BlockingIOError:
+        return True
+    finally:
+        f.close()
+
+
+def charge():
+    try:
+        return float(open("/proc/loadavg").read().split()[0])
+    except (OSError, ValueError, IndexError):
+        return 0.0
+
+
+def prendre_navigateur(attente=None):
+    """-> fichier du verrou des navigateurs, tenu (à fermer après la série), ou None après l'attente bornée."""
+    attente = NAV_ATTENTE if attente is None else attente
+    os.makedirs(os.path.dirname(NAV_VERROU), mode=0o755, exist_ok=True)
+    f = open(NAV_VERROU, "a+")
+    fin = time.monotonic() + attente
+    while True:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            if time.monotonic() >= fin:
+                f.close()
+                return None
+            time.sleep(min(5.0, max(0.2, fin - time.monotonic())))
+    try:
+        with open(NAV_VERROU + ".qui.tmp", "w", encoding="utf-8") as q:
+            q.write("pid %d, série d'une suite (racine %s), depuis %s\n" % (os.getpid(), PILE, time.strftime("%H:%M")))
+        os.replace(NAV_VERROU + ".qui.tmp", NAV_VERROU + ".qui")
+    except OSError:
+        pass
+    return f
 
 
 def prendre_verrou_machine():
@@ -692,6 +792,15 @@ def prendre_verrou_machine():
         finally:
             signal.setitimer(signal.ITIMER_REAL, 0)
             signal.signal(signal.SIGALRM, ancien)
+    # deuxième place : un essai lourd (navigateur) tourne déjà -> on ne démarre que sous la charge maximale (attente bornée, 75 sinon)
+    fin = time.monotonic() + max(SUITE_ATTENTE, 0)
+    while verrou_tenu(NAV_VERROU) and charge() >= SUITE_CHARGE_MAX:
+        if time.monotonic() >= fin:
+            print("un essai lourd tourne et la charge reste à %.1f (seuil %g) : rien lancé" % (charge(), SUITE_CHARGE_MAX), file=sys.stderr)
+            f.close()
+            return None
+        print("un essai lourd tourne et la charge est à %.1f (seuil %g) : attente" % (charge(), SUITE_CHARGE_MAX), flush=True)
+        time.sleep(SUITE_PAS)
     try:
         with open(SUITE_VERROU + ".qui.tmp", "w", encoding="utf-8") as q:
             q.write("pid %d, racine %s, depuis %s\n" % (os.getpid(), PILE, time.strftime("%H:%M")))

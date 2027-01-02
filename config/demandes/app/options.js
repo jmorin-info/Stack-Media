@@ -180,11 +180,23 @@ function blocSerie(o,d){
 
 /* ---------- rendu du bloc dans la fiche ---------- */
 let seqO=0;   // pwa-bugs-20261222 : seule la dernière demande compte (saisons touchées vite, fiche changée pendant le chargement)
+/* 02/01/2027 (retour du propriétaire : options « parfois pas présentes » sur l'iPhone) : /w/options raté alors que la fiche n'a encore aucune option ->
+   quatre nouveaux essais espacés, puis arrêt. Avant, une seule lecture ratée privait la fiche de toutes ses options jusqu'à sa réouverture.
+   Options déjà affichées : rien à reprendre, elles restent. Fiche fermée, refaite ou redemandée autrement : la reprise est abandonnée. */
+const REPRISES_O=[2000,4000,8000,15000];
+let ratesO={fn:-1,n:0},repriseO=null;
+function reprendreOptions(o,saison,sansVerif,n,fn){
+  if(n!==seqO||fn!==window.ficheN||!$("#fiche").open||document.getElementById("f-options"))return;
+  if(ratesO.fn!==fn)ratesO={fn,n:0};
+  if(ratesO.n>=REPRISES_O.length)return;
+  clearTimeout(repriseO);
+  repriseO=setTimeout(()=>{if(n===seqO&&fn===window.ficheN&&$("#fiche").open)blocOptions(o,saison,sansVerif)},REPRISES_O[ratesO.n++]);
+}
 async function blocOptions(o,saison,sansVerif){   // sansVerif (26/12, progression.js) : remise à jour après une arrivée, sans nouvelle vérification de disponibilité
   const zone=document.querySelector("#f-corps .fiche-txt");if(!zone||!o.tmdb)return;
   const n=++seqO,fn=window.ficheN;
   let d;
-  try{d=await j(`/w/options?type=${o.type}&tmdb=${o.tmdb}&profil=${profil}${saison!=null?"&saison="+saison:""}${saison==null&&!sansVerif?"&verifier=1":""}`)}catch(e){if(n===seqO&&fn===window.ficheN&&window.ficheSansOptions)window.ficheSansOptions();return}   /* L1-fiche-film v3 : la place gardée du bouton principal ne reste pas vide */
+  try{d=await j(`/w/options?type=${o.type}&tmdb=${o.tmdb}&profil=${profil}${saison!=null?"&saison="+saison:""}${saison==null&&!sansVerif?"&verifier=1":""}`)}catch(e){if(n===seqO&&fn===window.ficheN&&window.ficheSansOptions)window.ficheSansOptions();reprendreOptions(o,saison,sansVerif,n,fn);return}   /* L1-fiche-film v3 : la place gardée du bouton principal ne reste pas vide */
   if(!$("#fiche").open||n!==seqO||fn!==window.ficheN||!zone.isConnected)return;
   OPT={o,d};
   let el=document.getElementById("f-options");
@@ -272,14 +284,15 @@ document.addEventListener("click",async ev=>{
 });
 
 /* ---------- fiche : le bloc d'options s'ajoute après le rendu de la fiche ---------- */
-window.apresFiche=o=>{OPT=null;clearTimeout(suivi);if($("#fiche").open&&document.getElementById("f-titre"))blocOptions(o,+o.ouvre_saison||undefined).then(()=>versSaison(o))};
+window.apresFiche=o=>{window.derniereFiche=o;   /* 02/01/2027 : lue par les scripts du second paquet, chargés après une fiche ouverte par lien direct ou notification */
+  OPT=null;clearTimeout(suivi);if($("#fiche").open&&document.getElementById("f-titre"))blocOptions(o,+o.ouvre_saison||undefined).then(()=>versSaison(o))};
 /* lot Recherche : « harry potter saison 1 » : la fiche s'ouvre sur la saison, à l'épisode demandé */
 function versSaison(o){if(!+o.ouvre_saison)return;setTimeout(()=>{if(!$("#fiche").open||!OPT||+OPT.o.tmdb!==+o.tmdb)return;const z=(+o.ouvre_episode&&document.querySelector(`#f-options .ep[data-ep="${+o.ouvre_episode}"]`))||document.querySelector("#f-options .saisons");
   if(z)z.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"})},700)}
-// fiche ouverte avant le chargement de ce script (lien profond #fiche/…) : rattrapage
-const rattrape=setInterval(()=>{const f=document.getElementById("f-titre");if(f&&$("#fiche").open&&!document.getElementById("f-options")){const k=[...CARTES.keys()].reverse().find(k=>k.endsWith("|fiche"));if(k){clearInterval(rattrape);blocOptions(CARTES.get(k))}}},800);
+// fiche ouverte avant le chargement de ce script (lien profond #fiche/…) : rattrapage ; 02/01/2027 : toute la suite (notes, vu, « Langue », « Signaler »), plus seulement les options
+const rattrape=setInterval(()=>{const f=document.getElementById("f-titre");if(f&&$("#fiche").open&&!document.getElementById("f-options")){const k=[...CARTES.keys()].reverse().find(k=>k.endsWith("|fiche"));if(k){clearInterval(rattrape);const o=CARTES.get(k);window.derniereFiche?blocOptions(o):window.apresFiche(o)}}},800);
 setTimeout(()=>clearInterval(rattrape),15000);
-$("#fiche").addEventListener("close",()=>{clearTimeout(suivi);OPT=null;seqO++});
+$("#fiche").addEventListener("close",()=>{clearTimeout(suivi);clearTimeout(repriseO);OPT=null;seqO++});
 
 /* ---------- tailles et provenance sur les tuiles (Arrivés, Reprendre, Ma liste, En cours, recherche) ---------- */
 let decoT=null;

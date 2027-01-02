@@ -5,7 +5,10 @@
    d'historique (#collections/<id>) : « retour » revient à la liste, au même endroit, puis à l'écran d'où l'on venait.
    Saga complète (26/12/2026, demande de jmorin) : une saga ouverte montre TOUS ses titres dans l'ordre (sortie, ou histoire quand la station la
    connaît), chez toi ou non, avec leur état en mots, « 3 sur 7 chez toi · 2 vus » et « Prochain à voir » (champ saga de /w/collection).
-   Un toucher ouvre la fiche du titre ; aucune action nouvelle ici. Le changement d'ordre se fait sur place, sans nouvelle lecture. */
+   Un toucher ouvre la fiche du titre ; aucune action nouvelle ici. Le changement d'ordre se fait sur place, sans nouvelle lecture.
+   Lot F (30/12/2026) : univers étendus, films et séries mêlés (« Série · Saisons 1 à 3 »), deux ordres (sortie, histoire) ; un toucher ouvre
+   la fiche du film ou de la série.
+   Lot E (30/12/2026) : « Vrai FEL : disque du … » sous l'état d'un film (champ fel de saga_etat, adultes seulement) : information, aucun lien. */
 "use strict";
 (function(){
   const css=`
@@ -23,6 +26,8 @@
   .coll-sg .tuile .vis{min-height:44px}
   .coll-sg .tuile[data-mot="absent"] .vis img,.coll-sg .tuile[data-mot="avenir"] .vis img{opacity:.55}
   .coll-sg .tuile .mot{font-size:14px;line-height:1.4;color:var(--t2)}
+  .coll-sg .tuile .coll-part{font-size:14px;line-height:1.35;color:var(--t2)}
+  .coll-sg .tuile .coll-fel{font-size:14px;line-height:1.35;color:var(--t2)}
   .coll-sg .tuile[data-mot="chez"] .mot,.coll-sg .tuile[data-mot="vu"] .mot,.coll-sg .tuile[data-mot="route"] .mot{color:var(--t1);font-weight:600}`;   /* lot 6 (22/12) : la réduction des libellés de la barre du bas (7 onglets) est retirée : 5 onglets sur téléphone */
   const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 
@@ -113,16 +118,18 @@
   /* saga complète : une tuile par titre (affiche, rang dans l'ordre affiché, titre, état en mots) ; écrite seulement si elle change */
   let SAGA=null;
   function tuileS(o,n){
-    const k=garder({type:"movie",tmdb:+o.tmdb,titre:o.titre,annee:o.annee,poster:o.poster,_m:"saga-complete"});
+    const ty=o.type==="tv"?"tv":"movie",k=garder({type:ty,tmdb:+o.tmdb,titre:o.titre,annee:o.annee,poster:o.poster,_m:"saga-complete"});
     const img=urlOk(o.poster)?`<img src="${esc(o.poster)}" alt="" loading="lazy">`:`<span class="sansimg">${esc(o.titre)}</span>`;
     return `<article class="tuile" data-mot="${esc(o.mot_cle)}" data-n="${esc(norm(o.titre))}"><button class="vis" data-a="fiche" data-k="${k}" aria-label="${esc(o.titre)}, ${esc(o.mot)} : détails">${img}<span class="coll-rang" aria-hidden="true">${n}</span></button>
-      <div class="txt"><h3 class="t">${esc(o.titre)}${o.annee?` <span class="m">(${+o.annee})</span>`:""}</h3><div class="mot">${esc(o.mot)}</div></div></article>`;
+      <div class="txt"><h3 class="t">${esc(o.titre)}${o.annee?` <span class="m">(${+o.annee})</span>`:""}</h3>${ty==="tv"?`<div class="coll-part">Série${o.partie?" · "+esc(o.partie):""}</div>`:""}<div class="mot">${esc(o.mot)}</div>${o.fel&&profil!=="enfants"?`<div class="coll-fel">${esc(o.fel)}</div>`:""}</div></article>`;
   }
   function rendreSaga(L,RET){
     const c=SAGA,s=c.saga,hist=ORDRE==="histoire"&&Array.isArray(s.histoire)&&s.histoire.length?s.histoire:null;
-    const F=new Map(s.films.map(o=>[+o.tmdb,o])),ordre=hist?hist.map(Number).filter(i=>F.has(i)).map(i=>F.get(i)):s.films;
+    /* lot F (30/12) : un univers étendu mêle films et séries ; ses titres ont une clé (« movie:N », « tv:N… »), l'ordre de l'histoire aussi */
+    const cle=o=>o.cle||("movie:"+(+o.tmdb)),ch=x=>typeof x==="number"||/^\d+$/.test(x)?"movie:"+(+x):String(x);
+    const F=new Map(s.films.map(o=>[cle(o),o])),ordre=hist?hist.map(ch).filter(i=>F.has(i)).map(i=>F.get(i)):s.films;
     const p=(s.prochain||{})[hist?"histoire":"sortie"];
-    const pk=p?garder({type:"movie",tmdb:+p.tmdb,titre:p.titre,_m:"saga-complete"}):"";
+    const pk=p?garder({type:p.type==="tv"?"tv":"movie",tmdb:+p.tmdb,titre:p.titre,_m:"saga-complete"}):"";
     const ordreBt=s.a_histoire?`<div class="coll-ordre" role="group" aria-label="Ordre"><button type="button" class="puce" data-cordre="sortie" aria-pressed="${!hist}">Ordre de sortie</button><button type="button" class="puce" data-cordre="histoire" aria-pressed="${!!hist}">Ordre de l'histoire</button></div>`:"";
     const h=`<section class="coll-sec coll-sg" data-saga="${esc(c.id)}">${RET}<h2>${esc(c.titre)}<span class="n">${s.films.length}</span></h2><p class="coll-saga-tete">${esc(s.resume)}</p>
       ${p?`<p class="coll-prochain">Prochain à voir :<button type="button" data-a="fiche" data-k="${pk}">${esc(p.titre)}</button></p>`:""}${ordreBt}

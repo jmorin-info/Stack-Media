@@ -6,6 +6,12 @@ OnFailure=media-notifier-echec@%n.service
 [Service]
 Type=oneshot
 # Le réseau ne sert que la nuit (00:00-07:00) : aux passages de 12:40, 17:25 et 21:40 de la minuterie, le script sort aussitôt.
+# lot E (30/12/2026) : catalogue public des disques Dolby Vision FEL, une lecture par jour, la nuit seulement (information, aucune version).
+# « - » et placée AVANT les épisodes : une panne de ce relevé n'empêche ni les épisodes ni le calcul. Retour : retirer cette ligne (fel.py --retour met le cache de côté).
+ExecStart=-/usr/bin/python3 -I /srv/media-stack/scripts/fonctions/fel.py --relever
+# lot F (30/12/2026) : ordres des univers étendus (paquets jellyfin-doomsday, GPL-3, cache hors git), une fois par semaine, la nuit seulement.
+# « - » et avant les épisodes, comme le FEL. Retour : retirer cette ligne, ou FONCTIONS_PAQUETS=0 (paquets.py --retour met le cache de côté).
+ExecStart=-/usr/bin/python3 -I /srv/media-stack/scripts/fonctions/paquets.py --relever
 ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/fonctions/episodes_fr.py --appliquer
 Nice=15
 IOSchedulingClass=idle

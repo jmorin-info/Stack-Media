@@ -12,7 +12,7 @@ Données : /data/profils/profils.json (liste des profils, archives) ; /data/prof
 /data/profils/tv-historique.jsonl (chaque changement, pour attribuer les séances de la TV) ; /data/profils/demandes-par.jsonl.
 « Parent » reprend toutes les données d'avant (elles étaient déjà rangées sous « parent ») : aucune donnée n'est déplacée ni réécrite.
 Aucune requête vers la box : le profil Kodi n'est jamais changé ici."""
-import json, os, re, threading, time, unicodedata
+import json, os, re, sys, threading, time, unicodedata
 
 import v102_invites      # v102-foyer : invités temporaires (copie de scripts/lot_foyer/invites.py)
 
@@ -629,7 +629,7 @@ def suivis(h, sem=None):
 def vue_publique():
     r = registre()
     return {"profils": [{"id": p["id"], "nom": p["nom"], "couleur": p.get("couleur", "ardoise"), "teinte": COULEURS.get(p.get("couleur"), COULEURS["ardoise"]),
-                         "enfant": enfant(p["id"]), "supprimable": p["id"] not in PROTEGES and not p.get("invite"),
+                         "photo": p.get("photo") or "", "enfant": enfant(p["id"]), "supprimable": p["id"] not in PROTEGES and not p.get("invite"),
                          "invite": bool(p.get("invite")), "fin": p.get("fin")} for p in liste()],
             "couleurs": COULEURS, "tv": tv_vue(), "archives": len(r.get("archives") or [])}
 
@@ -637,9 +637,12 @@ def vue_publique():
 # ---------------------------------------------------------------- routes
 def route(h, meth, chemin_):
     """/w/profils (GET, POST) ; /w/tv/profil et /api/tv/profil (GET, POST). -> True si traité."""
-    if chemin_ == "/w/profils":
+    if chemin_ in ("/w/profils", "/w/profils/photo"):
         if not h.exiger_web():
             return True
+        import photos_profil      # 02/01/2027 : photo de profil
+        if meth == "GET" and chemin_ == "/w/profils/photo":
+            return photos_profil.route(sys.modules[__name__], h, "GET")
         if meth == "GET":
             h.envoyer(200, vue_publique())
             return True
@@ -648,6 +651,8 @@ def route(h, meth, chemin_):
         if h.profil_impose() == "enfants" or enfant(qui() or "") or not _permis(h, "regler"):
             h.envoyer(403, {"ok": False, "message": "Les profils se gèrent depuis un profil adulte."})
             return True
+        if chemin_ == "/w/profils/photo":
+            return photos_profil.route(sys.modules[__name__], h, "POST")
         code, r = modifier(h.corps_json() or {})
         h.envoyer(code, r)
         return True
@@ -690,7 +695,7 @@ def route(h, meth, chemin_):
         if not h.exiger_web():      # même règle que la page : sans identifiant depuis le réseau de la maison (box comprise)
             return True
         if meth == "GET":
-            h.envoyer(200, dict(tv_vue(), ok=True, profils=[{"id": p["id"], "nom": p["nom"], "teinte": COULEURS.get(p.get("couleur"), "#4A5A6E"), "enfant": enfant(p["id"])} for p in liste()]))
+            h.envoyer(200, dict(tv_vue(), ok=True, profils=[{"id": p["id"], "nom": p["nom"], "teinte": COULEURS.get(p.get("couleur"), "#4A5A6E"), "enfant": enfant(p["id"]), "photo": p.get("photo") or ""} for p in liste()]))
             return True
         if not _post_ok(h, strict=chemin_ == "/w/tv/profil"):
             return True

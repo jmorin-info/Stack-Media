@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # python -I n'ajoute pas le dossier du script
 import trident   # trident-textes-20261229 : textes « arrivé, fusion possible avec ta copie du Trident » (propositions.json, lecture seule)
+import ranger_force   # bouton-ranger-20270102 : « Ranger quand même » : POST /w/ranger-force dépose une demande, la station range
 import trident_fusion   # trident-bouton-20261229 : bouton « Fusionner » : POST /w/trident/fusion dépose une demande, la station fusionne (rien n'est exécuté ici)
 import dispo   # disponibilité + suggestions (14/12/2026) : module voisin dispo.py
 import gouts   # moteur de goûts « Pour toi » (18/12/2026) : module voisin gouts.py (/api/pour-toi, /w/pour-toi, /a/pour-toi*)
@@ -77,6 +78,7 @@ import sorties_cal   # pwa-suite-20261224 (lot 2) : Sorties (/w/sorties, /w/sort
 import mediatheque   # pwa-suite-20261224 (lot 1) : vue « Médiathèque » (/w/mediatheque, lecture seule)
 import sante   # pwa-suite-20261224 (lot Épisode et santé) : « Santé de la médiathèque » (/w/sante, lecture seule)
 import v102_sante, v102_seance, v102_garder   # v102-sante-seance : note de santé, « Préparer la séance », « À garder ? »
+import pistes_titre   # v1.0.2 choix-par-titre : langue et sous-titres retenus par titre
 import chaine   # chaine-page-20261228 : « La chaîne, en ce moment » dans le Bilan (/w/chaine, lecture seule)
 import progression   # 26/12 (demande jmorin) : arrivée en cours sur la fiche, par film, saison et épisode (/w/progression, lecture seule de la file déjà gardée)
 import precedemment   # vague 4 (27/12) : « Précédemment dans… » sur la fiche d'une série en cours (/w/precedemment, lecture seule)
@@ -84,6 +86,7 @@ import serie   # pwa-suite-20261224 (lot A) : fiche d'une série, qualité par s
 import fiches_cache   # perf-chaine (28/12) : fiche d'un titre sans attendre TMDb (copie sur le disque, relue en arrière-plan)
 import series_tele   # lot Télé (26/12) : séries de la télé sans identifiant TMDb (fiche, relevé local)
 import versions_ici   # lot Versions (26/12) : choisir entre les fichiers déjà présents (/w/versions-ici)
+import choix_alldebrid   # debrid-choix-versions (02/01) : « Versions sur AllDebrid » (/w/choix-alldebrid)
 import mes_disques   # lot « Mes disques » (26/12) : copies de ses propres disques déposées sur la station (/w/mes-disques)
 import fiche_claire   # vague 4 (27/12) : « Ton fichier » sur la fiche d'un film ou d'un épisode présent (/w/fiche-claire, lecture seule)
 import regarder   # pwa-suite-20261224 : « Regarder » et « Versions et qualité » d'un film (/w/regarder/versions, lecture seule)
@@ -204,6 +207,7 @@ STATIQUES["/affiche.js"] = ("affiche.js", "text/javascript")
 STATIQUES["/regarder.js"] = ("regarder.js", "text/javascript")
 STATIQUES["/fiche_claire.js"] = ("fiche_claire.js", "text/javascript")   # vague 4 (27/12) : « Ton fichier »
 STATIQUES["/versions_ici.js"] = ("versions_ici.js", "text/javascript")   # lot Versions (26/12) : bloc « Tes versions »
+STATIQUES["/choix_alldebrid.js"] = ("choix_alldebrid.js", "text/javascript")   # debrid-choix-versions (02/01) : « Versions sur AllDebrid »
 STATIQUES["/qualite_page.js"] = ("qualite_page.js", "text/javascript")   # v102-qualite : « Conseillée », « Ce qui change », regroupement par édition (second paquet)
 STATIQUES["/mes_disques.js"] = ("mes_disques.js", "text/javascript")   # lot « Mes disques » (26/12)
 STATIQUES["/sorties.js"] = ("sorties.js", "text/javascript")   # pwa-suite-20261224 (lot 2) : Sorties, agenda et mois
@@ -232,6 +236,7 @@ STATIQUES["/sante_seance.js"] = ("sante_seance.js", "text/javascript")   # v102-
 STATIQUES["/chaine.js"] = ("chaine.js", "text/javascript")   # chaine-page-20261228 : « La chaîne, en ce moment » (chaine.py)
 STATIQUES["/precedemment.js"] = ("precedemment.js", "text/javascript")   # vague 4 (27/12) : « Précédemment dans… »
 STATIQUES["/serie.js"] = ("serie.js", "text/javascript")   # pwa-suite-20261224 (lot A) : fiche d'une série   # pwa-suite-20261224 : « Versions et qualité »
+STATIQUES["/ranger_force.js"] = ("ranger_force.js", "text/javascript")   # bouton-ranger-20270102 : « Ranger quand même » (second paquet)
 STATIQUES["/prochains.js"] = ("prochains.js", "text/javascript")   # vague 4 (27/12) : prochains épisodes sur la fiche d'une série (prochains.py)
 STATIQUES["/demandes.js"] = ("demandes.js", "text/javascript")   # pwa-suite-20261224 (lot Demandes) : groupes de la vue Demandes
 STATIQUES["/arte.js"] = ("arte.js", "text/javascript")   # pwa-suite-20261224 : « Documentaires ARTE »
@@ -241,6 +246,8 @@ STATIQUES["/facon.js"] = ("facon.js", "text/javascript")   # pwa-suite-20261224 
 STATIQUES["/voyage.js"] = ("voyage.js", "text/javascript")   # pwa-suite-20261224 (lot 5) : « Pour le voyage »
 STATIQUES["/lisible.js"] = ("lisible.js", "text/javascript")   # vague 3, lot 11 (26/12) : taille du texte 100 / 115 / 130 %
 STATIQUES["/signaler.js"] = ("signaler.js", "text/javascript")   # idees-vague2-a (26/12) : « Signaler un problème » depuis une fiche (retro.py)
+STATIQUES["/pistes_titre.js"] = ("pistes_titre.js", "text/javascript")   # v1.0.2 choix-par-titre
+STATIQUES["/avatars.js"] = ("avatars.js", "text/javascript")   # 02/01/2027 : photo de profil
 STATIQUES["/guide.js"] = ("guide.js", "text/javascript")   # pwa-suite-20261224 (lot 5) : « Ton guide », un par personne
 STATIQUES["/intel.js"] = ("intel.js", "text/javascript")   # pwa-suite-20261224 (lot 2) : intelligence de la station   # pwa-suite-20261224 : accueil vitrine
 for _n in ("minuteur.js", "bouchons.js", "suite_avant.js", "suite_apres.js"):   # vague 3, lot 8 (26/12) : poids à l'ouverture
@@ -1244,7 +1251,7 @@ def demandes():
             except ValueError:
                 ajoute = 0
             recent = maintenant - ajoute < RECENT_JOURS * 86400
-            if not (recent or t["id"] in ids_file or amel_res):
+            if not (recent or t["id"] in ids_file or amel_res or (genre == "movie" and t["id"] in ranger_force.films())):
                 continue
             if amel_res:
                 code, texte, p = amel_res
@@ -1275,6 +1282,8 @@ def demandes():
                            # design-20261222 : « À venir » (pas encore sorti en vidéo / au cinéma) distinct de « Pas encore trouvé » ;
                            # « Version de repli » : fichier pris par scripts/qualite/repli-demandes.py, une meilleure est recherchée
                            "a_venir": code in ("introuvable", "pause") and not amel_res and bool(pas_sorti_v106(genre, t)),
+                           # bouton-ranger-20270102 : fichier déjà sur AllDebrid, mis de côté (pas sorti, copie de salle) : le propriétaire décide
+                           "ranger_force": ranger_force.info(t["id"]) if genre == "movie" and code in ("introuvable", "pause", "recherche") else None,
                            "repli": genre == "movie" and t["id"] in repli_ids()})
     sortie.extend(simulation())
     sortie.sort(key=lambda x: -x["ajoute"])
@@ -2180,13 +2189,15 @@ class H(BaseHTTPRequestHandler):
                 return
             if precedemment.route(self, "GET", chemin):   # vague 4 (27/12) : « Précédemment dans… » (lecture seule)
                 return
+            if pistes_titre.route(self, "GET", chemin):   # v1.0.2 choix-par-titre : GET /w/pistes-titre
+                return
             if v102_sante.route(self, "GET", chemin) or v102_seance.route(self, "GET", chemin) or v102_garder.route(self, "GET", chemin):   # v102-sante-seance (avant seance.get, qui refuse /w/seance/*)
                 return
             if serie.route(self, "GET", chemin) or sante.route(self, "GET", chemin):   # pwa-suite-20261224 (lot A) : qualité par saison ; (lot Épisode et santé) : /w/sante
                 return
             if chaine.route(self, "GET", chemin):   # chaine-page-20261228 : /w/chaine
                 return
-            if mes_disques.route(self, "GET", chemin) or versions_ici.route(self, "GET", chemin):   # lot Versions (26/12)
+            if mes_disques.route(self, "GET", chemin) or versions_ici.route(self, "GET", chemin) or choix_alldebrid.route(self, "GET", chemin):   # lot Versions (26/12)
                 return
             if regarder.route(self, "GET", chemin):   # pwa-suite-20261224 : feuille « Versions et qualité »
                 return
@@ -2336,7 +2347,7 @@ class H(BaseHTTPRequestHandler):
                 return
             if retour.route(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224 : case « Vu » / « Pas bon »
                 return
-            if mes_disques.route(self, "POST", self.path.split("?")[0]) or versions_ici.route(self, "POST", self.path.split("?")[0]):   # lot Versions (26/12)
+            if mes_disques.route(self, "POST", self.path.split("?")[0]) or versions_ici.route(self, "POST", self.path.split("?")[0]) or choix_alldebrid.route(self, "POST", self.path.split("?")[0]):   # lot Versions (26/12)
                 return
             if regarder.route_choix(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224 : décision « À choisir »
                 return
@@ -2347,6 +2358,8 @@ class H(BaseHTTPRequestHandler):
             if retro and retro.route(self, "POST", self.path.split("?")[0]):   # sante-fichiers-20261226 (03) : POST /w/integrite/laisser
                 return
             oublier_titres()   # pwa-suite-20261224 : une action ou un webhook peut changer la liste « En cours »
+            if ranger_force.route(self, "POST", self.path.split("?")[0]):   # bouton-ranger-20270102 : POST /w/ranger-force (dépôt d'une demande)
+                return
             if trident_fusion.route(self, "POST", self.path.split("?")[0]):   # trident-bouton-20261229 : POST /w/trident/fusion (dépôt d'une demande)
                 return
             m = re.fullmatch(r"/a/(garder|supprimer)/([A-Za-z0-9_.\-]+)", self.path)
@@ -2367,6 +2380,8 @@ class H(BaseHTTPRequestHandler):
             if versions.route(self, "POST", self.path.split("?")[0]):   # pwa-versions-20261222
                 return
             if notes.route(self, "POST", self.path.split("?")[0]):   # notes-20261222 : /w/noter, /api/noter
+                return
+            if pistes_titre.route(self, "POST", self.path.split("?")[0]):   # v1.0.2 choix-par-titre : POST /w/pistes-titre(/appliquer)
                 return
             if v102_seance.route(self, "POST", self.path.split("?")[0]):   # v102-sante-seance : POST /w/seance/lancer
                 return
@@ -2588,6 +2603,7 @@ def main():
     options.init({"log": log, "arr": arr, "Erreur": Erreur, "dispo": dispo, "demandes": demandes, "profils": profils, "journaliser": journaliser,
                   "vider_cache": lambda: _CACHE.update(t=0)})
     garder_disque.init({"log": log, "dispo": dispo, "journaliser": journaliser})   # rapatriement-20261219
+    ranger_force.init({"log": log})   # bouton-ranger-20270102
     v102_seance.reprendre()   # v102-sante-seance : reprend l'attente « film atteint » si elle est encore dans sa fenêtre, sinon l'abandonne (dit)
     trident_fusion.init({"log": log})   # trident-bouton-20261229
     tv.init({"log": log, "journaliser": journaliser, "signer": signer, "public": PUBLIC, "consommer": consommer, "liberer": liberer})   # registre-20261219
@@ -2605,6 +2621,7 @@ def main():
     fiches_cache.init({"log": log, "dispo": dispo, "portail": portail})   # perf-chaine (28/12) : fiches gardées sur le disque, préparées en arrière-plan
     series_tele.init({"log": log, "dispo": dispo})   # lot Télé (26/12)
     versions_ici.init({"log": log, "dispo": dispo})   # lot Versions (26/12)
+    choix_alldebrid.init({"log": log})   # debrid-choix-versions (02/01)
     progression.init({"log": log, "dispo": dispo})   # 26/12 : arrivée en cours sur la fiche
     chaine.init({"demandes": demandes})   # chaine-page-20261228
     serie.init({"log": log, "dispo": dispo})   # pwa-suite-20261224 (lot A)   # reperes-20261219

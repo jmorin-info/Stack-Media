@@ -52,6 +52,7 @@ async function lireTV(o,s,e,b){
   msg(d.message||(d.ok?"Lancé sur la télé.":"Pas lancé."));
   if(b)b.disabled=false;
   if(d.ok){setTimeout(()=>{(window.ouvrirRC||ouvrirTV)()},1200)}
+  if(d.ok&&window.pistesTitreLance)window.pistesTitreLance(o);   /* v1.0.2 choix-par-titre : langue et sous-titres retenus pour ce titre (pistes_titre.js) */
 }
 window.lireTV=lireTV;
 

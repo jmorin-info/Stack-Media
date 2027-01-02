@@ -108,9 +108,11 @@ def episode(ev, t, auj):
     return {"s": s, "e": e, "fin": ev.get("type") == "fin_saison", "etat": dict(et, detail="")}
 
 
-def pour_profil(d, profil, enfant, auj=None):
+def pour_profil(d, profil, enfant, auj=None, fel=None):
     """[pure] calendrier complet -> ce que la page de ce profil reçoit. Lecture TOLÉRANTE (lot 2, 25/12) : un titre, un événement, une
-    section ou un jour d'un autre type est sauté ; un champ absent ou d'un autre type devient une valeur neutre ; jamais d'exception."""
+    section ou un jour d'un autre type est sauté ; un champ absent ou d'un autre type devient une valeur neutre ; jamais d'exception.
+    fel (lot E, 30/12) : {tmdb: date du disque|""} (sorties.fel_table) ; un film au catalogue reçoit « fel » (phrase) et, date connue, une
+    ligne « Vrai FEL (disque) » dans ses dates. Information seulement, aucune action ; jamais pour Enfants."""
     if not isinstance(d, dict) or not isinstance(d.get("titres"), dict) or not isinstance(d.get("vues"), dict):
         return {"ok": False, "message": "Calendrier pas encore prêt."}
     V = d["vues"]
@@ -140,6 +142,12 @@ def pour_profil(d, profil, enfant, auj=None):
                       "confiance": _t(v.get("confiance")), "phrase": _t(v.get("phrase")), "explication": _t(v.get("explication"))}
         x["repousse"] = ({"sens": "avance" if rp.get("sens") == "avance" else "repousse", "libelle": _t(rp.get("libelle")), "detail": _t(rp.get("detail"))}
                          if _t(rp.get("libelle")) else None)
+        fd = (fel or {}).get(str(x["tmdb"])) if x["genre"] == "movie" and x["tmdb"] and not enfant else None
+        if isinstance(fd, str):                  # lot E (30/12) : vrai FEL, information seulement
+            S_ = sys.modules.get("sorties")
+            x["fel"] = S_.fel_ligne(fd) if S_ else "Existe en vrai FEL"
+            if _date(fd):
+                x["dates"].append({"libelle": "Vrai FEL (disque)", "date": _date(fd), "sens": ""})
         pt = _d(t.get("pour_toi")).get(profil)   # « où ça en est pour toi » (phrase de la station, 25/12)
         if isinstance(pt, str) and pt:
             x["pour_toi"] = pt
@@ -244,7 +252,8 @@ def route(h, meth, chemin):
             h.envoyer(200, b, "text/calendar")   # le serveur ajoute « ; charset=utf-8 »
         return True
     try:
-        r = pour_profil(_lire("calendrier.json"), profil, enfant)
+        S_ = sys.modules.get("sorties")
+        r = pour_profil(_lire("calendrier.json"), profil, enfant, fel=S_.fel_table() if S_ and hasattr(S_, "fel_table") and not enfant else None)
         try:
             r["nouveau"] = nouveau(_lire("nouveau.json"), enfant)
         except Exception:

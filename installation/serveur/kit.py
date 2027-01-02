@@ -1363,6 +1363,9 @@ PROPRES_STATION = {
     "media-import-noms-debrid.timer": "signalement toutes les 30 min des imports bloqués par un nom de fichier illisible (chaine-import-20261228) : file et historique de Radarr / Sonarr de la station d'origine, noms rendus par son débrideur, règle « jamais le Trident » propre à ses disques ; aucun import fait par l'unité (mode --signaler), pas encore essayé ailleurs",
     # alldebrid-ajout-manuel-20270102 (02/01/2027) : fichier ajouté à la main sur AllDebrid (installée le 02/01 ; épisodes : debrid-ajout-episodes-20270102)
     "media-debrid-ajout-manuel.timer": "rattache au film ou à l'épisode en attente un fichier ajouté à la main sur AllDebrid (alldebrid-ajout-manuel-20270102) : Radarr et montage de la station d'origine, import manuel « auto » d'un seul fichier reconnu ; aucune recherche, pas encore essayé ailleurs",
+    # bouton-ranger-20270102 (02/01/2027) : bouton « Ranger quand même » (PAS ENCORE INSTALLÉE : debrid-ranger-installer.sh)
+    "media-debrid-ranger.path": "« Ranger quand même », demandes déposées par la page : posée par scripts/debrid-ranger-installer.sh --appliquer, sur accord, jamais par le kit (retour : --retour)",
+    "media-debrid-ranger.timer": "relevé toutes les 10 min des fichiers AllDebrid mis de côté (film pas sorti, copie de salle) pour le bouton « Ranger quand même » (bouton-ranger-20270102) : Radarr et montage de la station d'origine, pas encore essayé ailleurs",
     # durees-taches-20261228 (28/12/2026) : durées réelles des tâches media-* (installé le 28/12)
     "media-durees-taches.timer": "relevé des durées des tâches media-* toutes les 15 min (durees-taches-20261228) : systemctl show des unités de la station d'origine, tâches lourdes et horaires de nuit propres à cette station, pas encore essayé ailleurs",
     # chaine-nuit-perf-20261228 (28/12/2026) : ligne « Chaîne complète » du bilan du matin, boucles de redémarrage (PAS ENCORE installé le 28/12)
