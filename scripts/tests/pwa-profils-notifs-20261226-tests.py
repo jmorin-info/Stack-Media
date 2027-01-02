@@ -106,7 +106,10 @@ try:
              'body.pf-second #menu-plus :is([data-mv="sante"],[data-mv="nuit"],[data-mv="disques"]){display:none!important}' in pj)
     verifier("Gardés, Bilan, Demandes, Notifications, Tes goûts restent", not any('pf-second #menu-plus [data-mv="%s"]' % v in pj for v in ("gardes", "bilan", "demandes", "notifications", "gouts")))
     verifier("la recherche des fonctions garde ces entrées", "allerPlus(\"sante\")" in lire("design_suite.js") and "allerPlus(\"nuit\")" in lire("design_suite.js"))
-    verifier("pas de code ni de mot de passe ajouté", "password" not in pj.lower() and "code pin" not in pj.lower())
+    # code-profil-20270102 : code facultatif accepté par le propriétaire le 02/01/2027, à condition de rester désactivé par défaut et sans code pour Enfants
+    cp = lire("code_profil.py")
+    verifier("code de profil : désactivé par défaut, jamais pour Enfants",
+             'return foyer._lire(FICHIER, {})' in cp and 'return _etat().get("option") is True' in cp and "not foyer.enfant(pid)" in cp)
     verifier("rien ajouté au choix ni à la prise de versions", all("version" not in x.lower() for x in (pj.split("pf-second")[1][:400] if "pf-second" in pj else "",)))
 except Exception as e:      # version d'avant : modules sans ces fonctions
     verifier("essai déroulé jusqu'au bout", False, repr(e))

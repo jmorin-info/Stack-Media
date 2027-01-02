@@ -447,6 +447,8 @@ def compat_box(a):
         notes.append("H.264 10 bits : décodé sans aide matérielle, saccades possibles")
         niv = max(niv, 2)
     d = lo.get("debit")
+    if not _fini(d):
+        d = None        # NaN, infini, texte : non mesuré (un débit infini faisait planter le « %d »)
     if d and d >= SEUIL_DEBIT_ATTENTION:
         notes.append("Débit très élevé (%d Mb/s) : en streaming, démarrage lent et coupures possibles sur le Wi-Fi de la box" % d)
         niv = max(niv, 2)
@@ -479,8 +481,13 @@ def compat_box(a):
 
 
 # ---------------------------------------------------------------- classement, recommandation
+def _fini(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and x == x and x not in (float("inf"), float("-inf"))
+
+
 def cle_qualite(v):
-    return (v.get("tier") or 0, v.get("audio_rang") or 0, v.get("score") or 0, v.get("taille") or 0)
+    """(tier, rang son, score, taille) ; une valeur absente, NaN ou infinie compte 0 (non mesuré : un NaN rendait le choix dépendant de l'ordre)."""
+    return tuple(v.get(k) if _fini(v.get(k)) else 0 for k in ("tier", "audio_rang", "score", "taille"))
 
 
 def recommander(versions):

@@ -1,0 +1,53 @@
+# assistant-v102 (02/01/2027) : relevé EXPURGÉ pour l'assistant de la page (lot assistant). NON INSTALLÉE : à copier dans /etc/systemd/system/ par le propriétaire, avec
+# media-assistant-releve.timer, puis daemon-reload et « systemctl enable --now media-assistant-releve.timer ».
+# Ce que fait la tâche : LIT le bilan de santé, le journal des échecs, l'historique des états et les états des disques de la station ; écrit UN fichier,
+# config/demandes/data/assistant/releve.json (0644, atomique), que la page lit comme /data/assistant/releve.json (elle ne monte pas les dossiers de la station).
+# Rien n'est démarré, copié ni supprimé ; adresses, chemins, comptes, hôtes, liens, clés et noms du foyer y sont masqués. Noms en plus : assistant/noms.txt
+# (un par ligne, local à la station, hors dépôt) ou --noms.
+# Retour : systemctl disable --now media-assistant-releve.timer ; rm /etc/systemd/system/media-assistant-releve.{service,timer} ; systemctl daemon-reload
+# (le relevé déjà écrit peut rester ou être retiré avec releve-assistant.py --retour).
+[Unit]
+Description=Relevé expurgé pour l'assistant de la page : lecture des relevés de la station, écrit releve.json seul
+Documentation=file:///srv/media-stack/scripts/assistant_plus/BRANCHEMENT.md
+After=local-fs.target
+OnFailure=media-notifier-echec@%n.service
+ConditionPathExists=/srv/media-stack/scripts/assistant_plus/releve-assistant.py
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/assistant_plus/releve-assistant.py --appliquer
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=20
+MemoryHigh=256M
+MemoryMax=512M
+TimeoutStartSec=2min
+TimeoutStopSec=30
+KillMode=mixed
+# journal : erreurs seulement (le résumé est dans releve.json)
+StandardOutput=null
+StandardError=journal
+SyslogLevel=notice
+# bac à sable : écriture dans le seul dossier de données de la page ; aucun réseau
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/media-stack/config/demandes/data
+ProtectHome=yes
+# InaccessiblePaths= : dossiers propres à la station d'origine, retirés de la copie publique (à adapter chez soi si besoin)
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH

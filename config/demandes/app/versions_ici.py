@@ -344,7 +344,14 @@ def vue_film(tmdb, enfants=False):
                       tel={"type": "mv", "id": int(tmdb) * 100 + int(v["n"])}))
     for x in L:
         x["edition"] = x["edition"] or "Version cinéma"
-    return dict(base, present=True, versions=L, lue=id_, pourquoi=pq, profil=nom_profil(profil), annulable=annulable(profil, "movie", tmdb))
+    poss = None
+    if not (enfants or (mod("foyer") and mod("foyer").enfant(profil))):      # v102-qualite : comparaison, regroupement, « Conseillée » ; le choix manuel passe avant (profil Enfants : rien de technique)
+        try:
+            import v102_versions
+            poss = v102_versions.possedees(t, f, f.get("path"), "radarr", V, L, [x["id"] for x in g.pour(tmdb)], id_ if pq == "choix" else None)
+        except Exception as x:
+            CTX.get("log", print)("versions_ici : possedees %s" % type(x).__name__)
+    return dict(base, present=True, versions=L, lue=id_, pourquoi=pq, profil=nom_profil(profil), annulable=annulable(profil, "movie", tmdb), **({"possedees": poss} if poss else {}))
 
 
 def nom_profil(pid):

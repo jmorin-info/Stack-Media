@@ -28,11 +28,11 @@
       <regexp>[-\._ /\\](extras?|featurettes?|bonus|behind.the.scenes|deleted.scenes|samples?)[/\\]</regexp>
     </excludefromscan>
     <excludetvshowsfromscan action="append">
-      <regexp>/var/media/Nouveau nom/The Institute \(2025\)/</regexp>
+      <regexp>/var/media/(?:Nouveau nom|BOX-01)/The Institute \(2025\)/</regexp>
       <!-- 28/12/2026 : saison 23, épisodes 1 à 6 déjà sur la station (accord de jmorin) -->
-      <regexp>/var/media/Nouveau nom/Grey's Anatomy \(2005\)/Season 23/Grey's Anatomy S23E0[1-6]\.</regexp>
+      <regexp>/var/media/(?:Nouveau nom|BOX-01)/Grey's Anatomy \(2005\)/Season 23/Grey's Anatomy S23E0[1-6]\.</regexp>
       <!-- 28/12/2026 : deux copies restées à la racine du disque USB (accord de jmorin) ; chaque analyse leur créait des fiches sans série -->
-      <regexp>/var/media/Nouveau nom/(Dark\.Matter\.2024\.S02E07|the\.institute\.2025\.s02e05)\.[^/]*$</regexp>
+      <regexp>/var/media/(?:Nouveau nom|BOX-01)/(Dark\.Matter\.2024\.S02E07|the\.institute\.2025\.s02e05)\.[^/]*$</regexp>
       <regexp>[-\._ /\\](extras?|featurettes?|bonus|behind.the.scenes|deleted.scenes|samples?)[/\\]</regexp>
     </excludetvshowsfromscan>
   </video>

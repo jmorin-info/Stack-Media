@@ -116,7 +116,7 @@ document.addEventListener("click",ev=>{
 
 /* ---------------------------------------------------------------- vue « Choisir la version » */
 const TRIS=[["recommandee","Recommandée"],["taille","Plus grosse"],["qualite","Meilleure qualité"]];
-const FILTRES=[["k4","4K"],["dv","Dolby Vision"],["vf","Avec VF"]];
+const FILTRES=[["k4","4K"],["hd","1080p"],["dv","Dolby Vision"],["vf","Avec VF"],["pret","Prête"]];   /* versions-choix-complet-20270102 : 1080p et Prête (tout de suite) ajoutés ; la version actuelle reste toujours visible */
 function ouvrir(c){
   if(enfants()){say("Réservé aux profils adultes.","err");return}
   VU={...c,tri:"recommandee",filtres:lireAdresse(),donnees:null,n:0};
@@ -139,10 +139,10 @@ function lireAdresse(){const f={};try{const q=new URLSearchParams(location.searc
 function ecrireAdresse(){try{const q=new URLSearchParams(location.search),k=VU?Object.keys(VU.filtres).filter(x=>VU.filtres[x]):[];
   if(k.length)q.set("vx",k.join("."));else q.delete("vx");if(VU&&VU.tri!=="recommandee")q.set("vxt",VU.tri);else q.delete("vxt");
   const s=q.toString();history.replaceState(history.state,"",location.pathname+(s?"?"+s:"")+location.hash)}catch(e){}}
-const AF={k4:v=>v.res>=2160,dv:v=>!!v.dv,vf:v=>!!v.vf};
+const AF={k4:v=>v.res>=2160,hd:v=>v.res>=1080&&v.res<2160,dv:v=>!!v.dv,vf:v=>!!v.vf,pret:v=>v.cache==="oui"||v.cache==="local"};
 function filtrees(){
   const L=(VU.donnees.versions||[]).slice(),f=VU.filtres;
-  let x=L.filter(v=>v.actuelle||((!f.k4||v.res>=2160)&&(!f.dv||v.dv)&&(!f.vf||v.vf)));   /* lot II (C2) : ta version reste toujours visible */
+  let x=L.filter(v=>v.actuelle||Object.keys(AF).every(k=>!f[k]||AF[k](v)));   /* lot II (C2) : ta version reste toujours visible */
   const cq=v=>[v.tier||0,v.audio_rang||0,v.score||0,v.taille||0];
   if(VU.tri==="taille")x.sort((a,b)=>(b.taille||0)-(a.taille||0));
   else if(VU.tri==="qualite")x.sort((a,b)=>{const A=cq(a),B=cq(b);for(let i=0;i<4;i++)if(A[i]!==B[i])return B[i]-A[i];return 0});
@@ -159,7 +159,15 @@ function dbl(v){const D=window.DOUBLAGE||{},F=window.FIABILITE||{};if(v.vostfr&&
 function fiab(v){const F=window.FIABILITE||{};return (v.fiab||[]).slice(0,3).map(f=>{const t=String(F[f.k]||"").replace("{age}",f.age||"").replace("{date}",f.date||"");return t?`<span class="vx-fb">${E(t)}</span>`:""}).join("")}
 /* lot II (n° 10) : « Pourquoi pas celle-ci », une phrase, pour une version ni actuelle ni recommandée ; « Non retenue » par défaut */
 /* lot II (maquette, choix 4) : version écartée = pas d'action, la raison et la fiche seulement */
-function ecartee(v){return !v.actuelle&&(v.source==="light"||v.langue_niveau==="hors"||(v.compat&&v.compat.niveau==="non")||(v.rejets||[]).length>0)}
+/* correctif/meilleure-version-visible-20261230 (signalement jmorin du 30/12 : « pour certains titres je ne peux plus choisir une meilleure version ») :
+   les rejets qui ne sont que le VERDICT DU PROFIL Radarr/Sonarr (profil « Local (sans mise à niveau) » du Trident, palier atteint, qualité hors
+   profil ; textes de versions_lib.REJETS_FR) n'écartent plus la version : versions-prendre.py importe à la main ce que le profil refuse (« le choix
+   de jmorin prime sur le profil »). Depuis le lot II (25/12), ils rendaient « Écartée », sans action, toute version de ces titres.
+   Les autres rejets (déjà essayée, trop grosse, titre mal reconnu, déjà en route…) écartent toujours. Retour : ecartee() de 25df112. */
+const REJ_PROFIL=new Set(["Pas meilleure que la tienne.","Pas dans la qualité voulue."]);
+const rejetsBloquants=v=>(v.rejets||[]).filter(r=>!REJ_PROFIL.has(r));
+const rejetProfil=v=>(v.rejets||[]).some(r=>REJ_PROFIL.has(r));
+function ecartee(v){return !v.actuelle&&(v.source==="light"||v.langue_niveau==="hors"||(v.compat&&v.compat.niveau==="non")||rejetsBloquants(v).length>0)}
 function pq(v){
   if(v.actuelle||v.recommandee)return "";
   const A=(VU&&VU.donnees&&VU.donnees.versions||[]).find(x=>x.actuelle);
@@ -168,7 +176,7 @@ function pq(v){
   else if(v.compat&&v.compat.niveau==="non")t="Pas lisible par la box.";
   else if(v.langue_niveau==="hors")t="Hors de tes règles de langue"+(v.vostfr&&!v.vf?" : pas de piste française.":".");
   else if(v.cache==="non")t="Pas prête tout de suite : la maison ne peut pas la prendre maintenant.";
-  else if((v.rejets||[]).length)t=String(v.rejets[0]).replace(/\.?$/,".");
+  else if(rejetsBloquants(v).length)t=String(rejetsBloquants(v)[0]).replace(/\.?$/,".");
   else if(A&&(v.tier||0)<(A.tier||0))t="Moins bonne que ta version.";
   else if(A&&(v.tier||0)===(A.tier||0))t="Au même niveau que ta version.";
   else t="Non retenue.";
@@ -237,7 +245,7 @@ function detail(v){
   }else if(v.cache==="oui"){
     act=`<div class="vx-act">${pack?"":`<button type="button" class="vx-prim" data-vx-a="tv">${I("tv")} Regarder maintenant sur la TV</button><button type="button" class="vx-sec" data-vx-a="tel">${I("smartphone")} Regarder sur ce téléphone</button>`}
       ${d.dans_mediatheque?`<button type="button" class="vx-sec" data-vx-a="prendre">${I("download")} Prendre pour ma médiathèque</button><label class="vx-coche"><input type="checkbox" data-vx-g checked> Garder mon choix ensuite</label>`:`<p class="vx-expl">Ce titre n'est pas encore dans ta médiathèque : demande-le d'abord pour pouvoir y garder une version.</p>`}</div>
-      ${pack?`<p class="vx-expl">Une version de saison ne se regarde pas d'un bloc : ouvre l'épisode voulu.</p>`:""}<div class="vx-lien"></div>`;
+      ${rejetProfil(v)&&d.dans_mediatheque?`<p class="vx-expl">La recherche automatique ne la prend pas d'elle-même (le réglage de ce titre ne cherche pas de mise à niveau) ; tu peux la prendre quand même : ton choix prime.</p>`:""}${pack?`<p class="vx-expl">Une version de saison ne se regarde pas d'un bloc : ouvre l'épisode voulu.</p>`:""}<div class="vx-lien"></div>`;
   }else if(v.cache==="non"){
     act=`<div class="vx-act"><button type="button" class="vx-sec" disabled>${I("play")} Regarder maintenant</button>${d.dans_mediatheque?`<button type="button" class="vx-sec" disabled>${I("download")} Prendre pour ma médiathèque</button>`:""}
       <button type="button" class="vx-sec" data-vx-a="prevenir">${I("bell")} Me prévenir si elle devient prête</button></div>

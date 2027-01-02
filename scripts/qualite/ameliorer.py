@@ -185,17 +185,45 @@ def lib_q(qnom, res, dv='aucun', hdr='SDR'):
 def lib_film(e):
     return lib_q(e['qualite'], e['res'], e['dv'], e['hdr'])
 
+# ----------------------------------------------------------------------------- choix de format (page « Mes demandes », ticket « format »)
+# Absent ou « original » = comportement d'origine (meilleure version, strictement meilleure). « 2160p » / « 1080p » restreint la recherche
+# et la sélection à cette résolution ; les autres règles (langues, jamais allégée ni réencodage, budget, plafond) restent.
+FORMATS = {'2160p': 2160, '1080p': 1080}
+
+def format_demande(t):
+    """-> (hauteur ou None pour « original », erreur ou None)."""
+    f = t.get('format') or 'original'
+    if f == 'original': return None, None
+    if f in FORMATS: return FORMATS[f], None
+    return None, f'format demandé inconnu ({f})'
+
+def hauteur_release(c):
+    return int((c['rel'].get('quality') or {}).get('quality', {}).get('resolution') or 0)
+
+def accepte_format(c, etat, hauteur):
+    """Sans format (None) : strictement meilleur, comme avant. Avec un format : même résolution que demandée ; une résolution plus basse
+    n'est prise QUE si le choix la demande explicitement, et jamais au prix du son servi (même garde que verdict_remplacement)."""
+    if hauteur is None or hauteur >= int(etat.get('res') or 0):
+        return Q.meilleur_que(c, etat)
+    p = Q.perte_son(etat.get('audio'), c.get('audio'))
+    return not (p and not Q.exception_son(c, etat))
+
 # ----------------------------------------------------------------------------- FILMS (Radarr)
 def traiter_film(radarr, sonarr, db, t, simuler):
     """-> (etat_ticket, message). Modifie t (avant, ancien_fichier_id, remplacement...)."""
     film = radarr('GET', f"/movie/{t['id']}")
     t['titre'] = film['title']
+    hauteur, err_format = format_demande(t)
+    if err_format:
+        return 'refuse', f"« {film['title']} » : {err_format} : rien à faire."
     if CM.film_protege(film['id']):   # pwa-versions-20261222 : version choisie à la main (« garder mon choix ») : jamais remplacée ici
         return 'refuse', f"« {film['title']} » : tu as choisi cette version et demandé de la garder (« Choisir la version ») : rien n'est remplacé."
     if not re.match(r'^/data/(trident/films|library/movies)/', film.get('path', '')):
         return 'refuse', f"« {film['title']} » est hors de la bibliothèque (disque USB de la box ?) : rien à faire."
     etat = Q.etat_film(db, film)
     if etat is None:                       # pas de fichier : simple recherche sous le bon profil
+        if hauteur:                        # choix de format : la recherche normale de Radarr ne le respecte pas ; rien n'est lancé
+            return 'aucune', f"Pas de fichier pour l'instant : la recherche en {hauteur}p n'est pas lancée ici (rien n'a été envoyé)."
         if not simuler:
             prof = Q.profil_cible(film, {'quality': {'quality': {'name': 'Remux-2160p'}}})
             if est_anime_ja(film): prof = profils(radarr).get('Anime VO', prof)
@@ -216,10 +244,13 @@ def traiter_film(radarr, sonarr, db, t, simuler):
     cands = Q.candidats(film, etat, rel)
     orig = Q.code_langue((film.get('originalLanguage') or {}).get('name'))
     sans_langue = Q.candidats(film, dict(etat, langues={orig}), rel)
+    if hauteur:
+        cands = [c for c in cands if hauteur_release(c) == hauteur]
+        sans_langue = [c for c in sans_langue if hauteur_release(c) == hauteur]
     meilleur, essais, indet = None, 0, False
     pas_prets, mesure_ratee = 0, ''          # vague1-20261226 : version meilleure vue mais pas en cache, ou mesure impossible : jamais « déjà la meilleure »
     for c in cands:
-        if not Q.meilleur_que(c, etat): continue     # audit-expert-integration-20261224 : un « à choisir » (son perdu...) n'arrête plus l'examen
+        if not accepte_format(c, etat, hauteur): continue     # audit-expert-integration-20261224 : un « à choisir » (son perdu...) n'arrête plus l'examen
         h = c['rel']['infoHash']
         if db.execute('SELECT 1 FROM tentatives WHERE film_id=? AND release=?', (film['id'], h)).fetchone(): continue
         essais += 1
@@ -244,7 +275,7 @@ def traiter_film(radarr, sonarr, db, t, simuler):
         susp = indexeurs_indisponibles(radarr)
         if susp or indet:
             return 'quota', ("Indexeur suspendu (" + ', '.join(sorted(susp)) + ") : nouvel essai automatique." if susp else "Cache AllDebrid indéterminé : nouvel essai automatique.")
-        if sans_langue and Q.meilleur_que(sans_langue[0], etat) and not (cands and Q.meilleur_que(cands[0], etat)):
+        if sans_langue and accepte_format(sans_langue[0], etat, hauteur) and not (cands and accepte_format(cands[0], etat, hauteur)):
             c = sans_langue[0]; qq = c['rel']['quality']['quality']
             return 'aucune', f"Une version meilleure existe ({lib_q(qq['name'], qq.get('resolution'), c['dv'])}) mais elle n'a pas toutes les pistes de langue actuelles : fichier conservé."
         ach = [(c, v[1]) for c in cands for v in [Q.verdict_remplacement(c, etat)] if v[0] == 'a-choisir']   # audit-expert-integration-20261224
@@ -261,6 +292,8 @@ def traiter_film(radarr, sonarr, db, t, simuler):
             raison = (f"{pas_prets} version(s) meilleure(s) vue(s), pas prête(s)" if pas_prets else '') + \
                      (' ; ' if pas_prets and mesure_ratee else '') + (f"version meilleure non mesurée : {mesure_ratee[:90]}" if mesure_ratee else '')
             return 'aucune', f"{RIEN_DE_PRET % date_reessai()} ({t['avant']} ; {raison})"
+        if hauteur:
+            return 'aucune', f"Aucune version en {hauteur}p à prendre pour remplacer « {t['avant']} » : rien ne change."
         return 'aucune', f"Déjà la meilleure version disponible ({t['avant']}) : rien ne change."
     c = meilleur; r = c['rel']; qq = r['quality']['quality']
     t['apres_attendu'] = lib_q(qq['name'], qq.get('resolution'), c['dv'])
@@ -324,6 +357,7 @@ def etat_saison(sonarr, s, num, eps=None, fichiers=None):
     aujourd = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
     tiers, locales, ids, manquants, labels, sans_st_fr = [], set(), set(), 0, [], 0
     inconnus, tiers_eps, a_venir = 0, [], 0
+    hauteurs, audios = [], []            # descente de format (02/01) : résolution et son servi des fichiers de la saison
     for e in eps:
         if e['seasonNumber'] != num: continue
         if (e.get('airDateUtc') or '9')[:10] >= aujourd: a_venir += 1
@@ -331,6 +365,10 @@ def etat_saison(sonarr, s, num, eps=None, fichiers=None):
             f = fichiers[e['episodeFileId']]; q = f['quality']['quality']
             tiers.append(tier_ep(q['name'], q.get('resolution'), f.get('mediaInfo')))
             tiers_eps.append(tiers[-1])
+            mi_f = f.get('mediaInfo') or {}
+            hauteurs.append(Q.classe_resolution(mi_f.get('resolution'), q['name']))
+            flux_f = mi_f.get('audioStreams') or []
+            audios.append(Q.rang_audio([a.get('codec', '') for a in flux_f if 'comment' not in (a.get('title', '') or '').lower()]) if flux_f else Q.rang_audio([mi_f.get('audioCodec', '')]))
             locales |= Q.codes_fichier((f.get('mediaInfo') or {}).get('audioLanguages')); ids.add(f['id'])
             hmi = str((f.get('mediaInfo') or {}).get('resolution') or '')
             labels.append((tiers[-1], ('SD %sp (mesuré)' % hmi.split('x')[-1]) if q['name'] == 'Unknown' and 'x' in hmi else lib_q(q['name'], q.get('resolution'))))
@@ -341,7 +379,8 @@ def etat_saison(sonarr, s, num, eps=None, fichiers=None):
     return {'min': min(tiers) if tiers else -1.0, 'max': max(tiers) if tiers else -1.0, 'n': len(tiers), 'manquants': manquants, 'locales': locales, 'ids': ids,
             'libelle': min(labels)[1] if labels else 'aucun fichier', 'sans_st_fr': sans_st_fr, 'inconnus': inconnus,
             'tiers': tiers_eps, 'finie': a_venir == 0,
-            'nb_eps': sum(1 for e in eps if e['seasonNumber'] == num)}
+            'nb_eps': sum(1 for e in eps if e['seasonNumber'] == num),
+            'res_max': max(hauteurs) if hauteurs else 0, 'audio_max': max(audios) if audios else 0}
 
 def langue_ok_serie(s, locales, r):
     orig = Q.code_langue((s.get('originalLanguage') or {}).get('name'))
@@ -610,6 +649,9 @@ def traiter_serie(radarr, sonarr, prowlarr, db, t, simuler, complement=False, fo
     t['titre'] = s['title']
     if not re.match(r'^/data/(trident/series|library/tv)/', s.get('path', '')):
         return 'refuse', f"« {s['title']} » est hors de la bibliothèque (disque USB de la box ?) : rien à faire."
+    hauteur_s, err_format = format_demande(t)
+    if err_format:
+        return 'refuse', f"« {s['title']} » : {err_format} : rien à faire."
     eps = sonarr('GET', f"/episode?seriesId={s['id']}"); fichiers = {f['id']: f for f in sonarr('GET', f"/episodefile?seriesId={s['id']}")}
     saisons = sorted({e['seasonNumber'] for e in eps if e['seasonNumber'] > 0})
     if t.get('saison'): saisons = [t['saison']]
@@ -675,11 +717,21 @@ def traiter_serie(radarr, sonarr, prowlarr, db, t, simuler, complement=False, fo
             t['faits_detail'] = pris
             return 'quota', "Indexeurs indisponibles pour l'instant (limite de grabs atteinte ?) : nouvel essai automatique."
         cands = candidats_serie(s, n, rel, e) + prow.get(n, [])
+        # choix de format (ticket « format ») : même résolution seulement ; une résolution plus basse que celle de la saison (descente)
+        # n'est prise que par une SAISON COMPLÈTE (pack), sans perte du son servi, et la saison entière change ou rien ne change
+        descente = bool(hauteur_s) and e['n'] > 0 and hauteur_s < e['res_max']
+        if hauteur_s: cands = [c for c in cands if hauteur_release(c) == hauteur_s]
         for c in cands: c.setdefault('st_fr', st_fr_release(c['rel']['title']))
         if anime and e['sans_st_fr'] < e['n']: cands = [c for c in cands if c['st_fr']]      # ne jamais perdre les ST francais deja presents
         o43 = IO.origine(s.get('id')).get('format') == '4:3'      # image-origine-20261225 : format d'origine avant la résolution
         cands.sort(key=lambda c: ((c['st_fr'] if veut_st_fr else 0), (IO.rang_source(c['rel']['title']) if o43 else 0), c['tier'], c['score'], c['rel'].get('seeders', 0)), reverse=True)
+        son_refus = []
         def admissible(c):
+            if descente:   # descente explicitement demandée : pack complet à la résolution demandée, son servi gardé (saison par saison)
+                p_ = Q.perte_son(e['audio_max'], Q.rang_audio_release(c["rel"]["title"]))
+                if p_ and not Q.exception_son(dict(c, audio=Q.rang_audio_release(c['rel']['title'])), {'audio': e['audio_max'], 'dv': 'aucun', 'qualite': ''}):
+                    son_refus.append(c['rel']['title'][:70]); return False
+                return True
             if anime:      # jamais en dessous du meilleur episode actuel ; gain de qualite OU apport des ST francais
                 return c['tier'] >= e['max'] and (c['tier'] > e['min'] or (veut_st_fr and c['st_fr']) or e['manquants'] > 0)
             ok_, raison_ = regle_pack(e, c['tier'], apporte_vf(c, e))     # series-nouveautes-20261225 (A4, A7) : règle écrite pack ou épisodes
@@ -748,6 +800,12 @@ def traiter_serie(radarr, sonarr, prowlarr, db, t, simuler, complement=False, fo
         if not choisi:
             if refus:
                 notes.append(f"S{n:02d} : refusée par Sonarr ({refus[0]})"); continue
+            if descente:   # la saison ne change pas, et c'est dit : jamais une saison à moitié dans deux résolutions
+                if son_refus:
+                    notes.append(f"S{n:02d} : saison inchangée : la version en {hauteur_s}p perdrait le son servi ({son_refus[0]})")
+                else:
+                    notes.append(f"S{n:02d} : saison inchangée : aucune saison complète en {hauteur_s}p prête ({e['nb_eps']} épisode(s) sans version {hauteur_s}p)")
+                continue
             if refus_regle and any(r_.startswith('épisode par épisode') for r_ in refus_regle) and not anime:
                 notes.append(f"S{n:02d} : pas de pack : {next(r_ for r_ in refus_regle if r_.startswith('épisode par épisode'))}"); continue
             susp = indexeurs_indisponibles(sonarr)

@@ -65,6 +65,25 @@ trap 'printf "\n   ÉCHEC   erreur inattendue (code %s) ligne %s : %s\n   Journa
 set -E
 dc() { (cd "$PILE" && docker compose -p media -f "$PILE/compose.yaml" "$@"); }
 lent() { ionice -c3 nice -n 10 "$@"; }
+# >>> nuc-v102-fonctions (essayées hors de ce script : tests/test-nuc-pret.py extrait cette région avec de fausses commandes)
+ufw_retirer() {   # $1 = fichier de traces « IP PASSERELLE port N », une règle par ligne ; une trace n'est effacée que si ufw a réussi
+  local f=$1 ip gw port; [[ -s $f ]] || return 0
+  : > "$f.reste"
+  while read -r ip gw _ port; do
+    [[ -n $ip ]] || continue
+    if ufw --force delete allow in on br-media proto tcp from "$ip" to "$gw" port "$port" >/dev/null 2>&1; then ok "règle ufw retirée : $ip -> $gw:$port"
+    else afaire "règle ufw NON retirée : sudo ufw delete allow in on br-media proto tcp from $ip to $gw port $port"; echo "$ip $gw port $port" >> "$f.reste"; fi
+  done < "$f"
+  if [[ -s $f.reste ]]; then mv "$f.reste" "$f"; else rm -f "$f" "$f.reste"; fi
+  return 0
+}
+rappel_tailscale() {   # $1 = MANIFESTE.txt : commandes « tailscale serve » d'après la section « redirections Tailscale » ; ne fait jamais échouer le script
+  [[ -r $1 ]] || { afaire "MANIFESTE.txt illisible ($1) : redirections Tailscale à retrouver sur l'ancienne machine (tailscale serve status)"; return 0; }
+  local l; l=$(awk '/^== redirections Tailscale/{e=1;next} /^==/{e=0} e && /https:\/\//{n=split($1,a,":"); p=(n>=3 ? a[n] : "443")} e && /proxy/{print "   tailscale serve --bg --https=" p " " $NF}' "$1" | sort -u) || l=""
+  [[ -z $l ]] || printf '   HTTPS du tailnet (à taper ; jamais essayé sur une autre machine) :\n%s\n' "$l"
+  return 0
+}
+# <<< nuc-v102-fonctions
 SIM=0; [[ $MODE == --simuler ]] && SIM=1
 BLANC=0; [[ $MODE == --a-blanc ]] && BLANC=1
 DESACTIVEES=$(python3 -I "$AIDE" desactivees-expres)
@@ -190,6 +209,11 @@ if [[ $MODE == --retour ]]; then
   nft delete table inet media_migration_a_blanc 2>/dev/null || true
   findmnt -n /srv/media/debrid/alldebrid >/dev/null 2>&1 && { fusermount3 -uz /srv/media/debrid/alldebrid 2>/dev/null || umount -l /srv/media/debrid/alldebrid || true; }
   while read -r u; do [[ $u == /etc/systemd/system/* && -e $u ]] && { systemctl disable "$(basename "$u")" >/dev/null 2>&1 || true; mkdir -p "$R/unites"; mv "$u" "$R/unites/"; }; done < <(sort -u "$M/unites-posees.txt" 2>/dev/null)
+  # nuc-v102 : règle udev des disques, relais Lingarr installé et règle ufw posés par --appliquer (avant : restés en place après --retour)
+  while read -r u; do [[ $u == /etc/udev/rules.d/99-media-*.rules && -e $u ]] && { mkdir -p "$R/udev"; mv "$u" "$R/udev/"; udevadm control --reload 2>/dev/null || true; }; done < <(sort -u "$M/unites-posees.txt" 2>/dev/null)
+  [[ -d /usr/local/lib/media-lingarr-relais ]] && grep -qx /usr/local/lib/media-lingarr-relais "$M/dossiers-poses.txt" 2>/dev/null && mv /usr/local/lib/media-lingarr-relais "$R/"
+  rm -f "$M/dossiers-poses.txt"
+  ufw_retirer "$M/ufw-posees.txt"
   [[ -f $M/fstab.avant ]] && { cp -p /etc/fstab "$R/fstab.migration"; cp -p "$M/fstab.avant" /etc/fstab; ok "/etc/fstab d'avant la migration remis"; }
   for b in $(findmnt -rn -o TARGET | grep -E '^/srv/media/(library|trident)$' || true); do
     [[ -f $M/liaisons-a-blanc.txt ]] && grep -qx "$b" "$M/liaisons-a-blanc.txt" && umount "$b" || true; done
@@ -329,6 +353,16 @@ done
 [[ -f $R/etc/logrotate.d/media-pile ]] && install -m 644 "$R/etc/logrotate.d/media-pile" /etc/logrotate.d/media-pile
 for f in "$R"/etc/systemd/journald.conf.d/*.conf "$R"/etc/udev/rules.d/99-prive-*.rules; do
   [[ -f $f ]] || continue; d=${f#$R}; [[ -e $d ]] || { install -D -m 644 "$f" "$d"; echo "$d" >> "$M/unites-posees.txt"; }; done
+# nuc-v102 : règle udev des disques (99-media-*.rules) : pas pendant la répétition (elle ferait réagir la machine aux disques de l'essai) ;
+# copie installée du relais Lingarr : celle de l'archive, sinon (archive d'avant le 01/01/2027) reconstruite depuis scripts/ (le service lit /usr/local/lib)
+if (( ! BLANC )); then
+  for f in "$R"/etc/udev/rules.d/99-media-*.rules; do [[ -f $f ]] || continue; d=${f#$R}; [[ -e $d ]] || { install -D -m 644 "$f" "$d"; echo "$d" >> "$M/unites-posees.txt"; udevadm control --reload 2>/dev/null || true; }; done
+fi
+RELAIS_D=/usr/local/lib/media-lingarr-relais; if [[ -d $RELAIS_D ]]; then RELAIS_AVAIT=1; else RELAIS_AVAIT=0; fi   # le retour ne retire ce dossier que s'il a été créé ici
+if [[ -f $R/usr/local/lib/media-lingarr-relais/media-lingarr-relais.py ]]; then rsync -a "$R/usr/local/lib/media-lingarr-relais" /usr/local/lib/
+elif [[ -f $PILE/scripts/media-lingarr-relais.py && -f /etc/systemd/system/media-lingarr-relais.service ]]; then
+  install -D -m 644 "$PILE/scripts/media-lingarr-relais.py" /usr/local/lib/media-lingarr-relais/media-lingarr-relais.py; fi
+if [[ -d $RELAIS_D ]] && (( ! RELAIS_AVAIT )); then grep -qx "$RELAIS_D" "$M/dossiers-poses.txt" 2>/dev/null || echo "$RELAIS_D" >> "$M/dossiers-poses.txt"; fi
 for d in "$R"/var/lib/media-* "$R"/var/lib/prive-*; do [[ -d $d ]] && rsync -a --numeric-ids "$d" /var/lib/; done
 # états de la Séance (sur le disque de la bibliothèque) : le disque fait foi ; la copie de l'archive ne sert que si le fichier manque
 SEANCE_A=$R/srv/media/library/seance
@@ -359,6 +393,13 @@ if [[ -n $NOM_TS ]]; then
   [[ $ancien =~ ^[a-z0-9.-]+$ && $nouveau =~ ^[a-z0-9.-]+$ ]] || echec "--nom-tailscale ANCIEN=NOUVEAU (noms complets en .ts.net)"
   n=0; for f in $(grep -rIl --exclude-dir=plan --exclude-dir=sauvegardes --exclude-dir=.git -F "$ancien" "$PILE" || true); do sed -i "s/${ancien//./\\.}/$nouveau/g" "$f"; n=$((n+1)); done
   ok "nom Tailscale remplacé dans $n fichier(s) ; refaire « tailscale serve » (liste dans $PILE/MANIFESTE.txt)"
+fi
+# nuc-v102 : exception ufw du relais Lingarr (conteneur -> passerelle:port), lue dans media-isolement.sh de l'archive ; seulement si ufw est actif et le relais posé
+if (( ! BLANC )) && [[ -f /etc/systemd/system/media-lingarr-relais.service ]] && ufw status 2>/dev/null | grep -q '^Status: active\|^État : actif'; then
+  UL=$(sed -n 's/^LINGARR_IP="\([0-9.]*\)".*/\1/p' "$PILE/scripts/media-isolement.sh"); UG=$(sed -n 's/^GW="\([0-9.]*\)".*/\1/p' "$PILE/scripts/media-isolement.sh"); UP=$(sed -n 's/^RELAIS_PORT="\([0-9]*\)".*/\1/p' "$PILE/scripts/media-isolement.sh")
+  if [[ -n $UL && -n $UG && -n $UP ]]; then
+    ufw allow in on br-media proto tcp from "$UL" to "$UG" port "$UP" comment 'migration : relais Lingarr' >/dev/null && { echo "$UL $UG port $UP" >> "$M/ufw-posees.txt"; ok "ufw : $UL -> $UG:$UP sur br-media (retour : --retour)"; } || afaire "règle ufw du relais Lingarr non posée : ufw allow in on br-media proto tcp from $UL to $UG port $UP"
+  else afaire "règle ufw du relais Lingarr : adresses illisibles dans media-isolement.sh"; fi
 fi
 for d in /srv/media/library /srv/media/trident /srv/media/debrid /srv/media/debrid/alldebrid /srv/media/mobile /srv/media/mobile/hls; do
   [[ -d $d ]] || install -d -m 755 -o "$MU" -g "$MG" "$d"; done
@@ -470,6 +511,18 @@ RC=$(( RCA | RCO | RCU ))
 if (( RCA || RCU )); then V="ÉCARTS avec l'archive (liste ci-dessus, rapports equivalence-archive.txt / equivalence-unites.txt)"
 elif (( RCO )); then V="VERT avec l'archive ; ÉCARTS avec l'empreinte de l'ancienne machine (equivalence-origine.txt) : normal seulement si cette empreinte a été prise longtemps avant ou après la sauvegarde, sinon à regarder"
 else V="VERT — pile identique à l'origine (aux différences attendues près)"; fi
+if (( ! BLANC )); then
+  etape "ce qui reste à faire À LA MAIN (jamais fait par ce script ; détail : MIGRATION-NUC.md, partie 3 bis)"
+  [[ -s $M/a-fusionner/crypttab ]] && afaire "coffre : fusionner $M/a-fusionner/crypttab dans /etc/crypttab (mêmes UUID), puis systemctl daemon-reload"
+  [[ -s $M/a-fusionner/nftables.conf ]] && afaire "pare-feu : relire $M/a-fusionner/nftables.conf (règles de l'ancienne machine : ne rien copier en bloc)"
+  if [[ ! -d /srv/media/vitrine/films && -f $PILE/config/disques.json ]]; then afaire "vitrine des disques : sudo $PILE/scripts/disques-evenements-installer.sh --racine-vitrine --simuler, puis --appliquer (dossiers immuables, jamais créés par la migration)"; fi
+  [[ -f /etc/udev/rules.d/99-media-disques.rules ]] && afaire "disques : python3 -I $PILE/scripts/disques-inventaire.py (simulation par défaut, n écrit rien) : l écart avec config/disques.json doit être nul"
+  [[ -d $PILE/.git ]] || afaire "historique git : recopier .git de l'ancienne machine (MIGRATION-NUC.md), sinon aucun retour arrière par git"
+  command -v tailscale >/dev/null || afaire "Tailscale absent : installer, tailscale up, puis les redirections ci-dessous"
+  rappel_tailscale "$PILE/MANIFESTE.txt" || true
+  if grep -qs '^  modèle ' "$PILE/MANIFESTE.txt"; then afaire "Ollama : non emporté (service de la station) ; relais Lingarr et traductions laissés désactivés ; réglages et modèles notés dans MANIFESTE.txt, section Ollama"; fi
+  true
+fi
 printf '\nRÉSULTAT : %s ; durée %d min %02d s ; rapports : %s/rapports ; journal : %s\n' "$V" "$(( ($(date +%s)-T0)/60 ))" "$(( ($(date +%s)-T0)%60 ))" "$M" "$JOURNAL"
 (( BLANC )) && printf "Répétition : la pile tourne ISOLÉE. Pour l'arrêter : sudo %s --retour (ou relancer --a-blanc / --appliquer avec une archive plus récente)\n" "$0"
 exit $RC

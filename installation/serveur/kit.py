@@ -1253,6 +1253,8 @@ PROPRES_STATION = {
     "media-bazarr-arrivees.timer": "recherche Bazarr ciblée des sous-titres à l'arrivée d'un fichier (chaine-langues-20261228) : états de la station d'origine (séries en cours, Ma liste), box Kodi de la maison, pas encore essayée ailleurs",
     "media-st-ocr-jour.timer": "OCR de jour des sous-titres français en image (chaine-langues-20261228) : même chaîne que media-st-ocr.timer (Tesseract + tessdata_best posé à la main, box Kodi de la maison), pas encore essayé ailleurs",
     "media-st-couverture.timer": "rapport de couverture des sous-titres français (chaine-langues-20261228) : relit les états des files de sous-titres de la station d'origine (traduction locale, OCR, calage), pas encore essayé ailleurs",
+    # existant-v102 (01/01/2027) : propositions « Garder sur la station » (garder-intelligent-20261229), calcul seul
+    "media-garder-propositions.timer": "propositions « Garder sur la station » (garder-intelligent-20261229) : lit le registre de rapatrier.py, les liens AllDebrid et les disques (Trident, pool) de la station d'origine, écrit propositions.json sans rien copier ; pas encore essayée ailleurs",
     "media-st-calage.timer": "calage sur la parole des sous-titres récents (st-calage-20261228) : lit l'historique de Bazarr et les disques de la station",
     "media-st-suspects.timer": "sous-titres français qui dépassent la vidéo ou tronqués, cas sûrs corrigés (srt-suspects-20261228) : suit le rapport de couverture et le calage de la station d'origine, installée le 28/12/2026 sur la station d'origine (accord du propriétaire), pas encore essayée ailleurs",
     # pistes-nuit-20261229 (29/12/2026) : lot de nuit des drapeaux default / forced (préparé, à poser après la fusion)
@@ -1359,6 +1361,8 @@ PROPRES_STATION = {
     "media-alertes-veille.timer": "alertes d'information toutes les 15 min (alertes-veille-20261228) : corbeille Radarr/Sonarr du pool WD, API des *arr et relevé AllDebrid de la station d'origine (media-debrid-releve), pas encore essayé ailleurs",
     # chaine-import-20261228 (28/12/2026) : imports bloqués par un nom de fichier illisible (PAS ENCORE INSTALLÉE : pose à faire après relecture)
     "media-import-noms-debrid.timer": "signalement toutes les 30 min des imports bloqués par un nom de fichier illisible (chaine-import-20261228) : file et historique de Radarr / Sonarr de la station d'origine, noms rendus par son débrideur, règle « jamais le Trident » propre à ses disques ; aucun import fait par l'unité (mode --signaler), pas encore essayé ailleurs",
+    # alldebrid-ajout-manuel-20270102 (02/01/2027) : fichier ajouté à la main sur AllDebrid (installée le 02/01 ; épisodes : debrid-ajout-episodes-20270102)
+    "media-debrid-ajout-manuel.timer": "rattache au film ou à l'épisode en attente un fichier ajouté à la main sur AllDebrid (alldebrid-ajout-manuel-20270102) : Radarr et montage de la station d'origine, import manuel « auto » d'un seul fichier reconnu ; aucune recherche, pas encore essayé ailleurs",
     # durees-taches-20261228 (28/12/2026) : durées réelles des tâches media-* (installé le 28/12)
     "media-durees-taches.timer": "relevé des durées des tâches media-* toutes les 15 min (durees-taches-20261228) : systemctl show des unités de la station d'origine, tâches lourdes et horaires de nuit propres à cette station, pas encore essayé ailleurs",
     # chaine-nuit-perf-20261228 (28/12/2026) : ligne « Chaîne complète » du bilan du matin, boucles de redémarrage (PAS ENCORE installé le 28/12)
@@ -1371,6 +1375,8 @@ PROPRES_STATION = {
     "media-kodi-resumes-fr.timer": "résumés d'épisodes en français chaque jour à 14:20 (kodi-resumes-fr-20261228) ; PAS ENCORE INSTALLÉE (clé TMDb absente)",
     "media-kodi-coherence.timer": "cohérence station / Kodi chaque nuit à 04:52 (chaine-kodi-20261228) : box Kodi, partages Samba et disques d'archives de la station d'origine ; installée le 28/12/2026 sur la station d'origine (accord du propriétaire : le premier pas écrit des adresses d'illustrations dans la bibliothèque de la box)",
     "media-audit-fichiers.timer": "audit hebdomadaire en lecture seule des fichiers de la bibliothèque (bibliotheque-reconciliation-20261226, reprise-20261227) : PAS ENCORE INSTALLÉE même sur la station d'origine (décision de jmorin en attente) ; bâtie sur le pool WD, les liens du Trident et les chemins du débrideur de la station, jamais essayée ailleurs",
+    # assistant-v102 (02/01/2027) : relevé expurgé pour l'assistant de la page (préparé, non posé)
+    "media-assistant-releve.timer": "relevé expurgé pour l'assistant de la page (assistant-v102) : lit le bilan de santé, le journal des échecs et les disques de la station, écrit releve.json masqué dans config/demandes/data ; rien n'est copié ni supprimé ; pas encore essayée ailleurs",
 }
 UNITE_CONTROLE = """[Unit]
 Description=Pile media : auto-controle de nuit du kit d'installation (installer.sh --verifier)

@@ -206,6 +206,7 @@ def message(nf, ne):
 def main():
     mon = Accueil()
     etat = {}
+    xbmc.log("[plugin.video.mes.demandes] service démarré (1.7.6)", xbmc.LOGINFO)      # lu par scripts/mes-demandes-176-box.py --verifier
     mon.waitForAbort(8)                                 # laisse Kodi finir son démarrage
     while not mon.abortRequested():
         try:

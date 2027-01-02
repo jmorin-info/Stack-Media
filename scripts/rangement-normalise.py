@@ -38,7 +38,7 @@ NOMS_FILMS = {"films", "movies", "film"}
 NOMS_SERIES = {"series", "tv", "tvshows", "trident-series"}
 IGNORES = {"$recycle.bin", "system volume information", "found.000", "lost+found", "@eadir", "#recycle"}
 RESERVES = {"CON", "PRN", "AUX", "NUL"} | {"COM%d" % i for i in range(1, 10)} | {"LPT%d" % i for i in range(1, 10)}
-CLASSES = ("conforme", "renommable", "ambigu", "non-reconnu", "tolere")
+CLASSES = ("conforme", "renommable", "ambigu", "non-reconnu", "tolere", "dcp")   # dcp-20270102 : « dcp » = un DCP proposé en bloc
 ANNEE_MAX = datetime.date.today().year + 1
 
 RX_FILM = re.compile(r"^(?P<titre>.+?) \((?P<annee>(?:19|20)\d\d)\)(?: \{(?P<base>tmdb|imdb|tvdb)-(?P<num>\w+)\})?"
@@ -70,6 +70,13 @@ RX_PILE = [re.compile(r"^(.*?)([ _.-]+(?:cd|dvd|p(?:ar)?t|dis[ck])[ _.-]*[0-9]+)
 RX_PERSO = re.compile(r"^\d{4}-\d{2}-\d{2}[ _]\d{2}[.h:]\d{2}|^(?:IMG|VID|MVI|DSC|MOV|GOPR|PXL)[_-]?\d{3,}", re.I)   # vidéo personnelle datée
 RX_PARTIE = re.compile(r"^(.*?)[ ._-]*(?:partie|volet|vol\.?|volume|tome|chapitre)[ ._-]*(\d{1,2}|[ivx]{1,4})(?![0-9a-z])(.*)$", re.I)
 RX_LANGUE_ST = re.compile(r"^\.(?P<langue>[a-z]{2,3}(?:-[a-z]{2})?)(?P<drapeaux>(?:\.(?:forced|sdh|hi|cc|default|force|forcé))*)$", re.I)
+
+
+def _dcp():
+    """dcp-20270102 : scripts/dcp.py (nom DCI) et disques.py (DCP reconnu par les noms), chargés à la demande."""
+    sys.path.insert(0, ICI)
+    import dcp
+    return dcp
 
 
 class Usage(Exception):
@@ -743,9 +750,49 @@ def sources(arbre, nom_racine, type_force, box):
     return out, hors, box
 
 
+def extraire_dcp(entrees):
+    """dcp-20270102 : un DCP n'est jamais découpé. -> (entrées hors DCP, {dossier DCP: (taille, nombre de fichiers)}). Ses fichiers (.mxf, .xml)
+    sortent du contrôle : ni vidéo, ni sous-titre, ni renommage ; le dossier est proposé en bloc vers DCP/<Titre (Année)>."""
+    D = _dcp().D
+    dcps = D.dossiers_dcp([e["chemin"] for e in entrees if not e.get("dossier")])
+    if not dcps:
+        return entrees, {}
+    garde, blocs = [], {d: [0, 0] for d in dcps}
+    for e in entrees:
+        x = e["chemin"] if e["chemin"] in dcps else D.dans_dcp(e["chemin"], dcps)
+        if x is None:
+            garde.append(e)
+        elif e["chemin"] != x:
+            blocs[x][0] += e.get("taille") or 0
+            blocs[x][1] += 0 if e.get("dossier") else 1
+    return garde, {d: tuple(v) for d, v in blocs.items()}
+
+
+def proposer_dcp(C, d, taille, n):
+    """dcp-20270102 : titre et année lus dans les NOMS (dossier du DCP, nom DCI, dossier parent « Titre (Année) ») ; rien n'est ouvert."""
+    M = _dcp()
+    nom = nfc(os.path.basename(d))
+    parent = nfc(os.path.basename(os.path.dirname(d)))
+    fp, fd = RX_FILM.match(parent), RX_FILM.match(nom)
+    dci = M.nom_dci(nom)
+    titre = (fd or fp).group("titre") if (fd or fp) else (M.titre_lisible(dci["titre_brut"]) if dci else None)
+    annee = int((fd or fp).group("annee")) if (fd or fp) else None
+    commun = dict(taille=taille, fichiers=n, nom_dci=bool(dci))
+    if titre and annee:
+        cible = "%s/%s (%d)" % (M.DOSSIER_DCP, nom_sur(titre), annee)
+        return C.ajouter("dcp", d, "dcp", "DCP (copie de cinéma, %d fichiers) : jamais découpé ; à ranger en bloc à la racine du disque, hors de"
+                         " Films/ et Séries/, par scripts/dcp.py (--simuler puis --appliquer), qui fait aussi la version de lecture" % n,
+                         nouveau=cible, **commun)
+    return C.ajouter("dcp", d, "dcp", "DCP (copie de cinéma, %d fichiers) : jamais découpé ; titre ou année illisible dans les noms : "
+                     "scripts/dcp.py --dcp … --titre … --annee AAAA" % n, **commun)
+
+
 def analyser(disque, entrees, type_force=None, box=False, nom_racine="", prefixe=""):
+    entrees, dcps = extraire_dcp(entrees)              # dcp-20270102
     arbre = Arbre(entrees)
     C = Controle(disque, prefixe)
+    for d, (taille, n) in sorted(dcps.items()):
+        proposer_dcp(C, d, taille, n)
     srcs, hors, box_racine = sources(arbre, nom_racine, type_force, box)
     notes = []
     for base, t in srcs:

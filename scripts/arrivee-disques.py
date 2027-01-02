@@ -34,6 +34,7 @@ import fcntl, glob, hashlib, importlib.util, json, os, re, signal, stat, subproc
 from xml.sax.saxutils import escape as xml_escape
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib_commun as lc
+import disques as registre_disques                      # dcp-20270102 : DCP reconnu par ses noms (est_dcp_noms)
 import seuils_espace
 import verrous
 
@@ -264,6 +265,14 @@ def identifiant(rel):
     return hashlib.sha1(rel.encode("utf-8", "surrogateescape")).hexdigest()[:10]
 
 
+def dcp_ici(d):
+    """dcp-20270102 : le dossier est-il un DCP, d'après ses seuls noms ? (aucun fichier ouvert)"""
+    try:
+        return registre_disques.est_dcp_noms(os.listdir(d))
+    except OSError:
+        return False
+
+
 def parcourir():
     """-> (vidéos [(rel, stat)], autres [(rel, phrase)] refusés, ignorés [rel]). Aucun lien n'est suivi."""
     videos, refuses, ignores, n = [], [], [], 0
@@ -294,6 +303,9 @@ def parcourir():
             elif stat.S_ISDIR(st.st_mode):
                 if nom.upper() in ("BDMV", "VIDEO_TS", "CERTIFICATE"):
                     refuses.append((rel, "C'est la structure brute d'un disque : dépose plutôt le fichier mkv ou mp4."))
+                elif dcp_ici(os.path.join(ARRIVEE, rel)):       # dcp-20270102 : UN titre, jamais N fichiers inconnus ; on n'y descend pas
+                    refuses.append((rel, "C'est un DCP (copie de cinéma) : reconnu comme un seul titre. Il ne se range pas ici : "
+                                         "scripts/dcp.py --dcp <dossier> --simuler, puis --appliquer (version de lecture + rangement dans DCP/)."))
                 elif prof + 1 < PROFONDEUR:
                     pile.append((rel, prof + 1))
                 else:

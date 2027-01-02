@@ -20,6 +20,7 @@ import xbmc
 import xbmcgui
 import xbmcvfs
 
+import coupure
 import saut as L
 import suite as S
 
@@ -82,22 +83,27 @@ class Vu:
 
 # ---------------------------------------------------------------- mémoire de la box (questions posées, notes à renvoyer)
 def _lire():
-    d = None
+    d, c = None, xbmcvfs.translatePath(FICHIER)
     try:
-        with open(xbmcvfs.translatePath(FICHIER), encoding="utf-8") as f:
+        with open(c, encoding="utf-8") as f:
             d = json.load(f)
-    except (OSError, ValueError):
-        pass
+        abime = not isinstance(d, dict)
+    except OSError:
+        abime = False
+    except ValueError:
+        abime = True
+    if abime:        # les notes en attente d'envoi n'existent que là : l'original est mis de côté, jamais écrasé (idée de Moonlight 4.10.2, Skolven)
+        try:
+            os.replace(c, c + ".abime")
+        except OSError:
+            pass
     d = d if isinstance(d, dict) else {}
     return {"posees": d["posees"] if isinstance(d.get("posees"), dict) else {}, "file": d["file"] if isinstance(d.get("file"), list) else []}
 
 
 def _ecrire(d):
-    c = xbmcvfs.translatePath(FICHIER)
-    os.makedirs(os.path.dirname(c), exist_ok=True)
-    with open(c + ".tmp", "w", encoding="utf-8") as f:
-        json.dump(d, f, ensure_ascii=False)
-    os.replace(c + ".tmp", c)
+    if not coupure.ecrire_fichier(xbmcvfs.translatePath(FICHIER), d):      # écrit pour de bon (fsync) avant de remplacer l'ancien
+        raise OSError("mémoire des notes non écrite")
 
 
 def deja_posee(tmdb, depart):

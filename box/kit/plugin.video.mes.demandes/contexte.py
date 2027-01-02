@@ -7,7 +7,7 @@ import re
 import xbmc
 import xbmcgui
 
-from demandes_api import ANNULE, Erreur, appeler_avec_attente, pool_smb
+from demandes_api import ANNULE, Erreur, appeler_avec_attente, pool_smb, recharger
 
 NOM = "Médiathèque"
 POOL = pool_smb()                                   # smb://<hôte de service_url>/media/ (plus d'adresse codée en dur)
@@ -24,6 +24,7 @@ def refus(msg):
 def main():
     genre = info("ListItem.DBType")
     dbid = info("ListItem.DBID")
+    liste = info("Container.FolderPath")
     titre = info("ListItem.TVShowTitle") or info("ListItem.Title")
     annee = info("ListItem.Year")
     nom = "%s (%s)" % (titre, annee) if annee else titre
@@ -55,7 +56,7 @@ def main():
     methode, cle = ("VideoLibrary.RemoveMovie", "movieid") if genre == "movie" else ("VideoLibrary.RemoveTVShow", "tvshowid")
     xbmc.executeJSONRPC(json.dumps({"jsonrpc": "2.0", "id": 1, "method": methode, "params": {cle: int(dbid)}}))   # retrait ciblé, jamais de Clean global
     xbmcgui.Dialog().notification(NOM, "« %s » supprimé" % nom, xbmcgui.NOTIFICATION_INFO, 6000)
-    xbmc.executebuiltin("Container.Refresh")
+    recharger(liste)
 
 
 main()

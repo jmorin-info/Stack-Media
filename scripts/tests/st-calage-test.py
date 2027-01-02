@@ -165,5 +165,31 @@ def _casse(f):
     raise OSError("ffprobe : code 1")
 c.examiner = _casse; f9 = TMP + "/q9.fr.srt"; open(f9, "wb").write(src); c.recents = lambda j: [f9]; c.passage(True, 3, 2, [])
 verif("mesure impossible : fichier gardé en attente, pas écarté", c.charger(c.ETAT, {})[f9]["etat"] == "ATTENTE")
+# calage-signales-20270102 : titres signalés depuis la page, mesurés en premier
+import json, sqlite3
+DS = TMP + "/Films/Un film (2001)"; os.makedirs(DS); c.RACINES = (("/data/f", TMP + "/Films"),)
+for n in ("Un film.mkv", "Un film.fr.srt", "Un film.en.hi.srt", "Un film.fr.forced.srt", "Un film.es.srt", "Un film 2.fr.srt"):
+    open(DS + "/" + n, "wb").write(src)
+os.symlink(DS + "/Un film.mkv", DS + "/Lien.mkv"); open(DS + "/Lien.fr.srt", "wb").write(src)
+B = TMP + "/b.db"; q = sqlite3.connect(B)
+q.executescript("create table table_movies(tmdbId text, path text); create table table_shows(sonarrSeriesId int, tmdbId int);"
+                "create table table_episodes(sonarrSeriesId int, season int, episode int, path text);")
+q.execute("insert into table_movies values('603','/data/f/Un film (2001)/Un film.mkv')"); q.execute("insert into table_movies values('7','/data/f/Un film (2001)/Lien.mkv')")
+q.execute("insert into table_shows values(5, 1399)"); q.execute("insert into table_episodes values(5,1,2,'/data/f/Un film (2001)/Un film 2.mkv')"); q.commit(); q.close()
+SG, BU = TMP + "/sig.json", "file:%s?mode=ro" % B
+def sig(*L):
+    json.dump({"signalements": list(L)}, open(SG, "w")); return [os.path.basename(x) for x in c.signales(1000000, SG, BU)]
+F = {"type": "movie", "tmdb": 603, "choix": "sous-titres", "quand": 999000}
+verif("signalé : fr et en à côté du film, ni forcé, ni autre langue, ni autre film", sig(F) == ["Un film.en.hi.srt", "Un film.fr.srt"], sig(F))
+verif("signalé : épisode retrouvé, le plus récent d'abord, sans doublon",
+      sig(F, F, {"type": "episode", "tmdb": 1399, "saison": 1, "episode": 2, "choix": "sous-titres", "quand": 999500}) == ["Un film 2.fr.srt", "Un film.en.hi.srt", "Un film.fr.srt"])
+verif("signalé : autre motif, trop vieux, inconnu, lien ou mal formé = rien", sig(dict(F, choix="son"), dict(F, quand=1000000 - 61 * 86400), dict(F, tmdb=9), dict(F, tmdb=7), "x", {}) == [])
+open(SG, "w").write("{abîmé"); verif("signalements abîmés ou absents, base absente : rien, sans erreur",
+      c.signales(1000000, SG, BU) == [] and c.signales(1000000, TMP + "/absent", BU) == [] and sig(F) and c.signales(1000000, SG, "file:%s/absente.db?mode=ro" % TMP) == [])
+ordre = []; c.examiner = lambda f: (ordre.append(f), {"etat": "BON"})[1]
+v1, v2 = DS + "/Un film.fr.srt", TMP + "/recent.fr.srt"; open(v2, "wb").write(src)
+c.signales, c.recents = lambda: [v1], lambda j: [v2, v1]; c.sauver(c.ETAT, {}); c.passage(True, 3, 5, [])
+verif("passage : le signalé d'abord, une seule fois", ordre == [v1, v2], ordre)
+c.passage(True, 3, 5, []); verif("passage suivant : rien n'est remesuré tant que le fichier n'a pas changé", ordre == [v1, v2], ordre)
 print("%d en échec" % ko)
 sys.exit(1 if ko else 0)

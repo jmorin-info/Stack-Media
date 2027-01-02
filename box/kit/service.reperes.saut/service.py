@@ -58,7 +58,10 @@ Ordre : « Film suivant ▶ » pendant le générique ; la question seulement ap
 scène ▶ » quand la station connaît l'heure de la scène avec assez de confiance (saut.scenes_sures) ; jamais automatique, même fenêtre et
 mêmes touches que « Passer l'intro ». Sinon la mention seule (« scène après le générique » / « pas de scène »).
 1.5.0 (30/12/2026, lot B, d'après Moonlight 4.4.0, stats.Recorder) : position rendue après une coupure de courant, voir resources/lib/coupure.py
-(écriture toutes les 60 s dans addon_data pendant une lecture seulement ; rien au repos)."""
+(écriture toutes les 60 s dans addon_data pendant une lecture seulement ; rien au repos).
+
+1.5.1 (31/12/2026, idée de Moonlight 4.10.2 de Skolven) : mémoire de « Ton avis ? » écrite pour de bon avant de remplacer l'ancienne ;
+illisible, elle est mise de côté (.abime) au lieu d'être écrasée."""
 import os
 import sys
 import threading
@@ -752,7 +755,7 @@ class Moniteur(xbmc.Monitor):
 def main():
     m = Moteur()
     mon = Moniteur(m)
-    log("service démarré (1.5.0)")
+    log("service démarré (1.5.1)")
     while not mon.abortRequested():
         mon.waitForAbort(5)
         try:

@@ -1,3 +1,4 @@
+// 02/01/2027 (v1.0.2) : cache demandes-v103 : note et arrivée du fichier, versions sur le disque comparées (qualite_page.js v1, fiche_claire.js v5), note de santé, « Préparer la séance », « À garder ? » (sante_seance.js v1), télécommande (remote.js v9), invités et assistant
 // chaine-page-20261228 : cache demandes-v94 (rangement bloqué dit avec sa raison : demandes.js v3, design.js v39 ; « La chaîne » dans le Bilan : chaine.js v1, /w/chaine)
 // 27/12 (intégration session-page, branche pwa/vague34 : vague 3, vague 4 « Prochains épisodes » et « Ton fichier », « Précédemment dans… », correctifs « Plus tard », garder, bande-annonce, Sintel, remédiations titre d'origine et « Ne plus attendre ») : cache demandes-v90 (un seul cran au-dessus de main, déjà en v89)
 // 27/12 (vague 3 : corrections de l'audit, épisodes et sagas en français, « Choisir ensemble » notifié, « Où en es-tu ? », taille du texte, « Pas prêt pour ce soir », hors ligne de la fiche et de la médiathèque, second paquet et minuteur commun, suppression sans verrou de la box) : cache demandes-v89
@@ -49,7 +50,7 @@
 // 29/12 (session-page) : cache demandes-v100 aussi pour le correctif de l'appui simple (message de résultat au-dessus des feuilles ; Garder, versions et bouchons ne sortent plus en silence)
 // 30/12 (session-page, v101) : cache demandes-v101 (revue serveur : CSP à empreintes, arte.js v3 ; revue client ; rien au repos : affiche 11, ensemble 5, heures_enfants 2, mes_disques 4, remote 8, salon 2, tv 12, tvlg 3 ; parcours du 27/12 ; design.js v44)
 // 31/12 (fiches, choix du propriétaire) : cache demandes-v102 (page.html : fiches film et série en Verre ; fiche_claire.js v4)
-const CACHE = "demandes-v102", IMG = "demandes-img-v1", MAX_IMG = 400, IMG_T = "demandes-img-tiers-v1", MAX_TIERS = 200;   // audits-20261227 : images locales et tierces, chacune son cache et son plafond
+const CACHE = "demandes-v103", IMG = "demandes-img-v1", MAX_IMG = 400, IMG_T = "demandes-img-tiers-v1", MAX_TIERS = 200;   // audits-20261227 : images locales et tierces, chacune son cache et son plafond
 // pwa-suite-20261224 lot À voir ensemble : ensemble.js (proposer un titre à l'autre adulte, réponse, liste commune, « Ce soir » à deux)
 // pwa-suite-20261224 lot Ce soir : ce_soir.js (« Ce soir », équipe et même réalisateur sur la fiche), collec.js (rayons montés au défilement, retour)
 // pwa-suite-20261224 lot Demandes : demandes.js (groupes, frise d'étapes, état vide)

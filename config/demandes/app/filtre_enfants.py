@@ -32,6 +32,8 @@ def actif(h):
         if h.profil_impose() == "enfants":
             return True
         f = sys.modules.get("foyer")
+        if f and getattr(f.COURANT, "invite_perime", False):
+            return True          # v102-foyer : invité expiré, en attente ou inconnu : le filtre Enfants reste imposé
         p = f.qui() if f else None
         if p and f.enfant(p):
             return True
@@ -64,6 +66,7 @@ def _regle(genre, tmdb):
 # secondes en tout au premier passage. Verdict inconnu ou en échec : refusé. Un verdict périmé sert encore pendant qu'il est refait.
 OK_TTL, REFUS_TTL, ATTENTE = 6 * 3600, 600, 1.5
 _ENF, _FILE, _COND, _FIL = {}, {}, threading.Condition(), {"vivant": False, "debut": 0.0}
+_AGE = {"sig": None}
 
 
 def _travail():
@@ -121,9 +124,30 @@ def prechauffer():
     threading.Thread(target=f, daemon=True, name="filtre-enfants-debut").start()
 
 
+def _age_sync():
+    """v102-foyer : la limite d'âge des séries vient d'un relevé ; quand il apparaît, vieillit ou se renouvelle, les verdicts gardés en mémoire
+    (dont un refus « non mesuré ») sont vidés, pour ne pas garder un refus périmé 10 min à 6 h."""
+    if time.time() - _AGE.get("t", 0) < 5:
+        return
+    _AGE["t"] = time.time()
+    try:
+        import v102_foyer
+        s = v102_foyer.signature_age()
+    except Exception:
+        return
+    avant, _AGE["sig"] = _AGE["sig"], s
+    if avant is not None and avant != s:         # première observation : rien de périmé à vider
+        with _V:
+            _MEMO.clear()
+        with _COND:
+            _ENF.clear()
+
+
 def refuse(genre, tmdb, *titres, attendre=True):
     """attendre=False : écran d'un adulte (« Ce soir », groupe avec les enfants) : jamais d'attente, un verdict inconnu vaut refus."""
     P = sys.modules.get("portail")
+    if genre == "tv":
+        _age_sync()
     if not P or P.exclu(genre, tmdb, *[t for t in titres if isinstance(t, str)]):
         return True
     M = _marques()
@@ -196,8 +220,18 @@ def nettoyer(x, defaut=None, n=0):
     return x
 
 
+MESSAGE_SERIES = "Les séries sont en pause pour l'instant : le contrôle de l'âge n'est pas à jour. Demande à un adulte."
+
+
 def _refus(genre, tmdb):
-    return {"ok": False, "refuse": True, "type": genre, "tmdb": tmdb, "erreur": MESSAGE, "message": MESSAGE}
+    m = MESSAGE
+    try:      # v102-foyer : si TOUTES les séries sont refusées faute de relevé des âges, le dire clairement
+        import v102_foyer
+        if genre == "tv" and v102_foyer.etat_source() == "cassee":
+            m = MESSAGE_SERIES
+    except Exception:
+        pass
+    return {"ok": False, "refuse": True, "type": genre, "tmdb": tmdb, "erreur": m, "message": m}
 
 
 def garde(h, chemin):
@@ -217,6 +251,13 @@ def filtrer(h, corps):
     chemin = h.path.split("?")[0]
     if not chemin.startswith("/w/") or not isinstance(corps, (dict, list)):
         return corps
+    if chemin in ("/w/sante", "/w/chaine") and not actif(h):      # v102-foyer : permissions.autorise « voir_sante » (un invité ne voit pas le bilan)
+        try:
+            import v102_foyer
+            if not v102_foyer.permis(h, "voir_sante"):
+                return VIDES[chemin]
+        except Exception:
+            pass
     if not actif(h):
         prechauffer()
         return corps

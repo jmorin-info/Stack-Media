@@ -194,6 +194,22 @@ def roles(films, simuler):
     return n, len(cache)
 
 
+def relais_classifications(out):
+    """Relais v102 (lot foyer) : la page ne voit pas /var/lib/media-fonctions, seulement /data. Écrit SORTIE/classifications-series.json.
+    Isolé : un échec est dit sur stderr et ne change ni le code de sortie ni la suite de l'unité. -> True si écrit."""
+    try:
+        s = out.get("sonarr") or {}
+        if not s.get("series") or out.get("sonarr_erreur"):
+            return False
+        n = F.ecrire_json(os.path.join(F.SORTIE, "classifications-series.json"), {"maj": out.get("sonarr_quand"),
+            "series": [{"tmdb": x.get("tmdb"), "cert": x.get("cert")} for x in s["series"]]})
+        print("écrit : classifications-series.json", n, "octets")
+        return True
+    except Exception as e:
+        print("relais des classifications : échec (%s), relevé non touché" % type(e).__name__, file=sys.stderr)
+        return False
+
+
 def main(a):
     mode = a[0] if a else ""
     if mode not in ("--simuler", "--appliquer", "--retour"):
@@ -241,6 +257,7 @@ def main(a):
             json.dump(out, f, ensure_ascii=False)
         os.replace(tmp, F.RELEVE)
         print("écrit :", F.RELEVE, os.path.getsize(F.RELEVE), "octets")
+        relais_classifications(out)
     return 0
 
 

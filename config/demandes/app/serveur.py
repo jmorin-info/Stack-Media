@@ -26,9 +26,11 @@ import tv   # « Lire sur la TV », télécommande, « Quoi de neuf » (19/12/20
 import mobile   # bloc « Sur ce téléphone » (lot 4 pwa-20261222) : /w/mobile/*
 import tvlg   # pwa-tvlg-20261222 : alimentation de la TV LG (/tvlg.js, /w/tv/lg) : dépose une demande, exécutée par scripts/tv-lg.py sur la station
 import telecommande   # télécommande complète et « Demander à la TV » (pwa-20261222) : /w/tv/rc, /w/tv/ia, /w/tv/riche, /api/tv/demande
+import v102_foyer   # v102-foyer : permissions, invités temporaires, limite d'âge des séries (copies de scripts/lot_foyer/)
 import assistant   # « Demande à l'assistant » (assistant-20261219) : /w/assistant, /w/assistant/etat, /api/assistant, /ca-maison.crt
 import tls   # HTTPS de la maison, port 8443 du conteneur publié en 8484 (assistant-20261219) : même gestionnaire que le port HTTP
 import garder_disque   # « Garder sur le disque » (19/12/2026, rapatriement-20261219) : /api/garder-local*, /w/garder-local* (dépose un ticket, lit l'état ; n'exécute rien)
+import tvlumiere   # atmos-tv-20270102 : GET /api/tv/lumiere-atmos et /api/tv/atmos (Lumière et sons, panneau de la box ; lecture seule, jeton)
 import techinfo   # techinfo-20261220 : GET /api/qualite/fiche (panneau « Infos techniques » de la box)
 import vus   # pwa-vus-20261222 : état vu / non vu (file d'actions, jamais d'écriture Kodi ici), Mes notes (vus.py)
 import notes   # notes-20261222 : notes Je n'aime pas / J'aime / J'adore, statut gardé / supprimé, page « Gardés / supprimés » (notes.py)
@@ -74,6 +76,7 @@ import accueil   # pwa-suite-20261224 (lot Accueil) : rayons de l'accueil (/w/ac
 import sorties_cal   # pwa-suite-20261224 (lot 2) : Sorties (/w/sorties, /w/sorties/agenda.ics, lecture seule)
 import mediatheque   # pwa-suite-20261224 (lot 1) : vue « Médiathèque » (/w/mediatheque, lecture seule)
 import sante   # pwa-suite-20261224 (lot Épisode et santé) : « Santé de la médiathèque » (/w/sante, lecture seule)
+import v102_sante, v102_seance, v102_garder   # v102-sante-seance : note de santé, « Préparer la séance », « À garder ? »
 import chaine   # chaine-page-20261228 : « La chaîne, en ce moment » dans le Bilan (/w/chaine, lecture seule)
 import progression   # 26/12 (demande jmorin) : arrivée en cours sur la fiche, par film, saison et épisode (/w/progression, lecture seule de la file déjà gardée)
 import precedemment   # vague 4 (27/12) : « Précédemment dans… » sur la fiche d'une série en cours (/w/precedemment, lecture seule)
@@ -86,6 +89,7 @@ import fiche_claire   # vague 4 (27/12) : « Ton fichier » sur la fiche d'un fi
 import regarder   # pwa-suite-20261224 : « Regarder » et « Versions et qualité » d'un film (/w/regarder/versions, lecture seule)
 import recap   # pwa-suite-20261224 : récap « Ton année » (/w/recap, /w/recap/ba/<tmdb>.mp4 : bandes-annonces locales par plages, /recap.js)
 import foyer   # pwa-suite-20261224 : profils du foyer (titulaire, second adulte, Enfants…) et profil actif de la TV : /w/profils, /w/tv/profil, /api/tv/profil
+import code_profil   # lot code-profil-20270102 : code optionnel par profil adulte (option désactivée par défaut) : /w/profil/code
 import portail   # page « Mes demandes » v2 (18/12/2026) : routes /w/vue, /w/vitrine, /w/fiche, /w/chercher, /w/bande-annonce, /w/ba/*
 # pwa-qualite-20261223 : heures calmes des notifications (23:00 -> 07:30) : scripts/nuit_calme.py de la station, monté en lecture seule dans
 # /opt/media-lib (compose.yaml) ; interrupteur recopié par scripts/demandes-hote-etat.py en /data/nuit-calme.off. Module absent : rien ne change.
@@ -194,10 +198,13 @@ STATIQUES["/assistant.js"] = ("assistant.js", "text/javascript")   # assistant-2
 STATIQUES["/mobile.js"] = ("mobile.js", "text/javascript")   # lot 4 pwa-20261222 : bloc « Sur ce téléphone »
 STATIQUES["/design.js"] = ("design.js", "text/javascript")
 STATIQUES["/profils.js"] = ("profils.js", "text/javascript")
+STATIQUES["/invites.js"] = ("invites.js", "text/javascript")   # v102-foyer : invités temporaires (second paquet)
+STATIQUES["/assistant_plus.js"] = ("assistant_plus.js", "text/javascript")   # v102-assistant : affichage diagnostic, rapport, pourquoi (second paquet)
 STATIQUES["/affiche.js"] = ("affiche.js", "text/javascript")
 STATIQUES["/regarder.js"] = ("regarder.js", "text/javascript")
 STATIQUES["/fiche_claire.js"] = ("fiche_claire.js", "text/javascript")   # vague 4 (27/12) : « Ton fichier »
 STATIQUES["/versions_ici.js"] = ("versions_ici.js", "text/javascript")   # lot Versions (26/12) : bloc « Tes versions »
+STATIQUES["/qualite_page.js"] = ("qualite_page.js", "text/javascript")   # v102-qualite : « Conseillée », « Ce qui change », regroupement par édition (second paquet)
 STATIQUES["/mes_disques.js"] = ("mes_disques.js", "text/javascript")   # lot « Mes disques » (26/12)
 STATIQUES["/sorties.js"] = ("sorties.js", "text/javascript")   # pwa-suite-20261224 (lot 2) : Sorties, agenda et mois
 STATIQUES["/push.js"] = ("push.js", "text/javascript")   # push-20261225 : Réglages › Notifications
@@ -221,6 +228,7 @@ STATIQUES["/horsligne.js"] = ("horsligne.js", "text/javascript")   # vague 3, lo
 STATIQUES["/salon.js"] = ("salon.js", "text/javascript")   # idees-vague2-b (26/12) : mode « Salon » (télécommande en grand, /#salon)
 STATIQUES["/progression.js"] = ("progression.js", "text/javascript")   # 26/12 : arrivée en cours sur la fiche (progression.py)
 STATIQUES["/sante.js"] = ("sante.js", "text/javascript")   # pwa-suite-20261224 (lot Épisode et santé)
+STATIQUES["/sante_seance.js"] = ("sante_seance.js", "text/javascript")   # v102-sante-seance (second paquet)
 STATIQUES["/chaine.js"] = ("chaine.js", "text/javascript")   # chaine-page-20261228 : « La chaîne, en ce moment » (chaine.py)
 STATIQUES["/precedemment.js"] = ("precedemment.js", "text/javascript")   # vague 4 (27/12) : « Précédemment dans… »
 STATIQUES["/serie.js"] = ("serie.js", "text/javascript")   # pwa-suite-20261224 (lot A) : fiche d'une série   # pwa-suite-20261224 : « Versions et qualité »
@@ -827,6 +835,7 @@ def annuler_partie(t, saison, episode=None, source="TV", simuler=False):
 AMEL = os.path.join(os.path.dirname(DB), "ameliorations")
 AMEL_ACTIFS = ("demande", "quota", "envoye")
 AMEL_RECENT = 3 * 3600          # un ticket « terminé » reste visible 3 h (« Prêt ! »)
+AMEL_FORMATS = ("original", "2160p", "1080p")   # choix de format (02/01) : absent du ticket = « original » (tickets existants inchangés)
 CHEMINS_OK = re.compile(r"^/data/(trident/films|trident/series|library/movies|library/tv)/")
 
 
@@ -853,9 +862,11 @@ def amel_lire():
     return sortie
 
 
-def ameliorer(genre, t, saison=None, source="TV"):
+def ameliorer(genre, t, saison=None, source="TV", fmt="original"):
     """-> (ok, message). Dépose le ticket ; aucune écriture dans Radarr/Sonarr ici (le script de la station s'en charge, avec ses garde-fous)."""
     nom = libelle(t)
+    if fmt not in AMEL_FORMATS:
+        return False, "Format de recherche inconnu : rien n'a été demandé."
     if not CHEMINS_OK.match(os.path.normpath(t.get("path", "")) + "/"):
         return False, "« %s » n'est pas dans la médiathèque de la station (disque USB de la box ?) : rien à chercher." % nom
     if genre == "tv" and saison is not None:
@@ -869,14 +880,15 @@ def ameliorer(genre, t, saison=None, source="TV"):
     if ex and ex.get("etat") in AMEL_ACTIFS and time.time() - ex.get("maj", 0) < 36 * 3600:
         return False, "Une recherche de meilleure qualité est déjà en cours pour « %s »." % nom
     os.makedirs(AMEL, exist_ok=True)
-    ticket = {"genre": genre, "id": t["id"], "saison": saison, "etat": "demande", "titre": t.get("title", "?"),
+    ticket = {"genre": genre, "id": t["id"], "saison": saison, "etat": "demande", "titre": t.get("title", "?"), "format": fmt,
               "message": "Recherche d'une meilleure qualité…", "debut": int(time.time()), "maj": int(time.time()), "faits": []}
     tmp = os.path.join(AMEL, "%s-%d.json.tmp" % (genre, t["id"]))
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(ticket, f, ensure_ascii=False)
     os.replace(tmp, os.path.join(AMEL, "%s-%d.json" % (genre, t["id"])))
     _CACHE["t"] = 0
-    journaliser(source, genre, nom, "meilleure qualité demandée" + (" (saison %s)" % saison if saison is not None else ""))
+    journaliser(source, genre, nom, "meilleure qualité demandée" + (" (saison %s)" % saison if saison is not None else "")
+                + ("" if fmt == "original" else " (%s)" % fmt))
     return True, "Recherche d'une meilleure qualité lancée pour « %s » : suivi dans « En cours de téléchargement »." % nom
 
 
@@ -2026,6 +2038,8 @@ class H(BaseHTTPRequestHandler):
         """REVUE-CODE I-2 : « enfants » si le navigateur est verrouillé en profil Enfants (cookie signé) ou connecté avec l'identifiant enfants."""
         if getattr(self, "_enf_login", False) or foyer.api_enfant():   # pwa-suite-20261224 : /api/* d'un profil enfant (TV ou X-Profil)
             return "enfants"
+        if getattr(foyer.COURANT, "invite_perime", False):   # v102-foyer : invité expiré, en attente ou inconnu : jamais le catalogue entier
+            return "enfants"
         for morceau in (self.headers.get("Cookie") or "").split(";"):
             k, _, v = morceau.strip().partition("=")
             if k == "dprofil" and hmac.compare_digest(v.encode(), cookie_enfants().encode()):
@@ -2041,6 +2055,7 @@ class H(BaseHTTPRequestHandler):
         if self.headers.get("X-Requested-With") != "demandes" or "json" not in self.headers.get("Content-Type", "") or not self.origine_ok():   # audit-securite 22/12/2026 : Origin sur liste blanche aussi ici
             return self.envoyer(403, {"ok": False, "message": "requête refusée"})
         c = self.corps_json(brut=True) or {}
+        cible = str(c.get("profil") or "")     # lot code-profil-20270102 : le profil demandé (avant le passage au filtre)
         if foyer.connu(str(c.get("profil") or "")):   # pwa-suite-20261224 : un identifiant de profil du foyer donne son filtre (enfant -> Enfants)
             c["profil"] = foyer.filtre(c["profil"])
         if c.get("profil") == "enfants":
@@ -2051,6 +2066,9 @@ class H(BaseHTTPRequestHandler):
             return self.envoyer(200, {"ok": False, "message": "Cet identifiant est réservé au profil Enfants."})
         # 19/12/2026 (« pas de mdp », décision de jmorin) : retour au profil Parent d'un appui, sans code. Le profil Enfants reste un FILTRE
         # appliqué côté serveur tant qu'il est choisi (contenus familiaux, aucune action sensible), ce n'est plus un verrou.
+        refus = code_profil.verifier_entree(cible, c.get("code"))   # lot code-profil-20270102 : None tant que l'option est désactivée
+        if refus:
+            return self.envoyer(*refus)
         return self.envoyer_cookie({"ok": True, "profil": "parent"}, "dprofil=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax")
 
     def envoyer_cookie(self, corps, cookie):
@@ -2116,6 +2134,8 @@ class H(BaseHTTPRequestHandler):
         try:
             if self.refuser_hote():
                 return
+            if v102_foyer.garde_invite(self, "GET"):   # v102-foyer : un invité ne déclenche aucun GET qui écrit
+                return
             if self.path == "/health":
                 return self.envoyer(200, {"ok": True})
             if self.path.split("?")[0] == "/w/profil":   # REVUE-CODE I-2
@@ -2127,6 +2147,8 @@ class H(BaseHTTPRequestHandler):
             if heures_enfants.garde(self, chemin) or heures_enfants.route(self, "GET", chemin):   # idée C (26/12) : « Sur ce téléphone » hors des heures, réglage
                 return
             if series_tele.route(self, chemin):   # lot Télé (26/12) : séries sans TMDb : jamais demandées à TMDb ni à Sonarr
+                return
+            if code_profil.route(self, "GET", chemin):   # lot code-profil-20270102 : GET /w/profil/code (état des codes, adultes seulement)
                 return
             if foyer.route(self, "GET", chemin):   # pwa-suite-20261224 : /w/profils, /w/tv/profil, /api/tv/profil
                 return
@@ -2157,6 +2179,8 @@ class H(BaseHTTPRequestHandler):
             if progression.route(self, "GET", chemin):   # 26/12 : arrivée en cours sur la fiche (lecture seule, file gardée 5 s par dispo)
                 return
             if precedemment.route(self, "GET", chemin):   # vague 4 (27/12) : « Précédemment dans… » (lecture seule)
+                return
+            if v102_sante.route(self, "GET", chemin) or v102_seance.route(self, "GET", chemin) or v102_garder.route(self, "GET", chemin):   # v102-sante-seance (avant seance.get, qui refuse /w/seance/*)
                 return
             if serie.route(self, "GET", chemin) or sante.route(self, "GET", chemin):   # pwa-suite-20261224 (lot A) : qualité par saison ; (lot Épisode et santé) : /w/sante
                 return
@@ -2206,6 +2230,8 @@ class H(BaseHTTPRequestHandler):
             if chemin in portail.ROUTES or chemin.startswith("/w/ba/"):   # page v2 (18/12/2026) : portail.py (auth web vérifiée dans portail.get)
                 return portail.get(self, chemin, urllib.parse.urlsplit(self.path).query)
             if techinfo.route(self, "GET", chemin):   # techinfo-20261220
+                return
+            if tvlumiere.route(self, "GET", chemin):   # atmos-tv-20270102
                 return
             if reperes.route(self, "GET", chemin):   # reperes-20261219 : /api/reperes, /api/reperes/saison, /api/reperes/etat, /api/suite (jeton)
                 return
@@ -2298,8 +2324,12 @@ class H(BaseHTTPRequestHandler):
         try:
             if self.refuser_hote():
                 return
+            if v102_foyer.garde_invite(self, "POST"):   # v102-foyer : garde unique des invités, liste blanche (tout le reste : 403)
+                return
             if self.path == "/w/profil":   # REVUE-CODE I-2
                 return self.route_profil()
+            if code_profil.route(self, "POST", self.path.split("?")[0]):   # lot code-profil-20270102 : POST /w/profil/code (réglage adulte)
+                return
             if foyer.route(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224
                 return
             if arte.route(self, "POST", self.path.split("?")[0]):   # pwa-suite-20261224 : demandes ARTE déposées
@@ -2338,6 +2368,8 @@ class H(BaseHTTPRequestHandler):
                 return
             if notes.route(self, "POST", self.path.split("?")[0]):   # notes-20261222 : /w/noter, /api/noter
                 return
+            if v102_seance.route(self, "POST", self.path.split("?")[0]):   # v102-sante-seance : POST /w/seance/lancer
+                return
             if tvlg.route(self, "POST", self.path.split("?")[0]):   # pwa-tvlg-20261222 : POST /w/tv/lg
                 return
             if telecommande.route(self, "POST", self.path.split("?")[0]):   # pwa-20261222
@@ -2375,6 +2407,8 @@ class H(BaseHTTPRequestHandler):
                 if self.headers.get("X-Requested-With") != "demandes" or "json" not in self.headers.get("Content-Type", "") or not self.origine_ok():   # C-1
                     return self.envoyer(403, {"ok": False, "message": "requête refusée"})
                 c = self.corps_json()
+                if isinstance(c, dict) and c.get("action") in ("demander", "prevenir") and not v102_foyer.permis(self, "demander"):   # v102-foyer : permissions.autorise
+                    return self.envoyer(200, {"ok": False, "refuse": True, "message": "Ce profil ne peut pas faire de demande."})
                 if series_tele.refuse_corps("/w/action", c):   # lot Télé (26/12)
                     return self.envoyer(200, {"ok": False, "refuse": True, "message": series_tele.MESSAGE})
                 r = options.action(c)        # « telecharger » (film, saison, épisode) : options.py
@@ -2451,7 +2485,9 @@ class H(BaseHTTPRequestHandler):
             journaliser("web", genre, libelle(t), "gardé")
             return self.envoyer(200, {"ok": True, "message": "« %s » est protégé du ménage : il ne sera plus proposé à la suppression." % libelle(t)})   # pwa-bugs-20261222 : vocabulaire du lot 7
         if action == "ameliorer":
-            ok, msg = ameliorer(genre, t, c.get("saison"), "web")
+            if c.get("format", "original") not in AMEL_FORMATS:
+                return self.envoyer(400, {"ok": False, "refuse": True, "message": "Format de recherche inconnu."})
+            ok, msg = ameliorer(genre, t, c.get("saison"), "web", c.get("format") or "original")
         elif action == "supprimer":
             ok, msg = supprimer(genre, t, "web")
         else:
@@ -2522,7 +2558,9 @@ class H(BaseHTTPRequestHandler):
             ok, msg = supprimer(genre, t, "TV", avec_kodi=c.get("kodi", True) is not False)
             return self.envoyer(200, {"ok": ok, "refuse": not ok, "message": msg, "titre": libelle(t)})
         if action == "ameliorer":
-            ok, msg = ameliorer(genre, t, c.get("saison"), "TV")
+            if c.get("format", "original") not in AMEL_FORMATS:
+                return self.envoyer(400, {"ok": False, "refuse": True, "message": "Format de recherche inconnu."})
+            ok, msg = ameliorer(genre, t, c.get("saison"), "TV", c.get("format") or "original")
             return self.envoyer(200, {"ok": ok, "refuse": not ok, "message": msg, "titre": libelle(t)})
         if action == "annuler" and genre == "tv" and c.get("saison") not in (None, ""):   # remédiation 27/12 : retirer une saison ou un épisode en attente
             if c.get("profil") == "enfants":
@@ -2550,6 +2588,7 @@ def main():
     options.init({"log": log, "arr": arr, "Erreur": Erreur, "dispo": dispo, "demandes": demandes, "profils": profils, "journaliser": journaliser,
                   "vider_cache": lambda: _CACHE.update(t=0)})
     garder_disque.init({"log": log, "dispo": dispo, "journaliser": journaliser})   # rapatriement-20261219
+    v102_seance.reprendre()   # v102-sante-seance : reprend l'attente « film atteint » si elle est encore dans sa fenêtre, sinon l'abandonne (dit)
     trident_fusion.init({"log": log})   # trident-bouton-20261229
     tv.init({"log": log, "journaliser": journaliser, "signer": signer, "public": PUBLIC, "consommer": consommer, "liberer": liberer})   # registre-20261219
     assistant.init({"log": log, "arr": arr})   # assistant-20261219

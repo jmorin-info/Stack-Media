@@ -95,7 +95,7 @@ def largeur(det):
 
 
 def classer(versions):
-    """Ordre proposé (décisions de jmorin du 24/12) : la source d'abord (un remux passe avant une diffusion en ligne, même IMAX), puis IMAX,
+    """Ordre proposé (décisions du propriétaire du 24/12) : la source d'abord (un remux passe avant une diffusion en ligne, même IMAX), puis IMAX,
     puis version longue, puis la définition. Les autres restent proposées."""
     def cle(d):
         e = edition(d.get("file"))

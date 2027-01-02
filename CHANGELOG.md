@@ -2,6 +2,26 @@
 
 Chaque publication porte une étiquette signée `kit-vAAAA.MM.JJ` : c'est elle que suit `installation/serveur/mettre-a-jour.sh`. Les numéros comme 1.0.0 désignent les étapes du projet : chacun a son étiquette `vX.Y.Z` et sa page dans « Releases », sur le même contenu.
 
+## 1.0.2 (02/01/2027)
+
+Ce que la page sait dire de tes fichiers, et une maison à plusieurs.
+
+### Nouveau
+- Fiche d'un titre : note du fichier avec ses raisons, d'où il vient, et ce qui change entre les versions déjà présentes.
+- « Préparer la séance » : contrôle avant le film (lecteur, télévision, fichier, son, sous-titres). La séance ne se lance qu'après une confirmation.
+- « À garder ? » : propositions de titres à copier sur le disque ; chaque copie reste un geste.
+- Profils invités temporaires, avec des droits réduits. C'est un garde-fou d'usage, pas une sécurité.
+- Assistant : explique pourquoi un titre manque ou ce qui ne va pas, à partir de relevés expurgés ; il propose, il n'exécute rien.
+- Santé : historique des incidents et contrôle de la configuration en place.
+- Lumière du film et position des sons Atmos affichées pendant la lecture, pour les films déjà calculés.
+- Passage sur une nouvelle machine : `installation/serveur/nuc-pret.py` dit si elle est prête, en lecture seule.
+- Copies de cinéma (DCP) non chiffrées : reconnues comme un seul titre, vérifiées, et une version de lecture peut en être faite sans toucher à l'original.
+- Code facultatif par profil adulte, désactivé par défaut.
+- Amélioration d'un titre : choix du format recherché.
+
+### Amélioré
+- Les titres signalés « Sous-titres décalés » passent en premier au recalage de nuit.
+
 ## 1.0.1 (02/01/2027)
 
 Corrections et préparation de la suite.

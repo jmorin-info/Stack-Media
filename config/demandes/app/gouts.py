@@ -28,6 +28,7 @@ E = os.environ
 CTX = {}
 DB = E.get("GOUTS_ETAT", "/data/gouts.db")
 REGLAGES = E.get("GOUTS_REGLAGES", "/data/gouts-reglages.json")
+PRINCIPAL = "parent"      # v102-foyer : profil principal (foyer.PROTEGES[0]), dont la bibliothèque est celle de Kodi
 PROFILS = ("parent", "enfants")      # pwa-suite-20261224 : remplacé au début de chaque calcul par les profils du foyer (foyer.GOUTS)
 
 
@@ -467,14 +468,27 @@ def est_anime(f):
 
 
 # ---------------------------------------------------------------- profils
-def vus_communs(profil="parent"):
+def vus_communs(profil="parent", entames=False):
     """{"movie:<tmdb>" | "tv:<tmdb>"} vraiment vus par ce profil (data/fonctions/vus/<profil>.json, calcul de la station) ; None si le fichier manque."""
     try:
         with open(os.path.join(os.path.dirname(DB), "fonctions", "vus", "%s.json" % profil), encoding="utf-8") as f:
             d = json.load(f)
-        return {"movie:%s" % x.get("tmdb") for x in d["films"]} | {"tv:%s" % x.get("tmdb") for x in d["series"] if x.get("vus")}
+        vus = {"movie:%s" % x.get("tmdb") for x in d["films"]} | {"tv:%s" % x.get("tmdb") for x in d["series"] if x.get("vus")}
+        if not entames:      # « regardé » (verbe) ne se dit que d'un titre vu ; les séries entamées servent seulement à ne pas les reproposer
+            return vus
+        return vus | {"tv:%s" % e.get("tmdb") for e in d.get("entames") or [] if isinstance(e, dict) and e.get("genre") == "tv" and e.get("tmdb")}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
+
+
+def vus_profil(p, vus_kodi, principal):
+    """v102-foyer : ce que CE profil a vu. Le profil principal garde l'union (Kodi est sa bibliothèque : rien de perdu) ; un autre profil n'a que ses
+    propres « vus » : les vus de Kodi ne lui sont PAS attribués. Fichier des vus absent ou illisible : repli sur Kodi, signalé, jamais présenté comme une mesure.
+    -> (ensemble, mesure)"""
+    vc = vus_communs(p, entames=True)      # + séries entamées par CE profil (absentes de series[] parfois)
+    if vc is None:
+        return set(vus_kodi), False
+    return (set(vus_kodi) | vc if principal else vc), True
 
 
 def verbe(s, vus):
@@ -527,9 +541,10 @@ def construire_profils(R):
                 continue
             deja.add(cle)
             graines.append({"cle": cle, "type": gt, "tmdb": tm, "titre": f.get("titre"), "poids": 1.0, "poids_final": 1.0, "date": None, "raison": "noté", "fiche": f})
-    profils, vus_c = {}, vus_communs()
+    profils = {}
     COEF_NOTE = {3: 0.8, 4: 1.4, 5: 2.0}
     for p in PROFILS:
+        vus_c = vus_communs(p)      # v102-foyer : « regardé » selon les vus de CE profil (None : repli sur la raison du titre, comme avant)
         P = {"genres": {}, "personnes": {}, "sagas": {}, "mots": {}, "anime": 0.0, "graines": [], "masse": 0.0,
              "rejets": {"genres": {}, "personnes": {}, "langues": {}, "pays": {}}, "langues": {}, "pays": {}, "verbes": {}}
         for s in graines:
@@ -818,12 +833,17 @@ def calculer(raison="manuel"):
         cal = calendrier_sonarr()
         arr = possedes_arr()
         suivies = {s["cle"] for s in graines if s["type"] == "tv" and s.get("suivie")}
+        vus_pp = {}      # v102-foyer : « déjà vu » par profil (jamais l'union : ce que le principal a vu resterait caché aux autres)
+        for p in PROFILS:
+            vus_pp[p], mesure = vus_profil(p, vus, p == (sys.modules["foyer"].PROTEGES[0] if sys.modules.get("foyer") else PRINCIPAL))
+            if not mesure:
+                log("vus de %s non mesurés, repli Kodi" % p)
         # fiches : les candidats liés aux graines et les sagas d'abord, puis le reste (budget)
         ordre = sorted(C.items(), key=lambda kv: (-(sum(v for p in PROFILS for _, v in kv[1]["liens"][p])), "saga" not in kv[1]["sources"],
                                                     "suivie" not in kv[1]["sources"], not (kv[1]["sources"] & {"avenir", "cinema"}), "genre" not in kv[1]["sources"]))
         fiches, sans = {}, 0
         for cle, c in ordre:
-            if cle in vus and cle not in suivies:
+            if all(cle in vus_pp[p] for p in PROFILS) and cle not in suivies:
                 continue
             try:
                 fiches[cle] = fiche(c["type"], c["tmdb"])
@@ -848,7 +868,7 @@ def calculer(raison="manuel"):
                     continue
                 aff, raisons = affinite(P, f, c["liens"][p])
                 suivie = cle in suivies and (p == "parent" or est_enfant(f))
-                deja_vu = cle in vus and not suivie
+                deja_vu = cle in vus_pp[p] and not suivie
                 t_arr = arr.get(cle)
                 possede = (cle in poss_kodi or t_arr is not None) and not suivie
                 if deja_vu:

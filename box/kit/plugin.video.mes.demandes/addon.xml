@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.mes.demandes" name="Mes demandes" version="1.7.5" provider-name="jmorin">
+<addon id="plugin.video.mes.demandes" name="Mes demandes" version="1.7.6" provider-name="jmorin">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>

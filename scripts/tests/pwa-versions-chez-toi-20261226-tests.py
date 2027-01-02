@@ -52,7 +52,7 @@ try:
 
     ENV = types.SimpleNamespace(qui=None)
     PR = {"parent": False, "camille": False, "enfants": True}
-    sys.modules["foyer"] = types.SimpleNamespace(qui=lambda: ENV.qui, connu=lambda p: p in PR, enfant=lambda p: PR.get(p, p == "enfants"), trouver=lambda p: {"id": p, "nom": p.capitalize()} if p in PR else None)
+    sys.modules["foyer"] = types.SimpleNamespace(COURANT=types.SimpleNamespace(), qui=lambda: ENV.qui, connu=lambda p: p in PR, enfant=lambda p: PR.get(p, p == "enfants"), trouver=lambda p: {"id": p, "nom": p.capitalize()} if p in PR else None)
     mi = lambda **k: dict({"resolution": "3840x2160", "videoDynamicRangeType": "HDR10", "videoCodec": "x265", "audioCodec": "TrueHD Atmos", "audioChannels": 7.1, "audioLanguages": "fre/eng", "runTime": "2:10:00"}, **k)
     film = lambda i, tm, og="English", **k: {"id": i, "tmdbId": tm, "title": "Film %d" % tm, "year": 2020, "hasFile": True, "runtime": 130, "genres": ["Action"], "originalLanguage": {"name": og}, "path": "/data/trident/films/F%d" % tm,
                                        "movieFile": {"id": i, "size": 60_100_000_000, "path": "/data/trident/films/F%d/F%d [Remux-2160p].mkv" % (tm, tm), "relativePath": "F%d [Remux-2160p].mkv" % tm, "mediaInfo": mi(**k)}}

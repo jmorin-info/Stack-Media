@@ -253,7 +253,15 @@ def ok_enfants(genre, tmdb, *titres):
         c = info_enfants(genre, tmdb)
     except Exception:
         return False
-    return not c["adulte"] and pour_enfants(c["genres"], "", c["langue"])
+    if not (not c["adulte"] and pour_enfants(c["genres"], "", c["langue"])):
+        return False
+    if genre == "tv":       # v102-foyer : limite d'âge des séries ; relevé absent ou vieux = refus « non mesuré » (le filtre de genre reste en plus)
+        try:
+            import v102_foyer
+            return v102_foyer.serie_ok(tmdb)[0]
+        except Exception:
+            return False
+    return True
 
 
 def certif_ok_enfants(v):

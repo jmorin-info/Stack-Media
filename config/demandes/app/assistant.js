@@ -132,6 +132,7 @@ function rendreFinal(f,rep){
      z.innerHTML=(cp.length?`<span class="cmp-l">J'ai compris</span>`+cp.map(t=>`<span class="cmp-p">${esc(t)}</span>`).join(""):"")
        +(nc.length?`<span class="cmp-non">Je n'ai pas compris : ${nc.map(t=>"« "+esc(t)+" »").join(", ")}.</span>`:"");rep.appendChild(z)}}
   if(f.message&&!f.action)texte(rep,f.message);
+  if((f.rapport||f.lignes||f.conseil)&&window.v102Assistant)window.v102Assistant(rep,f);
   if(f.question){texte(rep,f.question);
     const p=document.createElement("div");p.className="as-puces";
     p.innerHTML=["Un film","Une série","Plutôt drôle","Plutôt sombre","Spectaculaire","Pour toute la famille"].map(x=>`<button type="button" data-as="puce">${x}</button>`).join("");rep.appendChild(p);

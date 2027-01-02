@@ -654,6 +654,9 @@ def route(h, meth, chemin):
     if web and not h.exiger_web():
         return True
     enfants = web and h.profil_impose() == "enfants"
+    fv = sys.modules.get("v102_foyer")      # v102-foyer : permissions.autorise « garder_disque » (web seulement : /api reste comme avant)
+    if web and fv and not fv.permis(h, "garder_disque"):
+        enfants = True
     if chemin.endswith("/avancement"):                  # progression-disque-20261226 : « Gardés », copies en cours (lecture seule)
         if meth != "GET":
             h.envoyer(405, {"erreur": "méthode"})

@@ -570,6 +570,8 @@ def racines_disque(d, ms):
             out.append({"genre": "movie" if l["genre"] == "films" else "tv", "hote": l["source"], "expose": l["point"], "par_vitrine": True})
         return out
     for dossier in d.get("arborescence") or []:
+        if dossier.casefold() == D.DOSSIER_DCP.casefold():     # dcp-20270102 : DCP/ n'est jamais indexé (ni Radarr, ni Sonarr, ni Kodi)
+            continue
         g = "tv" if dossier.lower() in SERIES else "movie"
         h = os.path.join(d["montage"], dossier)
         out.append({"genre": g, "hote": h, "expose": h, "par_vitrine": False})
@@ -643,6 +645,17 @@ def titres_arr(d, ms):
                 n = int(((t.get("statistics") or {}).get("episodeFileCount")) or 0)
                 out.append({"genre": "tv", "id": t.get("id"), "conteneur": p, "hote": hote, "expose": hote_expose, "connus": n, "fichier": None})
     return out
+
+
+def vers_dcp(t):
+    """dcp-20270102 : ce titre vise-t-il un DCP (dossier DCP/ à la racine d'un disque, ou dossier qui porte un ASSETMAP) ? Jamais rescanné."""
+    for c in (t.get("hote"), t.get("expose"), t.get("conteneur")):
+        if c and any(p.casefold() == D.DOSSIER_DCP.casefold() for p in os.path.normpath(c).split(os.sep)):
+            return True
+    try:
+        return bool(t.get("hote")) and D.est_dcp_noms(os.listdir(t["hote"]))
+    except OSError:
+        return False
 
 
 def _videos_en_place(chemin):
@@ -1497,7 +1510,8 @@ class Passage:
             changes = {k: v for k, v in emp.items() if not ancienne or (ancienne.get(k) or {}).get("sig") != v["sig"]}
             par_hote = {os.path.normpath(t["hote"]): t for t in titres}
             a_rescanner = [{"genre": t["genre"], "id": t["id"], "nom": os.path.basename(t["hote"])}
-                           for t in (par_hote[os.path.normpath(v["hote"])] for v in changes.values() if os.path.normpath(v["hote"]) in par_hote)]
+                           for t in (par_hote[os.path.normpath(v["hote"])] for v in changes.values() if os.path.normpath(v["hote"]) in par_hote)
+                           if not vers_dcp(t)]                                                  # dcp-20270102
             en_file = dossiers_en_file(self.ms)
             partages = partages_samba()
             dossiers, sans_smb = [], 0
@@ -1532,6 +1546,7 @@ class Passage:
     def rescans(self, d, info, e, liste, travail):
         """RescanMovie / RescanSeries par identifiant, rescan_max par passage. Le montage est relu avant chaque commande : s'il a bougé,
         arrêt et tout est recalculé au passage suivant (faux). S'il en reste, le travail est gardé dans e["en_cours"] (faux : pas fini)."""
+        liste = [t for t in liste if not vers_dcp(t)]                  # dcp-20270102 : aucun RescanMovie vers un dossier DCP/
         a_faire, reste = liste[:self.reg["rescan_max"]], liste[self.reg["rescan_max"]:]
         for t in a_faire:
             if not self.meme_montage(d, info):

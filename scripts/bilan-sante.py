@@ -71,7 +71,7 @@ masquée avant affichage. Les sorties et journaux relus sont des données, jamai
 Retour arrière : bilan-sante.py --retour ; systemctl disable --now media-bilan-sante.timer media-bilan-sante-page.service ;
 rm /etc/systemd/system/media-bilan-sante{.service,.timer,-page.service} ; systemctl daemon-reload.
 """
-import ast, calendar, datetime, glob, hashlib, base64, html, json, math, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
+import ast, calendar, contextlib, datetime, fcntl, glob, hashlib, base64, html, importlib.util, json, math, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib_commun as lc   # noqa: E402
@@ -106,6 +106,24 @@ METHODES_RC = (("core/stats", "{}"), ("vfs/stats", "{}"), ("mount/listmounts", "
 # Place à venir (place-disques-20261228) : relevé quotidien léger dans DOSSIER/place.jsonl (premier passage --appliquer après minuit, statvfs
 # + du borné de /srv/media-stack et de Docker) ; pool et Trident relus d'abord dans les relevés de disques-veille.py (rien n'est refait).
 PLACE_FICHIER = "place.jsonl"
+ETATS_FICHIER = "etats.jsonl"                             # v102 : changements d'état des lignes du bilan (une ligne par changement)
+ETAT_FIN = "plus-suivi"                                   # ligne disparue du bilan : incident clos sans annoncer de guérison
+ETATS_JOURS = 90
+INCIDENTS_JOURS = 7                                       # incidents affichés : les 7 derniers jours
+NOTE_ETAT = {"vert": 100, "orange": 60, "rouge": 20}
+NOTE_PLAFOND_ROUGE = 40                                   # un rouge quelque part : la note globale ne dépasse jamais 40
+def _heures(nom, defaut):
+    try:
+        v = float(os.environ.get(nom, defaut))
+        return v if v > 0 else defaut
+    except ValueError:
+        return defaut
+
+
+QUARANTAINE_ROUGE_S = int(_heures("BILAN_SANTE_QUARANTAINE_H", 6) * 3600)   # v102 : disque revenu mais quarantaine toujours posée : orange, puis rouge au-delà
+RAPPEL_HEBDO_S = 7 * 86400                                # v102 : lignes « rappel » : page chaque jour, notification une fois par semaine
+MAJ_IMAGES = os.environ.get("BILAN_SANTE_MAJ_IMAGES", "/var/lib/media-maj-images")
+MAJ_VIEUX_S = 3 * 86400                                   # relevé des versions (candidats.json) plus vieux : non mesuré
 PLACE_GARDE = 400                                         # relevés gardés (plus d'un an)
 PLACE_ORANGE_J, PLACE_ROUGE_J = 90, 14                    # vert au-delà de 90 jours, orange sous 90, rouge sous 14
 PLACE_MARGE_SYSTEME_GO = 50                               # NVMe « plein » sous 50 Go libres (journal, Docker et mises à jour en ont besoin)
@@ -216,7 +234,11 @@ def go(octets):
 
 
 def ligne(ident, titre, etat, phrase, releve, details=None):
-    return {"id": ident, "titre": titre, "etat": etat, "phrase": propre(phrase), "releve": int(releve or 0),
+    try:
+        releve = int(releve or 0)
+    except (ValueError, OverflowError, TypeError):     # NaN, infini, texte : relevé « non mesuré » (0), pas une panne de tout le bilan
+        releve = 0
+    return {"id": ident, "titre": titre, "etat": etat, "phrase": propre(phrase), "releve": releve,
             "details": [propre(d) for d in (details or [])][:12]}
 
 
@@ -284,11 +306,33 @@ def juger_minuteries(passages, maintenant, demarrage):
                  "Les %d tâches importantes sont passées à l'heure." % len(MINUTERIES), maintenant, details)
 
 
-def juger_pool(monte, libre, total, veille, quarantaine, seuils, maintenant):
+def juger_quarantaine(ident, titre, disque, veille, posee, maintenant):
+    """Quarantaine posée : rouge tant que l'incident dure ou qu'on ne sait pas ; si la veille dit que le disque est REVENU (état « ok »), orange avec
+    l'âge en clair, puis rouge au-delà de QUARANTAINE_ROUGE_S (réglable). Le nombre de tâches sautées n'est compté nulle part (journal en mémoire) :
+    il n'est pas affiché. Rien n'est levé ici."""
+    v = veille or {}
+    revenu = v.get("etat") == "ok" and isinstance(v.get("depuis"), (int, float)) and 0 < v["depuis"] <= maintenant
+    if not revenu:
+        return None
+    pose = posee if isinstance(posee, (int, float)) and 0 < posee <= maintenant else v["depuis"]
+    depart = max(pose, v["depuis"])            # l'attente compte depuis le plus récent : pose de la quarantaine ou retour du disque
+    age = maintenant - pose
+    det = ["quarantaine posée il y a %s ; le disque est revenu il y a %s" % (duree(age), duree(maintenant - v["depuis"])),
+           "tant qu'elle est posée, les tâches qui écrivent sur ce disque sont sautées (rangement des arrivées, améliorations, repères)",
+           "à lever après contrôle du disque : disques-veille.py --acquitter %s --appliquer" % disque]
+    phrase = "%s est revenu, mais la quarantaine reste posée depuis %s : les écritures sur ce disque sont toujours suspendues." % (titre, duree(age))
+    return ligne(ident, titre, "rouge" if maintenant - depart >= QUARANTAINE_ROUGE_S else "orange", phrase, depart, det)
+
+
+def juger_pool(monte, libre, total, veille, quarantaine, seuils, maintenant, posee=None):
     pct = seuils.get("alerte_libre_pct", 16)
     arret = seuils.get("arret_essentiel_go", 300)
     if not monte or not total:
         return ligne("pool", "Grand disque (pool)", "rouge", "Le grand disque de la médiathèque n'est pas branché : les titres enregistrés ne se lisent plus.", maintenant)
+    if quarantaine and (veille or {}).get("etat") != "incident":
+        q = juger_quarantaine("pool", "Grand disque (pool)", "pool", veille, posee, maintenant)
+        if q:
+            return q
     if quarantaine or (veille or {}).get("etat") == "incident":
         return ligne("pool", "Grand disque (pool)", "rouge", "La veille des disques signale un incident sur le grand disque : écritures suspendues.", maintenant)
     txt = "%s libres sur %s (%d %% libres)" % (go(libre), go(total), round(100 * libre / total))
@@ -299,11 +343,15 @@ def juger_pool(monte, libre, total, veille, quarantaine, seuils, maintenant):
     return ligne("pool", "Grand disque (pool)", "vert", "Branché et surveillé ; " + txt + ".", maintenant)
 
 
-def juger_trident(monte, libre, total, veille, quarantaine, veille_active, seuils, tendance, maintenant):
+def juger_trident(monte, libre, total, veille, quarantaine, veille_active, seuils, tendance, maintenant, posee=None):
     titre = "Disque Trident"
     if not monte or not total:
         return ligne(titre, titre, "rouge", "Le disque Trident n'est pas monté : les films et séries qu'il porte ne se lisent plus.", maintenant).__setitem__("id", "trident") or \
             ligne("trident", titre, "rouge", "Le disque Trident n'est pas monté : les films et séries qu'il porte ne se lisent plus.", maintenant)
+    if quarantaine and (veille or {}).get("etat") != "incident":
+        q = juger_quarantaine("trident", titre, "trident", veille, posee, maintenant)
+        if q:
+            return q
     if quarantaine or (veille or {}).get("etat") == "incident":
         return ligne("trident", titre, "rouge", "La veille des disques signale un incident sur le Trident : écritures suspendues jusqu'au contrôle.", maintenant)
     txt = "%s libres sur %s" % (go(libre), go(total))
@@ -831,8 +879,10 @@ def juger_cle(phrase_github_ok, cle_config_ok, phrase_existe, maintenant):
         return ligne("cle", titre, "rouge", "La phrase de chiffrement de la copie GitHub est absente de la station : la copie ne peut plus se faire.", maintenant, det)
     if phrase_github_ok:
         return ligne("cle", titre, "vert", "La phrase de la copie GitHub est notée hors de la station.", maintenant, det)
-    return ligne("cle", titre, "orange", "Pas confirmé que la phrase de la copie GitHub est notée hors de la station : si la station meurt, la copie serait illisible.",
-                 maintenant, det)
+    l = ligne("cle", titre, "orange", "Pas confirmé que la phrase de la copie GitHub est notée hors de la station : si la station meurt, la copie serait illisible.",
+              maintenant, det + ["rappel : affiché chaque jour, notifié une fois par semaine, sans changer le verdict du jour ; la note de cette ligne reste plafonnée à 60"])
+    l["rappel"] = True
+    return l
 
 
 def juger_locale(age_config, test_etat, maintenant):
@@ -947,6 +997,36 @@ def juger_notifications(tel, bilan_msgs, pret, echecs, maintenant):
     if not p.get("actif"):
         return ligne("notifications", titre, "orange", phrase + " La minuterie « Prêt à regarder » est arrêtée.", maintenant, det)
     return ligne("notifications", titre, "vert", phrase, maintenant, det)
+
+
+def juger_maj_images(attendent, quand, maintenant):
+    """attendent : [(appli, version)] des versions préparées qui attendent un accord (maj-images.a_decider moins celles déjà accordées) ;
+    quand : date du dernier relevé des registres (candidats.json), None si absent. Information : le verdict n'en souffre pas (vert) ;
+    relevé absent ou trop vieux = orange « non mesuré »."""
+    titre = "Mises à jour en attente d'accord"
+    if not isinstance(quand, (int, float)) or quand <= 0 or attendent is None:
+        return ligne("maj-images", titre, "orange", "Le relevé des versions disponibles (maj-images) est absent : mises à jour en attente inconnues.", 0)
+    if maintenant - quand > MAJ_VIEUX_S:
+        return ligne("maj-images", titre, "orange", "Le relevé des versions disponibles date de %s : mises à jour en attente inconnues." % duree(maintenant - quand), quand)
+    if not attendent:
+        return ligne("maj-images", titre, "vert", "Aucune mise à jour n'attend ton accord.", quand)
+    det = ["%s %s" % x for x in attendent] + ["pour décider : maj-images.py --etat, puis --accorder APPLI VERSION"]
+    return ligne("maj-images", titre, "vert", "%d mise%s à jour attend%s ton accord : %s." % (
+        len(attendent), "s" if len(attendent) > 1 else "", "ent" if len(attendent) > 1 else "", ", ".join("%s %s" % x for x in attendent[:4]) + (" …" if len(attendent) > 4 else "")), quand, det)
+
+
+def sonde_maj_images(maintenant):
+    vue = lire_json(MAJ_IMAGES + "/candidats.json")
+    etat = lire_json(MAJ_IMAGES + "/etat.json") or {}
+    if not isinstance(vue, dict) or not vue:
+        return juger_maj_images(None, None, maintenant)
+    spec = importlib.util.spec_from_file_location("maj_images", os.path.join(SCRIPTS, "maj-images.py"))
+    mi = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mi)
+    accords = etat.get("accords") or {}
+    attend = [(a, v) for a, v, _ in mi.a_decider(vue) if (accords.get(a) or {}).get("version") != v]
+    quands = [w["quand"] for w in vue.values() if isinstance(w.get("quand"), (int, float))]
+    return juger_maj_images(attend, int(max(quands)) if quands else None, maintenant)
 
 
 def juger_unites(posees, versionnees, classees, maintenant):
@@ -1357,6 +1437,12 @@ def sonde_disques(maintenant):
         s = {}
     veille = lire_json("/var/lib/media-disques/etat.json") or {}
     quar = {os.path.basename(f)[len("quarantaine-"):] for f in glob.glob("/var/lib/media-disques/quarantaine-*")}
+    posee = {}
+    for c in quar:
+        try:
+            posee[c] = os.path.getmtime("/var/lib/media-disques/quarantaine-" + c)
+        except OSError:
+            pass
     tendance = None
     try:
         tendance = (json.loads((lire("/var/lib/media-disques/releves.jsonl") or "").strip().splitlines()[-1]).get("tendance") or {}).get("trident")
@@ -1373,8 +1459,8 @@ def sonde_disques(maintenant):
             return False, 0, 0
     p, t = espace("/srv/media/library"), espace("/srv/media/trident")
     veille_active = sh("systemctl", "is-active", "media-disques-veille.service")[1].strip() == "active"
-    return [juger_pool(p[0], p[1], p[2], veille.get("pool"), "pool" in quar, s.get("pool") or {}, maintenant),
-            juger_trident(t[0], t[1], t[2], veille.get("trident"), "trident" in quar, veille_active, s.get("trident") or {}, tendance, maintenant),
+    return [juger_pool(p[0], p[1], p[2], veille.get("pool"), "pool" in quar, s.get("pool") or {}, maintenant, posee.get("pool")),
+            juger_trident(t[0], t[1], t[2], veille.get("trident"), "trident" in quar, veille_active, s.get("trident") or {}, tendance, maintenant, posee.get("trident")),
             juger_ssd(lire("/var/lib/media-ssd-usure/historique.csv"), maintenant)]
 
 
@@ -1638,6 +1724,14 @@ def sonde_unites(maintenant):
     return juger_unites(posees, unites_versionnees(DEPOT), unites_classees_kit(os.path.join(DEPOT, "installation", "serveur", "kit.py")), maintenant)
 
 
+def sonde_derive(maintenant):
+    """v102 : une ligne « Dérive de configuration » (scripts/derive-config.py, lecture seule)."""
+    spec = importlib.util.spec_from_file_location("derive_config", os.path.join(SCRIPTS, "derive-config.py"))
+    d = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(d)
+    return d.ligne_bilan(d.controler(pile=PILE, depot=DEPOT), ligne, maintenant)
+
+
 def sonde_couverture(etat, maintenant, garder):
     cache = (etat or {}).get("couverture") or {}
     if cache.get("resultat") and maintenant - cache.get("t", 0) < VALIDITE_COUVERTURE_S:
@@ -1696,7 +1790,8 @@ def bilan(etat=None, garder=None, maintenant=None):
               ("soustitres", lambda: [sonde_couverture(etat, maintenant, garder)]), ("lingarr", lambda: [sonde_lingarr(maintenant)]),
               ("rapatriement", lambda: [sonde_rapatriement(maintenant)]),
               ("ocr", lambda: [sonde_ocr(maintenant)]), ("notifications", lambda: [sonde_notifications(etat, maintenant)]),
-              ("unites", lambda: [sonde_unites(maintenant)]),
+              ("unites", lambda: [sonde_unites(maintenant)]), ("derive", lambda: [sonde_derive(maintenant)]),
+              ("maj-images", lambda: [sonde_maj_images(maintenant)]),
               ("suites", lambda: [juger_suites(lire_json("/var/lib/media-garde/suites.json"), maintenant)]),
               ("taches-nuit", lambda: [sonde_taches_nuit(maintenant)]),
               ("menage", lambda: [juger_menage(lire_json(MENAGE_DERNIERS), maintenant)]),
@@ -1713,10 +1808,145 @@ def bilan(etat=None, garder=None, maintenant=None):
     return sorted(lignes, key=lambda l: ORDRE[l["etat"]])
 
 
+# ------------------------------------------------------------------------------------------------ v102 : historique des incidents
+def derniers_etats(entrees):
+    """-> {id : dernier état enregistré, SELON L'ORDRE DU FICHIER} (une horloge qui recule ne change pas « le dernier »). Une ligne jamais
+    enregistrée est supposée verte (seuls les écarts à « vert » sont notés au premier passage)."""
+    res = {}
+    for e in entrees:
+        res[e["id"]] = e["vers"]
+    return res
+
+
+def changements(lignes, entrees, maintenant):
+    """Lignes à ajouter à l'historique : celles dont l'état a CHANGÉ depuis la dernière entrée connue, plus « plus suivi » pour une ligne qui était
+    hors du vert et a disparu du bilan (sauf si une sonde a planté : « erreur-… » présent, l'incident reste ouvert). Pur."""
+    valides = entrees_valides(entrees)
+    avant = derniers_etats(valides)
+    res, presents = [], {l["id"] for l in lignes}
+    for l in lignes:
+        ref = "vert" if avant.get(l["id"]) == ETAT_FIN else avant.get(l["id"], "vert")
+        if l["etat"] != ref:
+            res.append({"t": maintenant, "id": l["id"], "titre": l["titre"], "de": avant.get(l["id"]), "vers": l["etat"], "phrase": l["phrase"][:200]})
+    if not any(i.startswith("erreur-") for i in presents):
+        titres = {e["id"]: e.get("titre", e["id"]) for e in valides}
+        res += [{"t": maintenant, "id": i, "titre": titres.get(i, i), "de": v, "vers": ETAT_FIN, "phrase": "ligne disparue du bilan"}
+                for i, v in avant.items() if v in ("orange", "rouge") and i not in presents]
+    return res
+
+
+def elaguer(entrees, maintenant):
+    """Retire les entrées de plus de ETATS_JOURS jours, sauf la dernière d'une ligne encore hors du vert (son début doit rester connu)."""
+    limite, dernier = maintenant - ETATS_JOURS * 86400, {}
+    for i, e in enumerate(entrees):
+        dernier[e["id"]] = i
+    return [e for i, e in enumerate(entrees) if e["t"] >= limite or (dernier[e["id"]] == i and e["vers"] in ("orange", "rouge"))]
+
+
+def entrees_valides(brutes):
+    """Entrées lisibles, DANS L'ORDRE DU FICHIER (pas de tri par date : une horloge qui recule ne doit pas réordonner l'historique)."""
+    return [e for e in brutes if isinstance(e, dict) and isinstance(e.get("t"), (int, float)) and not isinstance(e.get("t"), bool)
+            and isinstance(e.get("id"), str) and (e.get("vers") in ORDRE or e.get("vers") == ETAT_FIN)]
+
+
+@contextlib.contextmanager
+def verrou_etats(fichier, delai=3):
+    """Verrou exclusif sur fichier + « .lock », non bloquant, repris pendant `delai` secondes au plus ; OSError si occupé."""
+    os.makedirs(os.path.dirname(fichier), mode=0o755, exist_ok=True)
+    with open(fichier + ".lock", "a") as f:
+        fin = time.time() + delai
+        while True:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.time() >= fin:
+                    raise
+                time.sleep(0.2)
+        yield
+
+
+def enregistrer_etats(fichier, lignes, maintenant, delai=3):
+    """Ajoute les changements d'état au fichier jsonl (90 jours). Tolère une ligne tronquée (ignorée ; on repart à la ligne avant d'ajouter). -> changements."""
+    with verrou_etats(fichier, delai):
+        entrees = entrees_valides(lire_jsonl(fichier))
+        nouveaux = changements(lignes, entrees, maintenant)
+        gardees = elaguer(entrees, maintenant)
+        if len(gardees) != len(entrees) or (os.path.exists(fichier) and not (lire(fichier) or "\n").endswith("\n")):
+            ecrire(fichier, "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in gardees + nouveaux))
+        elif nouveaux:
+            with open(fichier, "a", encoding="utf-8") as f:
+                f.write("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in nouveaux))
+    return nouveaux
+
+
+def incidents(entrees, maintenant, jours=INCIDENTS_JOURS):
+    """Incidents = périodes hors du vert d'une ligne (l'orange qui devient rouge reste UN incident, au pire état). Fin : retour au vert, ou
+    « plus suivi » (ligne disparue : pas une guérison). -> liste triée du plus récent, {id, titre, debut, fin (None : en cours), pire, plus_suivi, duree_s},
+    ceux qui ont commencé ou fini dans les `jours` derniers jours."""
+    cours, res = {}, []
+    for e in entrees_valides(entrees):
+        i = cours.get(e["id"])
+        if e["vers"] in ("orange", "rouge"):
+            if i is None:
+                i = cours[e["id"]] = {"id": e["id"], "titre": e.get("titre", e["id"]), "debut": e["t"], "fin": None, "pire": e["vers"], "plus_suivi": False}
+            elif ORDRE[e["vers"]] < ORDRE[i["pire"]]:
+                i["pire"] = e["vers"]
+        elif i is not None:
+            i["fin"], i["plus_suivi"] = e["t"], e["vers"] == ETAT_FIN
+            res.append(cours.pop(e["id"]))
+    res += list(cours.values())
+    for i in res:
+        i["duree_s"] = max(0, (i["fin"] or maintenant) - i["debut"])
+    return sorted((i for i in res if (i["fin"] or maintenant) >= maintenant - jours * 86400), key=lambda i: -i["debut"])
+
+
+def texte_incidents(liste, maintenant):
+    if not liste:
+        return ["Incidents des %d derniers jours : aucun enregistré." % INCIDENTS_JOURS]
+    out = ["Incidents des %d derniers jours :" % INCIDENTS_JOURS]
+    for i in liste[:10]:
+        out.append("  · %s (%s) depuis %s, %s" % (i["titre"], MOT[i["pire"]], heure_fr(i["debut"], maintenant),
+                   "en cours depuis %s" % duree(i["duree_s"]) if i["fin"] is None else
+                   ("durée %s, ligne plus suivie depuis %s (pas une guérison)" if i.get("plus_suivi") else "durée %s, retour à la normale %s") % (duree(i["duree_s"]), heure_fr(i["fin"], maintenant))))
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ v102 : note de santé 0-100
+def plafond_age(releve, maintenant):
+    """-> (plafond, raison ou None). Relevé absent, illisible ou dans le futur : « non mesuré » (50 au plus). Jamais 100 pour une donnée périmée."""
+    if not isinstance(releve, (int, float)) or isinstance(releve, bool) or releve != releve or releve <= 0 or releve > maintenant + PERIODE_S:
+        return 50, "relevé absent ou illisible"
+    age = maintenant - releve
+    if age <= 26 * 3600:
+        return 100, None
+    return (80 if age <= 3 * 86400 else 50), "relevé vieux de %s" % duree(age)
+
+
+def notes(lignes, maintenant):
+    """-> {"globale": int|None, "composants": {id: int}, "raisons": [str]}. Note d'une ligne = min(note de son état, plafond de l'âge du relevé).
+    Globale = moyenne des notes, plafonnée à NOTE_PLAFOND_ROUGE s'il y a un rouge. Aucune ligne : None (non mesuré). Pur."""
+    comp, raisons = {}, []
+    for l in lignes:
+        plafond, raison = plafond_age(l.get("releve"), maintenant)
+        n = min(NOTE_ETAT.get(l.get("etat"), 50), plafond)
+        comp[l["id"]] = n
+        if n < 100:
+            raisons.append("%s : %d (%s%s%s)" % (l["titre"], n, MOT.get(l.get("etat"), "état inconnu"), " ; " + raison if raison else "",
+                                                 " ; rappel hebdomadaire, ne change pas le verdict" if l.get("rappel") else ""))
+    if not comp:
+        return {"globale": None, "composants": {}, "raisons": ["aucune ligne mesurée"]}
+    g = int(sum(comp.values()) / len(comp))
+    if any(l.get("etat") == "rouge" for l in lignes) and g > NOTE_PLAFOND_ROUGE:
+        raisons.insert(0, "note globale plafonnée à %d : au moins un point au rouge" % NOTE_PLAFOND_ROUGE)
+        g = NOTE_PLAFOND_ROUGE
+    return {"globale": g, "composants": comp, "raisons": raisons}
+
+
 # ------------------------------------------------------------------------------------------------ rendu
 def resume(lignes):
     """-> (état d'ensemble, phrase courte) : « Tout va bien », « 2 points à regarder », « 1 problème et 2 points à regarder »."""
-    n = {e: sum(l["etat"] == e for l in lignes) for e in ORDRE}
+    n = {e: sum(l["etat"] == e and not l.get("rappel") for l in lignes) for e in ORDRE}     # un « rappel » reste affiché mais ne dégrade pas le verdict
     pts = "%d point%s à regarder" % (n["orange"], "s" if n["orange"] > 1 else "")
     if n["rouge"]:
         return "rouge", "%d problème%s" % (n["rouge"], "s" if n["rouge"] > 1 else "") + (" et " + pts if n["orange"] else "")
@@ -1727,7 +1957,9 @@ def resume(lignes):
 
 def texte(lignes, maintenant):
     e, r = resume(lignes)
-    out = ["Bilan de santé de la pile média — relevé du %s" % time.strftime("%d/%m/%Y %H:%M", time.localtime(maintenant)), r + ".", ""]
+    n = notes(lignes, maintenant)
+    out = ["Bilan de santé de la pile média — relevé du %s" % time.strftime("%d/%m/%Y %H:%M", time.localtime(maintenant)), r + ".",
+           "Note de santé : %s." % ("%d/100" % n["globale"] if n["globale"] is not None else "non mesurée")] + ["   · " + x for x in n["raisons"][:8]] + [""]
     for l in lignes:
         out.append("[%-8s] %-36s %s (relevé %s)" % (MOT[l["etat"]], l["titre"], l["phrase"], heure_fr(l["releve"], maintenant)))
         out += ["             · " + d for d in l["details"]]
@@ -1790,7 +2022,7 @@ def ecrire(chemin, contenu, mode=0o644):
 def produire(dossier_www, lignes, maintenant):
     e, r = resume(lignes)
     ecrire(os.path.join(dossier_www, "bilan.json"), json.dumps({"quand": maintenant, "quand_fr": time.strftime("%d/%m/%Y %H:%M", time.localtime(maintenant)),
-                                                                "etat": e, "resume": r, "lignes": lignes}, ensure_ascii=False, indent=1))
+                                                                "etat": e, "resume": r, "note": notes(lignes, maintenant), "lignes": lignes}, ensure_ascii=False, indent=1))
     ecrire(os.path.join(dossier_www, "index.html"), page_html(lignes, maintenant))
 
 
@@ -1813,6 +2045,33 @@ def a_notifier(lignes, etat, maintenant):
                 r["notifie"] = "deja"           # déjà envoyé il y a moins de 6 h : on ne répète pas
         rouges[l["id"]] = r
     return nouvelles, {"rouges": rouges, "envois": envois}
+
+
+def _entier(v):
+    try:
+        return int(v)
+    except (ValueError, TypeError, OverflowError):
+        return 0
+
+
+def rappels_dus(lignes, etat, maintenant):
+    """-> (lignes « rappel » à notifier cette semaine, nouveau dictionnaire {id: dernier envoi}). Une fois par RAPPEL_HEBDO_S, jamais pour une ligne verte. Pur."""
+    avant = (etat or {}).get("rappels")
+    avant = avant if isinstance(avant, dict) else {}
+    presentes = {l["id"] for l in lignes}
+    vivants = {l["id"] for l in lignes if l.get("rappel") and l["etat"] != "vert"}
+    dus = [l for l in lignes if l["id"] in vivants and maintenant - _entier(avant.get(l["id"])) >= RAPPEL_HEBDO_S]
+    # une ligne absente de CE passage (sonde plantée) garde son horodatage : pas de renvoi de rappel à son retour ; une ligne verte ou sans rappel est oubliée
+    return dus, {i: t for i, t in avant.items() if i in vivants or i not in presentes}
+
+
+def notifier_rappels(dus, rappels, maintenant, envoyer=None):
+    envoyer = envoyer or lc.ntfy
+    for l in dus:
+        if envoyer("Rappel hebdomadaire : " + l["titre"].lower(), "%s : %s" % (l["titre"], l["phrase"]), priorite=3, categorie="probleme",
+                   cle="bilan-sante-rappel-" + l["id"], clic=URL_PAGE or None):
+            rappels[l["id"]] = maintenant
+    return rappels
 
 
 def notifier(nouvelles, nouvel_etat, maintenant, envoyer=None):
@@ -1898,7 +2157,7 @@ def servir():
 # ------------------------------------------------------------------------------------------------ modes
 def retour():
     enleves = []
-    for f in [os.path.join(DOSSIER, "www", n) for n in FICHIERS_PAGE] + [os.path.join(DOSSIER, n) for n in ("etat.json", PLACE_FICHIER)]:
+    for f in [os.path.join(DOSSIER, "www", n) for n in FICHIERS_PAGE] + [os.path.join(DOSSIER, n) for n in ("etat.json", PLACE_FICHIER, ETATS_FICHIER)]:
         if os.path.exists(f):
             os.remove(f)
             enleves.append(f)
@@ -1930,10 +2189,15 @@ def main(a):
         pass
     maintenant = int(time.time())
     fichier_etat = os.path.join(DOSSIER, "etat.json")
-    etat = lire_json(fichier_etat) or {}
+    etat = lire_json(fichier_etat)
+    etat = etat if isinstance(etat, dict) else {}          # etat.json abîmé ou d'un autre type : on repart de zéro, le bilan se fait
     if "--simuler" in a:
         lignes = bilan(etat, None, maintenant)
         print(texte(lignes, maintenant))
+        try:
+            print("\n".join(texte_incidents(incidents(lire_jsonl(os.path.join(DOSSIER, ETATS_FICHIER)), maintenant), maintenant)))
+        except Exception as e:
+            print("incidents récents illisibles (%s)" % type(e).__name__, file=sys.stderr)
         if "--page" in a:
             d = a[a.index("--page") + 1]
             produire(d, lignes, maintenant)
@@ -1947,10 +2211,25 @@ def main(a):
     if nouvelles and "--sans-notification" not in a:
         if not notifier(nouvelles, nouvel, maintenant):
             print("notification impossible : nouvel essai au prochain passage", file=sys.stderr)
+    try:
+        dus, nouvel["rappels"] = rappels_dus(lignes, etat, maintenant)
+        if dus and "--sans-notification" not in a:
+            nouvel["rappels"] = notifier_rappels(dus, nouvel["rappels"], maintenant)
+    except Exception as e:      # un rappel qui échoue ne doit pas empêcher d'écrire etat.json
+        print("rappels hebdomadaires impossibles (%s) : ignorés ce passage" % type(e).__name__, file=sys.stderr)
+        nouvel["rappels"] = etat.get("rappels") if isinstance(etat.get("rappels"), dict) else {}
     ecrire(fichier_etat, json.dumps(nouvel, ensure_ascii=False), 0o600)
     hist = releve_du_jour(lire_jsonl(os.path.join(DOSSIER, PLACE_FICHIER)), garder.get("place"))
     if hist is not None:      # relevé quotidien de la place (premier passage de la journée)
         ecrire(os.path.join(DOSSIER, PLACE_FICHIER), "".join(json.dumps(h, ensure_ascii=False) + "\n" for h in hist))
+    try:
+        enregistrer_etats(os.path.join(DOSSIER, ETATS_FICHIER), lignes, maintenant)
+    except Exception as e:      # historique des incidents : utile, jamais indispensable au bilan
+        print("historique des incidents non écrit (%s)" % type(e).__name__, file=sys.stderr)
+    try:
+        print("\n".join(texte_incidents(incidents(lire_jsonl(os.path.join(DOSSIER, ETATS_FICHIER)), maintenant), maintenant)))
+    except Exception as e:
+        print("incidents récents illisibles (%s)" % type(e).__name__, file=sys.stderr)
     e, r = resume(lignes)
     print("%s : %s (%d lignes)%s" % (MOT[e], r, len(lignes), " ; passage(s) au rouge : " + ", ".join(l["id"] for l in nouvelles) if nouvelles else ""))
     return 0

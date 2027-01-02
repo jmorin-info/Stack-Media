@@ -65,7 +65,7 @@ try:
     sys.modules["portail"] = types.SimpleNamespace(exclu=lambda g, t, *n: t == 4, ok_enfants=lambda g, t: t in (1, 2))
     import filtre_enfants as FE_   # parcours-20261227 : dans l'application, ces verdicts sont préparés dès la première réponse
     [FE_.refuse("movie", t) for t in (1, 2)]
-    sys.modules["foyer"] = types.SimpleNamespace(qui=lambda: "camille", enfant=lambda p: p == "enfants", connu=lambda p: p in ("parent", "camille", "enfants"))
+    sys.modules["foyer"] = types.SimpleNamespace(COURANT=types.SimpleNamespace(), qui=lambda: "camille", enfant=lambda p: p == "enfants", connu=lambda p: p in ("parent", "camille", "enfants"))
     sys.modules["gestes"] = types.SimpleNamespace(titres_ecartes=lambda p: {("movie", 5)} if p == "camille" else set())
     sys.modules["vues"] = types.SimpleNamespace(de=lambda p: {"films": {6: {"quand": 2000}, 3: {"quand": 500}}} if p == "parent" else None)
     sys.modules["memesaga"] = types.SimpleNamespace(saga=lambda t, p, e: {"films": [{"tmdb": 3}]})

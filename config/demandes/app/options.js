@@ -69,6 +69,25 @@ async function action(corps,b){
   }catch(e){msg("Échec : service injoignable");if(b)b.disabled=false;return {ok:false}}
 }
 
+/* choix de format (02/01) : « Chercher une meilleure qualité » demande l'original (par défaut, comportement habituel), la 4K ou le 1080p.
+   Résout « original », « 2160p », « 1080p » ; null si annulé. Sans la feuille de la page : confirm() et « original ». */
+const FORMATS_AMEL=[["original","Meilleure qualité (original)","La meilleure version disponible, comme d'habitude."],["2160p","4K (2160p)","Seulement les versions en 2160p."],["1080p","1080p","Seulement les versions en 1080p."]];
+function choisirFormat(nom){
+  const texte="Chercher une meilleure qualité pour « "+nom+" » ? La version actuelle reste jusqu'à l'arrivée de la nouvelle.";
+  if(typeof feuille!=="function")return Promise.resolve(confirm(texte)?"original":null);
+  return new Promise(res=>{
+    const dl=feuille("d-conf","Meilleure qualité");const c=dl.querySelector(".d-feuille-c");let fini=false;
+    c.innerHTML=`<p></p><fieldset style="border:0;margin:0 0 16px;padding:0"><legend style="font-size:14px;margin:0 0 8px;color:var(--t2)">Format à chercher</legend>${FORMATS_AMEL.map(([v,l,d],i)=>`<label style="display:flex;gap:10px;align-items:flex-start;margin:0 0 10px;font-size:16px"><input type="radio" name="amelformat" value="${v}" ${i===0?"checked":""}><span><b>${l}</b><br><span style="color:var(--t2);font-size:14px">${d}</span></span></label>`).join("")}</fieldset><div class="d-conf-bts"><button type="button" class="d-conf-ok">Chercher</button><button type="button" class="d-conf-non">Annuler</button></div>`;
+    c.querySelector("p").textContent=texte;
+    const surClose=()=>{if(dl.hasAttribute("open"))return;fin(null)};
+    const fin=v=>{if(fini)return;fini=true;dl.removeEventListener("close",surClose);if(dl.open)dl.close();res(v)};
+    c.querySelector(".d-conf-ok").onclick=()=>{const r=c.querySelector('input[name="amelformat"]:checked');fin(r?r.value:"original")};
+    c.querySelector(".d-conf-non").onclick=()=>fin(null);
+    dl.addEventListener("close",surClose);
+    try{dl.showModal()}catch(e){fini=true;typeof msg==="function"&&msg("La confirmation n'a pas pu s'ouvrir : touche encore une fois.","err");res(null)}
+  });
+}
+
 /* ---------- carte d'options (film) ---------- */
 const resumeVersion=x=>`<b class="q">${esc(x.qualite||"?")}</b><span class="n">${x.recommande?"meilleure qualité · ":""}${x.mode==="rapide"?"démarrage rapide · ":""}${esc(x.langue_txt||"")}</span>`;
 document.addEventListener("change",e=>{const r=e.target;if(r.name!=="oreg")return;const d=r.closest("details.vers"),O=OPT&&OPT.d&&OPT.d.regarder&&OPT.d.regarder.options,x=O&&O[+r.value];
@@ -112,10 +131,14 @@ function audioTxt(s,detail){
   return `<details class="aud"><summary>Audio : ${noms.slice(0,3).join(", ")} <span class="plus-l" aria-hidden="true">+${L.length-3}</span><span class="sr">, et ${L.length-3} autres langues (toucher pour la liste)</span></summary><span class="tout">${tout}</span></details>`;
 }
 window.audioTxt=audioTxt;
+function ameliorationEtat(a){   /* versions-choix-complet-20270102 : état du ticket « meilleure qualité » sous le bouton ; rien sans ticket */
+  const p=Math.max(0,Math.min(100,+a.progres||0));
+  return `<div class="n" data-o-amel role="status">${esc(a.etat||"")}${a.en_cours&&p?` · ${p} %`:""}</div>${a.en_cours&&p?`<div class="barre"><i style="width:${p}%"></i></div>`:""}`;
+}
 function carteTele(o,T,code){
   if(!T)return "";
   if(T.present){const f=T.fichier||{};return `<div class="opt"><h4>${ic("check","l")} Dans ta médiathèque ${pvBadge(f.provenance)}</h4><div class="q">${esc(f.qualite||"").replace(/ (Go|Mo|To)\b/g,"&nbsp;$1")}</div>${f.langues?`<div class="n">${audioTxt(f.langues)}</div>`:""}${f.st_alerte?`<div class="n st-alerte">${esc(f.st_alerte)}</div>`:""}
-    ${T.ameliorer&&o.id!=null?`<button data-o="ameliorer">${ic("circle-arrow-up")} Chercher une meilleure qualité</button>`:""}</div>`}
+    ${T.ameliorer&&o.id!=null?`<button data-o="ameliorer"${T.amelioration&&T.amelioration.en_cours?" disabled":""}>${ic("circle-arrow-up")} Chercher une meilleure qualité</button>`:""}${T.ameliorer&&T.amelioration?ameliorationEtat(T.amelioration):""}</div>`}
   if(T.en_cours)return `<div class="opt"><h4>${ic("hourglass","l")} Demandé</h4><div class="q">${esc(T.message||"")}${T.progres?` · ${+T.progres} %`:""}</div>${T.progres?`<div class="barre"><i style="width:${+T.progres}%"></i></div>`:""}${T.relancer?`<button data-o="telecharger">Relancer la recherche</button>`:""}</div>`;
   if(T.possible){const x=(T.options||[])[0];return `<div class="opt"><h4>${ic("download","l")} Télécharger ${pvBadge("H")}<small>copie sur le disque de la maison${x&&x.taille_txt?" · "+esc(x.taille_txt):""}</small></h4>${x?`<div class="q">${esc(x.qualite||"")}</div><div class="n">${esc(x.langue_txt||"")}</div>`:""}<div class="n">${esc(T.message||"")}</div><button data-o="telecharger">${ic("download")} Télécharger${x&&x.taille_txt?" ("+esc(x.taille_txt)+")":""}</button></div>`}
   if(T.surveiller)return `<div class="opt rien"><h4>${ic("bell","l")} Pas encore disponible</h4><div class="n">${esc(T.message||"")}</div><button class="prim" data-o="prevenir">${ic("bell")} Me prévenir et télécharger dès que possible</button></div>`;
@@ -229,7 +252,7 @@ document.addEventListener("click",async ev=>{
     h.innerHTML=`<video controls autoplay playsinline src="${esc(c.dataset.lien)}"></video>`;h.querySelector("video").addEventListener("error",()=>{h.innerHTML=`<div class="attente">Format non lisible par ce navigateur : utilise « Ouvrir dans VLC ».</div>`});h.scrollIntoView({behavior:"smooth"});return}
   if(a==="copier"){try{await navigator.clipboard.writeText(b.dataset.l);msg("Lien copié (valable 40 min).")}catch(x){prompt("Lien de lecture :",b.dataset.l)}return}
   if(a==="prevenir"){const r=await action({action:"prevenir",type:o.type,tmdb:+o.tmdb},b);if(r.ok){b.innerHTML="Surveillé "+ic("check","l");chargerVue()}return}
-  if(a==="ameliorer"){if(!await confirmer("Meilleure qualité","Chercher une meilleure qualité pour « "+nom+" » ? La version actuelle reste jusqu'à l'arrivée de la nouvelle.","Chercher"))return;await action({action:"ameliorer",type:o.type,id:+o.id},b);return}
+  if(a==="ameliorer"){const f=await choisirFormat(nom);if(f===null)return;await action({action:"ameliorer",type:o.type,id:+o.id,format:f},b);return}
   if(a==="telecharger"){const x=((d.telecharger||{}).options||[])[0];
     if(!await confirmer("Demander",`« ${nom} » sera ajouté à la médiathèque de la maison.\n${x?x.qualite+" ("+(x.langue_txt||"")+")\n":""}Langue prévue : ${d.langue_prevue||""}`,"Demander"))return;
     const r=await action({action:"telecharger",type:o.type,tmdb:+o.tmdb},b);if(r.ok){if(o.type==="movie"&&OPT&&OPT.o===o&&OPT.d)OPT.d.telecharger={possible:false,en_cours:true,message:"En recherche",relancer:true};   /* 26/12 : état suivi tout de suite, sans recharger ; */

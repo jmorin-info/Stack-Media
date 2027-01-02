@@ -316,6 +316,16 @@ def _film(tmdb, t, m, profil, verifier):
     tele = {"possible": False}
     if bib:
         tele.update(present=True, fichier=bib, message="Déjà dans ta médiathèque.", ameliorer=profil != "enfants")
+        # versions-choix-complet-20270102 : état du ticket « meilleure qualité » de ce film (même source que amel_item : « En cours de téléchargement »)
+        if profil != "enfants":
+            try:
+                am = next((x for x in CTX["demandes"]() if x.get("type") == "movie" and x.get("tmdb") == tmdb and x.get("amelioration")), None)
+            except Exception as e:
+                CTX["log"]("options : état de la recherche de meilleure qualité illisible (%s)" % type(e).__name__)
+                am = None
+            if am:
+                tele["amelioration"] = {"etat": am.get("etat") or "", "code": am.get("code") or "", "progres": int(am.get("progres") or 0),
+                                        "en_cours": am.get("code") not in ("disponible", "echec")}
     elif t:
         d = next((x for x in CTX["demandes"]() if x["type"] == "movie" and x.get("tmdb") == tmdb), None)
         tele.update(en_cours=True, message=(d or {}).get("etat") or ("Surveillé : téléchargement automatique à la sortie." if pas_sorti else "Demandé."),

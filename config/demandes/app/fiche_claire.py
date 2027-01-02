@@ -495,7 +495,7 @@ def fichier_episode(tmdb, s, e):
     return "sonarr", f, f.get("path") or os.path.join(t.get("path") or "", f.get("relativePath") or "")
 
 
-def vue(genre, tmdb, s=None, e=None):
+def vue(genre, tmdb, s=None, e=None, technique=True):
     r = fichier_film(tmdb) if genre == "movie" else fichier_episode(tmdb, s, e)
     if not r:
         return {"ok": True, "present": False, "lignes": []}
@@ -505,6 +505,12 @@ def vue(genre, tmdb, s=None, e=None):
     fid = f.get("id") if isinstance(f.get("id"), int) else -1
     out = calcul(f, fiche_image(service, fid, taille), qualite_fiche(nom, taille), pistes(nom), srt_voisins(chemin), chaine())
     out.update(ok=True, present=True)
+    if genre == "movie" and technique:      # v102-qualite : « Note du fichier » et « Arrivée » (profil Enfants : rien de technique)
+        try:
+            import v102_fichier
+            out["lignes"] = list(out.get("lignes") or []) + v102_fichier.lignes(O().arr_titre("movie", tmdb), f, chemin, fiche_image(service, fid, taille))
+        except Exception:
+            pass
     return out
 
 
@@ -528,7 +534,12 @@ def route(h, meth, chemin):
         h.envoyer(400, {"ok": False, "message": "type=movie&tmdb=N ou type=tv&tmdb=N&s=S&e=E"})
         return True
     try:
-        h.envoyer(200, vue(g, tmdb, s, e))
+        fe = sys.modules.get("filtre_enfants")      # cookie, identifiant, X-Profil ou ?profil= : même garde que le reste de la page
+        try:
+            enf = h.profil_impose() == "enfants" or bool(fe and fe.actif(h))
+        except Exception:
+            enf = True
+        h.envoyer(200, vue(g, tmdb, s, e, not enf))
     except Exception as x:
         try:
             O().log("fiche-claire : %s" % x)

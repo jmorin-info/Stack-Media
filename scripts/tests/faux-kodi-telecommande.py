@@ -52,7 +52,7 @@ def fabrique(etat):
                 res = {"speed": 0 if j and j["pause"] else 1}
             elif m == "Player.Stop": etat["joueur"] = None; res = "OK"
             elif m == "Player.Seek":
-                if j: v = p["value"]; j["pos"] = max(0, j["pos"] + v["seconds"]) if "seconds" in v else j["pos"]
+                if j: v = p["value"]; j["pos"] = max(0, j["pos"] + v["seconds"]) if "seconds" in v else v["time"]["hours"] * 3600 + v["time"]["minutes"] * 60 + v["time"]["seconds"]
                 res = {}
             elif m == "Player.GoTo": res = "OK"
             elif m == "Player.SetAudioStream": j and j.update(audio=p["stream"] if isinstance(p["stream"], int) else (j["audio"] + 1) % 2); res = "OK"

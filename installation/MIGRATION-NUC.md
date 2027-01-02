@@ -20,12 +20,18 @@ Ce n'est **pas** une installation neuve : pour une maison neuve, voir [LISEZMOI.
 | Unités systemd (`media-*`, `prive-*`, `hors-site-*`) et leur état d'activation | oui | archive (fichiers) + MANIFESTE (état) ; `migrer.sh` les réactive une par une |
 | États des minuteries (`/var/lib/media-*`, `/var/lib/prive-sauvegarde`) | oui **depuis le 23/12/2026** | avant cette date, ces états étaient copiés mais jamais mis dans l'archive (correction `migration-nuc-20261223` dans `scripts/sauvegarder-configs.sh`) |
 | Outil Dolby Vision `outils/bin/dovi_tool` | oui **depuis le 23/12/2026** | même correction ; dans une archive plus ancienne, le recopier à la main (`migrer.sh` le signale) |
-| Relais de l'assistant, rotation des journaux, réglages du journal système, règles udev | oui | archive (liste « hors config ») |
+| Relais de l'assistant, rotation des journaux, réglages du journal système, règles udev des coffres (`99-prive-*`) | oui | archive (liste « hors config ») |
+| Règle udev des disques branchés ou retirés (`99-media-disques.rules`) et registre des disques (`config/disques.json`, `disques-copies.json`) | oui **depuis le 01/01/2027** pour la règle (elle était oubliée : seules les `99-prive-*` étaient prises) ; le registre l'était déjà (`config/`) | archive ; `migrer.sh --appliquer` pose la règle (pas pendant `--a-blanc`) ; avant cette date, recopier `/etc/udev/rules.d/99-media-disques.rules` (ou `scripts/99-media-disques.rules` du dépôt) |
+| Relais Lingarr (`media-lingarr-relais`, copie installée `/usr/local/lib/media-lingarr-relais/`) | unité : oui ; copie installée : oui **depuis le 01/01/2027**, sinon refaite depuis `scripts/` | archive ; **laissé désactivé** (il exige Ollama et 12 Go de VRAM), comme les passages `media-st-traduire` et `media-st-traduire-jour` |
+| Exception nftables du relais (conteneur Lingarr vers passerelle, port 11435) | oui | dans `scripts/media-isolement.sh` (unité `media-isolement`), rien à faire |
+| Exception ufw du relais | posée par `migrer.sh --appliquer` **si ufw est actif** (adresses lues dans `media-isolement.sh`), retirée par `--retour` | sinon : rien à faire (pas de ufw actif, pas de règle) |
+| Redirections HTTPS du tailnet (`tailscale serve`, page en https://NOM:8484, autres ports) | **non** | liste dans `MANIFESTE.txt` ; `migrer.sh` affiche les commandes à taper en fin de passage |
+| Réglages du service Ollama et noms des modèles | **notés** seulement (`MANIFESTE.txt`, depuis le 01/01/2027) | rien n'est installé : voir « Ollama » plus bas |
 | `/etc/fstab` (lignes des disques) | oui | archive ; `migrer.sh` ajoute à la nouvelle machine **les seules lignes des disques de la pile**, contrôlées par UUID |
-| `crypttab`, pare-feu `nftables.conf` | posés à côté | `/var/lib/media-migration/a-fusionner/` : à relire et fusionner à la main s'ils servent |
+| `crypttab` (coffre), pare-feu `nftables.conf` | posés à côté | `/var/lib/media-migration/a-fusionner/` : à relire et fusionner **à la main** ; `migrer.sh` le rappelle en fin de passage. Le coffre et ses unités `prive-*` n'ont jamais été essayés sur la nouvelle machine |
 | Films et séries (fichiers) | **non** | ils sont sur les disques, qui **déménagent** avec la machine (mêmes chemins, exigés par les liens et par Kodi) |
 | Images Docker | **non** | retéléchargées (`migrer.sh --preparer`) ou recopiées depuis l'ancienne machine (`--exporter-images`, puis `--images-depuis`) |
-| Historique git du dépôt de travail (`.git`, environ 300 Mo) | **non** | pas dans l'archive (trop gros) ; à recopier à part si on y tient (`rsync -a /srv/media-stack/.git …`) |
+| Historique git du dépôt de travail (`.git`, environ 300 Mo) | **non** | pas dans l'archive (trop gros) ; à recopier à part (partie 3 bis, point 3) ; `migrer.sh` le rappelle en fin de passage |
 | Environnements Python régénérables (`outils/venv-*`) | **non** | `migrer.sh` affiche la commande pour les recréer (Internet nécessaire) |
 | Copies « avant » des chantiers (`sauvegardes/`, environ 1 Go) | **non** (sauf les réglages TV) | historiques, non nécessaires au fonctionnement |
 | Unités créées **après** la dernière sauvegarde | **non** | d'où la **sauvegarde finale** du jour J (étape 9) |
@@ -33,6 +39,7 @@ Ce n'est **pas** une installation neuve : pour une maison neuve, voir [LISEZMOI.
 
 **Ce qui reste lié à l'ancienne machine** (à décider avant le jour J) :
 - **l'assistant de la page** (« Demande à l'assistant ») s'appuie sur un modèle de langue local (Ollama, sur la carte graphique de l'ancienne machine). Sur la nouvelle machine, il **revient tout seul à la recherche classique** (essayé) : rien ne casse. Pour le garder, il faudrait installer Ollama et le modèle sur la nouvelle machine (sans carte graphique, les réponses seraient lentes) ;
+- **Ollama** (service de la station, réglages `ollama.service.d` : `OLLAMA_HOST`, `OLLAMA_MODELS`, `OLLAMA_KEEP_ALIVE`, `OLLAMA_NUM_PARALLEL`, cache KV…, et modèles dont `qwen4:35b-a3b`) n'est **pas** emporté : la sauvegarde de nuit en note désormais les réglages (liste blanche : `OLLAMA_HOST`, `MODELS`, `KEEP_ALIVE`, `MAX_LOADED_MODELS`, `NUM_PARALLEL`, `FLASH_ATTENTION`, `KV_CACHE_TYPE`, `CONTEXT_LENGTH`, `MAX_QUEUE`, `LOAD_TIMEOUT`, `VULKAN` ; pas les variables ROCm/HIP propres au matériel) et les noms de modèles dans `MANIFESTE.txt` (commandes `ufw` et `ollama` bornées à 10 s). Le relais Lingarr et les traductions de sous-titres (`media-st-traduire`, `media-st-traduire-jour`) restent **désactivés** ; pour les garder : installer Ollama, reposer les réglages, télécharger le modèle (plusieurs dizaines de Go, 12 Go de VRAM exigés par le relais), puis `systemctl enable --now media-lingarr-relais media-st-traduire.timer media-st-traduire-jour.timer`, ou relancer `migrer.sh --appliquer --garder-tout` ;
 - **l'écoute des langues** (`media-ecoute-langues`) utilise un service de reconnaissance vocale local de l'ancienne machine : la minuterie est **laissée désactivée** sur la nouvelle machine. Le reste du contrôle des langues (Bazarr, pistes audio) continue ;
 - **aucune carte graphique n'est nécessaire** à la pile elle-même : la box lit tout sans transcodage.
 
@@ -48,6 +55,11 @@ Rien de tout cela ne touche l'ancienne machine ni le réseau de la maison.
        git clone --depth 1 https://github.com/Dionyware/Stack-Media.git kit-media
        cd kit-media/installation/serveur
 
+2 bis. **Contrôler la machine** (lecture seule, sur la nouvelle machine ; voir aussi l'étape 5) :
+
+       python3 -I nuc-pret.py --archive /root/migration/media-config-….tar.zst.gpg --cle /root/migration/sauvegarde-config.cle
+
+   Il dit, ligne par ligne, PRÊT, À FAIRE ou BLOQUANT avec l'action : système (Ubuntu ou Debian), processeur, mémoire, place, interface et adresse, ports de la pile, disques attendus par UUID (fstab, crypttab et registre `config/disques.json` de l'archive), `mergerfs` et `ntfs3`, utilisateur `media` et ses numéros, Tailscale, horloge et fuseau. Avant le jour J, disques et adresse manquent forcément (À FAIRE) ; **le jour J, relancer avec `--jour-j`** : ils deviennent BLOQUANT. Sans archive : `--fstab`, `--crypttab`, `--uuid`, `--adresse`, `--uid`, `--gid`. Code de sortie 0 (tout prêt), 3 (à faire), 1 (bloquant).
 3. **Préparer la machine** (paquets, Docker, utilisateur `media` avec les mêmes numéros que l'ancienne machine, images) :
 
        sudo ./migrer.sh --preparer --simuler
@@ -74,6 +86,8 @@ Rien de tout cela ne touche l'ancienne machine ni le réseau de la maison.
    - choisir une **heure creuse** et prévenir la maison (coupure de 1 h à 1 h 30, voir partie 4).
 
 ## 3. Le jour J
+
+**Ordre en une ligne** : `nuc-pret.py` (veille) → sommeil de l'ancienne machine (9) → dernière sauvegarde et empreinte (10-11) → extinction, disques déplacés (12-13) → adresse reprise (14-15) → **`nuc-pret.py --jour-j` : aucun BLOQUANT** → `migrer.sh --appliquer` (16-17) → partie 3 bis (manuel) → vérifications (18-22) → sauvegarde finale de la nouvelle machine. L'ancienne machine n'est ni effacée ni modifiée au-delà de `--sommeil` ; on la garde au moins une semaine.
 
 ### Geler, sauvegarder, mettre l'ancienne machine en sommeil (15 min)
 
@@ -103,6 +117,7 @@ Rien de tout cela ne touche l'ancienne machine ni le réseau de la maison.
 
 ### Restaurer et démarrer (5 à 10 min)
 
+15 bis. **Contrôle juste avant** : `python3 -I nuc-pret.py --jour-j --archive … --cle …` ; il ne doit rester aucun BLOQUANT (disques branchés, adresse portée, ports libres). Les « À FAIRE » restants (Tailscale, Ollama) se règlent après.
 16. Sur la nouvelle machine :
 
         cd ~/kit-media/installation/serveur
@@ -111,6 +126,17 @@ Rien de tout cela ne touche l'ancienne machine ni le réseau de la maison.
     L'interface réseau de la nouvelle machine (son nom change souvent) est trouvée d'après l'adresse. Il contrôle l'archive, monte les disques, restaure, démarre dans l'ordre (isolement, relais de l'assistant, pile), compare **tout** à l'archive et à l'ancienne machine, puis, **seulement s'il n'y a aucun écart avec l'archive**, réactive les minuteries une par une et les compare nom par nom.
 17. On doit lire à la fin : `RÉSULTAT : VERT — pile identique à l'origine (aux différences attendues près)`. Les rapports sont dans `/var/lib/media-migration/rapports/`.
 17 bis. Si des séries du disque USB ont été déplacées sur le pool (leur dossier est alors un lien vers `/data/library/…`, le chemin des conteneurs) : `sudo /srv/media-stack/scripts/liens-compat.sh --simuler`, puis `--appliquer`. Le script déclare le lien `/data/library` de la machine dans `tmpfiles.d` (recréé à chaque démarrage) et le crée ; il se relance sans risque, un lien déjà là n'est jamais remplacé. Les scripts qui passent par `lib_commun.chemin_reel` (rapport de cohérence de Kodi, contrôle de la nuit) lisent ces séries même sans lui, d'après les montages de `compose.yaml` ; les autres en ont encore besoin. Le contrôle de la nuit le dit « à voir » s'il manque.
+
+### Ce qui reste manuel, après un `RÉSULTAT : VERT` (partie 3 bis)
+
+`migrer.sh` le rappelle en fin de passage (étape « ce qui reste à faire À LA MAIN »). Dans cet ordre :
+
+1. **Tailscale** : `tailscale up` ; si l'ancien nom est encore pris (console Tailscale), retirer ou renommer l'ancienne machine d'abord, sinon `--nom-tailscale`. Puis les `tailscale serve --bg --https=PORT http://127.0.0.1:PORTLOCAL` affichés par `migrer.sh` (la page en HTTPS sur le port 8484 en fait partie ; le téléphone doit l'ouvrir sans profil : à vérifier, jamais essayé sur une autre machine).
+2. **Coffre et pare-feu** : relire `/var/lib/media-migration/a-fusionner/crypttab` et `nftables.conf`, fusionner à la main ce qui sert (mêmes UUID), `systemctl daemon-reload`.
+3. **Historique git** (facultatif) : sur l'ancienne machine (lecture seule) `tar -C /srv/media-stack -cf - .git | zstd -T2 > /root/git.tar.zst` ; sur la nouvelle : `zstd -dc /root/git.tar.zst | tar -C /srv/media-stack -xpf -` puis `git -C /srv/media-stack status` (doit être propre hors secrets ignorés).
+4. **Disques** : `sudo /srv/media-stack/scripts/disques-evenements-installer.sh --racine-vitrine --simuler`, puis `--appliquer` (dossiers de la vitrine, immuables ; jamais créés par la migration). Puis `python3 -I /srv/media-stack/scripts/disques-inventaire.py` (simulation par défaut) : l'écart avec `config/disques.json` doit être nul. Les points de montage vides immuables (`chattr +i`) du Trident et du WD (fiabilité du 23/12) ne sont **pas** reposés : `scripts/fiabilite-disques-20261223.sh --simuler`, à relire avant de lancer.
+5. **Ollama**, si on le veut ici : voir partie 1.
+6. **Sauvegarde finale de la nouvelle machine** : `sudo systemctl start media-sauvegarde.service`, puis copier l'archive et la clé hors de la machine.
 
 ### Vérifier (15 min)
 
@@ -155,6 +181,8 @@ Mesurée le 23/12/2026 dans une machine virtuelle (voir partie 7), avec des disq
 2. Remettre les disques dans l'ancienne machine, et la réservation d'adresse sur elle.
 3. Allumer l'ancienne machine, puis : `sudo ./migrer.sh --reveil --simuler` et `sudo ./migrer.sh --reveil` (rétablit les lignes des disques, réactive exactement les unités d'avant, redémarre la pile).
 
+`--retour` retire aussi (depuis le 01/01/2027) la règle udev `99-media-*` (mise de côté dans `retour-…`), la règle ufw posée par la migration et la copie installée du relais Lingarr **seulement si ce dossier a été créé par la migration** (s'il existait déjà, il reste). La règle ufw n'est annoncée « retirée » et sa trace n'est effacée que si `ufw` a réussi ; sinon `--retour` affiche la commande exacte à taper (`sudo ufw delete allow in on br-media proto tcp from … to … port …`) et garde la trace. **Ne défait pas** : ce qui a été fait à la main (Tailscale, `tailscale serve`, fusion du `crypttab` ou de `nftables.conf`, `.git` recopié, vitrine et `chattr +i`, Ollama) : à défaire à la main, rien de cela n'est dangereux pour les disques. Si la nouvelle machine a pris le nom Tailscale de l'ancienne, remettre l'ancienne en ligne peut obliger à la renommer.
+
 Ce qui a été fait sur la nouvelle machine entre-temps (nouvelles demandes, vus) n'est pas reporté sur l'ancienne. Pour un retour après plusieurs jours, faire l'inverse : sauvegarde sur la nouvelle, puis `--appliquer` de cette archive.
 
 ## 7. Ce qui a été prouvé, et ce qui ne l'a pas été
@@ -166,3 +194,13 @@ Essai du 23/12/2026 dans une machine virtuelle x86-64 **Debian 13 vierge** (4 c�
 - 78 unités réactivées comme sur l'origine.
 
 **Pas prouvé** : de vrais disques déplacés (contenu réel, ntfs3 sur le disque d'archives, mergerfs sur une vraie bibliothèque) ; la reprise réelle de l'adresse par la box Internet ; la box télé et les téléphones après la bascule ; la durée du premier démarrage de Radarr et Sonarr avec une vraie bibliothèque ; `--sommeil` et `--reveil` sur une vraie ancienne machine (relus et simulés seulement) ; le service vocal et l'assistant sur la nouvelle machine (laissés de côté, voir partie 1).
+
+**Ajouts du 01/01/2027, essayés seulement hors ligne** (essai `installation/serveur/tests/test-nuc-pret.py`, 24 contrôles : `nuc-pret.py` sur des machines fabriquées, lecture en flux d'une archive chiffrée fabriquée, et les fonctions ajoutées à `migrer.sh` et `sauvegarder-configs.sh` lancées seules avec de fausses commandes `ufw`, `ollama`, `timeout` dans un PATH temporaire) ; `migrer.sh` n'a **pas** été relancé depuis ces ajouts (relu, `bash -n` seulement) :
+- pose de la règle udev `99-media-disques`, de la copie installée du relais et de la règle ufw, et leur retrait par `--retour` ;
+- désactivation du relais Lingarr et des traductions (`media-st-traduire`, `-jour`) sur la nouvelle machine ;
+- l'affichage final « à la main » (commandes `tailscale serve` tirées du manifeste ; un HTTPS sans port donne `--https=443` ; un manifeste absent est dit sans interrompre le script) ;
+- `nuc-pret.py` sur une vraie machine cible (Ubuntu 26.04, processeur N100 ou équivalent) : jamais lancé là-bas ; sur la station, il s'arrête (« ancienne machine ») ;
+- le dépôt Docker sur Ubuntu : l'essai du 23/12 était en Debian 13 ; `migrer.sh --preparer` choisit `download.docker.com/linux/ubuntu` d'après le nom de code, qui peut ne pas exister encore pour une version toute récente ;
+- `mergerfs` sur Ubuntu (dépôt « universe ») et `ntfs3` du noyau Ubuntu ;
+- tout ce qui touche au coffre (`prive-*`, `crypttab`), aux redirections HTTPS du tailnet, à la vitrine des disques et aux `chattr +i` sur une autre machine ;
+- une archive de nuit plus récente que le 01/01/2027 (la règle udev et la copie du relais n'existent dans aucune archive plus ancienne : la règle est alors à recopier ; la copie du relais est refaite depuis `scripts/`).

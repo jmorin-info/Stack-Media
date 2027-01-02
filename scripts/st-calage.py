@@ -13,6 +13,8 @@ Validé le 28/12 sur 3 épisodes dont la réponse était connue (écart médian 
 
 Périmètre : vrais fichiers locaux seulement (jamais un lien, jamais le débrideur) ; au-delà de DEBIT_MAX (remux), la
 référence n'est plus la parole mais les sous-titres intégrés, lus sur quelques passages (sur_integres), sous-titres d'au moins 60 répliques (les fichiers vidés exprès, texte gravé dans l'image, sont donc ignorés).
+Les titres signalés « Sous-titres décalés » depuis la page passent en premier (calage-signales-20270102), même sortis de la fenêtre de jours ;
+un fichier déjà mesuré et inchangé depuis n'est pas remesuré (le résultat serait le même) : son état est seulement redit.
 Rien ne se fait pendant une lecture sur la box (lecture seule de son état). Seuls les horodatages changent, jamais le texte.
 
 usage : python3 st-calage.py --simuler   [--jours N] [--n N] [--refaire] [--fichier X.srt]...   mesure et propose ; n'écrit que l'état des mesures
@@ -32,6 +34,8 @@ import lib_commun as lc   # noqa: E402
 DOSSIER = os.environ.get("ST_CALAGE_ETAT", "/var/lib/media-st-calage")
 ETAT, JOURNAL = DOSSIER + "/etat.json", DOSSIER + "/journal.json"
 BAZARR_DB = "file:/srv/media-stack/config/bazarr/db/bazarr.db?mode=ro"
+SIGNALES = os.environ.get("ST_CALAGE_SIGNALES", "/srv/media-stack/config/demandes/data/integrite/signalements.json")   # écrit par la page (retro.signaler)
+SIGNALES_J = 60                              # même durée que la page
 RACINES = (("/data/trident/films", "/srv/media/trident/Films"), ("/data/trident/series", "/srv/media/trident/Séries"),
            ("/data/library", "/srv/media/library"))
 VIDEOS = (".mkv", ".mp4", ".avi", ".m4v")
@@ -361,6 +365,45 @@ def recents(jours):
     return [hote(p) or p for _, p in sorted(out, reverse=True) if re.search(r"\.(fr|en)(\.\w+)*\.srt$", p or "") and ".forced." not in p]
 
 
+def signales(maintenant=None, fichier=None, base=None):
+    """calage-signales-20270102 : .srt fr / en à côté des vidéos signalées « Sous-titres décalés » depuis la page, du signalement le plus récent
+    au plus ancien. Lecture seule ; fichier absent ou abîmé, titre inconnu de Bazarr, lien ou dossier illisible : rien pour ce titre, jamais d'erreur."""
+    maintenant, out = maintenant or time.time(), []
+    try:
+        with open(fichier or SIGNALES, encoding="utf-8") as f:
+            d = json.load(f)
+        L = [x for x in d["signalements"] if isinstance(x, dict) and x.get("choix") == "sous-titres" and isinstance(x.get("tmdb"), int)
+             and isinstance(x.get("quand"), (int, float)) and 0 <= maintenant - x["quand"] <= SIGNALES_J * 86400]
+        c = sqlite3.connect(base or BAZARR_DB, uri=True)
+    except (OSError, ValueError, KeyError, TypeError, sqlite3.Error):
+        return []
+    try:
+        for x in sorted(L, key=lambda x: -x["quand"]):
+            if x.get("type") == "movie":
+                q = c.execute("select path from table_movies where cast(tmdbId as text) = ?", (str(x["tmdb"]),))
+            elif x.get("type") == "episode":
+                q = c.execute("select e.path from table_episodes e join table_shows s on s.sonarrSeriesId = e.sonarrSeriesId "
+                              "where cast(s.tmdbId as text) = ? and e.season = ? and e.episode = ?", (str(x["tmdb"]), x.get("saison"), x.get("episode")))
+            else:
+                continue
+            for (v,) in q.fetchall():
+                v = hote(v or "")
+                if not v or os.path.islink(v):
+                    continue
+                base_v = os.path.splitext(os.path.basename(v))[0] + "."
+                try:
+                    noms = sorted(os.listdir(os.path.dirname(v)))
+                except OSError:
+                    continue
+                out += [p for n in noms if n.startswith(base_v) and re.fullmatch(r"(fr|en)(\.(hi|sdh|cc))?\.srt", n[len(base_v):])
+                        for p in [os.path.join(os.path.dirname(v), n)] if p not in out]
+    except sqlite3.Error:
+        pass
+    finally:
+        c.close()
+    return out
+
+
 def lecture_en_cours():
     sp = importlib.util.spec_from_file_location("st", os.path.join(ICI, "st-traduire-nuit.py"))
     st = importlib.util.module_from_spec(sp)
@@ -462,7 +505,12 @@ def passage(appliquer, jours, n, fichiers, refaire=False):
     etat, faits, libre, remplaces = charger(ETAT, {}), 0, lecture_en_cours(), []
     laisses = 0
     lot = time.strftime("%Y%m%d-%H%M%S")
-    for srt in fichiers or file_attente(etat, recents(jours)):
+    sig = [] if fichiers else signales()
+    for p in sig:
+        x = etat.get(p) or {}
+        print("SIGNALÉ  %s%s" % (os.path.basename(p), (" : déjà mesuré, %s%s" % (x["etat"], ", recalé" if x.get("remplace") else ""))
+                                 if x.get("etat") not in (None, "ATTENTE") else " : mesuré en premier"))
+    for srt in fichiers or sig + [p for p in file_attente(etat, recents(jours)) if p not in set(sig)]:
         if faits >= n:
             if fichiers:
                 break

@@ -1,0 +1,12 @@
+# assistant-v102 : NON INSTALLÉE, à copier dans /etc/systemd/system/ avec media-assistant-releve.service. Toutes les 15 minutes (le bilan de santé est
+# relevé plus rarement : le relevé reste frais, et la page dit « non mesuré » au-delà de 3 h). Retour : systemctl disable --now media-assistant-releve.timer
+[Unit]
+Description=Relevé expurgé pour l'assistant de la page, toutes les 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+RandomizedDelaySec=30
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -1,6 +1,62 @@
 {
  "entrees": [
   {
+   "id": "2027-01-02-note",
+   "date": "2027-01-02",
+   "date_fr": "2 janvier 2027",
+   "titre": "La note de ton fichier",
+   "texte": "Chaque film a une note sur 100, avec les raisons, et la date où il est arrivé chez toi.",
+   "ou": "Fiche d'un film, Ton fichier"
+  },
+  {
+   "id": "2027-01-02-versions",
+   "date": "2027-01-02",
+   "date_fr": "2 janvier 2027",
+   "titre": "Comparer tes versions",
+   "texte": "Quand tu as plusieurs fichiers du même film, la page dit ce qui change et laquelle est conseillée. Ton choix passe toujours avant.",
+   "ou": "Fiche d'un film, Versions sur le disque"
+  },
+  {
+   "id": "2027-01-02-seance",
+   "date": "2027-01-02",
+   "date_fr": "2 janvier 2027",
+   "titre": "Préparer la séance",
+   "texte": "La page vérifie la télé, la box et le film, donne l'heure de fin, puis lance la séance si tu confirmes.",
+   "ou": "Fiche d'un film"
+  },
+  {
+   "id": "2027-01-02-garder",
+   "date": "2027-01-02",
+   "date_fr": "2 janvier 2027",
+   "titre": "À garder ?",
+   "texte": "Des films et des saisons que tu pourrais garder sur le disque. Rien n'est copié sans ton accord.",
+   "ou": "Gardés"
+  },
+  {
+   "id": "2027-01-02-sante",
+   "date": "2027-01-02",
+   "date_fr": "2 janvier 2027",
+   "titre": "Note de santé",
+   "texte": "L'état de toute la maison en une note, avec ses raisons et les incidents des derniers jours.",
+   "ou": "Plus, Bilan"
+  },
+  {
+   "id": "2027-01-02-pourquoi",
+   "date": "2027-01-02",
+   "date_fr": "2 janvier 2027",
+   "titre": "Demander pourquoi",
+   "texte": "Écris « pourquoi ce film n'est pas disponible ? » ou « qu'est-ce qui ne va pas ? » : l'assistant répond avec la vraie raison, ou dit qu'il ne sait pas.",
+   "ou": "Assistant"
+  },
+  {
+   "id": "2027-01-02-invites",
+   "date": "2027-01-02",
+   "date_fr": "2 janvier 2027",
+   "titre": "Un profil pour tes invités",
+   "texte": "Un profil provisoire, de une heure à sept jours. Il disparaît seul et ne change pas tes recommandations.",
+   "ou": "Réglages, Profils"
+  },
+  {
    "id": "2026-12-26-profils",
    "date": "2026-12-26",
    "date_fr": "26 décembre 2026",
@@ -81,5 +137,5 @@
    "ou": "Plus, Bilan"
   }
  ],
- "maj": "26/12/2026"
+ "maj": "02/01/2027"
 }

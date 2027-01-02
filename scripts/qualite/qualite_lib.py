@@ -56,7 +56,7 @@ class Arr:
         return json.loads(brut) if brut else None
 
 # qualite-lot-20261225 point 3 : durée RÉELLE de la corbeille de Radarr et Sonarr (recycleBinCleanupDays), lue une fois par processus ;
-# repli CORBEILLE_REPLI_JOURS (réglage du 25/12, accord jmorin : 30 -> 14). Le plus court des deux : un retour n'est jamais promis après
+# repli CORBEILLE_REPLI_JOURS (réglage du 25/12, accord du propriétaire : 30 -> 14). Le plus court des deux : un retour n'est jamais promis après
 # la purge. Seul endroit où ce nombre est écrit pour scripts/qualite (la corbeille des doublons du Trident, 30 jours, est un autre réglage).
 CORBEILLE_REPLI_JOURS = 14
 _CORBEILLE_JOURS = []
@@ -253,7 +253,7 @@ COPIE_PAGE = RACINE + '/config/demandes/data/qualite'
 TICKET_TYPES = {'genre': (str,), 'id': (int,), 'saison': (int, type(None)), 'etat': (str,), 'message': (str,), 'debut': (int,),
                 'maj': (int,), 'faits': (list,), 'titre': (str,), 'faits_detail': (list,), 'resume': (dict,), 'phrase': (str,),
                 'complements': (list,), 'avant': (str,), 'ancien_fichier_id': (int, type(None)), 'retry': (int,),
-                'apres_attendu': (str,), 'remplacement': (int, type(None))}
+                'apres_attendu': (str,), 'remplacement': (int, type(None)), 'format': (str,)}   # format : « original » (absent aussi), « 2160p », « 1080p »
 TICKET_OBLIGATOIRES = ('genre', 'id', 'etat', 'debut', 'maj', 'faits')
 TICKET_DATES = ('debut', 'maj')
 
@@ -312,14 +312,14 @@ def copier_pour_page(source, nom, dossier=None):
 # B-7 (« barre sans DTS ») n'est PAS ici : son interrupteur est dans config/home-cinema/chaine-decodage.json (secours_sans_dts.actif).
 REGLES_V2_FICHIER = os.environ.get('QUALITE_REGLES_V2', DONNEES + '/regles-v2.json')
 REGLES_V2_DEFAUT = {
-    'b1_son_servi': 'mesure',        # B-1 : son jugé sur la piste servie (rouvrirait des recherches : ACCORD de jmorin)
+    'b1_son_servi': 'mesure',        # B-1 : son jugé sur la piste servie (rouvrirait des recherches : ACCORD du propriétaire)
     'b2_faux_remux': 'mesure',       # B-2 : faux remux mesuré rétrogradé + étiquette remux-nom-trompeur (ACCORD)
     'b3_hdr_douteux': 'mesure',      # B-3 : HDR en 8 bits / en Rec.709 refusé après import (ACCORD)
     'b4_seuil_remux_4k': 'coupe',    # B-4 : débit « remux » 2160p 45 -> 40 Mb/s (fichiers « Unknown » ou incohérents seulement)
     'b5_debit_reference': 'actif',   # B-5 : la référence (règle de mesure, ne prend rien) ne départage plus deux remux par la taille
     'b5_debit_candidats': 'coupe',   # B-5 : les scripts de remplacement départagent deux encodes par le débit (changerait la release prise)
     'b6_garde_edition': 'actif',     # garde B-6 : jamais remplacer par une AUTRE édition (IMAX, longue, réalisateur...) : ne peut que retirer des candidats
-    'b6_editions': 'mesure',         # B-6 (décisions de jmorin du 24/12) : à palier égal ou supérieur, cinéma -> IMAX et cinéma -> longue permis et
+    'b6_editions': 'mesure',         # B-6 (décisions du propriétaire du 24/12) : à palier égal ou supérieur, cinéma -> IMAX et cinéma -> longue permis et
                                      # préférés ; jamais IMAX / longue -> cinéma ; IMAX <-> longue : « à choisir » (jamais automatique)
     'b6_garder_les_deux': 'coupe',   # B-6 : IMAX / longue d'un palier INFÉRIEUR gardée EN PLUS du remux (téléchargerait : coupée, non codée)
     # audit-expert-integration-20261224, LOT 1 (protections : ne peuvent que RETIRER des remplacements, jamais en déclencher) : ACTIVES PAR DÉFAUT
@@ -328,7 +328,7 @@ REGLES_V2_DEFAUT = {
     'c1_son_controle_apres': 'actif',   # E1 : contrôle après arrivée du son (promis et d'avant) ; actif = retour automatique tant que l'ancien est en corbeille
     'c2_edition_ordre': 'actif',     # E2 : IMAX nommé -> remux du disque = « à choisir » (jamais interdit) ; cinéma -> IMAX de streaming = « à choisir »
                                      # (ne bloque jamais le remux) ; montages Special Edition, Redux, Assembly, Rogue, Alternate, Roadshow reconnus
-    'c2_remux_devant_imax_streaming': 'coupe',   # réponse 3 de jmorin : remux lu par défaut, IMAX de streaming proposé ; actif = un WEB IMAX possédé
+    'c2_remux_devant_imax_streaming': 'coupe',   # réponse 3 du propriétaire : remux lu par défaut, IMAX de streaming proposé ; actif = un WEB IMAX possédé
                                      # peut être remplacé par le remux du disque (DÉCLENCHE : coupé tant que « garder les deux » n'existe pas)
     'c3_dv_selon_master': 'actif',   # E5 / E6 : hybride vers remux HDR10 seulement si master justifié ET groupe de confiance ; P8 -> MEL jamais seul
     'c4_noms_son': 'actif',          # E4 / E8 : « DTS:X » de WEB-DL = avec perte et objets (2) ; « TrueHD + DD+ Atmos » = TrueHD (4)
@@ -503,7 +503,7 @@ def edition_fine(nom):
     return e + ':' + '+'.join(sorted(set(mots)))
 
 def passage_edition(avant, apres):
-    """B-6 : 'meme' | 'montee' (cinéma -> IMAX ou longue, voulu par jmorin) | 'a-choisir' (IMAX <-> longue) | 'interdit'."""
+    """B-6 : 'meme' | 'montee' (cinéma -> IMAX ou longue, voulu par le propriétaire) | 'a-choisir' (IMAX <-> longue) | 'interdit'."""
     if avant == apres:
         return 'meme'
     ca, cb = avant.split(':')[0], apres.split(':')[0]
@@ -765,7 +765,7 @@ def grabs_derniere_heure(radarr):
 # ---------------------------------------------------------------- budget de REQUETES Prowlarr (18/12/2026, chantier indexeurs-debit-20261218)
 # Limite Prowlarr (inchangee) : 300 requetes/h par indexeur prive (C411, TorrentLeech), RSS compris. Repartition :
 #   RSS Radarr + Sonarr (~4/h) | taches de fond (ameliorer --anime, qualite-audit) : BUDGET_FOND = 150
-#   reserve interactive (demandes de jmorin, tickets « meilleure qualite », streaming de secours, recherche manuelle) : >= 120 | marge 30
+#   reserve interactive (demandes du propriétaire, tickets « meilleure qualite », streaming de secours, recherche manuelle) : >= 120 | marge 30
 LIMITE_REQUETES = 300
 BUDGET_FOND = 150
 BUDGET_INTERACTIF = LIMITE_REQUETES - 30        # un ticket interactif ne pousse jamais un indexeur au-dela de 270/h
@@ -789,7 +789,7 @@ def requetes_derniere_heure():
         if idx in INDEXEURS_LIMITES: c[INDEXEURS_LIMITES[idx]] = n
     return c
 
-# bilan-matin-20261223 : partage explicite. Le soir (17:00-23:00), heures des demandes de jmorin (pics de 159 a 300 req/h relevés les
+# bilan-matin-20261223 : partage explicite. Le soir (17:00-23:00), heures des demandes du propriétaire (pics de 159 a 300 req/h relevés les
 # 18 et 22/12), les taches de fond s'arretent a 100 req/h : il reste au moins 170 req/h aux demandes avant le plafond interactif (270).
 BUDGET_FOND_SOIR = 100
 SOIREE = (17, 23)                                 # heures locales [debut, fin[
@@ -979,7 +979,7 @@ def sonder_si_besoin(db, f, film_id, force=False):
 def codec_box(mi):
     """vague1-20261226 : codec vidéo d'un fichier POSSÉDÉ que la box (S922X) lit mal, d'après mediaInfo de Radarr : 'AV1' (pas de décodage
     matériel) | 'AVC 10 bits' (décodé sans aide matérielle) | None. SIGNALEMENT SEULEMENT : le classement (tier) et les remplacements n'en
-    dépendent pas (décision de jmorin à prendre) ; même règle que versions_lib.compat_box côté page."""
+    dépendent pas (décision du propriétaire à prendre) ; même règle que versions_lib.compat_box côté page."""
     vc = str((mi or {}).get('videoCodec') or '').upper().replace('.', '').replace('-', '')
     try:
         bits = int(float((mi or {}).get('videoBitDepth') or 0))
@@ -1237,12 +1237,12 @@ def partie_technique(titre):
 
 
 def est_allegee(titre):
-    """Version allégée (HDLight, 4KLight, mHD, miniHD, HD Lite…) : jamais (règle de jmorin)."""
+    """Version allégée (HDLight, 4KLight, mHD, miniHD, HD Lite…) : jamais (règle du propriétaire)."""
     return bool(RX_ALLEGEE.search(partie_technique(titre)))
 
 
 def rang_doublage(titre):
-    """Départage d'une VF à qualité d'image et de son égales (règle de jmorin : VFF pour la famille).
+    """Départage d'une VF à qualité d'image et de son égales (règle du propriétaire : VFF pour la famille).
     3 VF2 (VFF et VFQ), 2 VFF / TRUEFRENCH, 1 VF non qualifiée (FRENCH, VFI, VFB, MULTi nu…), 0 VFQ seule ; None : pas de VF dans le nom."""
     p = partie_technique(titre)
     if not RX_VF_NOM.search(p):
@@ -1257,7 +1257,7 @@ def rang_doublage(titre):
 
 
 def cle_doublage(r):
-    """Clé de départage par le doublage pour le tri (même ordre que la référence de jmorin, « VFF/VF2 > VF > VFQ ») :
+    """Clé de départage par le doublage pour le tri (même ordre que la référence du propriétaire, « VFF/VF2 > VF > VFQ ») :
     3 VF2, 2 VFF, 1 VF non qualifiée ou pas de VF (VO, VOSTFR : rien à départager), 0 VFQ seule."""
     d = rang_doublage(r.get('title') or '') if 'fre' in langues_candidat(r)[0] else None
     return 1 if d is None else d
@@ -1327,7 +1327,7 @@ def candidats(film, etat, releases):
         if not ok:
             continue
         # home-cinema-v2-20261224, garde B-6 : jamais remplacer par une AUTRE édition (IMAX, longue, réalisateur, final cut, open matte)
-        # sans accord de jmorin ; ne peut que retirer des candidats.
+        # sans accord du propriétaire ; ne peut que retirer des candidats.
         ed_avant, ed = etat.get('edition', edition_fine(etat.get('chemin', ''))), edition_fine(r['title'])
         passage = passage_edition(ed_avant, ed)
         if regle_v2('c2_edition_ordre') == 'actif':        # audit-expert-integration-20261224 (E2) : ne peut que retirer (« à choisir »)
@@ -1436,7 +1436,7 @@ def dv_sans_gain(c, etat):
     return None
 
 def verdict_remplacement(c, etat):
-    """('remplace' | 'a-choisir' | 'non', motif). « à choisir » : jamais automatique (affiché pour jmorin)."""
+    """('remplace' | 'a-choisir' | 'non', motif). « à choisir » : jamais automatique (affiché pour le propriétaire)."""
     # qualite-preuve-20261223 : un remux « P7 non precise » (92) n'est pas une preuve de gain sur un MEL MESURE (90) : il peut etre MEL aussi
     # (9 lus : 5 FEL, 4 MEL) ; on ne remplace pas a pile ou face, il faut un autre gain (son de 2 crans).
     tc = 90.0 if (c['tier'] == 92.0 and etat.get('tier') == 90.0) else c['tier']
@@ -1454,7 +1454,7 @@ def verdict_remplacement(c, etat):
     return 'remplace', motif_dv
 
 def exception_son(c, etat):
-    """Réponses de jmorin aux questions de goût de l'audit (24/12) : la garde du son cède seulement
+    """Réponses du propriétaire aux questions de goût de l'audit (24/12) : la garde du son cède seulement
     (1) devant un VRAI FEL, MESURÉ (lecture chez le débrideur, lot 2 : release['mesure']['dv'] == '7-FEL') quand le fichier possédé n'est pas FEL :
         un « FEL » de nom non vérifié ne compte pas ;
     (5) devant un WEB-DL Dolby Vision contre un ENCODE 4K du disque sans Dolby Vision (le streaming DV passe devant)."""
@@ -1468,7 +1468,7 @@ def exception_son(c, etat):
     return None
 
 def pistes_origine(pistes):
-    """Réponse 2 de jmorin (24/12) : « piste d'origine » = piste mono ou stéréo (2 canaux au plus) d'une langue qui a AUSSI un remix
+    """Réponse 2 du propriétaire (24/12) : « piste d'origine » = piste mono ou stéréo (2 canaux au plus) d'une langue qui a AUSSI un remix
     multicanal dans le même fichier. pistes : [{'codec', 'langue', 'canaux'}]. -> {langue}."""
     par = {}
     for p in pistes or []:
@@ -1549,7 +1549,7 @@ def controle_son_apres(r, e):
     """audit-expert-integration-20261224 (E1, c1_son_controle_apres) : contrôle du SON après l'arrivée d'un remplacement (ligne `r` de la table
     remplacements, état `e` du nouveau fichier). Son d'avant : piste servie de l'ancien fichier (table des pistes) ; son promis : nom de la release ;
     son réel : meilleure piste du nouveau fichier (mediaInfo de Radarr : borne haute de la piste servie, donc jamais une fausse alerte).
-    -> texte du problème, ou None. Les exceptions de jmorin (vrai FEL mesuré, WEB-DL DV contre encode 4K sans DV) valent ici aussi."""
+    -> texte du problème, ou None. Les exceptions du propriétaire (vrai FEL mesuré, WEB-DL DV contre encode 4K sans DV) valent ici aussi."""
     reel = e.get('audio_meilleure', e.get('audio'))
     avant = audio_servi(entree_pistes(r['ancien_chemin'])) if r['ancien_chemin'] else None
     promis = rang_audio_release(r['release'] or '')
@@ -1569,7 +1569,7 @@ A_CHOISIR_VUS = DONNEES + '/a-choisir/vus.jsonl'
 
 def noter_a_choisir(film, rel, motif):
     """Version « à choisir » vue pendant un passage (ameliorer, file-remux, audit du vendredi) : notée pour a-choisir.py, qui la lira chez le
-    débrideur et la proposera à jmorin dans la page. Sans hash : pas notée (rien ne pourrait être vérifié). Jamais d'exception."""
+    débrideur et la proposera au propriétaire dans la page. Sans hash : pas notée (rien ne pourrait être vérifié). Jamais d'exception."""
     if not (rel or {}).get('infoHash'):
         return
     try:
@@ -1589,7 +1589,7 @@ def meilleur_que(c, etat):
     return verdict_remplacement(c, etat)[0] == 'remplace'
 
 # ---------------------------------------------------------------- qualite-decisions-20261224 : rythme des remplacements « meilleure version »
-# Décision D1 de jmorin (24/12/2026) : 3 remplacements par NUIT (au lieu de 5 par 7 jours), partagés entre l'audit du vendredi et la file
+# Décision D1 du propriétaire (24/12/2026) : 3 remplacements par NUIT (au lieu de 5 par 7 jours), partagés entre l'audit du vendredi et la file
 # remux (même table `remplacements`), dans le budget de fond des indexeurs (budget_requetes(fond=True) : 150/h, 100/h de 17 h à 23 h) ;
 # garde d'espace : aucun remplacement si le Trident a moins de `trident_libre_min_go` Go libres. Réglages : config/qualite/rythme.json
 # (facultatif, ex. {"par_nuit": 3, "trident_libre_min_go": 300}). État de la garde (bilan du matin, sans notification) : rythme-etat.json.

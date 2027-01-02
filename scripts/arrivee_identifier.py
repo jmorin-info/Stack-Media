@@ -455,7 +455,7 @@ def muet(rel):
 
 def passage(reg, confirmer=None):
     ad_reg = AD.lire_registre()
-    videos, _, _ = AD.parcourir()
+    videos, _, _ = AD.parcourir()      # dcp-20270102 : un DCP déposé n'en sort jamais (AD.parcourir le reconnaît en bloc) : rien à identifier
     cles, a_lire = {}, {}
     for rel, st in videos:
         cles[rel] = AD.cle_fichier(st)

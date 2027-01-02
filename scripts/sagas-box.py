@@ -7,7 +7,7 @@
 De plugin.video.mes.demandes, seulement les cinq fichiers de FICHIERS. Aucun fichier du skin, aucun autre add-on, aucun ReloadSkin, aucun redémarrage
 de Kodi. Un fichier de la box qui n'est ni l'ancien connu ni le nouveau = modifié ailleurs : arrêt sans rien écrire.
 Gardes : route de la station en service, CoreELEC, aucune lecture, personne à la télécommande depuis 2 min, KODI-VERROU (prise atomique)."""
-import hashlib, json, os, subprocess, sys, time, urllib.error, urllib.request
+import hashlib, json, os, subprocess, sys, tarfile, time, urllib.error, urllib.request
 ICI = os.path.dirname(os.path.abspath(__file__)); KIT = os.path.join(os.path.dirname(ICI), "plan", "am6b", "kit")
 PILE = "/srv/media-stack"; VERROU = PILE + "/KODI-VERROU"; RSSH = PILE + "/outils/box/kodi-rssh.sh"
 AD = "/storage/.kodi/addons"; UD = "/storage/.kodi/userdata"; BOX = "/storage/backup-claude-%s-sagas"; ST = PILE + "/sauvegardes/sagas-box/%s"
@@ -40,7 +40,11 @@ def somme(b):
 
 def kit():
     """-> {chemin relatif à addons/: contenu}"""
-    return {"%s/%s" % (DE, f): open(os.path.join(KIT, DE, f), "rb").read() for f in FICHIERS}
+    k = {"%s/%s" % (DE, f): open(os.path.join(KIT, DE, f), "rb").read() for f in FICHIERS}
+    if b'version="1.7.5"' not in k[DE + "/addon.xml"]:      # le kit du dépôt a avancé (1.7.6 : main.py demande un demandes_api.py que cet outil ne pose pas)
+        with tarfile.open(os.path.join(ICI, "tests", "donnees", "mes-demandes-175", "kit-175.tar.gz"), "r:gz") as t:
+            k = {f: t.extractfile(f).read() for f in k}
+    return k
 
 
 def route_prete():

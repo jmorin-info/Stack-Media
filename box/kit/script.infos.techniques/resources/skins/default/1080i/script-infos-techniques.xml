@@ -23,6 +23,8 @@
             <textcolor>main_fg_50</textcolor>
             <label>$INFO[VideoPlayer.Title]</label>
         </control>
+        <control type="group">
+            <visible>!String.IsEqual(Window.Property(it.page),2)</visible>
         <!-- carte fichier -->
         <control type="image"><left>80</left><top>115</top><width>560</width><height>390</height><texture colordiffuse="B3101018" border="40">common/box.png</texture></control>
         <control type="label"><left>104</left><top>127</top><width>512</width><height>50</height><font>font_midi_bold</font><textcolor>$VAR[ColorSelected]</textcolor><label>FICHIER</label></control>
@@ -79,6 +81,25 @@
             <font>font_mini</font><textcolor>main_fg_90</textcolor><aligny>top</aligny><align>left</align>
             <label>$INFO[Window.Property(it.box)]</label>
         </control>
+        </control>
+        <!-- page 2 « Lumière et sons » (atmos-tv-20270102) : seulement si la station a calculé ce film ; OK ou gauche / droite pour basculer -->
+        <control type="group">
+            <visible>String.IsEqual(Window.Property(it.page),2)</visible>
+            <control type="image"><left>80</left><top>115</top><width>860</width><height>780</height><texture colordiffuse="B3101018" border="40">common/box.png</texture></control>
+            <control type="label"><left>104</left><top>127</top><width>812</width><height>50</height><font>font_midi_bold</font><textcolor>$VAR[ColorSelected]</textcolor><label>LUMIÈRE DU FILM</label></control>
+            <control type="textbox">
+                <left>104</left><top>185</top><width>812</width><height>690</height>
+                <font>font_mini</font><textcolor>main_fg_90</textcolor><aligny>top</aligny><align>left</align>
+                <label>$INFO[Window.Property(it.lumiere)]</label>
+            </control>
+            <control type="image"><left>980</left><top>115</top><width>860</width><height>780</height><texture colordiffuse="B3101018" border="40">common/box.png</texture></control>
+            <control type="label"><left>1004</left><top>127</top><width>812</width><height>50</height><font>font_midi_bold</font><textcolor>$VAR[ColorSelected]</textcolor><label>SONS DANS LA PIÈCE</label></control>
+            <control type="textbox">
+                <left>1004</left><top>185</top><width>812</width><height>690</height>
+                <font>font_mini</font><textcolor>main_fg_90</textcolor><aligny>top</aligny><align>left</align>
+                <label>$INFO[Window.Property(it.sons)]</label>
+            </control>
+        </control>
         <control type="button" id="900">
             <left>0</left><top>0</top><width>1</width><height>1</height>
             <label></label><texturefocus></texturefocus><texturenofocus></texturenofocus>
@@ -88,6 +109,21 @@
             <font>font_tiny</font>
             <textcolor>main_fg_50</textcolor>
             <label>Retour : fermer  ·  mise à jour toutes les 2 s</label>
+            <visible>String.IsEmpty(Window.Property(it.lumiere_dispo))</visible>
+        </control>
+        <control type="label">
+            <left>80</left><top>1000</top><width>1760</width><height>40</height>
+            <font>font_tiny</font>
+            <textcolor>main_fg_50</textcolor>
+            <label>Retour : fermer  ·  OK : lumière et sons  ·  mise à jour toutes les 2 s</label>
+            <visible>!String.IsEmpty(Window.Property(it.lumiere_dispo)) + !String.IsEqual(Window.Property(it.page),2)</visible>
+        </control>
+        <control type="label">
+            <left>80</left><top>1000</top><width>1760</width><height>40</height>
+            <font>font_tiny</font>
+            <textcolor>main_fg_50</textcolor>
+            <label>Retour : fermer  ·  OK : infos techniques  ·  mise à jour toutes les 2 s</label>
+            <visible>String.IsEqual(Window.Property(it.page),2)</visible>
         </control>
     </controls>
 </window>

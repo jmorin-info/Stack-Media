@@ -79,6 +79,10 @@ SERIES = [
     ("seance-fin", [PY, "-I", TESTS + "/seance-fin-test.py"], 120, True, "nuit"),   # carton de séance (heure de fin, compte à rebours) et « Séance » à la demande (hors Kodi)
     ("note-fin", [PY, "-I", TESTS + "/note-fin-test.py"], 180, True, "nuit"),   # note-fin-20261228 : « Ton avis ? » à la fin d'un film (vrai service, faux Kodi, vrais notes.py et foyer.py sur base temporaire)
     ("note-fin-pose", [PY, "-I", TESTS + "/note-fin-pose-test.py"], 120, True, "nuit"),   # note-fin-20261228 : pose et retour sur une fausse box
+    ("mes-demandes-176-pose", [PY, "-I", TESTS + "/mes-demandes-176-pose-test.py"], 120, True, "nuit"),   # moonlight-telecommande-20261231 : pose 1.7.5 -> 1.7.6 sur une fausse box
+    ("reperes-saut-151-pose", [PY, "-I", TESTS + "/reperes-saut-151-pose-test.py"], 120, True, "nuit"),   # moonlight-telecommande-20261231 : pose 1.5.0 -> 1.5.1 sur une fausse box
+    ("moonlight-telecommande", [PY, "-I", TESTS + "/moonlight-telecommande-20261231-test.py"], 120, True, "nuit"),   # barre de position, détail des pistes, rechargement calme, notes abîmées
+    ("infos-techniques-102-pose", [PY, "-I", TESTS + "/infos-techniques-102-pose-test.py"], 120, True, "nuit"),   # infos-techniques-102-20270102 : pose 1.0.1 -> 1.0.2 sur une fausse box
     ("reperes-saut-150-pose", [PY, "-I", TESTS + "/reperes-saut-150-pose-test.py"], 120, True, "nuit"),   # moonlight-reperes-20261230 : pose 1.4.0 -> 1.5.0 de service.reperes.saut sur une fausse box (coupure et reprise, retour exact, refus de nuit, vérifier) ; 1.4.0 de référence en données, sans git
     ("coupure", [PY, "-I", TESTS + "/coupure-test.py"], 120, True, "nuit"),   # lot B moonlight-reperes-20261230 : position rendue après une coupure (faux Kodi, addon_data temporaire)
     ("theintrodb", [PY, "-I", TESTS + "/theintrodb-test.py"], 120, True, "nuit"),   # lot G moonlight-reperes-20261230 : interrupteur REPERES_TIDB, ce qui part, cache 10 jours (faux TheIntroDB sur 127.0.0.1)
@@ -197,6 +201,7 @@ SERIES = [
     ("corbeille-voies", [PY, "-I", TESTS + "/corbeille-voies-test.py"], 60, True, "nuit"),   # erreurs-optimisation-20261225 : jamais de corbeille avant l'import contrôlé du remplaçant
     ("ranger-absolu", [PY, "-I", TESTS + "/ranger-absolu-test.py"], 60, True, "nuit"),   # naruto-absolu-20261225 : rangement par numéro absolu (règle des animés, pertes, corbeille)
     ("rangement-normalise", [PY, "-I", TESTS + "/rangement-normalise-test.py"], 60, True, "nuit"),   # rangement-normalise-20261229 : contrôleur du rangement (propose, ne déplace rien) : noms NTFS, éditions, parties, absolus, spéciaux, box tolérée, plage horaire
+    ("dcp", [PY, "-I", TESTS + "/dcp-test.py"], 600, True, "nuit"),   # dcp-20270102 : DCP reconnus (détection, nom DCI, intégrité SHA-1, refus chiffré/incomplet/corrompu), version de lecture HEVC 10 bits BT.709 + FLAC + chapitres, rangement DCP/ et retour, .mxf jamais comptés (dossier temporaire, ffmpeg local)
     ("image-origine", [PY, "-I", TESTS + "/image-origine-test.py"], 60, True, "nuit"),   # image-origine-20261225 : format d'image d'origine des animés avant la résolution, allégées prouvées par le débit
     ("recaler-sous-titres", [PY, "-I", TESTS + "/recaler-sous-titres-test.py"], 120, True, "nuit"),   # recalage-parties-20261225 : sous-titres recalés partie par partie, refus si un écart dépasse 0,3 s
     ("chantiers-fond", [PY, "-I", TESTS + "/chantiers-fond-test.py"], 120, True, "nuit"),   # chantiers-fond-20261225 : définition mesurée des films, sous-titres externes et langues entendues au relevé des séries, file Bazarr des épisodes
@@ -293,6 +298,23 @@ SERIES = [
     ("kit-images", [PY, "-I", PILE + "/installation/serveur/tests/test-images.py"], 120, True, "nuit"),   # kit serveur : téléchargement des images (doublures)
     ("kit-pret", [PY, "-I", PILE + "/installation/serveur/tests/test-pret.py"], 120, True, "nuit"),   # kit serveur : « prêt à recevoir un film » (doublures)
     ("kit-substitutions", [PY, "-I", PILE + "/installation/serveur/tests/test-substitutions.py"], 120, True, "nuit"),   # kit serveur : remplacements d'adresses
+    ("kit-nuc-pret", [PY, "-I", PILE + "/installation/serveur/tests/test-nuc-pret.py"], 180, True, "nuit"),   # v1.0.2 (02/01/2027) : contrôle de la nouvelle machine avant migration
+    ("garder-propositions-unite", [PY, "-I", TESTS + "/garder-propositions-unite-test.py"], 180, True, "nuit"),   # v1.0.2 (02/01/2027) : unité et minuterie 07:40
+    ("foyer", [PY, "-I", TESTS + "/foyer-test.py"], 180, True, "nuit"),   # v1.0.2 (02/01/2027) : permissions, invités, âge des séries
+    ("empreinte", [PY, "-I", TESTS + "/empreinte-test.py"], 180, True, "nuit"),   # v1.0.2 (02/01/2027) : empreintes des fichiers
+    ("note-fichier", [PY, "-I", TESTS + "/note-fichier-test.py"], 180, True, "nuit"),   # v1.0.2 (02/01/2027) : note de qualité d'un fichier
+    ("provenance", [PY, "-I", TESTS + "/provenance-test.py"], 180, True, "nuit"),   # v1.0.2 (02/01/2027) : source, équipe et date d'arrivée
+    ("seance-preparer", [PY, "-I", TESTS + "/seance-preparer-test.py"], 180, True, "nuit"),   # v1.0.2 (02/01/2027) : préparation, enchaînement et bandes-annonces
+    ("versions-possedees", [PY, "-I", TESTS + "/versions-possedees-test.py"], 180, True, "nuit"),   # v1.0.2 (02/01/2027) : comparaison des fichiers possédés
+    ("controle-sante-v102", [PY, "-I", TESTS + "/controle-sante-v102-test.py"], 180, True, "nuit"),   # v1.0.2 (02/01/2027) : incidents, note de santé, dérive
+    ("assistant-plus", [PY, "-I", TESTS + "/assistant-plus-test.py"], 180, True, "nuit"),   # v1.0.2 (02/01/2027) : pourquoi, diagnostic, rapport (sans modèle)
+    ("assistant-releve-unite", [PY, "-I", TESTS + "/assistant-releve-unite-test.py"], 180, True, "nuit"),   # v1.0.2 (02/01/2027) : unité et minuterie du relevé expurgé
+    ("v102-page-qualite", [PY, "-I", TESTS + "/v102-page-qualite-test.py"], 180, True, "nuit"),   # v1.0.2 (02/01/2027) : branchement de la page, faux services
+    ("v102-page-sante-seance", [PY, "-I", TESTS + "/v102-page-sante-seance-test.py"], 180, True, "nuit"),   # v1.0.2 (02/01/2027) : branchement de la page, faux services
+    ("v102-page-foyer-assistant", [PY, "-I", TESTS + "/v102-page-foyer-assistant-test.py"], 180, True, "nuit"),   # v1.0.2 (02/01/2027) : branchement de la page, faux services
+    ("v102-page-invites", [PY, "-I", TESTS + "/v102-page-invites-test.py"], 300, True, "nuit"),   # v1.0.2 (02/01/2027) : un invité ne modifie rien (vrai do_POST, faux services)
+    ("versions-lib-nan", [PY, "-I", TESTS + "/versions-lib-nan-test.py"], 60, True, "nuit"),   # v1.0.2 : mesure infinie ou illisible = non mesurée
+    ("noms-dossiers", [PY, "-I", TESTS + "/noms-dossiers-test.py"], 60, True, "nuit"),   # v1.0.2 (02/01/2027) : aucun dossier de scripts/ au nom d'un module de la page
     ("bilan-sante", [PY, "-I", TESTS + "/bilan-sante-tests.py"], 60, True, "nuit"),   # bilan-sante-20261227 : bilan de santé de la pile (juges sur faits fabriqués, anti-répétition ntfy, page échappée, serveur en lecture seule, --retour)
     ("debrid-releve", ["/usr/bin/env", "-i", "PATH=/usr/bin:/bin", "MEDIA_STACK_RACINE=" + PILE, PY, "-I", TESTS + "/debrid-releve-test.py"], 60, True, "nuit"),   # releve-debrid-20261228 : relevé des lectures AllDebrid (environnement vidé, faux /proc, fausse API rc, aucun docker ni montage)
     ("alertes-veille", ["/usr/bin/env", "-i", "PATH=/usr/bin:/bin", "MEDIA_STACK_RACINE=" + PILE, PY, "-I", TESTS + "/alertes-veille-test.py"], 120, True, "nuit"),   # alertes-veille-20261228 : veille de purge, boucles de remplacement, grosses lectures AllDebrid (faux Radarr/Sonarr en GET, fausse corbeille, faux relevé, faux ntfy)
@@ -343,6 +365,7 @@ SERIES = [
     ("trident-fusion", ["/usr/bin/env", "TMPDIR={travail}", PY, "-I", TESTS + "/trident-fusion-test.py"], 300, True, "nuit"),   # trident-fusion-20261228 : fusion d'un film du Trident avec la MULTi arrivée (petits mkv fabriqués par « docker run -v », décalage connu, faux Radarr, refus, retour)
     ("trident-fusion-demandes", [PY, "-I", TESTS + "/trident-fusion-demandes-test.py"], 120, True, "nuit"),   # trident-fusion-demandes-20261229 : demandes « Fusionner » de la page exécutées une à une (faux dossier, faux trident-fusion : fait, refus, report 02:30-04:45, box en lecture, retour, mal formée, deux à la fois)
     ("maj-images", [PY, "-I", TESTS + "/maj-images-test.py"], 400, True, "nuit"),   # maj-images-20261229 : mises à jour des images Docker (faux docker, faux registre, fausses API, dépôt temporaire) : succès, retour, base migrée, coupures, reports, accords (≈ 45 s)
+    ("debrid-ajout-manuel", [PY, "-I", TESTS + "/debrid-ajout-manuel-test.py"], 60, True, "nuit"),   # debrid-ajout-episodes-20270102 : fichier ajouté à la main sur AllDebrid rattaché au film ou à l'épisode en attente (faux Radarr / Sonarr)
     ("import-noms-debrid", [PY, "-I", TESTS + "/import-noms-debrid-test.py"], 60, True, "nuit"),   # trident-fusion-20261228 : imports bloqués par un nom illisible, fusion seulement PROPOSÉE pour le Trident (faux Radarr / Sonarr, fausse simulation)
     ("chaine-lib", [PY, "-I", TESTS + "/chaine-lib-test.py"], 60, True, "nuit"),   # contre-lecture-20261229 (I6, essai du 28/12 jamais inscrit) : chaine_lib.py, étapes de la file, raisons en français, client en lecture seule, pagination (faux Radarr / Sonarr en mémoire)
     ("delais-chaine", [PY, "-I", TESTS + "/delais-chaine-test.py"], 60, True, "nuit"),   # contre-lecture-20261229 (I6) : délais demande -> prise -> arrivée -> sous-titres -> box, historique Bazarr page par page (faux historiques, faux Bazarr, journal Kodi temporaire)
@@ -382,11 +405,11 @@ _CATEGORIE = {
                      "ecoute-langues versions pwa-vlc bilan-matin optimisation garder-trident ntfy-regroupe garde-reparation menage-systeme kodi-biblio-fiabilite kodi-scans-demandes "
                      "arrivee-disques arrivee-identifier bazarr-films-vo films-rattachement bazarr-series-vo bazarr-synchro-lot bazarr-prioritaires bazarr-arrivees marquage-sans-temps fonctions kit-images chaine-langues "
                      "kit-pret audit-fichiers integrite-pool sonarr-memoire ecran-noir-afbc pwa-assistant-action pwa-idees-sagas rapatriement-banc "
-                     "trident-fusion trident-fusion-demandes import-noms-debrid chaine-lib delais-chaine demandes-en-route attente-unite-en-cours copie-source garder-propositions trident-ranger-genres maj-images disques-evenements "
+                     "trident-fusion trident-fusion-demandes import-noms-debrid chaine-lib delais-chaine demandes-en-route attente-unite-en-cours copie-source garder-propositions kit-nuc-pret controle-sante-v102 trident-ranger-genres maj-images disques-evenements "
                      "telecommande+modele assistant-notes+modele",
     "contrat": "push tickets-forme notifs-politique notifs-point-commun compose-config analyse-statique",
     "adaptateur": "tmdbh-fr kodi-nfo pwa-liens kit-substitutions kit-box-hors-ligne liens-sous-titres mobile-st-image pistes-langue-corriger pistes-defaut-corriger pistes-defaut-lot dv-cm minuteries-installer relais-installeur "
-                  "chaine-image",
+                  "chaine-image dcp",
     "persistance": "notes gouts-profil journal-dites journal-sources journal-nuit notifications-centre corbeille-jours pwa-profils pwa-garde-donnees "
                    "erreurs-unites assistant-mesures trailers-echecs box-suivi",
     "panne": "st-ocr-echecs copie-box-receveur copies-question disques-veille rouge-bout-en-bout controle-sautees pwa-garde-nuit pwa-box-absente acces-services pwa-flux suppressions box-icones "

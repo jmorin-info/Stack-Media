@@ -127,6 +127,9 @@ liste_hors_config() {
   # dovi_tool (3,9 Mo, Dolby Vision) : ni publié ni retéléchargeable sans Internet ; états des unités rangés en sous-dossier (preuves de
   # l'écran noir : 0,5 Mo ; le profil de navigateur de media-pwa-garde, plus profond, se recrée seul) ; états de la sauvegarde privée, premier niveau seulement (cible, UUID LUKS : aucune clé,
   # aucun nom de fichier du coffre ; les manifestes de vérification en sous-dossier restent exclus).
+  # nuc-v102 : règle udev des disques branchés/retirés (99-media-*.rules, posée le 31/12 ; seule 99-prive-* était prise) et copie installée du
+  # relais Lingarr (/usr/local/lib/media-lingarr-relais, lue par l'unité media-lingarr-relais.service ; le dépôt est en 0700, illisible pour son utilisateur)
+  for f in /etc/udev/rules.d/99-media-*.rules /usr/local/lib/media-lingarr-relais/*; do [[ -f $f ]] && printf '%s\n' "$f"; done
   for f in "$PILE"/outils/bin/dovi_tool /var/lib/media-*/*/* /var/lib/prive-sauvegarde/*; do
     case $f in /var/lib/media-sauvegardes/*|/var/lib/media-restauration-essai/*|/var/lib/media-migration/*) continue;; esac
     [[ -f $f ]] && printf '%s\n' "$f"
@@ -180,6 +183,20 @@ verifier() {
   echo "  JSON lus : $nj"
   return $bad
 }
+
+# >>> nuc-v102-manifeste
+# Sections du MANIFESTE utiles à une machine neuve (aucun secret). Appelée chaque nuit : chaque commande externe est bornée à 10 s
+# (ufw ou ollama bloqués ne doivent pas retarder la sauvegarde) ; un échec n'arrête rien. Liste BLANCHE des variables d'Ollama :
+# réglages de service seulement (ni variables ROCm/HIP propres au matériel, ni jeton, ni variable inconnue).
+OLLAMA_CONF=${MEDIA_SAUV_OLLAMA_CONF:-/etc/systemd/system/ollama.service.d}
+manifeste_nuc() {
+  echo "== pare-feu ufw : règles propres au pont de la pile (l'exception nftables, elle, est posée par media-isolement.sh)"
+  timeout 10 ufw status 2>/dev/null | grep -E 'br-media|172\.31\.90' | sed 's/^/  /' || true
+  echo "== Ollama (service de la station : réglages du service et noms des modèles, à refaire à la main sur une machine neuve)"
+  cat "$OLLAMA_CONF"/*.conf 2>/dev/null | grep -E '^Environment="?OLLAMA_(HOST|MODELS|KEEP_ALIVE|MAX_LOADED_MODELS|NUM_PARALLEL|FLASH_ATTENTION|KV_CACHE_TYPE|CONTEXT_LENGTH|MAX_QUEUE|LOAD_TIMEOUT|VULKAN)=' | sed 's/^/  /' || true
+  timeout 10 ollama list 2>/dev/null | awk 'NR>1{print "  modèle " $1}' || true
+}
+# <<< nuc-v102-manifeste
 
 if [[ $MODE == --verifier ]]; then
   if [[ -n $ARG ]]; then verifier "$ARG"; exit $?; fi
@@ -271,7 +288,9 @@ echo "3/5 manifeste"
   for v in "$PILE"/outils/venv-*; do [[ -x $v/bin/pip ]] && { echo "== $(basename "$v") (pip freeze)"; "$v/bin/pip" freeze 2>/dev/null | sed 's/^/  /'; }; done
   echo "== modèle local de l'assistant (Ollama, service autre-service)"; grep -h '^Environment=.*ASSISTANT_MODELE' /etc/systemd/system/media-assistant.service 2>/dev/null | sed 's/^/  /' || true
   echo "== redirections Tailscale (tailscale serve : à refaire à la main sur une machine neuve)"
-  tailscale serve status 2>/dev/null | grep -E '^https|proxy' | sed -E 's/^/  /' || true
+  timeout 10 tailscale serve status 2>/dev/null | grep -E '^https|proxy' | sed -E 's/^/  /' || true
+  # nuc-v102 : ce qu'une machine neuve doit refaire et qu'aucun fichier d'archive ne porte (aucun secret : réglages de service, noms de modèles, règle de pare-feu)
+  manifeste_nuc
   echo "== utilisateur de la pile"; getent passwd media | cut -d: -f1,3,4 | sed 's/^/  /'
   # socle-20261224 (constat 3) : liens de compatibilité (recréés au démarrage par /etc/tmpfiles.d/media-liens-compat.conf, archivé ci-dessus)
   echo "== liens de compatibilité (hôte et Samba) et séries du Trident devenues des liens"

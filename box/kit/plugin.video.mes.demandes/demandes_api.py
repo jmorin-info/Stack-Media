@@ -54,6 +54,26 @@ def appeler_avec_attente(methode, chemin, corps=None, message="Envoi à la stati
     return res.get("r", {})
 
 
+CALME = "!System.HasActiveModalDialog + !Window.IsActive(busydialog) + !Window.IsActive(busydialognocancel) + !Container.IsUpdating"
+
+
+def recharger(liste, attente=10):
+    """Recharge la liste ouverte après une action, sans jamais croiser un rechargement de Kodi : deux à la fois le font planter
+    (défaut trouvé et corrigé par Skolven dans Moonlight 4.12.1, shelves.Renew, GPL-2.0-or-later).
+    liste : Container.FolderPath au moment de l'action. Rien n'est fait si on l'a quittée ou si une vidéo est là : Kodi relit la liste en y revenant."""
+    mon, fin, calme = xbmc.Monitor(), time.time() + attente, 0
+    while time.time() < fin:
+        if not liste or not xbmc.getCondVisibility("Window.IsMedia + !Player.HasVideo") or xbmc.getInfoLabel("Container.FolderPath") != liste:
+            return False
+        calme = calme + 1 if xbmc.getCondVisibility(CALME) else 0
+        if calme >= 3:                               # au repos depuis une demi-seconde
+            xbmc.executebuiltin("Container.Refresh")
+            return True
+        if mon.waitForAbort(0.25):
+            return False
+    return False
+
+
 def appeler(methode, chemin, corps=None, delai=90):
     base = (ADDON.getSetting("service_url") or "").strip().rstrip("/")
     jeton = (ADDON.getSetting("service_token") or "").strip()

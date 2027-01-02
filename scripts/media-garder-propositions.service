@@ -1,0 +1,60 @@
+# existant-v102 (01/01/2027) : relevé quotidien des propositions « Garder sur la station » (garder-intelligent-20261229). NON INSTALLÉE :
+# à copier dans /etc/systemd/system/ par le propriétaire, avec media-garder-propositions.timer, puis daemon-reload et « systemctl enable --now media-garder-propositions.timer ».
+# Ce que fait la tâche : calcule, ne copie ni n'efface RIEN. Lit Radarr et Sonarr (GET seulement, 127.0.0.1), ma-liste, reprises, sagas, vus, liens, registre de
+# rapatrier.py, places libres et début/fin des liens AllDebrid ; écrit UN fichier, config/demandes/data/garder/propositions.json (0640, atomique).
+# La copie reste une demande du propriétaire, titre par titre (décision du 19/12) : aucune minuterie ne lance rapatrier.py.
+# Retour : systemctl disable --now media-garder-propositions.timer ; rm /etc/systemd/system/media-garder-propositions.{service,timer} ; systemctl daemon-reload
+# (le fichier propositions.json déjà écrit peut rester ou être supprimé à la main : rien ne le lit encore).
+[Unit]
+Description=Propositions « Garder sur la station » : calcul seul, aucune copie ni suppression (écrit propositions.json)
+Documentation=file:///srv/media-stack/plan/garder-intelligent-20261229/POUR-LA-PAGE.md
+After=media-stack.service local-fs.target srv-media-library.mount srv-media-trident.mount
+OnFailure=media-notifier-echec@%n.service
+ConditionPathExists=/srv/media-stack/scripts/garder-propositions.py
+ConditionPathIsMountPoint=/srv/media/library
+ConditionPathIsMountPoint=/srv/media/trident
+
+[Service]
+Type=oneshot
+# gardes des disques (comme media-arrivee-identifier) : passage SAUTÉ, ni échec ni alerte, si un disque est démonté, illisible, en incident ou en quarantaine
+ExecCondition=+/usr/bin/python3 -I /srv/media-stack/scripts/disques-veille.py --garde trident
+ExecCondition=+/usr/bin/python3 -I /srv/media-stack/scripts/disques-veille.py --garde pool
+ExecStart=/usr/bin/python3 -I /srv/media-stack/scripts/garder-propositions.py --appliquer
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=20
+MemoryHigh=1G
+MemoryMax=2G
+# lectures bornées (60 s par appel Radarr / Sonarr) ; un lien AllDebrid figé ne doit pas bloquer la fin
+TimeoutStartSec=20min
+TimeoutStopSec=60
+KillMode=mixed
+# journal : erreurs seulement (le résumé est dans propositions.json)
+StandardOutput=null
+StandardError=journal
+SyslogLevel=notice
+# bac à sable : écriture dans le seul dossier de données de la page
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/media-stack/config/demandes/data
+ProtectHome=yes
+# InaccessiblePaths= : dossiers propres à la station d'origine, retirés de la copie publique (à adapter chez soi si besoin)
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+# localhost : Radarr et Sonarr en lecture ; AF_UNIX pour le journal
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressAllow=localhost
+IPAddressDeny=any
+CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH

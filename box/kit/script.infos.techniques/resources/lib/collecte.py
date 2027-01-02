@@ -15,6 +15,8 @@ import xbmc
 import xbmcaddon
 import xbmcvfs
 
+import lumiere_sons
+
 RACINE = os.environ.get("INFOS_TECH_RACINE", "")
 NA = "inconnu"
 GRIS = "[COLOR 80ededed]"
@@ -192,6 +194,29 @@ def wifi(lancer=None):
     return (int(s.group(1)) if s else None, float(b.group(1)) if b else None, int(f.group(1)) if f else None)
 
 
+def station():
+    """(adresse, jeton) de la station : réglages de « Mes demandes », sinon de « Mes suggestions » ; ("", "") si absents. Jamais journalisé."""
+    for ident in ("plugin.video.mes.demandes", "plugin.video.mes.suggestions"):
+        try:
+            a = xbmcaddon.Addon(ident)
+        except RuntimeError:
+            continue
+        url, jeton = (a.getSetting("service_url") or "").strip().rstrip("/"), (a.getSetting("service_token") or "").strip()
+        if url and jeton:
+            return url, jeton
+    return "", ""
+
+
+def tmdb_en_lecture():
+    """Identifiant TMDb du film en lecture (Kodi 19+ : VideoPlayer.UniqueID(tmdb), sinon Player.GetItem), '' si inconnu ou si ce n'est pas un film."""
+    v = info("VideoPlayer.UniqueID(tmdb)")
+    if not v:
+        it = (jsonrpc("Player.GetItem", {"playerid": 1, "properties": ["uniqueid"]}).get("item") or {})
+        if it.get("type") == "movie":
+            v = str((it.get("uniqueid") or {}).get("tmdb") or "")
+    return v if v.isdigit() and len(v) <= 9 else ""
+
+
 class Collecteur:
     """Une instance par ouverture du panneau. passe() renvoie {carte: texte}."""
 
@@ -205,6 +230,7 @@ class Collecteur:
         self.net0 = lire_proc_net()
         self.cpu0 = lire_cpu()
         self.reglages = self._reglages_audio()
+        self.ls = lumiere_sons.LumiereSons(station)
 
     # -- une fois par fichier ------------------------------------------------
     def _reglages_audio(self):
@@ -232,15 +258,7 @@ class Collecteur:
     def _charger_fiche(self, nom, taille):
         """GET /api/qualite/fiche (jeton de « Mes demandes »), une seule fois par fichier, 4 s au plus."""
         try:
-            url = jeton = ""
-            for ident in ("plugin.video.mes.demandes", "plugin.video.mes.suggestions"):
-                try:
-                    a = xbmcaddon.Addon(ident)
-                except RuntimeError:
-                    continue
-                url, jeton = (a.getSetting("service_url") or "").strip().rstrip("/"), (a.getSetting("service_token") or "").strip()
-                if url and jeton:
-                    break
+            url, jeton = station()
             if not (url and jeton):
                 self.fiche = {"etat": "pas de réglage"}
                 return
@@ -269,7 +287,18 @@ class Collecteur:
             self._nouveau_fichier(chemin)
         self._proprietes()
         return {"fichier": self.c_fichier(), "video": self.c_video(), "audio": self.c_audio(), "soustitres": self.c_soustitres(),
-                "hdmi": self.c_hdmi(), "lecture": self.c_lecture(), "box": self.c_box()}
+                "hdmi": self.c_hdmi(), "lecture": self.c_lecture(), "box": self.c_box(), **self.c_lumiere_sons()}
+
+    def c_lumiere_sons(self):
+        """Page « Lumière et sons » : vide tant que la station n'a rien calculé pour ce film, et jamais dans le profil Enfants."""
+        try:
+            nom = info("System.ProfileName").lower()
+            f = self.fiche
+            dv = (dv_decrire(f.get("dv")) or ("",))[0] if f.get("etat") == "ok" else ""
+            r = self.ls.maj(tmdb_en_lecture(), "enfant" in nom or "kids" in nom, dv, secondes(info("Player.Time(secs)")))
+        except Exception:
+            r = {"lumiere": "", "sons": "", "dispo": ""}
+        return {"lumiere": r["lumiere"], "sons": r["sons"], "lumiere_dispo": r["dispo"]}
 
     def c_fichier(self):
         s = self.statique

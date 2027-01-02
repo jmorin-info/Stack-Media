@@ -29,8 +29,8 @@ VERROUILLEES = ["media-st-traduire", "media-st-ocr", "media-bazarr-synchro-lot",
                 "media-st-ocr-jour", "media-st-suspects", "media-pistes-defaut-lot", "media-st-traduire-jour"]   # srt-suspects-20261228 : 06:40, après le calage ; chaine-langues-20261228 : OCR de jour, même verrou (attente courte : une tâche lourde tourne = passage sauté)
 # horaires installés hors de ce chantier (drop-ins .timer.d du dépôt) : bazarr-synchro-lot 02:50 (20-horaire-20261222.conf)
 HORAIRES_ATTENDUS = {"media-tests-nuit": ["00:30"], "media-dv-cm": ["04:35"], "media-trailarr-kodi": ["04:27", "14:00", "21:30"],
-                     "media-sauvegarde-github": ["05:10"], "media-st-traduire": ["01:30"], "media-st-ocr": ["02:10"],
-                     "media-remux-file": ["03:10"], "media-son-animation": ["03:02"], "media-pwa-garde": ["05:45"], "media-skin-suivi": ["04:00"], "media-st-calage": ["06:20"], "media-st-suspects": ["06:40"],
+                     "media-sauvegarde-github": ["05:10"], "media-st-traduire": ["01:30"], "media-st-ocr": ["03:35"],
+                     "media-remux-file": ["03:10"], "media-son-animation": ["03:02"], "media-pwa-garde": ["05:45"], "media-skin-suivi": ["04:15"], "media-st-calage": ["06:20"], "media-st-suspects": ["06:40"],
                      "media-st-ocr-jour": ["08:40", "10:40", "12:40", "14:40", "16:40"],
                      "media-pistes-defaut-lot": ["05:25"],
                      "media-st-traduire-jour": ["10:05", "12:05", "14:05"]}   # pistes-nuit-20261229 : entre dv-cm et pwa-garde ; st-debit-20261229 : traduction de jour ; toutes deux installées le 29/12/2026 (minuteries-finitions-20261229)
@@ -190,8 +190,9 @@ if limite:
     premiere = min(echeances, key=echeances.get) if echeances else None
     hhmm = lambda v: "%02d:%02d" % divmod(v, 60)
     print("  info  fin d'attente du verrou : " + ", ".join("%s %s" % (u[6:], hhmm(v)) for u, v in sorted(echeances.items(), key=lambda x: x[1])))
-    verifier("st-traduire : la première à renoncer est l'OCR de 02:10 (02:50)", premiere == "media-st-ocr" and echeances[premiere] == minutes("02:50"),
-             (premiere, echeances.get(premiere)))
+    # nuit-reordre-20261230 : st-ocr à 03:35 ; (ne dépend plus de l'heure de st-ocr)
+    verifier("st-traduire : la première tâche du verrou à renoncer est connue et la limite lui laisse l'élément en cours (%s, %s)" % ((premiere or "?")[6:], hhmm(echeances[premiere]) if premiere else "?"),
+             premiere is not None and minutes(limite) + element <= echeances[premiere], (premiere, echeances.get(premiere)))
     verifier("st-traduire : temps laissé à l'élément en cours d'au moins 15 min, film compté 15 min de plus au moins", element >= 15 and marge_film >= 15,
              (element, marge_film))
     for u, v in sorted(echeances.items(), key=lambda x: x[1]):

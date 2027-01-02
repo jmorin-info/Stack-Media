@@ -211,7 +211,7 @@ Tableau complet : [docs/automatisations.md](docs/automatisations.md).
 <summary><b>Surveillance, tests et sauvegardes</b></summary>
 
 - Un tableau de bord Homepage et des notifications ntfy.
-- Des tests hors ligne chaque nuit, en bac à sable : 310 séries, toutes vertes pour la 1.0.1 (02/01/2027), dont deux rejouées après correction.
+- Des tests hors ligne chaque nuit, en bac à sable : plus de 300 séries, rejouées en entier avant chaque version publiée.
 - Un contrôle de bout en bout chaque matin.
 - Des sauvegardes relues chaque nuit, et la pile entière reconstruite chaque semaine dans un bac isolé.
 - Une partie des unités systemd en bac à sable : l'état exact est dans [« Limites et avertissement »](#limites-et-avertissement).

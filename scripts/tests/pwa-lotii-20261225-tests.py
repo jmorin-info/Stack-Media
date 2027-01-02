@@ -69,7 +69,7 @@ verifier("version écartée : aucune action, la raison seulement", "}else if(eca
 verifier("grand écran : 960 px, deux colonnes", "width:960px" in rj and "grid-template-columns:340px 1fr" in rj)
 verifier("étape « En route vers chez toi »", "En route vers chez toi" in lire("serveur.py") and "Envoi AllDebrid" not in lire("serveur.py"))
 verifier("filtres : seulement ceux qui ont des valeurs, ta version toujours visible, mémorisés dans l'adresse",
-         "AF[k](v)" in vj and "v.actuelle||((!f.k4" in vj and 'q.set("vx"' in vj)
+         "AF[k](v)" in vj and "v.actuelle||Object.keys(AF).every" in vj and 'q.set("vx"' in vj)
 verifier("plateforme d'origine en clair, date exacte de parution", '"de "+v.service' in vj and "{date}" in lire("lexique_textes.js"))
 # pastille d'équipe : fichier absent -> rien ; fiable -> mots + nombre ; « inconnu » -> rien
 os.environ["EQUIPES"] = os.path.join(TMP, "equipes.json")

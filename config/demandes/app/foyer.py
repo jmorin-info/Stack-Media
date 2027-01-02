@@ -14,6 +14,8 @@ Données : /data/profils/profils.json (liste des profils, archives) ; /data/prof
 Aucune requête vers la box : le profil Kodi n'est jamais changé ici."""
 import json, os, re, threading, time, unicodedata
 
+import v102_invites      # v102-foyer : invités temporaires (copie de scripts/lot_foyer/invites.py)
+
 E = os.environ
 DOSSIER = os.path.join(os.path.dirname(E.get("DEMANDES_ETAT", "/data/etat.db")), "profils")
 VERROU = threading.RLock()
@@ -80,8 +82,31 @@ def registre():
     return _CACHE["d"]
 
 
+_INV = {"t": 0.0, "v": {}, "arch": 0.0}
+
+
+def invites_actifs():
+    """v102-foyer : {id: fiche} des invités vivants (relu toutes les 2 s) ; l'archivage des expirés se fait au plus une fois par minute. Illisible : aucun invité."""
+    t = time.time()
+    if t - _INV["t"] > 2:
+        try:
+            if t - _INV["arch"] > 60:
+                _INV["arch"] = t
+                v102_invites.archiver_expires(DOSSIER, t)
+            _INV["v"] = v102_invites.actifs(DOSSIER, t)
+        except Exception:
+            _INV["v"] = {}
+        _INV["t"] = t
+    return {k: v for k, v in _INV["v"].items() if v102_invites._vivant(v, t)}       # expiré entre deux relectures : déjà sorti
+
+
+def profils_invites():
+    return [{"id": i, "nom": x.get("nom") or "Invité", "couleur": "ardoise", "enfant": x.get("filtre") == "enfants", "invite": True, "fin": x.get("fin")}
+            for i, x in invites_actifs().items()]
+
+
 def liste():
-    return [p for p in registre()["profils"] if p.get("id")]
+    return [p for p in registre()["profils"] if p.get("id")] + profils_invites()
 
 
 def trouver(pid):
@@ -122,10 +147,12 @@ class _Tous:
 
 TOUS = _Tous()
 # goûts (Pour toi) : un calcul par profil adulte, plus « enfants » ; un autre profil marqué enfant partage les suggestions d'« enfants »
-GOUTS = _Tous(lambda p: not p.get("enfant") or p["id"] == "enfants")
+GOUTS = _Tous(lambda p: not p.get("invite") and (not p.get("enfant") or p["id"] == "enfants"))      # un invité n'entre jamais dans les goûts
 
 
 def cle_gouts(pid):
+    if str(pid).startswith("inv-"):
+        return "enfants" if enfant(pid) else "parent"      # un invité lit les suggestions du titulaire ou d'Enfants, sans jamais avoir les siennes
     return "enfants" if enfant(pid) else (pid if connu(pid) else "parent")
 
 
@@ -215,7 +242,9 @@ def debut_requete(h, filtre_impose=None):
     restent sur Parent sans X-Profil, comme avant."""
     q = (h.headers.get("X-Profil") or "").strip().lower()[:24]
     api = (getattr(h, "path", "") or "").startswith("/api/") and not (h.path or "").startswith("/api/tv/profil")
+    COURANT.invite_perime = False
     if not connu(q):
+        COURANT.invite_perime = q.startswith("inv-")      # invité expiré : aucun droit (permis), jamais promu adulte
         q = None
         if api and (getattr(h, "client_address", None) or ("",))[0] in BOX:
             q = tv_vue_cache()["profil"]
@@ -435,6 +464,8 @@ def marquer(pid, genre, tmdb, portee, action, saison=None, episode=None, episode
     episodes : [(s, e)] de la série (pour les portées saison / série)."""
     if not ID_OK.match(pid or "") or pid == "parent":
         raise ValueError("profil")
+    if pid.startswith("inv-"):
+        return          # v102-foyer : le geste d'un invité n'est gardé nulle part (il n'influence rien)
     with VERROU:
         m = marques(pid)
         val = "vu" if action == "vu" else "nonvu"
@@ -598,7 +629,8 @@ def suivis(h, sem=None):
 def vue_publique():
     r = registre()
     return {"profils": [{"id": p["id"], "nom": p["nom"], "couleur": p.get("couleur", "ardoise"), "teinte": COULEURS.get(p.get("couleur"), COULEURS["ardoise"]),
-                         "enfant": enfant(p["id"]), "supprimable": p["id"] not in PROTEGES} for p in liste()],
+                         "enfant": enfant(p["id"]), "supprimable": p["id"] not in PROTEGES and not p.get("invite"),
+                         "invite": bool(p.get("invite")), "fin": p.get("fin")} for p in liste()],
             "couleurs": COULEURS, "tv": tv_vue(), "archives": len(r.get("archives") or [])}
 
 
@@ -613,10 +645,27 @@ def route(h, meth, chemin_):
             return True
         if not _post_ok(h, strict=True):
             return True
-        if h.profil_impose() == "enfants" or enfant(qui() or ""):
+        if h.profil_impose() == "enfants" or enfant(qui() or "") or not _permis(h, "regler"):
             h.envoyer(403, {"ok": False, "message": "Les profils se gèrent depuis un profil adulte."})
             return True
         code, r = modifier(h.corps_json() or {})
+        h.envoyer(code, r)
+        return True
+    if chemin_ == "/w/foyer/invites":      # v102-foyer : invités temporaires (adultes seulement)
+        if not h.exiger_web():
+            return True
+        if h.profil_impose() == "enfants" or enfant(qui() or "") or not _permis(h, "regler"):
+            h.envoyer(403, {"ok": False, "message": "Les invités se gèrent depuis un profil adulte."})
+            return True
+        if meth == "GET":
+            t = time.time()
+            h.envoyer(200, {"ok": True, "invites": [{"id": i, "nom": x.get("nom"), "fin": x.get("fin"), "reste_s": max(0, int(x["fin"] - t)), "filtre": x.get("filtre")}
+                                                  for i, x in invites_actifs().items()], "durees_h": list(_fv().DUREES_H)})
+            return True
+        if not _post_ok(h, strict=True):
+            return True
+        code, r = _fv().creer_invite(h.corps_json() or {})
+        _INV["t"] = 0.0
         h.envoyer(code, r)
         return True
     if chemin_ in ("/w/foyer/suivis", "/w/foyer/semaine") and meth == "GET":   # bilan-profils-20261224 § 7.2 et 7.5 (lecture seule)
@@ -646,6 +695,9 @@ def route(h, meth, chemin_):
         if not _post_ok(h, strict=chemin_ == "/w/tv/profil"):
             return True
         c = h.corps_json() or {}
+        if chemin_ == "/w/tv/profil" and ((qui() or "") in invites_actifs() or getattr(COURANT, "invite_perime", False)) and not _permis(h, "regler"):      # v102-foyer : un invité ne change pas le profil de la TV (Enfants et la box : comme avant)
+            h.envoyer(403, {"ok": False, "message": "Le profil de la TV se change depuis un profil adulte."})
+            return True
         if (h.profil_impose() == "enfants" or enfant(qui() or "")) and connu(str(c.get("profil") or "")) and not enfant(str(c.get("profil"))):
             # revue-code 29/12 (constat 11) : même règle que /w/profils ; depuis le profil Enfants, la TV ne repasse pas sur un adulte
             h.envoyer(403, {"ok": False, "message": "Le profil de la TV se change depuis un profil adulte."})
@@ -654,6 +706,18 @@ def route(h, meth, chemin_):
         h.envoyer(code, r)
         return True
     return False
+
+
+def _fv():
+    import v102_foyer
+    return v102_foyer
+
+
+def _permis(h, action):
+    try:
+        return _fv().permis(h, action)
+    except Exception:
+        return False
 
 
 def _post_ok(h, strict):

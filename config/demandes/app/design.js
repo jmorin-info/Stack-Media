@@ -1826,7 +1826,7 @@ function ficheEssentiel(){
     const cEn=[...el.querySelectorAll(".opt")].find(x=>/^\s*Demandé/.test((x.querySelector("h4")||{}).textContent||""));
     masquer(cEn,(cle.split(":")[0]==="demande")||avenir);
     masquer(reg,avenir);masquer(tel,avenir);masquer(tv,avenir||(cle.startsWith("lire")));
-    const am=el.querySelector('.opt [data-o="ameliorer"]');masquer(am,true);   // doublon de « Gérer ce titre »
+    const am=el.querySelector('.opt [data-o="ameliorer"]');masquer(am,false);   // versions-choix-complet-20270102 : la carte « Dans ta médiathèque » garde « Chercher une meilleure qualité » (page.html cache alors la copie de « Gérer ce titre ») ; masquée au « choix 4 » du 25/12, plus aucun bouton ne restait
   }
   $$(".fiche-in .bd",c).forEach(b=>{if(/^Demand/.test(b.textContent.trim()))masquer(b,true)});
   $$(":scope>.fiche-txt>p.d-etat",c).forEach(x=>{if(/^Demand|^À venir|^Au cinéma/.test(x.textContent.trim()))masquer(x,true)});

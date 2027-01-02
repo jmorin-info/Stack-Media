@@ -15,7 +15,7 @@ import xbmcaddon
 import xbmcgui
 import xbmcplugin
 
-from demandes_api import ANNULE, Erreur, appeler, appeler_avec_attente
+from demandes_api import ANNULE, Erreur, appeler, appeler_avec_attente, recharger
 import demandes_etat as E
 import reprendre
 import vitrine
@@ -134,6 +134,7 @@ def lister():
 
 def executer(action, p):
     corps = {"type": p["type"], "id": int(p["id"])}
+    liste = xbmc.getInfoLabel("Container.FolderPath")
     nom = p.get("nom", "ce titre")
     if action == "annuler" and not xbmcgui.Dialog().yesno(NOM, "Annuler la demande de « %s » ?" % nom, nolabel="Non", yeslabel="Oui, annuler", defaultbutton=xbmcgui.DLG_YESNO_NO_BTN):
         return
@@ -157,7 +158,7 @@ def executer(action, p):
         xbmcgui.Dialog().ok(NOM, r.get("message", "Refusé."))
     else:
         notifier(r.get("message", "Fait."), not r.get("ok", True), 7000)
-    xbmc.executebuiltin("Container.Refresh")
+    recharger(liste)
 
 
 def trouver_demande(p):

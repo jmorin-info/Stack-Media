@@ -280,7 +280,8 @@ def route(h, meth, chemin):
     if not (h.headers.get("X-Requested-With") == "demandes" and "json" in (h.headers.get("Content-Type") or "") and h.origine_ok()):
         h.envoyer(403, {"ok": False, "message": "Cette demande n'a pas été comprise."})
         return True
-    if enf:
+    fv = sys.modules.get("v102_foyer")      # v102-foyer : permissions.autorise « regler » (garde ajoutée, aucune retirée)
+    if enf or (fv and not fv.permis(h, "regler")):
         h.envoyer(403, {"ok": False, "message": "Ce réglage se fait depuis le profil d'un adulte."})
         return True
     try:

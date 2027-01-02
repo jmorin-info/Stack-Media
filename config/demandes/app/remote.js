@@ -24,6 +24,14 @@ const css=`
 .rc-lec .t{font-weight:600;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rc-lec .s{color:var(--dim);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rc-barre{height:5px;border-radius:3px;background:#222;margin:8px 0 2px;overflow:hidden}.rc-barre i{display:block;height:100%;background:linear-gradient(90deg,#a9832f,var(--accent));transition:width .6s}
+/* barre de position : le doigt a 44 px de haut, la barre garde ses 5 px */
+.rc-pos{position:relative;height:44px;margin:-12px 0 -16px}.rc-pos .rc-barre{position:absolute;left:0;right:0;top:20px;margin:0}
+.rc-pos input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:pan-y}
+.rc-pos input::-webkit-slider-runnable-track{height:44px;background:none}.rc-pos input::-moz-range-track{height:44px;background:none}
+.rc-pos input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:13px;border:0;border-radius:50%;background:var(--accent);box-shadow:0 1px 4px #000a}
+.rc-pos input::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:var(--accent)}
+.rc-pos input:focus-visible{outline:2px solid var(--accent);outline-offset:-10px;border-radius:12px}
+.rc-pistes button>span{min-width:0;overflow-wrap:anywhere}.rc-pistes button small{display:block;color:var(--dim);font-size:12px;font-weight:400}
 .rc-temps{display:flex;justify-content:space-between;color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
 .rc-qual{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .rc-rien{color:var(--dim);background:var(--card);border:1px dashed #33333a;border-radius:16px;padding:14px;text-align:center;font-weight:300}
@@ -107,7 +115,7 @@ document.body.insertAdjacentHTML("beforeend",`<dialog id="rc" aria-labelledby="r
 </div></dialog>`);
 
 const D=document.getElementById("rc"),Q=document.getElementById("rc-q"),REPN=document.getElementById("rc-rep"),AIDE=document.getElementById("rc-ia-aide");
-let T=null,E=null,sig="";
+let T=null,E=null,sig="",GLISSE=false;
 async function post(u,corps){
   try{const r=await fetch(u,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Requested-With":"demandes"},body:JSON.stringify(Object.assign({profil},corps))});
     if(r.status===401){location.reload();return {ok:false}}return await r.json()}
@@ -132,26 +140,31 @@ const txt=(el,v)=>{if(el&&el.textContent!==v)el.textContent=v};
 function rendre(d){
   E=d;rendreLien(d);
   const z=document.getElementById("rc-lec"),L=d&&d.lecture;
-  const s=JSON.stringify([d&&d.joignable,L&&[L.titre,L.pause,L.audio_actuel,L.st_actuel,L.intro,L.serie,(L.audio_pistes||[]).length]]);
+  const s=JSON.stringify([d&&d.joignable,L&&[L.titre,L.pause,L.audio_actuel,L.st_actuel,L.intro,L.serie,(L.audio_pistes||[]).map(p=>p.detail||p.libelle),(L.st_pistes||[]).map(p=>p.detail||p.libelle)]]);
   if(!d||!d.joignable){ecrire(z,`<p class="rc-rien">${esc((d&&d.message)||"La box ne répond pas.")}<br><button type="button" data-rc-retry style="margin-top:8px">Réessayer</button></p>`);ecrire(document.getElementById("rc-pistes"),"");sig="";majBoutons(null);return}
   if(!L){ecrire(z,`<p class="rc-rien">Rien en lecture sur la télé${d.profil_kodi?` (profil de la box : ${esc(d.profil_kodi)})`:""}.<br><small>Dis ou tape un titre ci-dessous, ou ouvre une fiche et touche « Lire sur la TV ».</small></p>`);ecrire(document.getElementById("rc-pistes"),"");sig="";majBoutons(d);return}
   const pc=L.duree?Math.min(100,L.position*100/L.duree):0,reste=L.duree?L.duree-L.position:0;
   const fin=L.duree?new Date(Date.now()+reste*1000).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):"";
   const img=urlOk(L.affiche)?`<img src="${esc(L.affiche)}" alt="" decoding="async">`:`<span class="rc-aff"></span>`;
   /* la charpente (affiche, titre, pastilles) n'est écrite que si elle change ; la barre et les temps sont mis à jour sur place, valeur par valeur */
-  ecrire(z,`<div class="rc-lec">${img}<div class="c"><div class="t">${esc(L.titre_court||L.titre||"Lecture en cours")}</div><div class="s">${esc(L.sous_titre||"")}${L.pause?" · en pause":""}</div>
-    <div class="rc-barre" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  const neuve=ecrire(z,`<div class="rc-lec">${img}<div class="c"><div class="t">${esc(L.titre_court||L.titre||"Lecture en cours")}</div><div class="s">${esc(L.sous_titre||"")}${L.pause?" · en pause":""}</div>
+    <div class="rc-pos"><div class="rc-barre" aria-hidden="true"><i></i></div>${L.duree?`<input type="range" id="rc-pos" min="0" max="${+L.duree|0}" step="1" aria-label="Position dans le film">`:""}</div>
     <div class="rc-temps"><span></span><span></span></div><div class="rc-qual">${pastilles(L.qualite)}</div></div></div>`);
-  const ba=z.querySelector(".rc-barre"),tp=z.querySelectorAll(".rc-temps span"),av=String(Math.round(pc)),la=pc+"%";
-  if(ba){if(ba.getAttribute("aria-valuenow")!==av)ba.setAttribute("aria-valuenow",av);const i=ba.firstElementChild;if(i&&i.style.width!==la)i.style.width=la}
-  txt(tp[0],hm(L.position));txt(tp[1],L.duree?"reste "+hm(reste)+" · fin "+fin:"");
+  const ba=z.querySelector(".rc-barre"),tp=z.querySelectorAll(".rc-temps span"),la=pc+"%",po=document.getElementById("rc-pos");
+  if(neuve)GLISSE=false;   // charpente refaite (autre film, pause) : la barre que tenait le doigt n'existe plus
+  if(!GLISSE){   // le doigt est sur la barre : la relecture ne la lui arrache pas
+    if(ba){const i=ba.firstElementChild;if(i&&i.style.width!==la)i.style.width=la}
+    if(po&&po.value!==String(L.position|0)){po.value=String(L.position|0);po.setAttribute("aria-valuetext",hm(L.position)+" sur "+hm(L.duree))}
+    txt(tp[0],hm(L.position))}
+  txt(tp[1],L.duree?"reste "+hm(reste)+" · fin "+fin:"");
   if(s!==sig){sig=s;rendrePistes(L)}
   majBoutons(d);
 }
+const nomPiste=p=>`<span>${esc(p.libelle)}${p.detail?`<small>${esc(p.detail)}</small>`:""}</span>`;
 function rendrePistes(L){
   const a=L.audio_pistes||[],t=L.st_pistes||[];
-  ecrire(document.getElementById("rc-pistes"),(a.length>1?`<h3>Langue (audio)</h3><div class="rc-pistes" role="radiogroup" aria-label="Piste audio">${a.map(p=>`<button type="button" role="radio" aria-checked="${p.index===L.audio_actuel}" data-pa="${p.index}">${esc(p.libelle)}</button>`).join("")}</div>`:"")
-   +(t.length?`<h3>Sous-titres</h3><div class="rc-pistes" role="radiogroup" aria-label="Sous-titres"><button type="button" role="radio" aria-checked="${L.st_actuel==null}" data-ps="off">Désactivés</button>${t.map(p=>`<button type="button" role="radio" aria-checked="${p.index===L.st_actuel}" data-ps="${p.index}">${esc(p.libelle)}</button>`).join("")}</div>`:""));
+  ecrire(document.getElementById("rc-pistes"),(a.length>1?`<h3>Langue (audio)</h3><div class="rc-pistes" role="radiogroup" aria-label="Piste audio">${a.map(p=>`<button type="button" role="radio" aria-checked="${p.index===L.audio_actuel}" data-pa="${p.index}">${nomPiste(p)}</button>`).join("")}</div>`:"")
+   +(t.length?`<h3>Sous-titres</h3><div class="rc-pistes" role="radiogroup" aria-label="Sous-titres"><button type="button" role="radio" aria-checked="${L.st_actuel==null}" data-ps="off">Désactivés</button>${t.map(p=>`<button type="button" role="radio" aria-checked="${p.index===L.st_actuel}" data-ps="${p.index}">${nomPiste(p)}</button>`).join("")}</div>`:""));
 }
 function majBoutons(d){
   const L=d&&d.lecture,v=d&&d.volume;
@@ -193,6 +206,19 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeou
   pad.addEventListener("keydown",e=>{const m={ArrowUp:"haut",ArrowDown:"bas",ArrowLeft:"gauche",ArrowRight:"droite",Enter:"ok"}[e.key];if(m){e.preventDefault();touche(m)}});
   pad.tabIndex=0;
 })();
+/* ---------- barre de position (d'après la télécommande de Moonlight, Skolven) : on glisse, l'heure suit le doigt ; le film ne bouge qu'au lâcher ---------- */
+D.addEventListener("input",ev=>{
+  if(ev.target.id!=="rc-pos")return;GLISSE=true;
+  const p=ev.target,v=+p.value,z=document.getElementById("rc-lec"),b=z.querySelector(".rc-barre"),i=b&&b.firstElementChild,t=z.querySelectorAll(".rc-temps span")[0];
+  if(i)i.style.width=(+p.max?v*100/+p.max:0)+"%";txt(t,hm(v));p.setAttribute("aria-valuetext",hm(v)+" sur "+hm(+p.max));
+});
+D.addEventListener("change",async ev=>{
+  if(ev.target.id!=="rc-pos")return;
+  const p=ev.target;try{await touche("aller",{position:+p.value|0,duree:+p.max|0})}finally{GLISSE=false}
+});
+/* geste interrompu (appel, retour à l'accueil du téléphone) : la barre reprend la vraie position */
+D.addEventListener("pointercancel",ev=>{if(ev.target.id==="rc-pos"){GLISSE=false;maj()}});
+D.addEventListener("close",()=>{GLISSE=false});
 /* ---------- clics ---------- */
 D.addEventListener("click",async ev=>{
   const t=ev.target;

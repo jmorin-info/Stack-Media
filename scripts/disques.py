@@ -52,6 +52,10 @@ ARBORESCENCE = {"bibliotheque-perso": ["Films", "Séries"], "box": ["Films", "S�
 ARBORESCENCE_POOL = ["movies", "tv"]   # dossiers du pool (et donc de chacune de ses branches)
 DOSSIERS_SERIES = ("séries", "series", "tv", "séries tv", "series tv", "tv shows")   # racines dont les titres sont des séries (tvdb)
 VIDEO = (".mkv", ".mp4", ".m4v", ".avi", ".ts", ".m2ts", ".mts", ".iso", ".webm", ".mov", ".wmv", ".mpg", ".mpeg")
+# dcp-20270102 : un DCP (copie de cinéma) est un DOSSIER qui compte pour UN titre : ASSETMAP(.xml) + PKL/CPL + .mxf. Ses .mxf ne sont pas des vidéos
+# (pas dans VIDEO), ne sont jamais comptés un par un, ni proposés au renommage ou à la suppression. Rangé à part : <disque>/DCP/<Titre (Année)>/.
+DCP_MARQUES = ("assetmap", "assetmap.xml")
+DOSSIER_DCP = "DCP"
 RELEVE_BOX_MAX_S = 24 * 3600        # relevé de la box plus vieux : affichage seulement
 # registre-sante-20261231 : santé d'un disque, contrat convenu le 30/12/2026 avec l'add-on de la box (mes.disques). Champs FACULTATIFS :
 # « sante » (SANTES), « sante_mesure_le » (secondes Unix ou null), « sante_raisons » (liste fermée RAISONS_SANTE). « sain » ne se dit
@@ -609,6 +613,30 @@ def titres_du_chemin(chemin):
     return out
 
 
+def est_dcp_noms(noms):
+    """dcp-20270102 : d'après les seuls NOMS d'un dossier (sans rien ouvrir) : un ASSETMAP et au moins un autre .xml (PKL, CPL) -> DCP."""
+    bas = {os.path.basename(str(n)).lower() for n in noms}
+    return bool(bas & set(DCP_MARQUES)) and any(n.endswith(".xml") and n not in DCP_MARQUES and not n.startswith("volindex") for n in bas)
+
+
+def dossiers_dcp(chemins):
+    """dcp-20270102 : chemins relatifs de fichiers -> ensemble des dossiers qui sont des DCP (d'après les noms)."""
+    par = {}
+    for c in chemins:
+        par.setdefault(os.path.dirname(c), []).append(c)
+    return {d for d, fs in par.items() if est_dcp_noms(fs)}
+
+
+def dans_dcp(chemin, dcps):
+    """dcp-20270102 : -> le dossier DCP qui contient ce chemin relatif, ou None."""
+    d = os.path.dirname(chemin)
+    while d:
+        if d in dcps:
+            return d
+        d = os.path.dirname(d)
+    return None
+
+
 def _titre_couvre(demande, titre):
     """« tvdb:81189 » (la série) couvre chacun de ses épisodes ; sinon l'égalité."""
     return titre == demande or (demande.startswith("tvdb:") and demande.count(":") == 1 and titre.startswith(demande + ":"))
@@ -661,6 +689,15 @@ def _copies_station(demande, d, registre, copies, incertains):
                 continue
             for base, dossiers, fichiers in os.walk(e.path):
                 dossiers[:] = [x for x in dossiers if not os.path.islink(os.path.join(base, x))][:200]
+                if est_dcp_noms(fichiers):                  # dcp-20270102 : le dossier entier est UNE copie, ses .mxf ne sont pas lus un par un
+                    dossiers[:] = []
+                    rel = os.path.relpath(base, d["montage"])
+                    taille = sum(os.lstat(os.path.join(base, f)).st_size for f in fichiers if os.path.isfile(os.path.join(base, f)))
+                    for t in titres_du_chemin(rel + "/x") or {demande}:
+                        if _titre_couvre(demande, t):
+                            copies.append({"titre": t, "disque": d["id"], "chemin": rel, "taille_octets": taille, "source": "station",
+                                           "lieu": "station", "nom": d.get("nom"), "sure": True, "dcp": True})
+                    continue
                 for f in fichiers:
                     if not f.lower().endswith(VIDEO):
                         continue
@@ -693,7 +730,19 @@ def _copies_box(demande, inv, registre, copies, incertains, maintenant):
         elif inv["lecture_en_cours"]:
             raison = "lecture de la box en cours"
         trouves, sans_id = {}, 0
+        dcps = dossiers_dcp(f["chemin"] for f in b["fichiers"])        # dcp-20270102 : un DCP = une seule entrée (le dossier, taille totale)
+        tailles_dcp = {}
         for f in b["fichiers"]:
+            x = dans_dcp(f["chemin"], dcps)
+            if x is not None:
+                tailles_dcp[x] = (tailles_dcp.get(x) or 0) + (f.get("taille") or 0)
+        for x, taille in tailles_dcp.items():
+            for t in titres_du_chemin(x + "/x"):
+                if _titre_couvre(demande, t):
+                    trouves[(t, x)] = taille
+        for f in b["fichiers"]:
+            if dans_dcp(f["chemin"], dcps) is not None:
+                continue
             ts = titres_du_chemin(f["chemin"])
             if not ts and f["chemin"].lower().endswith(VIDEO):
                 sans_id += 1

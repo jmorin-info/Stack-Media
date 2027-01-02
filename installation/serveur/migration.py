@@ -26,6 +26,11 @@ import hashlib, json, os, re, sqlite3, subprocess, sys, urllib.request, xml.etre
 DESACTIVEES_EXPRES = {
     "media-ata5-veille.service": "règle la veille d'un port SATA précis (ata5) de l'ancienne machine : sur une autre carte mère, ce port est un autre disque",
     "media-ecoute-langues.timer": "écoute des pistes audio par le service vocal LOCAL de l'ancienne machine (127.0.0.1:8181), absent ici",
+    # nuc-v102 : la traduction des sous-titres passe par le relais Lingarr -> Ollama (qwen4:35b-a3b, GPU de la station d'origine, 12 Go de VRAM exigés) ;
+    # sans Ollama ni carte, le relais et les passages de nuit/jour échoueraient chaque soir (alerte ntfy). --garder-tout les réactive.
+    "media-lingarr-relais.service": "relais Lingarr -> Ollama (modèle et GPU de la station d'origine) : sans Ollama sur la nouvelle machine, il échouerait en boucle",
+    "media-st-traduire.timer": "traduction de nuit des sous-titres par Ollama (qwen4 sur le GPU de la station d'origine), absent ici",
+    "media-st-traduire-jour.timer": "traduction de jour des sous-titres par Ollama (qwen4 sur le GPU de la station d'origine), absent ici",
 }
 # Données qui changent seules quand la pile tourne (jamais un écart de restauration)
 VIVANTES = re.compile(r"^(ntfy\.cache|demandes\.data\.(dispo|hote|visionnage|sorties|ia-tv|vus-appliquer|notes-synchro|mobile)|"

@@ -1,9 +1,9 @@
 # pgs-ocr-20261227 : voir media-st-ocr.service (proposé, non installé). Retour : systemctl disable --now media-st-ocr.timer
 [Unit]
-Description=OCR local de nuit des sous-titres en image (02:10, après la traduction de 01:30, hors lecture)
+Description=OCR local de nuit des sous-titres en image (03:35 depuis le 30/12 : après remux-file et son-animation, avant dv-cm ; avant : 02:10, attendait st-traduire)
 
 [Timer]
-OnCalendar=*-*-* 02:10:00
+OnCalendar=*-*-* 03:35:00
 RandomizedDelaySec=5min
 Persistent=false
 

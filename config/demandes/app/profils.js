@@ -54,11 +54,18 @@ const msg=t=>{const m=document.getElementById("msg");if(m&&window.msg){window.ms
 if(OUV.action==="poser"&&OUV.enfant)poster("/w/profil",{profil:OUV.id});   /* lot 13 : filtre Enfants posé tout de suite (la page le vérifie aussi) */
 
 /* changer de profil : le filtre (cookie Enfants) suit, puis la page se recharge sur les données du profil */
-async function choisir(id){
+async function choisir(id,code){
   const p=trouve(id);if(!p)return;
-  const avant=window.QUI;
+  const avant=window.QUI,avantProfil=LS.get("profil");
   LS.set("qui",id);LS.set("profil",p.enfant?"enfants":"parent");window.QUI=id;
-  const d=await poster("/w/profil",{profil:id});
+  const d=await poster("/w/profil",code?{profil:id,code:code}:{profil:id});
+  if(d&&d.code_requis){   /* lot code-profil-20270102 : profil adulte protégé par un code (option désactivée = jamais) ; rien n'est changé tant que le code n'est pas bon */
+    LS.set("qui",avant||"");LS.set("profil",avantProfil||"");window.QUI=avant;
+    if(code){msg(d.message||"Code refusé.");return}
+    const saisi=await saisirCodes("Code du profil","« "+p.nom+" » est protégé par un code.",[{id:"code",label:"Code",requis:true}],"Ouvrir");
+    if(saisi&&saisi.code)choisir(id,saisi.code);
+    return;
+  }
   if(d&&d.ok===false&&d.message)msg(d.message);
   if(avant===null&&id==="parent"&&!document.body.classList.contains("enfants")){fermerQui();majAvatar();return}   /* première ouverture : les données chargées sont déjà celles de Parent */
   location.reload();
@@ -183,17 +190,76 @@ async function choisirTv(){
 }
 window.profilsTv=choisirTv;
 
+/* ---------- lot code-profil-20270102 : saisie de code (feuille de la page, masquée, 4 à 8 chiffres) ---------- */
+/* champs : [{id,label,requis}] ; secondaire : {libelle, ids} = second bouton qui ne valide que ces champs (ex. « Retirer le code »).
+   -> Promise<{id: valeur, sec?: true} | null> ; rien n'est envoyé ici. */
+function saisirCodes(titre,texte,champs,bouton,secondaire){
+  return new Promise(res=>{
+    if(!window.designFeuille){res(null);return}
+    poserCss();
+    const f=window.designFeuille("pf-saisie",titre);const c=f.querySelector(".d-feuille-c");let fini=false;
+    c.innerHTML=`<form class="pf-form" novalidate>${texte?`<p class="pf-note2">${esc(texte)}</p>`:""}${champs.map(x=>`<label for="pfs-${esc(x.id)}">${esc(x.label)}</label><input id="pfs-${esc(x.id)}" type="password" inputmode="numeric" autocomplete="off" maxlength="8" data-pfs="${esc(x.id)}">`).join("")}
+      <div class="pf-bts"><button type="submit" class="pf-ok-bt">${esc(bouton||"Valider")}</button>${secondaire?`<button type="button" class="pf-suppr" data-pfs-sec>${esc(secondaire.libelle)}</button>`:""}<button type="button" class="pf-annuler" data-pfs-non>Annuler</button></div></form>`;
+    const fin=v=>{if(fini)return;fini=true;if(f.open)f.close();res(v)};
+    f.addEventListener("close",()=>{if(!fini){fini=true;res(null)}},{once:true});
+    const lire=(ids)=>{const v={};let bon=true;for(const x of champs){const s=String(c.querySelector("#pfs-"+x.id).value||"").trim();v[x.id]=s;const doit=ids?ids.includes(x.id):(x.requis||s!=="");if(doit&&!/^[0-9]{4,8}$/.test(s))bon=false}return bon?v:null};
+    c.querySelector("form").onsubmit=e=>{e.preventDefault();const v=lire(null);if(!v){msg("Le code fait de 4 à 8 chiffres.");return}fin(v)};
+    if(secondaire)c.querySelector("[data-pfs-sec]").onclick=()=>{const v=lire(secondaire.ids);if(!v){msg("Le code fait de 4 à 8 chiffres.");return}fin(Object.assign({sec:true},v))};
+    c.querySelector("[data-pfs-non]").onclick=()=>fin(null);
+    if(!f.open)f.showModal();
+    setTimeout(()=>{const i=c.querySelector("[data-pfs]");if(i)i.focus()},40);
+  });
+}
+/* état des codes (GET /w/profil/code : option, identifiants des profils qui ont un code ; jamais de code) */
+let CODES=null;
+async function lireCodes(){try{const r=await fetch("/w/profil/code",{credentials:"same-origin",cache:"no-store"});if(!r.ok)throw 0;CODES=await r.json()}catch(e){CODES=null}return CODES}
+function blocCodes(){
+  if(document.body.classList.contains("enfants"))return "";   /* réglage réservé aux profils adultes */
+  const on=!!(CODES&&CODES.option),avec=(CODES&&CODES.avec)||[];
+  const sw=`<label class="pf-case pf-int"><span>Code par profil<small>${on?"activé : un profil adulte peut avoir un code":"désactivé"}</small></span><input type="checkbox" role="switch" data-cd-sw ${on?"checked":""} aria-label="Code par profil"></label>`;
+  if(!on)return `<h3 class="d-groupe-t" id="pf-cd-t">Code des profils</h3><div class="d-liste">${sw}</div>`;
+  return `<h3 class="d-groupe-t" id="pf-cd-t">Code des profils</h3><div class="d-liste">${sw}${liste().filter(p=>!p.enfant).map(p=>`<button type="button" class="pf-ligne" data-cd="${esc(p.id)}">${pastille(p,"pf-m")}<span class="pf-lib">${esc(p.nom)}<small>${avec.includes(p.id)?"Code défini":"Pas de code"}</small></span><span class="pf-chev">${ic("chevron-right")}</span></button>`).join("")}</div>
+    <p class="pf-note2">Un profil avec code ne s'ouvre qu'avec ce code. Le profil Enfants n'en a jamais.</p>`;
+}
+async function basculerCodes(voulu){
+  if(voulu){const r=await poster("/w/profil/code",{action:"activer"});msg(r.message||(r.ok?"":"Échec"))}
+  else{const corps={action:"desactiver"};
+    if((CODES&&CODES.avec||[]).length){const s=await saisirCodes("Désactiver les codes","Le code actuel d'un profil est demandé pour fermer cette option.",[{id:"actuel",label:"Code actuel",requis:true}],"Désactiver");
+      if(!s){gerer();return}corps.code_actuel=s.actuel}
+    const r=await poster("/w/profil/code",corps);msg(r.message||(r.ok?"":"Échec"))}
+  await lireCodes();gerer();
+}
+async function editerCode(pid){
+  const p=trouve(pid);if(!p)return;
+  if(!((CODES&&CODES.avec)||[]).includes(pid)){
+    const s=await saisirCodes("Code de « "+p.nom+" »","Ce code sera demandé pour ouvrir ce profil.",[{id:"nouveau",label:"Nouveau code (4 à 8 chiffres)",requis:true}],"Définir le code");
+    if(s){const r=await poster("/w/profil/code",{action:"definir",profil:pid,code:s.nouveau});msg(r.message||"Échec")}
+  }else{
+    const s=await saisirCodes("Code de « "+p.nom+" »","Le code actuel est demandé pour le changer ou le retirer.",
+      [{id:"actuel",label:"Code actuel",requis:true},{id:"nouveau",label:"Nouveau code (vide = inchangé)",requis:false}],"Changer le code",{libelle:"Retirer le code",ids:["actuel"]});
+    if(s&&s.sec){const r=await poster("/w/profil/code",{action:"effacer",profil:pid,code_actuel:s.actuel});msg(r.message||"Échec")}
+    else if(s&&s.nouveau){const r=await poster("/w/profil/code",{action:"definir",profil:pid,code:s.nouveau,code_actuel:s.actuel});msg(r.message||"Échec")}
+    else if(s)msg("Rien à changer.")
+  }
+  await lireCodes();gerer();
+}
+window.profilsChoisir=choisir;
+window.profilsSaisirCodes=saisirCodes;
+
 /* ---------- Réglages › Profils ---------- */
 async function gerer(){
   if(!window.designFeuille)return;poserCss();
   const f=window.designFeuille("pf-gerer","Profils");const c=f.querySelector(".d-feuille-c");
   const rendre=()=>{c.innerHTML=`<div class="d-liste">${liste().map(p=>`<button type="button" class="pf-ligne" data-ed="${esc(p.id)}">${pastille(p,"pf-m")}<span class="pf-lib">${esc(p.nom)}<small>${p.enfant?"Profil enfant":"Adulte"}${p.id==="parent"?" · profil principal":""}</small></span><span class="pf-chev">${ic("chevron-right")}</span></button>`).join("")}
       ${liste().length<8?`<button type="button" class="pf-ligne" data-ed="">${ic("plus")}<span class="pf-lib">Ajouter un profil</span></button>`:""}</div>
+    ${blocCodes()}
     <div class="d-liste"><button type="button" class="pf-ligne" data-ouv>${ic("smartphone")}<span class="pf-lib">À l'ouverture de cet appareil<small id="pf-ouv-lib">${esc(libOuverture())}</small></span><span class="pf-chev">${ic("chevron-right")}</span></button></div>
     <p class="pf-note2">Supprimer un profil range ses données à part (rien n'est effacé). Parent ne peut pas être supprimé.</p>`};
   rendre();if(!f.open)f.showModal();
-  await lireRegistre();rendre();
+  await lireRegistre();await lireCodes();rendre();
+  c.onchange=e=>{const t=e.target;if(t&&t.closest&&t.closest("[data-cd-sw]"))basculerCodes(!!t.checked)};
   c.onclick=e=>{if(e.target.closest("[data-ouv]")){f.close();setTimeout(choisirOuverture,60);return}
+    const cd=e.target.closest("[data-cd]");if(cd){editerCode(cd.dataset.cd);return}
     const b=e.target.closest("[data-ed]");if(!b)return;f.close();setTimeout(()=>editer(b.dataset.ed),60)};
 }
 /* lot 13 : profil d'ouverture de CET appareil (rien n'est envoyé au serveur) */

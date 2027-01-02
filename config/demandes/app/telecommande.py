@@ -79,7 +79,7 @@ SECTIONS_PWA_BOX = ("seance",)       # section « seance » : lance la séance (
 LANGUES = {"fr": ("fra", "fre", "fr"), "en": ("eng", "en"), "ja": ("jpn", "ja"), "ko": ("kor", "ko"), "es": ("spa", "es"), "it": ("ita", "it"), "de": ("ger", "deu", "de")}
 LANG_TXT = {"fr": "française", "en": "anglaise", "ja": "japonaise", "ko": "coréenne", "es": "espagnole", "it": "italienne", "de": "allemande"}
 COMMANDES = tuple(TOUCHES) + ("pause", "reprendre", "bascule", "stop", "avancer", "reculer", "volume_plus", "volume_moins", "muet", "audio", "soustitres",
-                              "texte", "suivant", "passer_intro", "section")
+                              "texte", "suivant", "passer_intro", "section", "aller")
 
 
 def _sec(t):
@@ -135,6 +135,8 @@ def commande_rc(c, profil="parent"):
             kodi("Player.Seek", {"playerid": pid, "value": {"seconds": n if cmd == "avancer" else -n}})
             tv._ETAT["t"] = 0
             return {"ok": True}
+        if cmd == "aller":
+            return aller(c.get("position"), c.get("duree"))
         if cmd == "suivant":
             pid = _joueur()
             if pid is None:
@@ -154,6 +156,30 @@ def commande_rc(c, profil="parent"):
         return {"ok": False, "message": "La box est éteinte ou ne répond pas."}
     except ValueError as x:
         return {"ok": False, "message": "La box a refusé : %s" % str(x)[:80]}
+
+
+def aller(position, duree=None):
+    """Barre de position : va à une seconde précise du film (d'après Moonlight, lum/remote.py « to »). Nombre entier de secondes, dans le film.
+    duree : celle que la page affichait ; si le film a changé entre-temps, rien ne bouge."""
+    def nombre(v):
+        return isinstance(v, int) and not isinstance(v, bool)
+    if not nombre(position) or position < 0 or (duree is not None and not nombre(duree)):
+        return {"ok": False, "message": "Position invalide."}
+    pid = _joueur()
+    if pid is None:
+        return {"ok": False, "message": "Rien n'est en lecture sur la télé."}
+    total = _sec((kodi("Player.GetProperties", {"playerid": pid, "properties": ["totaltime"]}) or {}).get("totaltime"))
+    if total <= 0:
+        return {"ok": False, "message": "Ce programme ne permet pas de choisir un moment."}
+    if duree is not None and abs(duree - total) > 2:
+        return {"ok": False, "message": "Le film a changé entre-temps : rien n'a bougé."}
+    if position > total:
+        return {"ok": False, "message": "Position invalide."}
+    position = min(position, max(0, total - 5))      # le bout de la barre ne termine pas le film (il serait coché « vu »)
+    kodi("Player.Seek", {"playerid": pid, "value": {"time": {"hours": position // 3600, "minutes": position % 3600 // 60, "seconds": position % 60, "milliseconds": 0}}})
+    mod("tv")._ETAT["t"] = 0
+    _CACHE.pop("riche", None)
+    return {"ok": True, "position": position}
 
 
 def section_box(nom, profil):
@@ -217,11 +243,11 @@ def _qualite(vs, aus, nom_audio=""):
         p.append("Dolby Vision")
     elif hdr:
         p.append("HDR10+" if "plus" in hdr else "HDR")
-    cod = str(aus.get("codec") or "").lower()
+    cod, objets = codec_son(aus.get("codec"))
     nom = (str(aus.get("name") or "") + " " + nom_audio).lower()
     ch = int(aus.get("channels") or 0)
-    if "atmos" in nom:
-        p.append("Atmos")
+    if objets or "atmos" in nom:
+        p.append(objets or "Atmos")
     elif "dtsx" in nom.replace(":", "").replace("-", "") or "dts:x" in nom:
         p.append("DTS:X")
     elif cod in ("truehd", "dtshd_ma"):
@@ -233,7 +259,90 @@ def _qualite(vs, aus, nom_audio=""):
     return p
 
 
-def piste(s, kind):
+def codec_son(codec):
+    """(codec de base, « Atmos » / « DTS:X » / ""). La build p3i (T5a, Eclipse) précise le son dans le nom du codec : truehd_atmos,
+    eac3_ddp_atmos, dtshd_ma_x, dtshd_ma_x_imax ; la R10 donne le codec de base seul."""
+    c = str(codec or "").lower()
+    for debut, base, objets in (("truehd_atmos", "truehd", "Atmos"), ("eac3_ddp_atmos", "eac3", "Atmos"), ("dtshd_ma_x", "dtshd_ma", "DTS:X")):
+        if c.startswith(debut):
+            return base, objets
+    return ("dts" if c == "dca" else c), ""
+
+
+# ---- détail d'une piste : numéro, format des sous-titres, nom donné par l'auteur du fichier.
+# D'après Moonlight d'Alexandre Morin (Skolven), lum/remote.py (track, sub_name) et lum/tracks.py (format_of), GPL-2.0-or-later, repris avec son accord.
+RE_COMMENTAIRE = re.compile(r"comment(?:ary|aire)", re.I)
+RE_DESCRIPTION = re.compile(r"audio ?-?descri|descriptive|\bAD\b")
+RE_CANADA = re.compile(r"\b(?:vfq|canad\w*|qu[ée]b\w*)\b", re.I)
+RE_FICHIER = re.compile(r"[/\\]|\.(?:srt|ass|ssa|sup|sub|idx|mkv|mka|vtt)$", re.I)
+# codes à deux lettres ou variantes -> un seul code par langue (les courants viennent de fiche_claire.CODES)
+CODES_ST = {"tha": "th", "ind": "id", "vie": "vi", "ukr": "uk", "may": "ms", "msa": "ms", "hrv": "hr", "slo": "sk", "slk": "sk", "cat": "ca", "baq": "eu", "eus": "eu",
+            "glg": "gl", "slv": "sl", "est": "et", "bul": "bg", "lit": "lt", "lav": "lv", "ice": "is", "isl": "is", "srp": "sr", "ben": "bn", "per": "fa", "fas": "fa",
+            "tel": "te", "bur": "my", "mya": "my", "mal": "ml", "urd": "ur", "tam": "ta", "khm": "km", "sin": "si", "yue": "chi", "cmn": "chi", "kaz": "kk", "nob": "nor"}
+
+
+def nom_piste(nom, libelle):
+    """Nom donné par l'auteur du fichier, seulement s'il apprend quelque chose. Jamais un nom de fichier ni un simple code de langue."""
+    n = " ".join(str(nom or "").split())
+    if not n or RE_FICHIER.search(n) or re.fullmatch(r"[a-z]{2,3}(?:-[a-z]{2,4})?", n, re.I) and n.upper() not in ("VF", "VO", "VFF", "VFQ", "VFI", "VFB", "VOF"):
+        return ""
+    if norm(n) and set(norm(n).split()) <= set(norm(libelle).split()):
+        return ""
+    return n[:44]
+
+
+def _code_st(langue):
+    c = str(langue or "").lower().split("-")[0]
+    c = mod("fiche_claire").CODES.get(c, c)
+    return CODES_ST.get(c, c)
+
+
+def formats_st(connues, vues):
+    """Format (SRT, PGS…) de chaque piste de sous-titres de Kodi, ou "". connues : pistes lues dans le fichier par la station ; vues : celles de Kodi,
+    qui ajoute les fichiers posés à côté, avant ou après. Aucun format n'est donné si les deux listes ne se correspondent pas sans ambiguïté."""
+    n, m = len(connues), len(vues)
+    vide = [""] * m
+    if not n or n > m:
+        return vide
+    def pareil(d):
+        for a, b in zip(connues, vues[d:d + n]):
+            x, y = _code_st(a.get("langue")), _code_st(b.get("language"))
+            if x != y and x not in ("", "und") and y not in ("", "und"):
+                return -1
+        return sum(1 for a, b in zip(connues, vues[d:d + n]) if a.get("titre") and a.get("titre") == b.get("name"))
+    essais = {d: pareil(d) for d in {0, m - n}}
+    bons = {d: k for d, k in essais.items() if k >= 0}
+    if not bons:
+        return vide
+    haut = max(bons.values())
+    if sum(1 for k in bons.values() if k == haut) > 1:
+        return vide
+    d = next(d for d, k in bons.items() if k == haut)
+    court = [str(a.get("format") or "").split(" (")[0].strip() for a in connues]
+    court = ["Texte" if x == "Timed Text" else x for x in court]
+    return ["à part"] * d + court + ["à part"] * (m - n - d)
+
+
+def st_connus(chemin):
+    """Pistes de sous-titres du fichier en lecture, d'après la fiche image de la station (rien n'est relu sur le disque)."""
+    fc = mod("fiche_claire")
+    def par_nom(d):
+        out = {}
+        for x in (d.get("titres") or {}).values():
+            if isinstance(x, dict) and x.get("chemin") and isinstance(x.get("image"), dict):
+                k = os.path.basename(str(x["chemin"]))
+                out[k] = None if k in out else [s for s in x["image"].get("sous_titres") or [] if isinstance(s, dict)]
+        return out
+    d = fc._json(fc.FICHE_IMAGE)
+    if _ST["d"] is not d:
+        _ST.update(d=d, v=par_nom(d) if isinstance(d, dict) else {})
+    return _ST["v"].get(os.path.basename(str(chemin or ""))) or []
+
+
+_ST = {"d": None, "v": {}}
+
+
+def piste(s, kind, rang=None, forme=""):
     langue = (s.get("language") or "").lower()
     nom = (s.get("name") or "")
     bits = []
@@ -245,20 +354,31 @@ def piste(s, kind):
         if langue and langue != "und":
             bits.append(langue.upper())
     if kind == "audio":
-        cod = str(s.get("codec") or "").lower()
+        cod, objets = codec_son(s.get("codec"))
         fm = {"truehd": "TrueHD", "eac3": "DD+", "ac3": "DD", "dtshd_ma": "DTS-HD MA", "dts": "DTS", "aac": "AAC", "flac": "FLAC", "opus": "Opus"}.get(cod, cod.upper())
-        if "atmos" in nom.lower():
+        if objets == "DTS:X":
+            fm = "DTS:X"
+        elif objets or "atmos" in nom.lower():
             fm = (fm + " Atmos").strip()
         ch = int(s.get("channels") or 0)
         bits.append(" ".join(x for x in (fm, "%s.1" % (ch - 1) if ch > 2 else ("2.0" if ch == 2 else "")) if x))
     else:
-        if re.search(r"forc|forced", nom, re.I):
+        if s.get("isforced") or re.search(r"forc|forced", nom, re.I):
             bits.append("forcés")
-        elif re.search(r"sdh|malentend|hearing", nom, re.I):
+        elif s.get("isimpaired") or re.search(r"sdh|malentend|hearing", nom, re.I):
             bits.append("malentendants")
         else:
             bits.append("complets")
-    return {"index": s.get("index"), "libelle": " · ".join(x for x in bits if x) or (nom or "piste %s" % s.get("index")), "defaut": bool(s.get("isdefault")), "forcee": bool(re.search(r"forc", nom, re.I))}
+    if RE_COMMENTAIRE.search(nom):
+        bits.append("commentaire")
+    elif kind == "audio" and RE_DESCRIPTION.search(nom):
+        bits.append("audiodescription")
+    if RE_CANADA.search(nom):
+        bits.append("Canada")
+    numero = (rang if rang is not None else s.get("index") or 0) + 1
+    libelle = " · ".join(x for x in bits if x) or "Piste %d" % numero
+    return {"index": s.get("index"), "libelle": libelle, "detail": " · ".join(x for x in ("Piste %d" % numero, forme, nom_piste(nom, libelle)) if x),
+            "defaut": bool(s.get("isdefault")), "forcee": bool(s.get("isforced") or re.search(r"forc", nom, re.I))}
 
 
 def riche():
@@ -284,8 +404,14 @@ def riche():
             it = (kodi("Player.GetItem", {"playerid": pid, "properties": ["title", "showtitle", "season", "episode", "year", "uniqueid", "file", "tvshowid"]}) or {}).get("item") or {}
             pr = kodi("Player.GetProperties", {"playerid": pid, "properties": ["audiostreams", "subtitles", "currentaudiostream", "currentvideostream", "currentsubtitle", "subtitleenabled", "percentage"]}) or {}
             auds = pr.get("audiostreams") or []
-            L["audio_pistes"] = [piste(s, "audio") for s in auds]
-            L["st_pistes"] = [piste(s, "st") for s in pr.get("subtitles") or []]
+            sts = pr.get("subtitles") or []
+            try:
+                formes = formats_st(st_connus(it.get("file")), sts)
+            except Exception as e:                       # le format est un plus : sans lui, les pistes restent là
+                log("formats de sous-titres : %s" % type(e).__name__)
+                formes = [""] * len(sts)
+            L["audio_pistes"] = [piste(s, "audio", i) for i, s in enumerate(auds)]
+            L["st_pistes"] = [piste(s, "st", i, formes[i]) for i, s in enumerate(sts)]
             ca = pr.get("currentaudiostream") or {}
             L["qualite"] = _qualite(pr.get("currentvideostream") or {}, ca, ca.get("name") or "")
             tm = (it.get("uniqueid") or {}).get("tmdb")
@@ -333,6 +459,9 @@ def lecture_enfants(e):
         pass
     L2 = {k: v for k, v in L.items() if k not in ("titre", "titre_court", "sous_titre", "affiche", "tmdb", "genre", "serie", "type")}
     L2.update(titre="Lecture en cours", titre_court="Lecture en cours", sous_titre="")
+    for k in ("audio_pistes", "st_pistes"):      # le nom donné par l'auteur du fichier peut contenir le titre
+        if isinstance(L2.get(k), list):
+            L2[k] = [{a: b for a, b in p.items() if a != "detail"} for p in L2[k]]
     return dict(e, lecture=L2)
 
 

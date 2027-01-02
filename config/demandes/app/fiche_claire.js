@@ -21,6 +21,8 @@ document.head.insertAdjacentHTML("beforeend",`<style id="fc-style">
 .fc-l dd.fc-nv{color:var(--t2)}
 .fc-l dd small{display:block;font-size:14px;color:var(--t2);margin-top:1px}
 .fc-bloc .d-bulle{margin-top:8px}
+.fc-l details{margin-top:2px}.fc-l summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--t2);font-size:14px}
+.fc-l details ul{margin:0 0 6px;padding:0 0 0 18px;font-size:14px;line-height:1.4;color:var(--t2)}
 #f-corps .fiche-in:has(.fc-bloc) .d-version{display:none!important}
 .ep-det .fc-bloc{margin:8px 0 10px}
 .ep-det:has(.fc-bloc) .se-ep,.ep-det:has(.fc-bloc) .ep-aud,.ep-det:has(.fc-bloc) b.st-alerte{display:none!important}
@@ -31,7 +33,7 @@ function blocHTML(d){
   if(!d||d.ok!==true||d.present!==true||!Array.isArray(d.lignes))return "";
   const L=d.lignes.filter(l=>l&&typeof l==="object"&&l.terme&&l.valeur);
   if(!L.length||!L.some(l=>l.verifie))return "";
-  return `<dl class="fc-l">${L.map(l=>`<div><dt>${esc(l.terme)}</dt><dd${l.verifie?"":' class="fc-nv"'}>${esc(l.valeur)}${l.note?`<small>${esc(l.note)}</small>`:""}</dd></div>`).join("")}</dl>`;
+  return `<dl class="fc-l">${L.map(l=>`<div><dt>${esc(l.terme)}</dt><dd${l.verifie?"":' class="fc-nv"'}>${esc(l.valeur)}${l.note?`<small>${esc(l.note)}</small>`:""}${Array.isArray(l.raisons)&&l.raisons.length?`<details><summary>Voir les raisons</summary><ul>${l.raisons.map(r=>`<li>${esc(r)}</li>`).join("")}</ul></details>`:""}</dd></div>`).join("")}</dl>`;
 }
 window.ficheClaireHTML=blocHTML;   /* essais */
 

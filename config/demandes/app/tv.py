@@ -384,6 +384,9 @@ def titre_ok_enfants(genre, tmdb, titre=""):
 def lire(genre, tmdb, s=None, e=None, profil="parent", confirmer=False, titre="", annee="", version=""):
     if genre not in ("movie", "tv") or not tmdb or (genre == "tv" and (s is None or not e)):
         return {"ok": False, "message": "Cette demande n'a pas été comprise."}
+    fv = sys.modules.get("v102_foyer")      # v102-foyer : permissions.autorise « lancer_tv » (garde ajoutée, aucune retirée)
+    if fv and not fv.permis_profil(profil, "lancer_tv"):
+        return {"ok": False, "refuse": True, "message": "Ce profil ne peut pas lancer de lecture sur la télé."}
     he = sys.modules.get("heures_enfants")      # idée C (26/12) : heures permises du profil Enfants, refus en mots, rien n'est envoyé à la box
     enf_h = bool(he) and (profil == "enfants" or he.enfant_courant())
     r_h = he.refus() if enf_h else None

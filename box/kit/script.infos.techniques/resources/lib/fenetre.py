@@ -8,7 +8,8 @@ import xbmcgui
 import collecte
 
 ACTIONS_FERMER = (xbmcgui.ACTION_PREVIOUS_MENU, xbmcgui.ACTION_NAV_BACK, 10, 92)
-CARTES = ("fichier", "video", "audio", "soustitres", "hdmi", "lecture", "box")
+CARTES = ("fichier", "video", "audio", "soustitres", "hdmi", "lecture", "box", "lumiere", "sons", "lumiere_dispo")
+ACTIONS_BASCULER = (7, 1, 2, 100)     # OK (ACTION_SELECT_ITEM), gauche, droite, clic : page « Lumière et sons » <-> page principale
 PERIODE = 2.0
 
 
@@ -18,6 +19,7 @@ class Fenetre(xbmcgui.WindowXMLDialog):
         self._arret = threading.Event()
         self._fil = None
         self._derniere = {}
+        self.page = 0
 
     def onInit(self):
         self._arret.clear()
@@ -27,6 +29,9 @@ class Fenetre(xbmcgui.WindowXMLDialog):
     def onAction(self, action):
         if action.getId() in ACTIONS_FERMER:
             self.close()
+        elif action.getId() in ACTIONS_BASCULER and self._derniere.get("lumiere_dispo"):    # rien à basculer tant que la station n'a rien calculé
+            self.page = 1 - self.page
+            self.setProperty("it.page", "2" if self.page else "1")
 
     def onClose(self):
         self._arret.set()
@@ -40,6 +45,9 @@ class Fenetre(xbmcgui.WindowXMLDialog):
                     self.close()
                     return
                 cartes = coll.passe()
+                if not cartes.get("lumiere_dispo") and self.page:      # le calcul a disparu : retour à la page principale
+                    self.page = 0
+                    self.setProperty("it.page", "1")
                 for cle in CARTES:
                     t = cartes.get(cle, "")
                     if self._derniere.get(cle) != t:
