@@ -302,6 +302,12 @@ def historique():
     return sorted(out, key=lambda x: x["t"])
 
 
+def tv_reponse():
+    """Réponse de GET et de POST : LA MÊME (contrat de la box). 02/01/2027 : le POST n'avait pas la liste des profils, la TV croyait le choix refusé."""
+    return dict(tv_vue(), ok=True, profils=[{"id": p["id"], "nom": p["nom"], "teinte": COULEURS.get(p.get("couleur"), "#4A5A6E"), "enfant": enfant(p["id"]),
+                                             "photo": p.get("photo") or ""} for p in liste()])
+
+
 def tv_choisir(pid, par="pwa", t=None):
     """Pose le profil actif de la TV. -> (code HTTP, réponse)."""
     if not connu(pid):
@@ -315,7 +321,7 @@ def tv_choisir(pid, par="pwa", t=None):
         os.makedirs(DOSSIER, exist_ok=True)
         with open(chemin("tv-historique.jsonl"), "a", encoding="utf-8") as f:
             f.write(json.dumps({"t": t, "profil": pid, "par": par, "avant": avant.get("profil")}, ensure_ascii=False) + "\n")
-    return 200, dict(tv_vue(), ok=True)
+    return 200, tv_reponse()
 
 
 def actif_a(t, changements, seances, retour_s=None):
@@ -695,7 +701,7 @@ def route(h, meth, chemin_):
         if not h.exiger_web():      # même règle que la page : sans identifiant depuis le réseau de la maison (box comprise)
             return True
         if meth == "GET":
-            h.envoyer(200, dict(tv_vue(), ok=True, profils=[{"id": p["id"], "nom": p["nom"], "teinte": COULEURS.get(p.get("couleur"), "#4A5A6E"), "enfant": enfant(p["id"]), "photo": p.get("photo") or ""} for p in liste()]))
+            h.envoyer(200, tv_reponse())
             return True
         if not _post_ok(h, strict=chemin_ == "/w/tv/profil"):
             return True

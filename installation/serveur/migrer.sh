@@ -401,7 +401,7 @@ if (( ! BLANC )) && [[ -f /etc/systemd/system/media-lingarr-relais.service ]] &&
     ufw allow in on br-media proto tcp from "$UL" to "$UG" port "$UP" comment 'migration : relais Lingarr' >/dev/null && { echo "$UL $UG port $UP" >> "$M/ufw-posees.txt"; ok "ufw : $UL -> $UG:$UP sur br-media (retour : --retour)"; } || afaire "règle ufw du relais Lingarr non posée : ufw allow in on br-media proto tcp from $UL to $UG port $UP"
   else afaire "règle ufw du relais Lingarr : adresses illisibles dans media-isolement.sh"; fi
 fi
-for d in /srv/media/library /srv/media/trident /srv/media/debrid /srv/media/debrid/alldebrid /srv/media/mobile /srv/media/mobile/hls; do
+for d in /srv/media/library /srv/media/trident /srv/media/debrid /srv/media/debrid/alldebrid /srv/media/mobile /srv/media/mobile/hls /srv/media/vitrine; do
   [[ -d $d ]] || install -d -m 755 -o "$MU" -g "$MG" "$d"; done
 install -d -o "$MU" -g "$MG" -m 755 "$PILE/cache" "$PILE/cache/decypharr" "$PILE/cache/trailers"
 if [[ ! -x $PILE/outils/bin/dovi_tool ]]; then
@@ -428,7 +428,7 @@ while read -r src cible type opts _; do
     info "$cible : disque absent, dossier VIDE lié à sa place pour l'essai ($v)"
   else echec "montage de $cible : $(head -c 300 "$TMP/mount.err")"; fi
 done < "$TMP/fstab-media"
-for d in /srv/media/library/.cache-debrid /srv/media/library/movies /srv/media/library/tv; do [[ -d $d ]] || install -d -o "$MU" -g "$MG" -m 755 "$d"; done
+for d in /srv/media/library/.cache-debrid /srv/media/library/movies /srv/media/library/tv /srv/media/library/arrivee-disques; do [[ -d $d ]] || install -d -o "$MU" -g "$MG" -m 755 "$d"; done
 for d in "/srv/media/trident/Films" "/srv/media/trident/Séries"; do
   [[ -d $d ]] || { if grep -qx /srv/media/trident "$M/liaisons-a-blanc.txt" || ! mountpoint -q /srv/media/trident; then install -d -o "$MU" -g "$MG" -m 750 "$d"; else afaire "$d absent du disque d'archives (non créé)"; fi; }; done
 # dossiers cités par les unités (ReadWritePaths=) : créés vides APRÈS les montages ; jamais sur le disque d'archives (il fait foi)

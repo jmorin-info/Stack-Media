@@ -106,6 +106,22 @@ v("centre : l'adulte le voit, au résumé (jamais une sonnerie) ; le profil Enfa
   len(ej) == 1 and ej[0]["envoi"] == "resume" and not ej[0]["sonnerait"] and not [e for e in jx["enfants"]["elements"] if e["type"] == "nuit"]
   and not env["parent"]["elements"], ej)
 
+# bilan-choix-20270102 : un film sorti de la liste « à choisir » n'est plus annoncé comme en attente
+CH = [{"cle": "film-%d" % i, "titre": "Choix %d" % i, "quand": t(24, 23), "quoi": "a_choisir", "pourquoi": "x contre y", "regle": "", "source": "a-choisir.json"} for i in (901, 902, 903)]
+D3 = TMP + "/choix"
+lire3 = lambda: json.load(open(D3 + "/nuits/2026-12-24.json"))
+n3 = lambda: sum(f["n"] for f in lire3()["resume"]["faits"] if f["effet"] == "a_toi")
+J.mettre_a_jour(CH, D3, MAINT, vrai_plafond=False, a_choisir={"film-901", "film-902", "film-903"})
+v("choix : 3 films dans la liste, 3 annoncés", n3() == 3)
+J.mettre_a_jour(CH[:1], D3, MAINT + 60, vrai_plafond=False, a_choisir={"film-901"})
+v("choix : 2 films sortis de la liste, 1 seul annoncé, les 3 décisions gardées", n3() == 1 and len(lire3()["decisions"]) == 3 and lire3()["resume"]["a_toi"] == ["film-901"])
+J.mettre_a_jour([], D3, MAINT + 120, vrai_plafond=False, a_choisir=None)
+v("choix : liste illisible, rien ne change", n3() == 1)
+J.mettre_a_jour(CH[:2], D3, MAINT + 180, vrai_plafond=False, a_choisir={"film-901", "film-902"})
+v("choix : un film revenu dans la liste est de nouveau annoncé", n3() == 2)
+J.mettre_a_jour([], D3, MAINT + 240, vrai_plafond=False, a_choisir=set())
+v("choix : liste vide, plus aucun film annoncé", n3() == 0)
+
 # compteur du plafond : ce qu'il dit, pas ses règles
 NUIT = t(24, 23)
 json.dump({"nuit": "2026-12-24", "refus": [], "envois":

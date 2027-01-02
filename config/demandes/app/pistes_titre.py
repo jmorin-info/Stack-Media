@@ -48,17 +48,24 @@ def valider(audio, st):
     return a, s
 
 
-def _lire():
-    """Titres enregistrés ; {} si le fichier manque ou n'est pas sain."""
+def _lire(info=None):
+    """Titres enregistrés ; {} si le fichier manque ou n'est pas sain. info (dict) : reçoit abime=True si le fichier existe mais n'est pas sain
+    (revue-code-20270102 : un fichier sain mais vide n'est plus pris pour abîmé, et ne remplace plus la vraie copie .abime)."""
     try:
         if os.path.getsize(fichier()) > MAX_OCTETS:
-            return {}
+            raise ValueError("trop gros")
         with open(fichier(), encoding="utf-8") as f:
             d = json.load(f, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
+    except FileNotFoundError:
+        return {}
     except (OSError, ValueError, RecursionError):
+        if info is not None:
+            info["abime"] = True
         return {}
     t = d.get("titres") if isinstance(d, dict) else None
     if not isinstance(t, dict):
+        if info is not None:
+            info["abime"] = True
         return {}
     out = {}
     for k, v in t.items():
@@ -90,8 +97,9 @@ def ecrire(genre, tmdb, audio, st, maintenant=None):
     with _V, open(p + ".verrou", "a") as vf:
         fcntl.flock(vf, fcntl.LOCK_EX)
         try:
-            t = _lire()
-            if not t and os.path.exists(p):                   # fichier abîmé : gardé à côté, repart de zéro
+            info = {}
+            t = _lire(info)
+            if info.get("abime"):                             # fichier abîmé : gardé à côté, repart de zéro
                 try:
                     os.replace(p, p + ".abime")
                 except OSError:

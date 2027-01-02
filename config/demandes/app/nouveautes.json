@@ -1,6 +1,14 @@
 {
  "entrees": [
   {
+   "id": "2027-01-02-designs",
+   "date": "2027-01-02",
+   "date_fr": "2 janvier 2027",
+   "titre": "Une page plus épurée",
+   "texte": "En style Verre, l'accueil, le menu Plus et les Réglages sont plus simples, et la barre du bas est plus transparente.",
+   "ou": "Partout, en style Verre"
+  },
+  {
    "id": "2027-01-02-note",
    "date": "2027-01-02",
    "date_fr": "2 janvier 2027",

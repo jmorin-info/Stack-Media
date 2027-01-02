@@ -2,8 +2,8 @@
 """choix_alldebrid : « Versions sur AllDebrid » (debrid-choix-versions-20270102, demande du propriétaire du 02/01) : choisir soi-même, sur la fiche,
 la version d'un film ou d'une série à prendre dans le montage AllDebrid. Stdlib seule.
 
-Ce module ne cherche rien et ne touche pas aux fichiers : il lit le relevé de l'outil (releve.json, écrit par
-scripts/qualite/debrid-ajout-manuel.py à chaque passage) et écrit UN choix dans choix.json (même dossier d'état, DEBRID_AJOUT_ETAT).
+Ce module ne cherche rien et ne touche pas aux fichiers : il lit le relevé de l'outil (releve.json, recopié par
+scripts/qualite/debrid-ajout-manuel.py à chaque passage dans /data/debrid-choix) et écrit UN choix dans choix.json (même dossier, DEBRID_AJOUT_ETAT).
 Au passage suivant, l'outil rattache l'élément choisi ; l'ancien lien est retiré par Radarr/Sonarr lors du nouvel import (jamais de
 suppression dans /mnt/debrid).
 
@@ -11,18 +11,26 @@ Routes : GET  /w/choix-alldebrid?type=movie|tv&tmdb=N   -> {ok, cle, mode, chois
          POST /w/choix-alldebrid {type, tmdb, element}   -> {ok, message} ; element vide : retire le choix (retour au choix automatique)
 Garde : profil adulte connu seulement (ni enfant, ni invité « inv- », ni profil Enfants) ; en-tête X-Essai-Navigateur : rien n'est écrit ;
 jeton CSRF comme les autres POST (tv.csrf_ok)."""
-import json, os, re, sys, time, urllib.parse
+import json, os, re, sys, threading, time, urllib.parse
 
 CTX = {}
-ETAT = os.environ.get("DEBRID_AJOUT_ETAT", "/var/lib/media-debrid-ajout")
+# revue-code-20270102 : dossier de données de la page (/data = config/demandes/data sur l'hôte). /var/lib/media-debrid-ajout n'est pas monté
+# dans le conteneur : l'outil y recopie releve.json (debrid-ajout-manuel.py, copier_page) et lit choix.json ici.
+ETAT = os.environ.get("DEBRID_AJOUT_ETAT", "/data/debrid-choix")
 RELEVE = os.path.join(ETAT, "releve.json")
 CHOIX = os.path.join(ETAT, "choix.json")
 APP = {"movie": "radarr", "tv": "sonarr"}
 RX_ELT = re.compile(r"^[\w.+ '()\[\]&,-]{1,300}$")
+RX_CLE = re.compile(r"^(?:film|serie):\d{1,9}$")
+_VERROU = threading.Lock()     # revue-code-20270102 : serveur à fils : deux choix en même temps ne s'écrasent plus (lire, modifier, écrire sous verrou)
 
 
 def init(ctx):
     CTX.update(ctx or {})
+    try:                                                     # la page crée le dossier d'échange : l'outil de la station n'y fait que recopier
+        os.makedirs(ETAT, exist_ok=True)
+    except OSError as x:
+        CTX.get("log", print)("choix_alldebrid : dossier %s : %s" % (ETAT, type(x).__name__))
 
 
 def mod(n):
@@ -70,7 +78,7 @@ def profil_adulte():
 
 def _ecrire_choix(c):
     os.makedirs(ETAT, exist_ok=True)
-    tmp = CHOIX + ".tmp"
+    tmp = "%s.%d.%d.tmp" % (CHOIX, os.getpid(), threading.get_ident())
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(c, f, ensure_ascii=False, indent=1, sort_keys=True)
     os.chmod(tmp, 0o644)
@@ -87,9 +95,16 @@ def poser(corps, profil):
     if g is None:
         return {"ok": False, "message": "Ce titre n'est pas dans les versions connues en streaming (liste absente ou trop ancienne)."}
     cle = g.get("cle")
+    if not isinstance(cle, str) or not RX_CLE.match(cle):
+        return {"ok": False, "message": "Ce titre n'est pas dans les versions connues en streaming (liste absente ou trop ancienne)."}
     element = corps.get("element") or ""
     if element and (not isinstance(element, str) or not RX_ELT.match(element)):
         return {"ok": False, "message": "Version inconnue."}
+    with _VERROU:
+        return _poser(g, cle, element, profil)
+
+
+def _poser(g, cle, element, profil):
     actuel = _lire(CHOIX)
     choix = dict(actuel.get("choix") or {}) if isinstance(actuel, dict) and isinstance(actuel.get("choix"), dict) else {}
     if not element:

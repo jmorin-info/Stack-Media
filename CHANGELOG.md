@@ -2,6 +2,23 @@
 
 Chaque publication porte une étiquette signée `kit-vAAAA.MM.JJ` : c'est elle que suit `installation/serveur/mettre-a-jour.sh`. Les numéros comme 1.0.0 désignent les étapes du projet : chacun a son étiquette `vX.Y.Z` et sa page dans « Releases », sur le même contenu.
 
+## 1.0.4 (02/01/2027)
+
+### Nouveau
+- Vitrine des disques : un nouveau disque de films ou de séries arrive dans la pile sans recréer les conteneurs.
+
+### Amélioré
+- Page (style Verre) : accueil, menu Plus et Réglages plus épurés, barre du bas plus transparente.
+- Box : le menu « Qui regarde ? » attend d'être prêt avant de s'afficher.
+
+### Corrigé
+- Installation neuve : le dossier d'arrivée des disques est créé. Il manquait depuis la 1.0.0 et empêchait le partage réseau (Samba) de démarrer.
+- Télévision : le choix du profil est bien pris en compte.
+- Télécommande : le bouton de fermeture n'est plus coupé au bord de l'écran.
+- Bilan de nuit : les films déjà réglés ne sont plus comptés comme en attente de choix.
+- Langue et sous-titres par titre : effacer le dernier réglage ne remplace plus la copie de secours.
+- AllDebrid : deux choix faits en même temps sont tous les deux gardés.
+
 ## 1.0.3 (02/01/2027)
 
 ### Nouveau

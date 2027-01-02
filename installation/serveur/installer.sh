@@ -404,6 +404,10 @@ e_stockage() {
            library/trailers-trident debrid debrid/alldebrid mobile mobile/hls trident "trident/Films" "trident/Séries"; do
     faire install -d -o "$MU" -g "$MG" -m 755 "$MEDIA/$d"; done
   (( SIM )) || install -d -o "$MU" -g "$MG" -m 750 "$MEDIA/library/.cache-debrid"
+  (( SIM )) || install -d -o "$MU" -g "$MG" -m 775 "$MEDIA/library/arrivee-disques"   # source obligatoire du conteneur samba (create_host_path: false)
+  # racine de la vitrine des disques : source obligatoire (create_host_path: false) de plusieurs conteneurs. Seulement si elle manque :
+  # films/ et series/ sont posés, immuables, par scripts/disques-evenements-installer.sh
+  (( SIM )) || [[ -d $MEDIA/vitrine ]] || install -d -m 755 "$MEDIA/vitrine"
   (( SIM )) || ok "arborescence $MEDIA prête (trident/ : dossiers VIDES, aucun disque d'archives dans cette maison)"
   if [[ $PROFIL == pi4-4go ]]; then
     # zram (mémoire compressée) même s'il existe déjà un petit fichier d'échange sur disque (Raspberry Pi OS Bookworm : /var/swap

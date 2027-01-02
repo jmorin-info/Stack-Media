@@ -301,6 +301,8 @@ def nuit(date=""):
         x = d_(x)
         ef, cle, ti = t_(x.get("effet")), t_(x.get("cle")), t_(x.get("titre"))
         m = re.fullmatch(r"(film|serie)-(\d{1,9})", cle)
+        if x.get("retire") is True:                     # choix déjà réglé depuis : plus « À toi de choisir »
+            continue
         if len(ti) < 2 or (ef, cle) in vus:             # titre inconnu de la station (« ? ») : compté dans la phrase, pas de ligne vide
             continue
         vus.add((ef, cle))

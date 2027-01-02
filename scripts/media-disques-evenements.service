@@ -1,7 +1,7 @@
 [Unit]
 Description=Réaction à un disque branché ou retiré : quarantaine, vitrine, indexation ciblée (disques-evenements-20261230)
 Documentation=file:///srv/media-stack/plan/disques-evenements-20261230/FONCTIONNEMENT.md
-After=local-fs.target media-disques-veille.service
+After=local-fs.target media-disques-veille.service media-vitrine-liaison.service
 OnFailure=media-notifier-echec@%n.service
 # Lancé par la règle udev 99-media-disques.rules, par media-disques-evenements.timer (repli) ; Type=oneshot : un seul passage à la fois.
 # Retour : scripts/disques-evenements-installer.sh --retour

@@ -9,12 +9,14 @@ const css=`
 @media(min-width:560px){#rc{height:min(94dvh,920px);margin:3dvh auto;border:1px solid var(--line);border-radius:22px}}
 #rc::backdrop{background:#000e}
 #rc .rc-in{display:flex;flex-direction:column;gap:14px;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));overflow-y:auto;height:100%;-webkit-overflow-scrolling:touch}
-#rc .rc-haut{display:flex;align-items:center;gap:10px;min-height:44px}
-#rc .rc-haut h2{margin:0;font-weight:300;font-size:1.25rem;letter-spacing:.03em;flex:1}
-#rc .rc-lien{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
+/* état de la box sous le titre : à côté, le bouton fermer sortait de l'écran d'un téléphone */
+#rc .rc-haut{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-columns:auto;align-items:center;gap:0 10px;min-height:44px}
+#rc .rc-haut h2{margin:0;font-weight:300;font-size:1.25rem;letter-spacing:.03em;grid-area:1/1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:350px){#rc .rc-haut #rc-h{font-size:20px!important}}
+#rc .rc-lien{grid-area:2/1;min-width:0;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
 #rc .rc-lien i{width:8px;height:8px;border-radius:50%;background:var(--dim);display:inline-block}
 #rc .rc-lien.on i{background:var(--ok)}#rc .rc-lien.off i{background:var(--bad)}
-#rc .fermer{position:static;flex:none}
+#rc .fermer{position:static;grid-row:1/3}
 #rc button{min-height:48px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #rc button:active:not(:disabled){transform:scale(.96);background:#D4A54A22}
 /* bandeau en cours de lecture */

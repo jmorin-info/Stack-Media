@@ -114,6 +114,9 @@ except OSError:
 ok("écriture impossible : dite, pas avalée", leve)
 
 # ---------------------------------------------------------------- page
+rc = open(os.path.join(APP, "remote.js"), encoding="utf-8").read()
+ok("en-tête : état de la box sous le titre, les deux boutons tiennent sur un téléphone", all(x in rc for x in (
+    "#rc .rc-haut{display:grid;grid-template-columns:minmax(0,1fr)", "#rc .rc-lien{grid-area:2/1", "#rc .fermer{position:static;grid-row:1/3}")))
 if shutil.which("node"):
     j = subprocess.run(["node", ICI + "/moonlight-telecommande-20261231/essais.js", APP], capture_output=True, text=True, timeout=100)
     ok("page (node)", j.returncode == 0, (j.stdout + j.stderr)[-1500:])

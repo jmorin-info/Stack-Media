@@ -49,6 +49,9 @@ import v102_foyer
 h = H(P, {}, ent={"X-Profil": "inv-abc"}); v("refusé à un invité, d'office", v102_foyer.garde_invite(h) is True and h.r[0] == 403)
 foyer.modifier({"action": "modifier", "id": "parent", "couleur": "prune"}); v("changer la couleur garde la photo", vue("parent")["photo"] == avant)
 t = req("GET", "/api/tv/profil"); tv = {p["id"]: p["photo"] for p in t[1]["profils"]}; v("la TV reçoit pour chaque profil la même empreinte que la page", t[0] == 200 and tv["parent"] == avant != "" and all(vue(k)["photo"] == x for k, x in tv.items()), tv)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(APP)), "..", "plan/am6b/kit/service.qui.regarde/resources/lib")); import quiregarde as QR
+c = req("POST", "/api/tv/profil", {"profil": "enfants", "par": "box"}, ent={"X-Requested-With": ""}); g = req("GET", "/api/tv/profil")
+v("choix fait sur la TV : même réponse que la lecture, comprise par l'add-on de la box", c[0] == 200 and c[1] == g[1] and (QR.nettoyer(c[1]) or {}).get("profil") == "enfants", str(c)[:300])
 r = req("POST", P, {"id": "parent", "photo": ""}); v("retour à l'initiale : photo et fichier retirés", r[0] == 200 and vue("parent")["photo"] == "" and not os.path.exists(T + "/profils/photos/parent.jpg") and req("GET", P + "?id=parent")[0] == 404)
 v("aucun fichier temporaire laissé", not glob.glob(T + "/profils/**/*.tmp", recursive=True))
 sv, pg = open(APP + "/serveur.py", encoding="utf-8").read(), open(APP + "/page.html", encoding="utf-8").read()

@@ -14,7 +14,7 @@ Sorties (lues par la page, jamais écrites par elle) : config/demandes/data/inte
   <AAAA-MM-JJ>.json   {nuit, debut, fin, close, maj, resume{phrase, faits[], laisses[], a_toi[]}, plafond{…}|null, decisions[…], mesures{n, par_type, lignes[…]}}
 Le journal CUMULE : une décision vue à un passage reste dans sa nuit même si sa source l'oublie ensuite. Dates en nombre (epoch).
 Fonctions pures : nuit_de, classer, resumer, construire ; écriture : mettre_a_jour. Essais : scripts/tests/journal-nuit-test.py."""
-import datetime, json, os, re, sys, time
+import copy, datetime, json, os, re, sys, time
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -133,6 +133,8 @@ def resumer(decisions):
     ordre = ["choix", "ameliore", "a_toi", "demande", "laisse"]
     issue, st, trouves, disque = {}, set(), set(), set()
     for d in decisions:
+        if d.get("retire"):                 # sorti de la liste « à choisir » depuis : gardé dans la nuit, plus compté comme en attente
+            continue
         if d["effet"] == "sous_titres":
             st.add(d["cle"])
             continue
@@ -216,7 +218,23 @@ def resume_court(resume, maxi=COURT_MAX):
     return out[0].upper() + out[1:]
 
 
-def construire(lignes, maintenant, anciens=None, plafond=None):
+SOURCE_CHOIX = "a-choisir.json"
+
+
+def marquer_retires(decisions, a_choisir):
+    """bilan-choix-20270102 : « N films attendent ton choix » est dit au présent, mais la nuit cumule tout ce qui est passé par la liste.
+    a_choisir = clés encore dans la liste ; None (liste illisible) = rien ne change. Un titre revenu dans la liste n'est plus « retire »."""
+    if a_choisir is None:
+        return
+    for d in decisions:
+        if d.get("effet") == "a_toi" and d.get("source") == SOURCE_CHOIX:
+            if d["cle"] in a_choisir:
+                d.pop("retire", None)
+            else:
+                d["retire"] = True
+
+
+def construire(lignes, maintenant, anciens=None, plafond=None, a_choisir=None):
     """Lignes de toutes les sources -> {nuit: document}. anciens : {nuit: document déjà écrit} (cumul). plafond : {nuit: bloc} pour la nuit en cours."""
     limite = nuit_de(maintenant - NUITS_GARDEES * 86400)[0]
     docs = {}
@@ -276,6 +294,7 @@ def construire(lignes, maintenant, anciens=None, plafond=None):
             mesures = {"n": len(mes), "par_type": par,
                        "lignes": [{"quand": int(l["quand"]), "cle": l["cle"], "titre": l.get("titre") or "?", "quoi": l["quoi"], "source": l.get("source") or "",
                                    "detail": " ; ".join(x for x in (l.get("pourquoi"), l.get("mesure")) if x)[:200]} for l in mes[:MESURES_MAX]]}
+        marquer_retires(dec, a_choisir)
         res = resumer(dec)
         doc.update(close=bool(maintenant >= doc["fin"]), resume=res, resume_court=resume_court(res), plafond=(plafond or {}).get(nuit) or anc.get("plafond"),
                    decisions=dec, mesures=mesures)
@@ -296,7 +315,7 @@ def bloc_plafond(maintenant):
         return None
 
 
-def mettre_a_jour(lignes, dossier_decisions, maintenant=None, plafond=None, vrai_plafond=True):
+def mettre_a_jour(lignes, dossier_decisions, maintenant=None, plafond=None, vrai_plafond=True, a_choisir=None):
     """Écrit decisions/nuits/ (seulement ce qui change). Rend {nuit: phrase}."""
     t = maintenant or ic.maintenant()
     dossier = os.path.join(dossier_decisions, "nuits")
@@ -307,7 +326,7 @@ def mettre_a_jour(lignes, dossier_decisions, maintenant=None, plafond=None, vrai
             anciens[n[:-5]] = ic.lire_json(os.path.join(dossier, n), {}) or {}
     if plafond is None and vrai_plafond:
         plafond = bloc_plafond(t)
-    docs = construire(lignes, t, anciens, plafond)
+    docs = construire(lignes, t, copy.deepcopy(anciens), plafond, a_choisir)   # copie : la comparaison plus bas doit voir l'ancien état
     for nuit, doc in docs.items():
         anc = dict(anciens.get(nuit) or {})
         anc.pop("maj", None)

@@ -124,6 +124,7 @@ SERIES = [
     ("registre-disques", [PY, "-I", TESTS + "/registre-disques-test.py"], 120, True, "nuit"),   # registre-disques-20261229 : registre unique des disques (faux lsblk/findmnt/fstab, inventaire de la box, copies_connues), racine temporaire
     ("disques-evenements", [PY, "-I", TESTS + "/disques-evenements-test.py"], 120, True, "nuit"),   # disques-evenements-20261230 : disque branché ou retiré (quarantaine, vitrine, indexation ciblée), faux lsblk/findmnt/mount/Arr
     ("disques-vitrine-ro", [PY, "-I", TESTS + "/disques-vitrine-ro-unshare-test.py"], 60, True, "nuit"),   # disques-evenements-20261230 : lecture seule de la vitrine par un point intermédiaire, essais réels sous unshare (root et unshare nécessaires, sinon 0 vérification = rouge)
+    ("vitrine-etape2", [PY, "-I", TESTS + "/vitrine-etape2-test.py"], 60, True, "nuit"),   # vitrine-etape2-20270102 : installeur de l'étape 2 (unité de liaison, Samba, recréations, retour) sur faux systemctl/docker, tout sous /tmp
     ("pwa-garde-nuit", [PY, "-I", TESTS + "/pwa-garde-nuit-test.py"], 60, True, "nuit"),   # vague3-20261226 (lot 1) : garde de nuit de la page avec pwa-regressions (faux scripts, aucun navigateur) : une seule notification, mode rapide, retour au vert
     ("controle-sautees", [PY, "-I", TESTS + "/controle-sautees-test.py"], 60, True, "nuit"),   # vague3-20261226 (lot 2) : tâches toujours sautées et essais muets (contrôle de 06:25), verrous des bancs, NTFY_ESSAI=1 des séries
     ("suppressions", [PY, "-I", TESTS + "/suppressions-test.py"], 120, True, "nuit"),   # verrous, corbeille du Trident (purge), doublons : cas limites (disque absent, arrêt au milieu, chemin inattendu)
@@ -263,6 +264,7 @@ SERIES = [
     ("pwa-idees-sagas", [PY, "-I", TESTS + "/pwa-idees-sagas-20261226-tests.py"], 60, True, "nuit"),   # idees-20261226 : « Sagas à compléter » en français (faux portail, faux Radarr)
     ("pwa-idees-suivi", [PY, "-I", TESTS + "/pwa-idees-suivi-20261226-tests.py"], 60, True, "nuit"),   # idees-20261226 : suivre une demande (renvois « Plus › Demandes », rang du rappel)
     ("pwa-design-fiches", [PY, "-I", TESTS + "/pwa-design-fiches-20261230-tests.py"], 60, True, "nuit"),   # 30/12 : fiches film et série (Verre seul) : portée, cibles, contraste, rien de caché, places réservées ; hors ligne
+    ("pwa-epure", [PY, "-I", TESTS + "/pwa-epure-20261229-tests.py"], 60, True, "nuit"),   # écrans épurés (29/12) : feuille seule bornée à Verre, rien de supprimé, états à action gardés en vue (lecture des sources, aucun réseau)
     ("pwa-assistant-action", [PY, "-I", TESTS + "/pwa-assistant-action-20261226-tests.py"], 300, True, "nuit"),   # pwa-suite-20261224 : l'action vient des règles, jamais du modèle (modèle simulé, hors ligne)
     ("pwa-liens", [PY, "-I", TESTS + "/pwa-liens-20261226-tests.py"], 60, True, "nuit"),   # liens-20261226 : liens vers un autre port justes depuis les 5 adresses de la page (maison, Tailscale) (node, hors ligne)
     ("pwa-notifications", [PY, "-I", TESTS + "/pwa-notifications-20261226-tests.py"], 60, True, "nuit"),   # pwa-suite-20261224 (lot Notifications) : centre, gestes « lu », « Cette nuit », lien des notifications (hors ligne, aucun envoi)
@@ -296,9 +298,11 @@ SERIES = [
     ("pwa-demandes", [PY, "-I", TESTS + "/pwa-demandes-20261226-tests.py"], 60, True, "nuit"),   # pwa-suite-20261224 (lot Cohérence) : même « vu » partout, Bilan par profil, filtre Enfants (hors ligne)
     ("pwa-episode-sante", [PY, "-I", TESTS + "/pwa-episode-sante-20261226-tests.py"], 60, True, "nuit"),   # pwa-suite-20261224 (lot Cohérence) : même « vu » partout, Bilan par profil, filtre Enfants (hors ligne)
     ("pwa-msg-couche", [PY, "-I", TESTS + "/pwa-msg-couche-20261229-tests.py"], 60, True, "nuit"),   # 29/12 : le message de résultat au-dessus de la fiche et des feuilles (node, DOM simulé, hors ligne)
+    ("verre-liquide", [PY, "-I", TESTS + "/verre-liquide-20261229-tests.py"], 60, True, "nuit"),   # 29/12 : style Verre borné (ni Classique ni Enfants), flou sur les seuls éléments fixes, replis, contrastes AA calculés (hors ligne)
     ("pwa-appuis-muets", [PY, "-I", TESTS + "/pwa-appuis-muets-20261229-tests.py"], 60, True, "nuit"),   # 29/12 : un appui qui ne peut pas aboutir le dit (fragments réels de la page, node, hors ligne)
     ("pwa-tv-allumer-lire", [PY, "-I", TESTS + "/pwa-tv-allumer-lire-20261229-tests.py"], 60, True, "nuit"),   # 29/12 : « Allumer la TV et lire » lance vraiment la lecture (fragments réels de tvlg.js et tv.js, node, feuille/réseau/horloge simulés)
     ("kit-box-hors-ligne", [PY, "-I", PILE + "/installation/box/tests/tests-hors-ligne.py"], 120, True, "nuit"),   # kit box : EDID, questionnaire, configuration générée
+    ("kit-dossiers-compose", [PY, "-I", PILE + "/installation/serveur/tests/test-dossiers-compose.py"], 60, True, "nuit"),   # 02/01/2027 : tout dossier obligatoire de compose.yaml est créé à l'installation
     ("kit-diagnostic", ["/bin/bash", PILE + "/installation/serveur/tests/test-diagnostic.sh"], 120, True, "nuit"),   # kit serveur : aucun secret dans le diagnostic
     ("kit-images", [PY, "-I", PILE + "/installation/serveur/tests/test-images.py"], 120, True, "nuit"),   # kit serveur : téléchargement des images (doublures)
     ("kit-pret", [PY, "-I", PILE + "/installation/serveur/tests/test-pret.py"], 120, True, "nuit"),   # kit serveur : « prêt à recevoir un film » (doublures)

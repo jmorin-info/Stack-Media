@@ -24,6 +24,7 @@ ADD=/storage/.kodi/addons; AID=service.qui.regarde
 KM=/storage/.kodi/userdata/keymaps/zz-qui-regarde.xml
 NOEUD=addon_data/script.skinvariables/nodes/skin.arctic.fuse.3/skinvariables-shortcut-powermenu.json
 ENT=/storage/.kodi/addons/skin.arctic.fuse.3/1080i/Includes_Furniture.xml; PE=$KIT/qui-regarde/patch-entete-qui-regarde.py
+GEN='/storage/.kodi/addons/skin.arctic.fuse.3/1080i/script-skinvariables-generator-includes--*.xml'   # menus affichés (un par profil déjà ouvert)
 MENU_H=/storage/.kodi/userdata/profiles/home/$NOEUD; MENU_E=/storage/.kodi/userdata/profiles/enfants/$NOEUD
 VERSION=$(python3 -I -c 'import sys,xml.etree.ElementTree as E; print(E.parse(sys.argv[1]).getroot().get("version"))' "$KIT/$AID/addon.xml")
 MODE=${1:-}; ARG=${2:-}
@@ -79,6 +80,8 @@ verifier() {
     [[ -s $TMP/m.json ]] || { dit "menu absent : $f (profil sans nœud)"; continue; }
     v=$(menu lire "$TMP/m.json"); [[ $v == present ]] && dit "OK menu d'alimentation : $f" || { dit "ÉCART menu ($v) : $f"; e=1; }
   done
+  v=$(rssh "grep -l guid-qui-regarde $GEN 2>/dev/null | wc -l" </dev/null | tr -dc 0-9)
+  [[ ${v:-0} -ge 1 ]] && dit "OK menu affiché (généré) : contient l'entrée" || { dit "ÉCART menu affiché : pas encore régénéré"; e=1; }
   rssh "cat $ENT" </dev/null > "$TMP/e.xml"; v=$(python3 -I "$PE" verifier "$TMP/e.xml"); [[ $v == present ]] && dit "OK en-tête (prénom et photo)" || { dit "ÉCART en-tête ($v)"; e=1; }
   rssh "grep -a '\[$AID\]' /storage/.kodi/temp/kodi.log | tail -4" </dev/null | sed 's/^/  journal : /' || true
   return $e
@@ -101,12 +104,22 @@ sauvegarder() {
   dit "station : $SB/$TS/avant.tar ($(stat -c %s "$SB/$TS/avant.tar") o) ; add-on avant : $(cat "$SB/$TS/addon-avant.txt")"
 }
 
+genere_date() { rssh "stat -c %Y $GEN 2>/dev/null | sort -n | tail -1" </dev/null || true; }
 recharger_skin() {
   if python3 -I $P/scripts/kodi-ecran-repos.py && lecture_vide; then
     if systemctl is-active --quiet media-ecran-noir.timer; then systemctl stop media-ecran-noir.timer; TIMER_ARRETE=1; fi
-    rpc Addons.ExecuteAddon '{"addonid":"script.skinvariables","params":["action=buildtemplate","force=True"]}' >/dev/null || true; sleep 8
-    timeout 30 $P/outils/box/kodi-rssh.sh 'kodi-send --action="ReloadSkin()" >/dev/null 2>&1' || true; sleep 20
-    dit "menus reconstruits (buildtemplate) et skin rechargé"
+    # 02/01/2027 : le menu généré est attendu (3 min au plus) avant ReloadSkin ; rechargé trop tôt ce jour-là, il était resté celui du 29/12
+    local a n=""; a=$(genere_date)
+    rssh 'kodi-send --action="RunScript(script.skinvariables,action=buildtemplate,force=True)" >/dev/null 2>&1' </dev/null || true
+    for _ in $(seq 1 36); do sleep 5; n=$(genere_date); [[ -n $n && $n != "$a" ]] && break; n=""; done
+    if [[ -z $n ]]; then dit "ÉCART menus NON régénérés en 3 min : skin non rechargé, à relancer écran au repos"
+    else
+      sleep 5
+      if python3 -I $P/scripts/kodi-ecran-repos.py --fenetre && lecture_vide; then
+        timeout 30 $P/outils/box/kodi-rssh.sh 'kodi-send --action="ReloadSkin()" >/dev/null 2>&1' || true; sleep 20
+        dit "menus reconstruits (buildtemplate) et skin rechargé"
+      else dit "menus reconstruits ; lecture ou fenêtre ouverte : skin non rechargé (reloadskin-quand-repos.sh plus tard)"; fi
+    fi
     [[ -n ${TIMER_ARRETE:-} ]] && { systemctl start media-ecran-noir.timer; TIMER_ARRETE=; dit "media-ecran-noir.timer réactivé"; }
   else
     dit "écran pas au repos : menus NON reconstruits ; plus tard, écran au repos : buildtemplate de script.skinvariables puis $P/outils/box/reloadskin-quand-repos.sh"

@@ -445,7 +445,10 @@ def ecrire(titres):
     C.ecrire_json(os.path.join(DOSSIER, "recent.json"), {"maj": t, "lignes": [{k: l[k] for k in ("cle", "titre", "quand", "quoi", "ligne")} for l in rec]}, indent=None)
     try:                                           # ia-autour-20261225 : journal par nuit, 30 jours (decisions/nuits/), avec le « pourquoi » en clair
         import journal_nuit
-        nuits = journal_nuit.mettre_a_jour(L, DOSSIER, t)
+        liste = C.lire_json(os.path.join(C.DATA, "qualite/a-choisir.json"), None)
+        lisible = isinstance(liste, dict) and isinstance(liste.get("films"), list)
+        encore = {l["cle"] for l in L if l.get("source") == journal_nuit.SOURCE_CHOIX} if lisible else None
+        nuits = journal_nuit.mettre_a_jour(L, DOSSIER, t, a_choisir=encore)
         print("nuits : %d ; dernière : %s" % (len(nuits), nuits[max(nuits)] if nuits else "—"))
     except Exception as e:
         print("journal par nuit non écrit : %s" % type(e).__name__, file=sys.stderr)

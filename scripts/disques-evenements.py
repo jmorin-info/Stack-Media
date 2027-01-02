@@ -1200,7 +1200,9 @@ class Passage:
             self.dire("%s : revenu (%s)" % (nom_court(d), info["source"]))
             self.oublier("retrait-" + d["id"])
             e.pop("libere_le", None)
-        e.update(etat="present", source=info["source"], vu=int(self.t))
+        # vitrine-etape2-20270102 : un disque présent et sain n'a plus de raison d'être en défaut ; l'ancienne liste (« Films illisible »
+        # d'une contention passée) restait dans l'état et dans --etat alors que le disque était sain et la quarantaine levée.
+        e.update(etat="present", source=info["source"], vu=int(self.t), raisons=[])
         if not self.stable:
             return
         seuil = D.seuils(self.registre, d).get("arret_go")
@@ -1615,7 +1617,8 @@ def afficher_etat():
     for k, e in sorted((etat.get("disques") or {}).items()):
         d = D.par_identifiant(registre, k) if not k.startswith("pool:") else None
         sortie["disques"].append({"disque": k if k.startswith("pool:") else D.masquer(k), "nom": (d or {}).get("nom"), "etat": e.get("etat"),
-                                  "indexation": e.get("indexation"), "depuis": e.get("depuis"), "raisons": e.get("raisons"),
+                                  "indexation": e.get("indexation"), "depuis": e.get("depuis"),
+                                  "raisons": [] if e.get("etat") == "present" else e.get("raisons"),   # jamais de raison pour un disque sain
                                   "quarantaine_vitrine": e.get("quarantaine_vitrine"),
                                   "titres_suivis": len(e.get("empreinte") or {})})
     print(json.dumps(sortie, ensure_ascii=False, indent=1))

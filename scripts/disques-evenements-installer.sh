@@ -164,8 +164,8 @@ case "$MODE" in
       faire mount --bind "$VITRINE" "$VITRINE"
     fi
     faire mount --make-rshared "$VITRINE"
-    echo "(au redémarrage : ligne fstab proposée « $VITRINE $VITRINE none bind,x-systemd.after=local-fs.target 0 0 » puis make-rshared"
-    echo " par l'unité : décision D-E3 de FONCTIONNEMENT.md ; non posée ici)"
+    echo "(la liaison de la racine ne survit pas à un redémarrage : D-E3, réglée par l'étape 2 : scripts/vitrine-etape2-installer.sh,"
+    echo " unité media-vitrine-liaison.service ; non posée ici)"
     faire install -m 0644 "$PILE/scripts/99-media-disques.rules" "$UDEV"
     for u in "${UNITES[@]}"; do faire install -m 0644 "$PILE/scripts/$u" "/etc/systemd/system/$u"; done
     faire systemctl daemon-reload

@@ -502,7 +502,16 @@ M["montages"][ESSAI]["fs"] = "ro"
 passage()
 verif("lecture seule : quarantaine, vitrine en lecture seule, aucune indexation", os.path.exists(ETAT + "/quarantaine-essai")
       and M["montages"][V + "/films/essai"]["vfs"] == "ro" and not posts())
+
+
+def raisons_essai():
+    return [e.get("raisons") for k, e in E.lire_json(E.ETAT)["disques"].items() if U_ESSAI in k]
+
+
+verif("vitrine-etape2 : en lecture seule, la raison est inscrite à l'état", raisons_essai() == [["monté en lecture seule"]], raisons_essai())
 M["montages"][ESSAI]["fs"] = "rw"; os.unlink(ETAT + "/quarantaine-essai"); passage()
+verif("vitrine-etape2 : quarantaine levée, disque sain : l'état ne garde PLUS de raison (avant : « Films illisible » restait des jours)",
+      raisons_essai() == [[]], raisons_essai())
 
 # ================================================================================================ 6. monté vide, garde-fou des manquants
 print("6. disque monté vide, puis mauvais disque (fichiers manquants)")

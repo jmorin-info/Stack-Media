@@ -120,6 +120,12 @@ services:
         target: /mnt/debrid
         read_only: true
         bind: { propagation: rslave, create_host_path: false }
+      - type: bind                         # disques-evenements-20261230 : VITRINE (D4) : UN volume pour tous les nouveaux disques de contenu,
+                                           # liaisons posées sur l'hôte par scripts/disques-evenements.py (films/<alias>, series/<alias>) ;
+                                           # rslave : un disque branché ou rebranché arrive SANS recréer le conteneur. Le Trident n'y passe pas (D5).
+        source: /srv/media/vitrine
+        target: /data/disques
+        bind: { propagation: rslave, create_host_path: false }
       - type: bind                         # disque USB Trident (chantier 13/12) : lecture-écriture ; dossier vide immuable si le disque est absent
         source: "/srv/media/trident/Films"
         target: /data/trident/films
@@ -161,6 +167,12 @@ services:
         source: ${DEBRID_MOUNT}
         target: /mnt/debrid
         read_only: true
+        bind: { propagation: rslave, create_host_path: false }
+      - type: bind                         # disques-evenements-20261230 : VITRINE (D4) : UN volume pour tous les nouveaux disques de contenu,
+                                           # liaisons posées sur l'hôte par scripts/disques-evenements.py (films/<alias>, series/<alias>) ;
+                                           # rslave : un disque branché ou rebranché arrive SANS recréer le conteneur. Le Trident n'y passe pas (D5).
+        source: /srv/media/vitrine
+        target: /data/disques
         bind: { propagation: rslave, create_host_path: false }
       - type: bind                         # disque USB Trident (chantier 13/12) : lecture-écriture ; dossier vide immuable si le disque est absent
         source: "/srv/media/trident/Séries"
@@ -293,6 +305,12 @@ services:
         target: /mnt/debrid
         read_only: true
         bind: { propagation: rslave, create_host_path: false }
+      - type: bind                         # disques-evenements-20261230 : VITRINE (D4) : UN volume pour tous les nouveaux disques de contenu,
+                                           # liaisons posées sur l'hôte par scripts/disques-evenements.py (films/<alias>, series/<alias>) ;
+                                           # rslave : un disque branché ou rebranché arrive SANS recréer le conteneur. Le Trident n'y passe pas (D5).
+        source: /srv/media/vitrine
+        target: /data/disques
+        bind: { propagation: rslave, create_host_path: false }
       - type: bind                         # disque USB Trident (chantier 13/12) : lecture-écriture ; dossier vide immuable si le disque est absent
         source: "/srv/media/trident/Films"
         target: /data/trident/films
@@ -364,6 +382,13 @@ services:
       - type: bind                         # montage AllDebrid en LECTURE SEULE (partage déjà readonly)
         source: ${DEBRID_MOUNT}
         target: /mnt/debrid
+        read_only: true
+        bind: { propagation: rslave, create_host_path: false }
+      - type: bind                         # disques-evenements-20261230 : VITRINE (D4) : UN volume pour tous les nouveaux disques de contenu,
+                                           # liaisons posées sur l'hôte par scripts/disques-evenements.py (films/<alias>, series/<alias>) ;
+                                           # rslave : un disque branché ou rebranché arrive SANS recréer le conteneur. Le Trident n'y passe pas (D5).
+        source: /srv/media/vitrine
+        target: /srv-disques
         read_only: true
         bind: { propagation: rslave, create_host_path: false }
       - type: bind                         # disque USB Trident (chantier 13/12) : LECTURE SEULE ; dossier vide immuable si le disque est absent
@@ -468,6 +493,13 @@ services:
         read_only: true
         bind: { propagation: rslave, create_host_path: false }
       # 19/12/2026 (portails-20261219) : Trident en LECTURE SEULE, pour la provenance A/H (lien AllDebrid ou fichier réel) ; jamais écrit.
+      - type: bind                         # disques-evenements-20261230 : VITRINE (D4) : UN volume pour tous les nouveaux disques de contenu,
+                                           # liaisons posées sur l'hôte par scripts/disques-evenements.py (films/<alias>, series/<alias>) ;
+                                           # rslave : un disque branché ou rebranché arrive SANS recréer le conteneur. Le Trident n'y passe pas (D5).
+        source: /srv/media/vitrine
+        target: /mnt/disques
+        read_only: true
+        bind: { propagation: rslave, create_host_path: false }
       - type: bind
         source: "/srv/media/trident/Films"
         target: /mnt/trident/films
@@ -536,6 +568,7 @@ services:
       # mêmes chemins que dans media-demandes, TOUS en lecture seule : la page dit quel fichier servir (signé), la porte re-vérifie la liste blanche
       - { type: bind, source: "${LIBRARY_ROOT}", target: /data/library, read_only: true, bind: { propagation: rslave, create_host_path: false } }
       - { type: bind, source: "${DEBRID_MOUNT}", target: /mnt/debrid, read_only: true, bind: { propagation: rslave, create_host_path: false } }
+      - { type: bind, source: /srv/media/vitrine, target: /mnt/disques, read_only: true, bind: { propagation: rslave, create_host_path: false } }   # disques-evenements-20261230 : vitrine (D4), UN volume pour tous les nouveaux disques
       - { type: bind, source: "/srv/media/trident/Films", target: /mnt/trident/films, read_only: true, bind: { create_host_path: false } }
       - { type: bind, source: "/srv/media/trident/Séries", target: /mnt/trident/series, read_only: true, bind: { create_host_path: false } }
       - { type: bind, source: /srv/media/mobile, target: /mobile, read_only: true, bind: { create_host_path: false } }
@@ -615,6 +648,7 @@ services:
       - /srv/media/mobile/hls:/work
       - { type: bind, source: "${LIBRARY_ROOT}", target: /data/library, read_only: true, bind: { propagation: rslave, create_host_path: false } }
       - { type: bind, source: "${DEBRID_MOUNT}", target: /mnt/debrid, read_only: true, bind: { propagation: rslave, create_host_path: false } }
+      - { type: bind, source: /srv/media/vitrine, target: /mnt/disques, read_only: true, bind: { propagation: rslave, create_host_path: false } }   # disques-evenements-20261230 : vitrine (D4), UN volume pour tous les nouveaux disques
       - { type: bind, source: "/srv/media/trident/Films", target: /mnt/trident/films, read_only: true, bind: { create_host_path: false } }
       - { type: bind, source: "/srv/media/trident/Séries", target: /mnt/trident/series, read_only: true, bind: { create_host_path: false } }
     healthcheck:

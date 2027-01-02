@@ -1,0 +1,22 @@
+[Unit]
+Description=Racine de la vitrine des disques : liaison sur elle-même et propagation partagée (D-E3, vitrine-etape2-20270102)
+Documentation=file:///srv/media-stack/plan/vitrine-etape2-20270102/CHOIX.md
+# Sans cette liaison « shared », les disques liés sous /srv/media/vitrine n'arrivent pas dans les conteneurs (propagation rslave).
+# Elle ne survivait pas à un redémarrage : cette unité la refait, AVANT docker et AVANT la détection des disques.
+# Idempotente : déjà liée et partagée, elle ne change rien. Retour : scripts/vitrine-etape2-installer.sh --retour (ne démonte rien).
+RequiresMountsFor=/srv/media/vitrine
+After=local-fs.target
+Before=docker.service media-disques-evenements.service media-disques-evenements.timer
+OnFailure=media-notifier-echec@%n.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'mountpoint -q /srv/media/vitrine || mount --bind /srv/media/vitrine /srv/media/vitrine'
+ExecStart=/usr/bin/mount --make-rshared /srv/media/vitrine
+TimeoutStartSec=30
+# Pas d'ExecStop : arrêter l'unité ne démonte jamais la vitrine (des disques peuvent y être liés).
+# Pas de PrivateMounts, ProtectSystem ni PrivateTmp : un espace de noms privé cacherait la liaison à l'hôte et aux conteneurs.
+
+[Install]
+WantedBy=multi-user.target

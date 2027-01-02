@@ -1293,6 +1293,7 @@ PROPRES_STATION = {
     # disques-evenements-20261230 (30/12/2026) : réaction aux disques branchés ou retirés (registre, vitrine, quarantaine)
     "media-disques-evenements.timer": "réaction aux disques branchés ou retirés (disques-evenements-20261230) : posée par scripts/disques-evenements-installer.sh --appliquer, sur accord, jamais par le kit ; suit le registre des disques de la station d'origine, pas encore essayée ailleurs",
     "media-disques-evenements.service": "réaction aux disques branchés ou retirés (disques-evenements-20261230) : tirée par la règle udev et la minuterie, même installateur, jamais par le kit",
+    "media-vitrine-liaison.service": "liaison et propagation partagée de la racine de la vitrine des disques (vitrine-etape2-20270102) : posée par scripts/vitrine-etape2-installer.sh --appliquer, sur accord, jamais par le kit ; chemin /srv/media/vitrine de la station d'origine",
     "media-kodi-rattrapage.timer": "rattrapage Kodi : chemins des disques d'archives de la station",
     "media-arrivee-disques.timer": "dossier d'arrivée des copies personnelles : chemins des disques de la station",
     "media-arrivee-identifier.service": "reconnaissance et contrôle des copies personnelles (disques-numerises-20261228) : tirée par media-arrivee-disques, va avec elle",
